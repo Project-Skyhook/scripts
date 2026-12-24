@@ -53,7 +53,11 @@ void function Desertlands_MapInit_Common()
 {
 	printt( "Desertlands_MapInit_Common" )
 
-	MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_64k_x_64k.rpak" )
+	string mapName = GetMapName()
+	if ( mapName == "mp_rr_desertlands_mu2" )
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu2.rpak" )
+	else
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_64k_x_64k.rpak" )
 
 	FlagInit( "PlayConveyerStartFX", true )
 	SetVictorySequencePlatformModel( $"mdl/rocks/desertlands_victory_platform.rmdl", < 0, 0, -10 >, < 0, 0, 0 > )
@@ -409,7 +413,8 @@ bool function Geyser_JumpPad_ShouldPushPlayerOrNPC( entity target )
 const string UPDRAFT_TRIGGER_SCRIPT_NAME = "skydive_dust_devil"
 void function Updrafts_Init()
 {
-	if ( GetMapName() == "mp_rr_desertlands_mu1" ) //TODO: Fix this trigger for desertlands mu1
+	string mapName = GetMapName()
+	if ( mapName == "mp_rr_desertlands_mu1" || mapName == "mp_rr_desertlands_mu2" ) // trigger_updraft class does not exist in S3
 		return
 	
 	array<entity> triggers = GetEntArrayByScriptName( UPDRAFT_TRIGGER_SCRIPT_NAME )

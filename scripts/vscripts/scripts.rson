@@ -526,6 +526,7 @@ Scripts:
 	sh_sneak_peek.gnut
 	pilot/sh_pilot_passive_voices.gnut
 	mp/sh_desertlands_train.nut
+	mp/sh_rising_walls.nut
 	sh_scoreboard.gnut
 ]
 
