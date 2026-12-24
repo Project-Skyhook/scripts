@@ -489,6 +489,7 @@ void function GetPlayerOutOfCamera( entity player )
 	RemoveButtonPressedPlayerInputCallback( player, IN_OFFHAND1, GetPlayerOutOfCameraManual )
 	RemoveButtonPressedPlayerInputCallback( player, IN_OFFHAND4, FireUltimate )
 	RemoveButtonPressedPlayerInputCallback( player, IN_ATTACK, FireUltimate )
+	RemoveButtonPressedPlayerInputCallback( player, IN_USE, CryptoDrone_OnUsePressed )
 
 	// If player was in vehicle
 	try{ vehicle.VehicleRemoveDriver() } 
@@ -522,6 +523,97 @@ void function GetPlayerInCamera( entity player )
 	AddButtonPressedPlayerInputCallback( player, IN_OFFHAND1, GetPlayerOutOfCameraManual )
 	AddButtonPressedPlayerInputCallback( player, IN_OFFHAND4, FireUltimate )
 	AddButtonPressedPlayerInputCallback( player, IN_ATTACK, FireUltimate )
+	AddButtonPressedPlayerInputCallback( player, IN_USE, CryptoDrone_OnUsePressed )
+}
+
+void function CryptoDrone_OnUsePressed( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	entity drone = GetPlayerCamera( player )
+	if ( !IsValid( drone ) )
+		return
+
+	const float DRONE_INTERACT_DIST = 260.0
+	vector startPos = drone.GetOrigin()
+	vector dir      = AnglesToForward( drone.GetAngles() )
+	TraceResults tr = TraceLine( startPos, startPos + dir * DRONE_INTERACT_DIST, [ drone, player ], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+
+	entity target = tr.hitEnt
+	if ( !IsValid( target ) )
+	{
+		// Fallback proximity search for nearby interactables around the drone
+		float bestDistSqr = DRONE_INTERACT_DIST * DRONE_INTERACT_DIST
+		array<entity> candidates
+		candidates.extend( GetAllLootBins() )
+		candidates.extend( GetAllDeathBoxes() )
+		foreach ( entity ent in candidates )
+		{
+			if ( !IsValid( ent ) )
+				continue
+
+			float d2 = DistanceSqr( startPos, ent.GetOrigin() )
+			if ( d2 < bestDistSqr )
+			{
+				bestDistSqr = d2
+				target = ent
+			}
+		}
+	}
+
+	if ( !IsValid( target ) )
+		return
+
+	// 1. Remote Door open/close
+	if ( IsDoor( target ) )
+	{
+		if ( IsDoorOpen( target ) )
+			target.CloseDoor( drone )
+		else
+			target.OpenDoor( drone )
+		return
+	}
+
+	// 2. Remote Loot Bin open
+	if ( target.GetScriptName() == LOOT_BIN_SCRIPTNAME )
+	{
+		if ( !LootBin_IsOpen( target ) )
+			HandleLootbinUse( target, player )
+		return
+	}
+
+	// 3. Remote Care Package open (wired to our Phase 1 RemoteOpenAirdrop!)
+	if ( target.GetTargetName() == CARE_PACKAGE_TARGETNAME || target.GetTargetName() == CARE_PACKAGE_LIFELINE_TARGETNAME )
+	{
+		RemoteOpenAirdrop( target, player )
+		return
+	}
+
+	// 4. Remote Teammate Respawn Banner pickup from Deathbox
+	if ( target.GetNetworkedClassName() == "prop_death_box" )
+	{
+		entity owner = target.GetOwner()
+		if ( IsValid( owner ) && owner.IsPlayer() && owner.GetTeam() == player.GetTeam() && !IsAlive( owner ) )
+		{
+			if ( owner.GetPlayerNetInt( "respawnStatus" ) == eRespawnStatus.WAITING_FOR_PICKUP )
+			{
+				owner.SetPlayerNetInt( "respawnStatus", eRespawnStatus.WAITING_FOR_DELIVERY )
+				owner.SetPlayerNetTime( "respawnStatusEndTime", 0 )
+				owner.SetPlayerNetTime( "respawnBannerPickedUpTime", Time() )
+				PlayBattleChatterLineToSpeakerAndTeam( player, "bc_pickedUpTeammateBanner" )
+			}
+		}
+		return
+	}
+
+	// 5. Remote Survey Beacon scan (instant S21 Crypto QoL!)
+	if ( target.GetScriptName() == "survey_beacon" && !target.e.isBusy )
+	{
+		target.e.isBusy = true
+		Pathfinder_SurveySuccess( target, player )
+		return
+	}
 }
 
 entity function GetPlayerCamera( entity player )

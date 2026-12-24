@@ -1,10 +1,187 @@
-// stub script
-
-// dumping voices passive stuff here because no serverside voices script
+//=========================================================
+//	pilot/_pilot_passive_adrenaline.gnut
+//	Bangalore's "Double Time" Passive (Backported from S21 Respawn logic)
+//=========================================================
 
 global function PassiveAdrenaline_Init
+global function PassiveAdrenaline_Start
+
+const float PASSIVE_ADRENALINE_VORTEX_TRIGGER_RADIUS = 198.0
+const float PASSIVE_ADRENALINE_EFFECT_DURATION       = 2.0
+const float PASSIVE_ADRENALINE_SPEED_SEVERITY        = 0.15
+
+struct AdrenalineStatusEffectIndexes
+{
+	int speedBoostID = -1
+	int adrenalineVisualsID = -1
+	float endTime = 0.0
+}
+
+struct
+{
+	table<entity, AdrenalineStatusEffectIndexes> playerStatusEffects
+} file
 
 void function PassiveAdrenaline_Init()
 {
+	RegisterSignal( "passive_adrenaline_stop_plane_wait" )
+	RegisterSignal( "passive_adrenaline_stop_ability" )
 
+	AddCallback_OnPassiveChanged( ePassives.PAS_ADRENALINE, PassiveAdrenaline_OnPassiveChanged )
+	AddDamageCallback( "player", PassiveAdrenaline_OnPlayerDamaged )
+}
+
+void function PassiveAdrenaline_OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	if ( !IsValid( player ) )
+		return
+
+	if ( didHave )
+	{
+		player.Signal( "passive_adrenaline_stop_plane_wait" )
+		player.Signal( "passive_adrenaline_stop_ability" )
+	}
+
+	if ( nowHas )
+		thread PassiveAdrenaline_WaitForPlaneJump( player )
+}
+
+void function PassiveAdrenaline_WaitForPlaneJump( entity player )
+{
+	Assert( IsNewThread(), "Must be threaded off" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "passive_adrenaline_stop_plane_wait" )
+
+	while ( !IsFiringRangeGameMode() && player.GetPlayerNetBool( "playerInPlane" ) )
+	{
+		if ( !PlayerHasPassive( player, ePassives.PAS_ADRENALINE ) )
+			return
+
+		WaitFrame()
+	}
+
+	thread PassiveAdrenaline_CreateDetectionVortex( player )
+}
+
+void function PassiveAdrenaline_CreateDetectionVortex( entity player )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "passive_adrenaline_stop_ability" )
+
+	entity vortexSphere = CreateEntity( "vortex_sphere" )
+	vortexSphere.kv.enabled = 1
+	vortexSphere.kv.radius = PASSIVE_ADRENALINE_VORTEX_TRIGGER_RADIUS
+	vortexSphere.kv.height = PASSIVE_ADRENALINE_VORTEX_TRIGGER_RADIUS
+	vortexSphere.kv.bullet_fov = 360
+	vortexSphere.kv.physics_pull_strength = 0
+	vortexSphere.kv.physics_side_dampening = 0
+	vortexSphere.kv.physics_fov = 360
+	vortexSphere.kv.physics_max_mass = 0
+	vortexSphere.kv.physics_max_size = 0
+
+	vortexSphere.SetAngles( < 0, 0, 0 > )
+	vortexSphere.SetOrigin( player.GetWorldSpaceCenter() )
+	vortexSphere.RemoveFromAllRealms()
+	vortexSphere.AddToOtherEntitysRealms( player )
+	vortexSphere.SetParent( player, "", true )
+	vortexSphere.SetMaxHealth( 100 )
+	vortexSphere.SetHealth( 100 )
+
+	DispatchSpawn( vortexSphere )
+	vortexSphere.SetOwner( player )
+
+	Vortex_ConvertToVortexTriggerArea( vortexSphere )
+	SetCallback_VortexSphereTriggerOnBulletHit( vortexSphere, PassiveAdrenaline_OnBulletHitVortexTrigger )
+	SetCallback_VortexSphereTriggerOnProjectileHit( vortexSphere, PassiveAdrenaline_OnProjectileHitVortexTrigger )
+
+	EntFireByHandle( vortexSphere, "Enable", "", 0, null, null )
+	vortexSphere.SetInvulnerable()
+
+	AdrenalineStatusEffectIndexes statusEffectIndexes
+	file.playerStatusEffects[ player ] <- statusEffectIndexes
+
+	OnThreadEnd(
+		function() : ( player, vortexSphere )
+		{
+			if ( IsValid( vortexSphere ) )
+				vortexSphere.Destroy()
+
+			if ( player in file.playerStatusEffects )
+				delete file.playerStatusEffects[ player ]
+		}
+	)
+
+	WaitForever()
+}
+
+void function PassiveAdrenaline_OnBulletHitVortexTrigger( entity weapon, entity vortexSphere, var damageInfo )
+{
+	entity playerOwner = IsValid( vortexSphere ) ? vortexSphere.GetParent() : null
+	if ( !IsValid( playerOwner ) || !IsAlive( playerOwner ) || !playerOwner.IsSprinting() )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) || IsFriendlyTeam( playerOwner.GetTeam(), attacker.GetTeam() ) )
+		return
+
+	PassiveAdrenaline_Start( playerOwner )
+}
+
+void function PassiveAdrenaline_OnProjectileHitVortexTrigger( entity weapon, entity vortexSphere, entity attacker, entity projectile, vector contactPos )
+{
+	if ( !IsValid( projectile ) || !IsValid( attacker ) )
+		return
+
+	entity playerOwner = IsValid( vortexSphere ) ? vortexSphere.GetParent() : null
+	if ( !IsValid( playerOwner ) || !IsAlive( playerOwner ) || !playerOwner.IsSprinting() )
+		return
+
+	if ( IsFriendlyTeam( playerOwner.GetTeam(), attacker.GetTeam() ) )
+		return
+
+	PassiveAdrenaline_Start( playerOwner )
+}
+
+void function PassiveAdrenaline_OnPlayerDamaged( entity victim, var damageInfo )
+{
+	if ( !IsValid( victim ) || !victim.IsPlayer() || !IsAlive( victim ) )
+		return
+
+	if ( !PlayerHasPassive( victim, ePassives.PAS_ADRENALINE ) || !victim.IsSprinting() )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) || attacker == victim || IsFriendlyTeam( victim.GetTeam(), attacker.GetTeam() ) )
+		return
+
+	PassiveAdrenaline_Start( victim )
+}
+
+void function PassiveAdrenaline_Start( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+		return
+
+	if ( !( player in file.playerStatusEffects ) )
+	{
+		AdrenalineStatusEffectIndexes statusEffectIndexes
+		file.playerStatusEffects[ player ] <- statusEffectIndexes
+	}
+
+	AdrenalineStatusEffectIndexes fx = file.playerStatusEffects[ player ]
+	bool alreadyActive = Time() < fx.endTime
+
+	if ( !alreadyActive )
+		PlayBattleChatterLineToSpeakerAndTeam( player, "bc_bangalore_passive" )
+
+	if ( fx.adrenalineVisualsID != -1 )
+		StatusEffect_Stop( player, fx.adrenalineVisualsID )
+	if ( fx.speedBoostID != -1 )
+		StatusEffect_Stop( player, fx.speedBoostID )
+
+	fx.adrenalineVisualsID = StatusEffect_AddTimed( player, eStatusEffect.adrenaline_visuals, 1.0, PASSIVE_ADRENALINE_EFFECT_DURATION, PASSIVE_ADRENALINE_EFFECT_DURATION )
+	fx.speedBoostID        = StatusEffect_AddTimed( player, eStatusEffect.speed_boost, PASSIVE_ADRENALINE_SPEED_SEVERITY, PASSIVE_ADRENALINE_EFFECT_DURATION, 0.25 )
+	fx.endTime             = Time() + PASSIVE_ADRENALINE_EFFECT_DURATION
 }

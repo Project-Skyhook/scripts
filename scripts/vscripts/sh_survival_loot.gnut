@@ -1021,10 +1021,10 @@ bool function SURVIVAL_Loot_RunConditionalCheck( string ref, entity player )
 
 string function GetAttachPointForAttachment( string attachmentName )
 {
-	// Support for custom attachments.
-	// Leaves normal attachments unchanged too so it still works as intended,
-	// and is also faster.
-	return file.attachmentMatrix[attachmentName].attachPoint
+	if ( !( attachmentName in file.attachmentMatrix ) )
+		return ""
+
+	return file.attachmentMatrix[ attachmentName ].attachPoint
 }
 
 #if CLIENT || SERVER

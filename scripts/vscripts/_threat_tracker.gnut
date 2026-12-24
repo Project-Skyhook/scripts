@@ -1,8 +1,77 @@
-// stub script
+//=========================================================
+//	_threat_tracker.gnut
+//	Lightweight Combat Threat Tracker (Backported from S21 Respawn design)
+//=========================================================
 
 global function ThreatTracker_Init
+global function ThreatTracker_SetActive
+global function ThreatTracker_IsPlayerInCombat
+global function ThreatTracker_GetPlayerLastCombatTime
+
+const float THREAT_TRACKER_COMBAT_WINDOW = 8.0
+
+struct
+{
+	bool isActive = true
+	table<entity, float> playerLastCombatTime
+} file
 
 void function ThreatTracker_Init()
 {
+	AddCallback_OnClientConnected( ThreatTracker_OnClientConnected )
+	AddCallback_OnClientDisconnected( ThreatTracker_OnClientDisconnected )
+	AddDamageCallback( "player", ThreatTracker_OnPlayerDamaged )
+	AddCallback_OnWeaponAttack( ThreatTracker_OnWeaponAttack )
+}
 
+void function ThreatTracker_SetActive( bool active )
+{
+	file.isActive = active
+}
+
+void function ThreatTracker_OnClientConnected( entity player )
+{
+	file.playerLastCombatTime[ player ] <- -999.0
+}
+
+void function ThreatTracker_OnClientDisconnected( entity player )
+{
+	if ( player in file.playerLastCombatTime )
+		delete file.playerLastCombatTime[ player ]
+}
+
+void function ThreatTracker_OnPlayerDamaged( entity victim, var damageInfo )
+{
+	if ( !file.isActive || !IsValid( victim ) || !victim.IsPlayer() )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) || attacker == victim )
+		return
+
+	float now = Time()
+	file.playerLastCombatTime[ victim ] <- now
+	if ( attacker.IsPlayer() )
+		file.playerLastCombatTime[ attacker ] <- now
+}
+
+void function ThreatTracker_OnWeaponAttack( entity player, entity weapon, string weaponName, int ammoUsed, vector attackOrigin, vector attackDir )
+{
+	if ( !file.isActive || !IsValid( player ) || !player.IsPlayer() )
+		return
+
+	file.playerLastCombatTime[ player ] <- Time()
+}
+
+float function ThreatTracker_GetPlayerLastCombatTime( entity player )
+{
+	if ( player in file.playerLastCombatTime )
+		return file.playerLastCombatTime[ player ]
+
+	return -999.0
+}
+
+bool function ThreatTracker_IsPlayerInCombat( entity player, float window = THREAT_TRACKER_COMBAT_WINDOW )
+{
+	return ( Time() - ThreatTracker_GetPlayerLastCombatTime( player ) ) <= window
 }

@@ -4822,6 +4822,9 @@ bool function CanAttachToWeapon( string attachment, string weaponName )
 	if ( SURVIVAL_Weapon_IsAttachmentLocked( weaponName ) )
 		return false
 
+	if ( !IsValidAttachment( attachment ) )
+		return false
+
 	AttachmentData aData = GetAttachmentData( attachment )
 
 	// this is now pre-computed when building AttachmentData

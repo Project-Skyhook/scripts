@@ -91,30 +91,35 @@ void function FiringRangeGameMode_Init()
 		AddCallback_OnPlayerKilled( OnPlayerKilled )
 		AddCallback_OnWeaponAttack( OnWeaponAttack )
 		AddSpawnCallback( "prop_survival", OnPropSurvivalSpawned )
+		AddClientCommandCallback( "ToggleFriendlyFire", ClientCommand_FiringRange_ToggleFriendlyFire )
 
 		firingrange_infinite_ammo = GetCurrentPlaylistVarBool( "survival_infinite_ammo", false ) ? 1 : 2
 	#endif
 
-	#if(false)
-
-
-
-
-
-
-
-
-//
-
-
-	#endif //
-
 	#if(CLIENT)
-		//
-
 		IntroDisplayThread()
 	#endif //
 }
+
+#if SERVER
+bool function ClientCommand_FiringRange_ToggleFriendlyFire( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsFiringRangeGameMode() )
+		return true
+
+	int team = player.GetTeam()
+	bool newRabid = !IsTeamRabid( team )
+	SetTeamIsRabid( team, newRabid )
+
+	foreach ( entity member in GetPlayerArrayOfTeam( team ) )
+	{
+		if ( IsValid( member ) )
+			Remote_CallFunction_NonReplay( member, "SCB_BroadcastFriendlyFireChange", player )
+	}
+
+	return true
+}
+#endif
 
 #if(CLIENT)
 void function SCB_BroadcastFriendlyFireChange( entity playerThatChanged )
