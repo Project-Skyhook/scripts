@@ -597,7 +597,7 @@ void function ArenaDuels_RecordDamage( entity victim, var damageInfo )
 	int total = attacker.GetPlayerNetInt( DUELS_DAMAGE ) + damage
 	attacker.SetPlayerNetInt( DUELS_DAMAGE, total )
 	victim.SetPlayerNetInt( DUELS_OPPONENT_DAMAGE, total )
-	// The core player-damage callback records the match total once.
+	attacker.SetPlayerNetInt( "damage", attacker.GetPlayerNetInt( "damage" ) + damage )
 }
 
 void function ArenaDuels_OnKilled( entity victim, entity attacker, var damageInfo )

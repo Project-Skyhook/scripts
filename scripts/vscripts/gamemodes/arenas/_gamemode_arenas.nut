@@ -272,7 +272,10 @@ void function Arenas_RunOnboarding()
 {
 	svGlobal.levelEnt.EndSignal( "OnDestroy" )
 	wait PreGame_GetWaitingForPlayersDelayMin()
-	FlagWait( "MinPlayersReached" )
+	// The shared MinPlayersReached flag is only checked while a player is still
+	// connecting, so it can miss the last one. Keep counting here instead.
+	while ( GetPlayerArray().len() < GetCurrentPlaylistVarInt( "min_players", 1 ) )
+		wait 0.1
 
 	float startTime = Time() + PreGame_GetWaitingForPlayersCountdown()
 	float transitionDuration = CharSelect_GetIntroTransitionDuration()

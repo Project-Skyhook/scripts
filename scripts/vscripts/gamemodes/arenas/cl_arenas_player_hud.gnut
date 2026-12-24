@@ -13,10 +13,11 @@ void function Arenas_TrackPlayerHud()
 	{
 		var rui = GetSurvivalPlayerHudRui()
 		entity player = GetLocalViewPlayer()
-		bool combatHud = !IsArenaDuelsMode() || (GetGameState() == eGameState.Playing
+		bool combatHud = IsArenaDuelsMode() ? (GetGameState() == eGameState.Playing
 			&& IsValid( player ) && (player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.READY
 				|| player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.FIGHT
 				|| player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.RESULT))
+			: GetGameState() != eGameState.WaitingForPlayers
 		foreach ( var hud in [rui, GetSurvivalDpadHudRui()] )
 			if ( hud != null )
 				RuiSetVisible( hud, combatHud )
