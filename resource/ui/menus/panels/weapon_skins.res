@@ -23,7 +23,7 @@
         ypos					16
         wide					900
         tall					78
-        rui                     "ui/weapon_name.rpak"
+        rui                     "ui/s25/weapon_name.rpak"
     }
 
     Owned
@@ -33,7 +33,7 @@
         ypos                    100
         wide                    550
         tall                    33
-        rui                     "ui/character_items_header.rpak"
+        rui                     "ui/s25/character_items_header.rpak"
     }
 
     WeaponSkinList
@@ -52,7 +52,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/generic_item_button.rpak"
+            rui                     "ui/s25/generic_item_button.rpak"
             clipRui                 1
             wide					350
             tall					50
@@ -96,7 +96,7 @@
         tall					110
         xpos                    -28
         ypos                    -25
-        rui                     "ui/generic_loot_button.rpak"
+        rui                     "ui/s25/generic_loot_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -115,7 +115,7 @@
          tall					110
          xpos                    -28
          ypos                    -25
-         rui                     "ui/generic_loot_button.rpak"
+         rui                     "ui/s25/generic_loot_button.rpak"
          labelText               ""
          visible					0
          enabled                 0

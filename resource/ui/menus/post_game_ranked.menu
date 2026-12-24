@@ -52,7 +52,7 @@ resource/ui/menus/post_game_ranked.menu
 			ControlName             RuiPanel
    			wide					f0
    			tall                    f0
-	        rui                     "ui/customize_character_menu_decoration.rpak"
+	        rui                     "ui/s25/customize_character_menu_decoration.rpak"
 	        visible 0
 		}
 
@@ -73,7 +73,7 @@ resource/ui/menus/post_game_ranked.menu
             wide					1800
             tall					208
             visible				    1
-            rui                     "ui/generic_menu_header.rpak"
+            rui                     "ui/s25/generic_menu_header.rpak"
 
             pin_to_sibling			ScreenFrame
             pin_corner_to_sibling	TOP
@@ -83,7 +83,7 @@ resource/ui/menus/post_game_ranked.menu
         MatchRank
         {
             ControlName				RuiPanel
-            rui                     "ui/match_rank.rpak"
+            rui                     "ui/s25/match_rank.rpak"
             xpos                    -122
 
             wide					850 //800
@@ -110,7 +110,7 @@ resource/ui/menus/post_game_ranked.menu
         SummaryBox
         {
             ControlName				RuiPanel
-            rui                     "ui/match_summary_bg.rpak"
+            rui                     "ui/s25/match_summary_bg.rpak"
             xpos                    0
             ypos                    50
             wide                    900
@@ -127,7 +127,7 @@ resource/ui/menus/post_game_ranked.menu
         XPEarned1
         {
             ControlName				RuiPanel
-            rui                     "ui/xp_earned_box.rpak"
+            rui                     "ui/s25/xp_earned_box.rpak"
             xpos                    0
             ypos                    -90
             wide                    380
@@ -148,7 +148,7 @@ resource/ui/menus/post_game_ranked.menu
         RankedScoreAdjustment
         {
             ControlName				RuiPanel
-            rui                     "ui/ranked_score_adjustment.rpak"
+            rui                     "ui/s25/ranked_score_adjustment.rpak"
             xpos                    0
             ypos                    -80
             wide					300
@@ -165,7 +165,7 @@ resource/ui/menus/post_game_ranked.menu
         RankedProgressBar
         {
             ControlName				RuiPanel
-            rui                     "ui/ranked_progress_bar.rpak"
+            rui                     "ui/s25/ranked_progress_bar.rpak"
             xpos                    -20
             ypos                    30
             wide					625
@@ -185,7 +185,7 @@ resource/ui/menus/post_game_ranked.menu
             classname               "MenuButton"
             wide					384
             tall					66
-            rui                     "ui/generic_button.rpak"
+            rui                     "ui/s25/generic_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -210,7 +210,7 @@ resource/ui/menus/post_game_ranked.menu
             ypos					0
             wide					%100
             tall					%100
-            rui                     "ui/rank_shift_bg_anim.rpak"
+            rui                     "ui/s25/rank_shift_bg_anim.rpak"
             zpos                    501
             visible 0
 		}
@@ -218,7 +218,7 @@ resource/ui/menus/post_game_ranked.menu
         RewardDisplay
         {
             ControlName             RuiPanel
-            rui                     "ui/ranked_level_up_container.rpak"
+            rui                     "ui/s25/ranked_level_up_container.rpak"
             wide                    %100
             tall                    %100
             visible                 1

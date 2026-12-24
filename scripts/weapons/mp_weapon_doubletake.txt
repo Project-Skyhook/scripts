@@ -468,7 +468,7 @@
 	"UiData1"
 	{
 
-		"ui"    "ui/tripletake_reticle"
+		"ui"    "ui/s25/tripletake_reticle"
 		"mesh"  "models/weapons/attachments/doubletake_rui_upper"
 
 		"Args"
@@ -504,7 +504,7 @@
 	"ui20_enable"		"0"
 	UiData20
 	{
-		"ui"					"ui/hopup_sights_tripletake"
+		"ui"					"ui/s25/hopup_sights_tripletake"
 		"mesh"					"models/weapons/attachments/hopup_sights"
 		Args
 		{
@@ -518,7 +518,7 @@
 	"ui21_enable"		"0"
 	UiData21
 	{
-		"ui"					"ui/hopup_sights_tripletake_hcog_classic"
+		"ui"					"ui/s25/hopup_sights_tripletake_hcog_classic"
 		"mesh"					"models/weapons/attachments/hopup_sights_hcog_classic"
 		Args
 		{
@@ -533,7 +533,7 @@
 	"ui22_enable"		"0"
 	UiData22
 	{
-		"ui"					"ui/hopup_sights_tripletake_hcog_bruiser"
+		"ui"					"ui/s25/hopup_sights_tripletake_hcog_bruiser"
 		"mesh"					"models/weapons/attachments/hopup_sights_hcog_bruiser"
 		Args
 		{
@@ -548,7 +548,7 @@
 	"ui23_enable"		"0"
 	UiData23
 	{
-		"ui"					"ui/hopup_sights_tripletake_holo"
+		"ui"					"ui/s25/hopup_sights_tripletake_holo"
 		"mesh"					"models/weapons/attachments/hopup_sights_holosight"
 		Args
 		{
@@ -563,7 +563,7 @@
 	"ui24_enable"		"0"
 	UiData24
 	{
-		"ui"					"ui/hopup_sights_tripletake_holo_variable"
+		"ui"					"ui/s25/hopup_sights_tripletake_holo_variable"
 		"mesh"					"models/weapons/attachments/hopup_sights_holosight_variable"
 		Args
 		{
@@ -578,7 +578,7 @@
 	"ui25_enable"		"0"
 	UiData25
 	{
-		"ui"					"ui/hopup_sights_tripletake_hcog_ranged"
+		"ui"					"ui/s25/hopup_sights_tripletake_hcog_ranged"
 		"mesh"					"models/weapons/attachments/hopup_sights_hcog_ranged"
 		Args
 		{
@@ -593,7 +593,7 @@
 	"ui26_enable"		"0"
 	UiData26
 	{
-		"ui"					"ui/hopup_sights_tripletake_aog_variable"
+		"ui"					"ui/s25/hopup_sights_tripletake_aog_variable"
 		"mesh"					"models/weapons/attachments/hopup_sights_aog_variable"
 		Args
 		{
@@ -608,7 +608,7 @@
 	"ui27_enable"		"0"
 	UiData27
 	{
-		"ui"					"ui/hopup_sights_tripletake_sniper"
+		"ui"					"ui/s25/hopup_sights_tripletake_sniper"
 		"mesh"					"models/weapons/attachments/hopup_sights_sniper"
 		Args
 		{
@@ -623,7 +623,7 @@
 	"ui28_enable"		"0"
 	UiData28
 	{
-		"ui"					"ui/hopup_sights_tripletake_sniper_variable"
+		"ui"					"ui/s25/hopup_sights_tripletake_sniper_variable"
 		"mesh"					"models/weapons/attachments/hopup_sights_sniper_variable"
 		Args
 		{
@@ -638,7 +638,7 @@
 	"ui29_enable"		"0"
 	UiData29
 	{
-		"ui"					"ui/hopup_sights_tripletake_sniper_threat"
+		"ui"					"ui/s25/hopup_sights_tripletake_sniper_threat"
 		"mesh"					"models/weapons/attachments/hopup_sights_sniper_threat"
 		Args
 		{

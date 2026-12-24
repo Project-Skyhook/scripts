@@ -67,7 +67,7 @@ void function CLAnnouncement_Init()
 	//if ( file.tempRui != null )
 	//	RuiDestroyIfAlive( file.tempRui )
 	//
-	//file.tempRui = CreateCockpitRui( $"ui/announcement_center.rpak" )
+	//file.tempRui = CreateCockpitRui( $"ui/s25/announcement_center.rpak" )
 	//RuiSetGameTime( file.tempRui, "startTime", Time() )
 }
 
@@ -439,9 +439,9 @@ void function AnnouncementMessage_DisplayOnHud( AnnouncementData announcement )
 	{
 		case ANNOUNCEMENT_STYLE_SWEEP:
 			if ( announcement.drawOverScreenFade )
-				rui = RuiCreate( $"ui/announcement_center_sweep.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+				rui = RuiCreate( $"ui/s25/announcement_center_sweep.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 			else
-				rui = CreatePermanentCockpitRui( $"ui/announcement_center_sweep.rpak", announcement.sortKey )
+				rui = CreatePermanentCockpitRui( $"ui/s25/announcement_center_sweep.rpak", announcement.sortKey )
 			EmitSoundOnEntity( player, announcement.soundAlias )
 			RuiSetFloat2( rui, "iconAspect", announcement.iconAspect )
 
@@ -452,39 +452,39 @@ void function AnnouncementMessage_DisplayOnHud( AnnouncementData announcement )
 
 		case ANNOUNCEMENT_STYLE_BIG:
 			if ( announcement.drawOverScreenFade )
-				rui = RuiCreate( $"ui/announcement_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+				rui = RuiCreate( $"ui/s25/announcement_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 			else
-				rui = CreatePermanentCockpitRui( $"ui/announcement_center.rpak", announcement.sortKey )
+				rui = CreatePermanentCockpitRui( $"ui/s25/announcement_center.rpak", announcement.sortKey )
 			EmitSoundOnEntity( player, announcement.soundAlias )
 			break
 
 		case ANNOUNCEMENT_STYLE_QUICK:
 			if ( announcement.drawOverScreenFade )
-				rui = RuiCreate( $"ui/announcement_quick_right.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+				rui = RuiCreate( $"ui/s25/announcement_quick_right.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 			else
-				rui = CreatePermanentCockpitRui( $"ui/announcement_quick_right.rpak", announcement.sortKey )
+				rui = CreatePermanentCockpitRui( $"ui/s25/announcement_quick_right.rpak", announcement.sortKey )
 			if ( announcement.soundAlias != "" )
 				EmitSoundOnEntity( player, announcement.soundAlias )
 			break
 
 		case ANNOUNCEMENT_STYLE_OBJECTIVE:
 			if ( announcement.drawOverScreenFade )
-				rui = RuiCreate( $"ui/announcement_objective.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+				rui = RuiCreate( $"ui/s25/announcement_objective.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 			else
-				rui = CreatePermanentCockpitRui( $"ui/announcement_objective.rpak", announcement.sortKey )
+				rui = CreatePermanentCockpitRui( $"ui/s25/announcement_objective.rpak", announcement.sortKey )
 			if ( announcement.soundAlias != "" )
 				EmitSoundOnEntity( player, announcement.soundAlias )
 			break
 
 		case ANNOUNCEMENT_STYLE_RESULTS:
-			rui = CreatePermanentCockpitRui( $"ui/announcement_results.rpak", announcement.sortKey )
+			rui = CreatePermanentCockpitRui( $"ui/s25/announcement_results.rpak", announcement.sortKey )
 			if ( announcement.soundAlias != "" )
 				EmitSoundOnEntity( player, announcement.soundAlias )
 			break
 
 		case ANNOUNCEMENT_STYLE_CIRCLE_WARNING:
 			customAnnouncement = true
-			rui = RuiCreate( $"ui/sur_circle_warning_v2.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
+			rui = RuiCreate( $"ui/s25/sur_circle_warning_v2.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
 
 			RuiSetGameTime( rui, "startTime", Time() )
 
@@ -502,7 +502,7 @@ void function AnnouncementMessage_DisplayOnHud( AnnouncementData announcement )
 
 		case ANNOUNCEMENT_STYLE_ELITE:
 			customAnnouncement = true
-			rui = RuiCreate( $"ui/elite_announcement.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
+			rui = RuiCreate( $"ui/s25/elite_announcement.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
 
 			RuiSetGameTime( rui, "startTime", Time() )
 			RuiSetInt( rui, "streak", int( optionalTextArgs[0] ) )
@@ -514,7 +514,7 @@ void function AnnouncementMessage_DisplayOnHud( AnnouncementData announcement )
 			
 		case ANNOUNCEMENT_STYLE_WAVE:
 			customAnnouncement = true
-			rui = RuiCreate( $"ui/wave_announcement.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
+			rui = RuiCreate( $"ui/s25/wave_announcement.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 0 )
 
 			RuiSetGameTime( rui, "startTime", Time() )
 			RuiSetGameTime( rui, "endTime", Time() + announcement.duration )

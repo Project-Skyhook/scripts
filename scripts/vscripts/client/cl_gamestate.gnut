@@ -222,7 +222,7 @@ asset function GetGameStateAsset()
 	if ( file.gameStateRuiAsset != $"" ) //Gamemodes should set this by calling ClGameState_RegisterGameStateAsset in their init script
 		return file.gameStateRuiAsset
 
-	return $"ui/gamestate_info.rpak"
+	return $"ui/s25/gamestate_info.rpak"
 }
 
 asset function GetFullmapGameStateAsset()
@@ -230,7 +230,7 @@ asset function GetFullmapGameStateAsset()
 	if ( file.gameStateFullmapRuiAsset != $"" ) //
 		return file.gameStateFullmapRuiAsset
 
-	return $"ui/gamestate_info_fullmap.rpak"
+	return $"ui/s25/gamestate_info_fullmap.rpak"
 }
 
 void function ClGameState_RegisterGameStateAsset( asset gameStateAsset )
@@ -651,7 +651,7 @@ void function ClGameState_Changed()
 			//player.cv.waitingForPlayersTimer.HideOverTime( 0.25 )
 
 			if ( GetCurrentPlaylistVarInt( "prematch_letterbox_enabled", 0 ) == 1 )
-				file.letterBoxRui = RuiCreate( $"ui/letter_box.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+				file.letterBoxRui = RuiCreate( $"ui/s25/letter_box.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 
 			//player.cv.prematchTimer.SetAlpha( 255 )
 			//player.cv.prematchTimerGlow.SetAlpha( 255 )

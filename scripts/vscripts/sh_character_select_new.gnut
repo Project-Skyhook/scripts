@@ -400,7 +400,7 @@ void function DoSquadCardsPresentation()
 			break
 
 		// Gladiator Card
-		var gladCardsRui = CreateFullscreenRui( $"ui/round_end_squad_member_gcard.rpak", -100 )
+		var gladCardsRui = CreateFullscreenRui( $"ui/s25/round_end_squad_member_gcard.rpak", -100 )
 		fileLevel.gCardRuiHandles.append( gladCardsRui )
 		NestedGladiatorCardHandle nestedGCHandle = CreateNestedGladiatorCard( gladCardsRui, "card", eGladCardDisplaySituation.GAME_INTRO_MY_SQUAD_ANIMATED, eGladCardPresentation.FULL_BOX )
 		ChangeNestedGladiatorCardOwner( nestedGCHandle, ToEHI( teammate ), null, eGladCardLifestateOverride.ALIVE )
@@ -408,7 +408,7 @@ void function DoSquadCardsPresentation()
 		fileLevel.nestedGladiatorCardHandles.append( nestedGCHandle )
 
 		// Name
-		var playerStatsRui = CreateFullscreenPostFXRui( $"ui/round_end_squad_member_stats.rpak", 2 )
+		var playerStatsRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squad_member_stats.rpak", 2 )
 		fileLevel.gCardRuiHandles.append( playerStatsRui )
 		RuiSetFloat( playerStatsRui, "offset", offsets[index] )
 		RuiSetBool( playerStatsRui, "showStats", false )
@@ -426,7 +426,7 @@ void function DoSquadCardsPresentation()
 	}
 
 	// Border around screen
-	var borderRui = CreateFullscreenPostFXRui( $"ui/round_end_squads_border.rpak", 3 )
+	var borderRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squads_border.rpak", 3 )
 	RuiSetInt( borderRui, "placementNum", -1 )
 	RuiSetInt( borderRui, "placementOutOf", -1 )
 	RuiSetInt( borderRui, "squadKills", -1 )
@@ -493,7 +493,7 @@ void function DoChampionSquadCardsPresentation()
 	EmitSoundOnEntity( GetLocalClientPlayer(), "UI_Survival_Intro_GladiatorCard_Appear" )
 
 	// Show cards
-	var rui = CreateFullscreenRui( $"ui/gladiator_card_intro_screen.rpak", RUI_SORT_SCREENFADE - 1 )
+	var rui = CreateFullscreenRui( $"ui/s25/gladiator_card_intro_screen.rpak", RUI_SORT_SCREENFADE - 1 )
 	string topHeader
 	if ( IsSoloMode() )
 		topHeader = "#GLADIATOR_CARD_INTRO_CHAMPION_SOLO"
@@ -1149,13 +1149,13 @@ void function CreateCharacterSelectClientEnts()
 	vector backgroundRuiAngles = targetPilot.GetAngles()
 
 	fileLevel.backgroundRuiTopo = CreateRUITopology_Worldspace( backgroundRuiOrigin, backgroundRuiAngles * -1, RUI_NAME_PLATE_WIDTH, RUI_NAME_PLATE_HEIGHT )
-	fileLevel.backgroundRui = RuiCreate( CharacterSelect_GetPlaylistAsset( "character_select_name_plate_rui", $"ui/character_select_name_plate_new.rpak" ), fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
+	fileLevel.backgroundRui = RuiCreate( CharacterSelect_GetPlaylistAsset( "character_select_name_plate_rui", $"ui/s25/character_select_name_plate_new.rpak" ), fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
 
 	Chroma_BeginCharacterSelect()
 
 	if ( !fileLevel.isBrowseMode )
 	{
-		fileLevel.countdownRui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_timer_rui", $"ui/character_select_timer_new.rpak" ) )
+		fileLevel.countdownRui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_timer_rui", $"ui/s25/character_select_timer_new.rpak" ) )
 		RuiSetResolutionToScreenSize( fileLevel.countdownRui )
 		float pickStartTime = GetGlobalNetTime( "pickLoadoutGamestateStartTime" )
 		Assert( pickStartTime > -1 )
@@ -1218,7 +1218,7 @@ void function FooterRui()
 
 	for ( int i = 0 ; i < NUM_PLAYERS ; i++ )
 	{
-		var rui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_footer_rui", $"ui/character_select_footer_bars.rpak" ), 300 )
+		var rui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_footer_rui", $"ui/s25/character_select_footer_bars.rpak" ), 300 )
 		RuiSetResolution( rui, virtualWidth, virtualHeight )
 		RuiSetFloat2( rui, "virtualRes", <virtualWidth, virtualHeight, 0> )
 

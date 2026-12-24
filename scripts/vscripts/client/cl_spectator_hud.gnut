@@ -66,7 +66,7 @@ void function ClSpectatorHud_Init()
 	RegisterButtonPressedCallback( KEY_LSHIFT, TryToggleGladCard )
 	RegisterButtonPressedCallback( BUTTON_Y, TryToggleGladCard )
 
-	AddCallback_GameStateEnter( eGameState.Epilogue, SetEpilogueFlag )	// setting flag hides stuff on the ui/dead_hud.rpak. We should wait until the epilogue to do so.
+	AddCallback_GameStateEnter( eGameState.Epilogue, SetEpilogueFlag )	// setting flag hides stuff on the ui/s25/dead_hud.rpak. We should wait until the epilogue to do so.
 }
 
 
@@ -88,7 +88,7 @@ void function EntitiesDidLoad()
 void function CreateSpectatorHud()
 {
 	file.spectatorHud = CreateFullscreenRui( $"ui/spectator_hud.rpak", eRuiSort.SPECTATOR_HUD )
-	file.deadHud = CreateFullscreenRui( $"ui/dead_hud.rpak", eRuiSort.DEAD_HUD )
+	file.deadHud = CreateFullscreenRui( $"ui/s25/dead_hud.rpak", eRuiSort.DEAD_HUD )
 }
 
 
@@ -197,7 +197,7 @@ void function DisplaySpectatorCardSidePane( int situation, int playerEHI, asset 
 	Signal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 	EndSignal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 
-	file.sidePaneRui = CreateFullscreenRui( $"ui/spectator_card.rpak", eRuiSort.GLAD_CARD )
+	file.sidePaneRui = CreateFullscreenRui( $"ui/s25/spectator_card.rpak", eRuiSort.GLAD_CARD )
 
 	RuiSetImage( file.sidePaneRui, "titleIcon", icon )
 	RuiSetString( file.sidePaneRui, "titleText", Localize( titleText ) ) // todo(dw): localize in RUI instead of here
@@ -481,7 +481,7 @@ void function ShowRoundEndSquadResults( bool show )
 		foreach( int i, SquadSummaryPlayerData data in squadSummaryData.playerData )
 		{
 			// Gladiator Card
-			var gladCardsRui = RuiCreate( $"ui/round_end_squad_member_gcard.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, eRuiSort.SQUADSUMMARY_BANNERS )
+			var gladCardsRui = RuiCreate( $"ui/s25/round_end_squad_member_gcard.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, eRuiSort.SQUADSUMMARY_BANNERS )
 			file.squadResultsGladCardRuis.append( gladCardsRui )
 			int gladCardDisplaySituation             = eGladCardDisplaySituation.EOG_SCREEN_LOCAL_SQUAD_ANIMATED
 			NestedGladiatorCardHandle nestedGCHandle = CreateNestedGladiatorCard( gladCardsRui, "card", gladCardDisplaySituation, eGladCardPresentation.FRONT_CLEAN )
@@ -490,7 +490,7 @@ void function ShowRoundEndSquadResults( bool show )
 			RuiSetFloat( gladCardsRui, "offset", offsets[i] )
 
 			// Name and Round Stats
-			var playerStatsRui = CreateFullscreenPostFXRui( $"ui/round_end_squad_member_stats.rpak", eRuiSort.SQUADSUMMARY_STATS )
+			var playerStatsRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squad_member_stats.rpak", eRuiSort.SQUADSUMMARY_STATS )
 			file.squadResultsStatsRuis.append( playerStatsRui )
 			RuiSetFloat( playerStatsRui, "offset", offsets[i] )
 
@@ -551,7 +551,7 @@ void function ShowRoundEndSquadResults( bool show )
 		}
 
 		// Border around screen
-		file.squadResultsBorderRui = CreateFullscreenPostFXRui( $"ui/round_end_squads_border.rpak", eRuiSort.SQUADSUMMARY_BORDER )
+		file.squadResultsBorderRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squads_border.rpak", eRuiSort.SQUADSUMMARY_BORDER )
 		RuiSetInt( file.squadResultsBorderRui, "placementNum", squadSummaryData.squadPlacement )
 		RuiSetInt( file.squadResultsBorderRui, "placementOutOf", player.GetPersistentVarAsInt( "lastGameSquads" ) )
 		RuiSetInt( file.squadResultsBorderRui, "squadKills", squadKillCount )

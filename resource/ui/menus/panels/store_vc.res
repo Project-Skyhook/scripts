@@ -28,7 +28,7 @@
 		tall			    646
 		visible			    1
 		enabled             0
-        rui					"ui/store_button_vc.rpak"
+        rui					"ui/s25/store_button_vc.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -52,7 +52,7 @@
 		tall			    646
 		visible			    1
 		enabled             0
-        rui					"ui/store_button_vc.rpak"
+        rui					"ui/s25/store_button_vc.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -75,7 +75,7 @@
 		tall			    646
 		visible			    1
 		enabled             0
-        rui					"ui/store_button_vc.rpak"
+        rui					"ui/s25/store_button_vc.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -98,7 +98,7 @@
 		tall			    646
 		visible			    1
 		enabled             0
-        rui					"ui/store_button_vc.rpak"
+        rui					"ui/s25/store_button_vc.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -121,7 +121,7 @@
 		tall			    646
 		visible			    1
 		enabled             0
-        rui					"ui/store_button_vc.rpak"
+        rui					"ui/s25/store_button_vc.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -139,7 +139,7 @@
 		wide					900
 		tall					80
 		visible					1
-        rui                     "ui/store_discount_panel.rpak"
+        rui                     "ui/s25/store_discount_panel.rpak"
 
         proportionalToParent    1
 

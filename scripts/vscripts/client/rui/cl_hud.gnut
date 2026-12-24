@@ -159,9 +159,9 @@ void function QueueMessageThink()
 
 		var rui
 		if ( messageData.messageScale > 1.0 )
-			rui = CreateCockpitPostFXRui( $"ui/centerevent_info.rpak" )
+			rui = CreateCockpitPostFXRui( $"ui/s25/centerevent_info.rpak" )
 		else
-			rui = CreateCockpitPostFXRui( $"ui/pickup_info.rpak" )
+			rui = CreateCockpitPostFXRui( $"ui/s25/pickup_info.rpak" )
 
 		RuiSetGameTime( rui, "startTime", messageData.startTime )
 		RuiSetFloat( rui, "duration", messageData.duration )
@@ -295,7 +295,7 @@ void function DamageFlyout( float damageAmount, vector damagePosition, entity vi
 	{
 		if ( file.rui_hitIndicator == null )
 		{
-			file.rui_hitIndicator = RuiCreate( $"ui/player_hit_indicator.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+			file.rui_hitIndicator = RuiCreate( $"ui/s25/player_hit_indicator.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 			RuiSetResolutionToScreenSize( file.rui_hitIndicator )
 		}
 
@@ -319,7 +319,7 @@ void function DamageFlyout( float damageAmount, vector damagePosition, entity vi
 
 	if ( ShouldShowProjectileHitDot( damageType, weapon ) )
 	{
-		var hitDotRui = RuiCreate( $"ui/projectile_hit_dot.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+		var hitDotRui = RuiCreate( $"ui/s25/projectile_hit_dot.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 		RuiSetResolutionToScreenSize( hitDotRui )
 		RuiSetGameTime( hitDotRui, "startTime", Time() )
 		RuiSetFloat3( hitDotRui, "pos", damagePosition )
@@ -360,7 +360,7 @@ void function DamageFlyout( float damageAmount, vector damagePosition, entity vi
 		var stackingRui
 		if ( initNewStackingDamageText )
 		{
-			stackingRui = RuiCreate( $"ui/stacking_damage_text.rpak", clGlobal.topoFullscreenHud, RUI_DRAW_HUD, sortKey + 100 )
+			stackingRui = RuiCreate( $"ui/s25/stacking_damage_text.rpak", clGlobal.topoFullscreenHud, RUI_DRAW_HUD, sortKey + 100 )
 			RuiSetResolutionToScreenSize( stackingRui )
 		}
 		else
@@ -404,7 +404,7 @@ void function DamageFlyout( float damageAmount, vector damagePosition, entity vi
 		}
 		else
 		{
-			var floatingRui = RuiCreate( $"ui/floating_damage_text.rpak", clGlobal.topoFullscreenHud, RUI_DRAW_HUD, sortKey )
+			var floatingRui = RuiCreate( $"ui/s25/floating_damage_text.rpak", clGlobal.topoFullscreenHud, RUI_DRAW_HUD, sortKey )
 			RuiSetResolutionToScreenSize( floatingRui )
 
 			RuiSetGameTime( floatingRui, "startTime", Time() )

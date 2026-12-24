@@ -113,9 +113,9 @@ void function ArenasDeathScreen_Apply()
 		bool applied = false
 		if ( layout == "death_recap" || layout == "death_recap_damage_block" || layout == "death_recap_damage_block_main" )
 			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/" + layout, ["display"] )
-		else if ( layout == "tabs_background" )
+		else if ( layout == "tall_tabs_background" )
 			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/tall_tabs_background_death", ["bgColor", "bgAlpha"] )
-		else if ( layout == "tab_button_lobby" )
+		else if ( layout == "tab_button_tall" )
 			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/tab_button_tall", ["buttonText", "isVisible", "isInactive", "useCustomColors", "customFocusedBGCol", "customFocusedBarCol", "customSelectedBGCol", "customSelectedBarCol"] )
 		if ( !applied )
 		{
@@ -159,10 +159,9 @@ bool function ArenasInventory_SetVariant( var control )
 	array<string> initialArgs
 	switch ( layout )
 	{
-		case "tabs_background":
-			return Hud_SetRuiVariant( control, "ui/arenas/s25/tall_tabs_background", ["bgColor", "bgAlpha"] )
-		case "tab_button_lobby":
-			return Hud_SetRuiVariant( control, "ui/arenas/s25/tab_button_tall", ["buttonText", "isVisible", "isInactive", "useCustomColors", "customFocusedBGCol", "customFocusedBarCol", "customSelectedBGCol", "customSelectedBarCol"] )
+		case "tall_tabs_background":
+		case "tab_button_tall":
+			return true
 		case "survival_inventory_grid_button_v2":
 			initialArgs = ["isVisible", "isDisabled", "showBrackets", "pingCounter", "useCounter"]
 			break

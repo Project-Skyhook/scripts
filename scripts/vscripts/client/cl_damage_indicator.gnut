@@ -344,7 +344,7 @@ void function DamageIndicatorRui( vector damageOrigin, int arrowType )
 
 	float startTime = Time()
 
-	var rui = RuiCreate( $"ui/damage_indicator.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+	var rui = RuiCreate( $"ui/s25/damage_indicator.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 	RuiSetResolutionToScreenSize( rui )
 	RuiSetGameTime( rui, "startTime", startTime )
 	RuiSetFloat( rui, "duration", DAMAGE_INDICATOR_DURATION )
@@ -665,8 +665,8 @@ void function TryAddGrenadeIndicator( entity grenade )
 
 void function ShowRuiGrenadeThreatIndicator( entity grenade, float radius )
 {
-	var rui = RuiCreate( $"ui/grenade_threat_indicator.rpak", clGlobal.topoFullscreenHudPermanent, RUI_DRAW_HUD, 0 )
-	//var rui = CreateCockpitRui( $"ui/grenade_threat_indicator.rpak", 0 )
+	var rui = RuiCreate( $"ui/s25/grenade_threat_indicator.rpak", clGlobal.topoFullscreenHudPermanent, RUI_DRAW_HUD, 0 )
+	//var rui = CreateCockpitRui( $"ui/s25/grenade_threat_indicator.rpak", 0 )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat( rui, "damageRadius", radius )
 	//RuiTrackFloat3( rui, "pos", grenade, RUI_TRACK_ABSORIGIN_FOLLOW )`

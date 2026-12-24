@@ -21,7 +21,7 @@
 		//InheritProperties		LeftRuiFooterButton
         classname				"LeftRuiFooterButtonClass MenuButton"
         style					RuiFooterButton
-        rui						"ui/promo_footer_button.rpak"
+        rui						"ui/s25/promo_footer_button.rpak"
         wide                    200
         tall					60
         font                    Default_28
@@ -41,7 +41,7 @@
 		//InheritProperties		LeftRuiFooterButton
         classname				"LeftRuiFooterButtonClass MenuButton"
         style					RuiFooterButton
-        rui						"ui/promo_footer_button.rpak"
+        rui						"ui/s25/promo_footer_button.rpak"
         wide                    200
         tall					60
         font                    Default_28

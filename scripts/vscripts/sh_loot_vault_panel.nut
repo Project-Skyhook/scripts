@@ -234,7 +234,7 @@ void function OnVaultPanelUse( entity panel, entity playerUser, int useInputFlag
 	#if CLIENT
 	settings.loopSound = LOOT_VAULT_AUDIO_STATUSBAR
 	settings.displayRuiFunc = DisplayRuiForLootVaultPanel
-	settings.displayRui = $"ui/health_use_progress.rpak"
+	settings.displayRui = $"ui/s25/health_use_progress.rpak"
 	settings.icon = $"rui/hud/gametype_icons/survival/data_knife"
 	settings.hint = "#HINT_VAULT_UNLOCKING"
 

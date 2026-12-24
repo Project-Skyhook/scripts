@@ -83,7 +83,7 @@ resource/ui/menus/survival_inventory.menu
             zpos                    20
             visible					0
             enabled 				1
-            rui                     "ui/loot_hint_inventory_dpad.rpak"
+            rui                     "ui/s25/loot_hint_inventory_dpad.rpak"
 
             pin_to_sibling			FooterBacker
             pin_corner_to_sibling	BOTTOM
@@ -240,7 +240,7 @@ resource/ui/menus/survival_inventory.menu
             visible					0
             enabled 				1
             scaleImage				1
-            rui                     "ui/extended_use_hint_menu.rpak"
+            rui                     "ui/s25/extended_use_hint_menu.rpak"
             zpos                    2000
         }
 	}

@@ -37,7 +37,7 @@ resource/ui/menus/loadscreen_preview.menu
             wide                    1920
             tall                    1080
             visible                 0
-            rui                     "ui/custom_loadscreen_image.rpak"
+            rui                     "ui/s25/custom_loadscreen_image.rpak"
 
             pin_to_sibling			Screen
             pin_corner_to_sibling	CENTER

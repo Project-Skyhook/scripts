@@ -19,7 +19,7 @@ resource/ui/menus/panels/death_screen_recap.res
 		ypos					0
 		wide 					%100
 		tall					%100
-		rui 					"ui/death_recap.rpak"
+		rui 					"ui/s25/death_recap.rpak"
 		visible					1
 		zpos					3
 
@@ -128,7 +128,7 @@ resource/ui/menus/panels/death_screen_recap.res
 		wide					540
 		tall					155
 		scriptID                0
-		rui                     "ui/death_recap_damage_block_main.rpak"
+		rui                     "ui/s25/death_recap_damage_block_main.rpak"
 		xpos                    0
 		ypos                    10
 		zpos                    10

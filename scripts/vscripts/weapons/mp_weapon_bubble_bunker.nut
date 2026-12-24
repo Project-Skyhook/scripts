@@ -405,7 +405,7 @@ void function BubbleBunker_EnterDome( entity player, int statusEffect, bool actu
 	if ( player != GetLocalViewPlayer() )
 		return
 
-	file.bubbleBunkerRui = CreateCockpitRui( $"ui/bubble_bunker.rpak", HUD_Z_BASE )
+	file.bubbleBunkerRui = CreateCockpitRui( $"ui/s25/bubble_bunker.rpak", HUD_Z_BASE )
 	RuiTrackFloat( file.bubbleBunkerRui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 	RuiTrackFloat( file.bubbleBunkerRui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
 }

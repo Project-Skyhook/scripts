@@ -174,7 +174,7 @@
         visible					1
         enabled 				0
 
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/s25/basic_image.rpak"
 
         ruiArgs
         {
@@ -214,7 +214,7 @@
     ruipanel_keybindlist
     {
         ControlName             RuiButton
-        rui                     "ui/keybindlist_overlay.rpak"
+        rui                     "ui/s25/keybindlist_overlay.rpak"
         xpos                    0
         ypos                    0
         zpos                    101
@@ -232,7 +232,7 @@
 	KeyBindMessage
 	{
 		ControlName				RuiPanel
-        rui                     "ui/keybindlist_message.rpak"
+        rui                     "ui/s25/keybindlist_message.rpak"
 		ypos					0
 		wide					1040
 		tall					48

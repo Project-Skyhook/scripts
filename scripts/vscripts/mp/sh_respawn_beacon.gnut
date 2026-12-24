@@ -212,7 +212,7 @@ void function OverrideMinimapPackages( entity player )
 	if ( GetRespawnStyle() == eRespawnStyle.RESPAWN_CHAMBERS )
 	{
 		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_CHAMBER, MINIMAP_OBJECT_RUI, MinimapPackage_RespawnChamber, FULLMAP_OBJECT_RUI, MinimapPackage_RespawnChamber )
-		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_DNA, $"ui/minimap_square_respawn_dna_pickup.rpak", MinimapPackage_RespawnDNA, $"ui/in_world_minimap_respawn_dna.rpak", MinimapPackage_RespawnDNA )
+		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_DNA, $"ui/s25/minimap_square_respawn_dna_pickup.rpak", MinimapPackage_RespawnDNA, $"ui/s25/in_world_minimap_respawn_dna.rpak", MinimapPackage_RespawnDNA )
 	}
 }
 
@@ -291,7 +291,7 @@ void function RespawnEntitySpawned( entity ent )
 		case RESPAWN_CHAMBER_TARGETNAME:
 #if CLIENT
 			AddEntityCallback_GetUseEntOverrideText( ent, RespawnChamber_TextOverride )
-			var rui = AddOverheadIcon( ent, RESPAWN_BEACON_ICON, false, $"ui/overhead_icon_respawn_beacon.rpak" )
+			var rui = AddOverheadIcon( ent, RESPAWN_BEACON_ICON, false, $"ui/s25/overhead_icon_respawn_beacon.rpak" )
 			RuiSetFloat2( rui, "iconSize", <80,80,0> )
 			RuiSetFloat( rui, "distanceFade", RESPAWN_CHAMBER_ICON_FADE_DIST_NEAR )
 			RuiSetBool( rui, "adsFade", true )
@@ -638,7 +638,7 @@ void function RespawnChamberOnUse( entity pickup, entity player, int pickupFlags
 	settings.successSound = RESPAWN_BEACON_SUCCESS_SOUND
 	#if CLIENT
 		settings.loopSound = RESPAWN_BEACON_LOOP_SOUND
-		settings.displayRui = $"ui/health_use_progress.rpak"
+		settings.displayRui = $"ui/s25/health_use_progress.rpak"
 		settings.displayRuiFunc = DisplayRuiForRespawnChamber
 		settings.icon = $""
 		settings.hint = "#HINT_RESPAWNING"
@@ -1387,7 +1387,7 @@ void function SpectatorShowRespawnRui( float startTime, float endTime )
 	player.EndSignal( "OnDeath" )
 	clGlobal.levelEnt.EndSignal( "SpectatorShowRespawnRui" )
 
-	var rui = CreateFullscreenRui( $"ui/health_use_progress.rpak" )
+	var rui = CreateFullscreenRui( $"ui/s25/health_use_progress.rpak" )
 	DisplayRuiForRespawnChamber_Internal( rui, RESPAWN_BEACON_ICON, startTime, endTime, "#HINT_RESPAWNING" )
 
 	EmitSoundOnEntity( player, RESPAWN_BEACON_LOOP_SOUND )

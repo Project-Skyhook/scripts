@@ -166,11 +166,11 @@ void function PlayScreenTransition( entity player, bool playFastTransition )
 	var transitionRui
 	if ( playFastTransition )
 	{
-		transitionRui = CreateFullscreenRui( $"ui/camera_transition_fast.rpak" )
+		transitionRui = CreateFullscreenRui( $"ui/s25/camera_transition_fast.rpak" )
 	}
 	else
 	{
-		transitionRui = CreateFullscreenRui( $"ui/camera_transition.rpak" )
+		transitionRui = CreateFullscreenRui( $"ui/s25/camera_transition.rpak" )
 		if ( IsValid( file.cryptoAnimatedTacticalRui ) )
 		{
 			RuiSetFloat( file.cryptoAnimatedTacticalRui, "loopStartTime", Time() )
@@ -1677,7 +1677,7 @@ void function Camera_OnBeginView( entity player, int statusEffect, bool actually
 	if ( player != GetLocalViewPlayer() )
 		return
 
-	file.cameraRui = CreateFullscreenRui( $"ui/camera_view.rpak" )
+	file.cameraRui = CreateFullscreenRui( $"ui/s25/camera_view.rpak" )
 	RuiTrackFloat( file.cameraRui, "empFrac", player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.crypto_camera_is_emp )
 	RuiTrackFloat( file.cameraRui, "recallFrac", player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.crypto_camera_is_recalling )
 	RuiTrackFloat( file.cameraRui, "playerHealthFrac", player, RUI_TRACK_HEALTH )
@@ -2309,7 +2309,7 @@ void function CryptoDrone_CreateHUDMarker( entity drone )
 	drone.EndSignal( "OnDestroy" )
 	entity localViewPlayer = GetLocalViewPlayer()
 
-	var rui = CreateCockpitRui( $"ui/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), drone.GetOrigin() ) )
+	var rui = CreateCockpitRui( $"ui/s25/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), drone.GetOrigin() ) )
 	RuiSetImage( rui, "icon", $"rui/hud/tactical_icons/tactical_crypto" )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetBool( rui, "pinToEdge", true )
@@ -2332,7 +2332,7 @@ void function CameraView_CreateHUDMarker( entity player )
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "CameraViewEnd" )
 
-	var rui = CreateFullscreenRui( $"ui/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), player.GetOrigin() ) )
+	var rui = CreateFullscreenRui( $"ui/s25/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), player.GetOrigin() ) )
 	RuiSetImage( rui, "icon", $"rui/hud/common/crypto_logo" )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetBool( rui, "pinToEdge", true )
@@ -2358,7 +2358,7 @@ var function GetCameraCircleStatusRui()
 
 var function CreateCameraCircleStatusRui()
 {
-	file.cameraCircleStatusRui = CreateFullscreenRui( $"ui/camera_circle_status.rpak" )
+	file.cameraCircleStatusRui = CreateFullscreenRui( $"ui/s25/camera_circle_status.rpak" )
 	entity localViewPlayer = GetLocalViewPlayer()
 	RuiTrackFloat( file.cameraCircleStatusRui, "deathfieldDistance", localViewPlayer, RUI_TRACK_DEATHFIELD_DISTANCE )
 	RuiTrackFloat( file.cameraCircleStatusRui, "cameraViewFrac", localViewPlayer, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.camera_view )
@@ -2381,7 +2381,7 @@ var function GetCryptoAnimatedTacticalRui()
 
 var function CreateCryptoAnimatedTacticalRui()
 {
-	file.cryptoAnimatedTacticalRui = CreateCockpitPostFXRui( $"ui/crypto_tactical.rpak", HUD_Z_BASE )
+	file.cryptoAnimatedTacticalRui = CreateCockpitPostFXRui( $"ui/s25/crypto_tactical.rpak", HUD_Z_BASE )
 	entity localViewPlayer = GetLocalViewPlayer()
 	if ( IsValid( localViewPlayer ) )
 	{

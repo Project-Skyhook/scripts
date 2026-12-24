@@ -112,7 +112,7 @@ void function OnWeaponOwnerChanged_ability_gibraltar_shield( entity weapon, Weap
 #if CLIENT
 void function CreateShieldRegenRui( entity weapon )
 {
-	file.shieldRegenRui = CreateCockpitRui( $"ui/gibraltar_shield_regen.rpak" )
+	file.shieldRegenRui = CreateCockpitRui( $"ui/s25/gibraltar_shield_regen.rpak" )
 	RuiTrackBool( file.shieldRegenRui, "weaponIsDisabled", weapon, RUI_TRACK_WEAPON_IS_DISABLED )
 
 	thread TrackPrimaryWeapon()

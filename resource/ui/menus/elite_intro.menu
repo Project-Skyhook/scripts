@@ -46,7 +46,7 @@ resource/ui/menus/elite_intro.menu
             tall					%100
             ypos                    0
             xpos                    0
-            rui                     "ui/elite_intro_bg.rpak"
+            rui                     "ui/s25/elite_intro_bg.rpak"
             labelText               ""
             visible					1
 
@@ -64,7 +64,7 @@ resource/ui/menus/elite_intro.menu
             tall					800
             ypos                    -150
             xpos                    50
-            rui                     "ui/elite_info_text.rpak"
+            rui                     "ui/s25/elite_info_text.rpak"
             labelText               ""
             visible					1
 
@@ -88,7 +88,7 @@ resource/ui/menus/elite_intro.menu
             tall					800
             ypos                    0
             xpos                    50
-            rui                     "ui/elite_info_text.rpak"
+            rui                     "ui/s25/elite_info_text.rpak"
             labelText               ""
             visible					1
 
@@ -112,7 +112,7 @@ resource/ui/menus/elite_intro.menu
             tall					800
             ypos                    100
             xpos                    50
-            rui                     "ui/elite_info_text.rpak"
+            rui                     "ui/s25/elite_info_text.rpak"
             labelText               ""
             visible					1
 
@@ -138,7 +138,7 @@ resource/ui/menus/elite_intro.menu
 
             scriptID                1
 
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             ruiArgs
             {
                 basicImageAlpha     0.0
@@ -171,7 +171,7 @@ resource/ui/menus/elite_intro.menu
             ypos					360
             zpos                    200
 
-            rui						"ui/elite_badge_equip_button.rpak"
+            rui						"ui/s25/elite_badge_equip_button.rpak"
             labelText				""
             visible					1
             enabled					1
@@ -202,7 +202,7 @@ resource/ui/menus/elite_intro.menu
             ypos					0
             zpos                    200
 
-            rui						"ui/generic_bar_desc_button.rpak"
+            rui						"ui/s25/generic_bar_desc_button.rpak"
             labelText				""
             visible					1
             enabled					1

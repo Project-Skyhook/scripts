@@ -32,7 +32,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/generic_item_button.rpak"
+            rui                     "ui/s25/generic_item_button.rpak"
             clipRui                 1
             wide					470
             tall					50

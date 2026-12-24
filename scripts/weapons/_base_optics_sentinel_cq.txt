@@ -49,7 +49,7 @@ WeaponData
 	{
 		hcog_classic_sights
 		{
-			"ui"                    "ui/hcog_classic_sights"
+			"ui"                    "ui/s25/hcog_classic_sights"
 			"mesh"                  "models/weapons/attachments/hcog_classic_sights"
 			draw_cloaked            1
 			Args
@@ -71,7 +71,7 @@ WeaponData
 	"ui6_draw_cloaked"	"1"
 	UiData6
 	{
-		"ui"	"ui/hcog_classic_sights"
+		"ui"	"ui/s25/hcog_classic_sights"
 		"mesh" 	"models/weapons/attachments/hcog_classic_sights"
 		Args
 		{

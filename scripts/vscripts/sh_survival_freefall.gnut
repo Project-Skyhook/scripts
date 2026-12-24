@@ -1638,7 +1638,7 @@ void function PlayerFreefallActiveChanged( entity player, bool oldValue, bool is
 	// Crosshair dot while falling
 	if ( isFreefallActive && (file.skydiveRui == null) )
 	{
-		file.skydiveRui = CreatePermanentCockpitRui( $"ui/skydive_ui.rpak" )
+		file.skydiveRui = CreatePermanentCockpitRui( $"ui/s25/skydive_ui.rpak" )
 		RuiTrackFloat3( file.skydiveRui, "playerPos", player, RUI_TRACK_ABSORIGIN_FOLLOW )
 		RuiSetFloat( file.skydiveRui, "minSpeed", GetDisplaySpeed( MOVEMENT_SPEED_MIN * 0.95 ) )
 		RuiSetFloat( file.skydiveRui, "maxSpeed", GetDisplaySpeed( MOVEMENT_SPEED_MAX ) )
@@ -1945,7 +1945,7 @@ void function StopFollowExtendedUse( entity player )
 	settings.successSound = "ui_menu_store_purchase_success"
 	settings.duration = 3.0
 	settings.hint = "#PROMPT_SWAP"
-	settings.displayRui = $"ui/extended_use_hint.rpak"
+	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 	settings.displayRuiFunc = DisplayRuiForStopFollow
 	settings.icon = $""
 	settings.useInputFlag = IN_USE_LONG

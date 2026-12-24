@@ -629,7 +629,7 @@ void function MapZones_ZoneIntroText( entity player, string zoneDisplayName, int
 	if ( s_zoneIntroRui != null )
 		RuiDestroyIfAlive( s_zoneIntroRui )
 
-	var rui = CreateCockpitRui( $"ui/map_zone_intro_title.rpak", 0 )
+	var rui = CreateCockpitRui( $"ui/s25/map_zone_intro_title.rpak", 0 )
 	RuiSetString( rui, "titleText", zoneDisplayName )
 	RuiSetInt( rui, "zoneTier", zoneTier )
 	s_zoneIntroRui = rui

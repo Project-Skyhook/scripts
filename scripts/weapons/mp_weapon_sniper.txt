@@ -312,7 +312,7 @@
 	"UiData7"
 	{
 
-		"ui"    "ui/sniper_kraber_optic_sights"
+		"ui"    "ui/s25/sniper_kraber_optic_sights"
 		"mesh"  "models/weapons/attachments/attach_scope_ads_2_crosshair"
 
 		"Args"

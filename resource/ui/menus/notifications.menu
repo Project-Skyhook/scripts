@@ -23,7 +23,7 @@ resource/ui/menus/notifications.menu
             tall			140
             visible			1
             enabled         0
-            rui                     "ui/notification_box.rpak"
+            rui                     "ui/s25/notification_box.rpak"
         }
 	}
 }

@@ -36,7 +36,7 @@ void function IonEnergy_Init()
 // 	if ( energyMax > ION_ENERGY_MAX )
 // 		rui = CreateTitanCockpitRui( $"ui/ion_energy_bar_Fd.rpak" )
 // 	else
-// 		rui = CreateTitanCockpitRui( $"ui/ion_energy_bar.rpak" )
+// 		rui = CreateTitanCockpitRui( $"ui/s25/ion_energy_bar.rpak" )
 
 // 	file.ionEnergyBarRui = rui
 

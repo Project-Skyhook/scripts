@@ -169,7 +169,7 @@ void function Bleedout_DisplayFirstAidProgressBar( entity playerToRes, float end
 	playerToRes.EndSignal( "Bleedout_StopFirstAid" )
 	playerToRes.EndSignal( "Bleedout_OnRevive" )
 
-	var rui = CreateCockpitPostFXRui( $"ui/bleedout_timer.rpak" )
+	var rui = CreateCockpitPostFXRui( $"ui/s25/bleedout_timer.rpak" )
 	RuiSetString( rui, "text", text )
 	RuiSetGameTime( rui, "endTime", endTime )
 	RuiSetFloat( rui, "progressTime", progressTime )
@@ -234,14 +234,14 @@ void function ShowWoundedMarker( entity woundedPlayer, float endTime )
 	woundedPlayer.EndSignal( "OnDeath" )
 	woundedPlayer.EndSignal( "Bleedout_OnRevive" )
 
-	asset uiAsset = $"ui/bleedout_wounded_marker.rpak"
+	asset uiAsset = $"ui/s25/bleedout_wounded_marker.rpak"
 
 	if ( woundedPlayer == GetLocalViewPlayer() )
 	{
-		uiAsset = $"ui/bleedout_wounded_marker_2d.rpak"
+		uiAsset = $"ui/s25/bleedout_wounded_marker_2d.rpak"
 	}
 
-	asset shieldUIAsset = $"ui/bleedout_ko_shield_display.rpak"
+	asset shieldUIAsset = $"ui/s25/bleedout_ko_shield_display.rpak"
 
 	bool didCC = false
 	int incapShieldTier = 0

@@ -2199,7 +2199,7 @@ void function Arenas_SetWaitingBannerImages()
 	{
 		var topology = RuiTopology_CreatePlane( <0,0,0>, <1,0,0>, <0,1,0>, false )
 		topologies.append( topology )
-		var rui = RuiCreate( i == 2 ? $"ui/arenas_waiting_credit.rpak" : $"ui/basic_image.rpak", topology,
+		var rui = RuiCreate( i == 2 ? $"ui/arenas_waiting_credit.rpak" : $"ui/s25/basic_image.rpak", topology,
 			RUI_DRAW_POSTEFFECTS, RUI_SORT_SCREENFADE + 1 + (i == 0 ? 0 : 1) )
 		ruis.append( rui )
 	}
@@ -3267,7 +3267,7 @@ void function Arenas_SetMatchPointVisible( bool show )
 	if ( file.matchPointRui != null )
 		return
 
-	var rui = RuiCreate( $"ui/cockpit_console_text_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, MINIMAP_Z_BASE )
+	var rui = RuiCreate( $"ui/s25/cockpit_console_text_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, MINIMAP_Z_BASE )
 	file.matchPointRui = rui
 	RuiSetResolutionToScreenSize( rui )
 	RuiSetInt( rui, "maxLines", 1 )

@@ -2143,20 +2143,20 @@ global struct ToolTipData
 
 global const bool HAS_TOOLTIPS = true
 
-global const MINIMAP_UID_COORDS_RUI		= $"ui/minimap_square_coords.rpak"					// north facing implemented
-global const MINIMAP_BASE_RUI			= $"ui/minimap_square_base.rpak"					// north facing implemented
-global const MINIMAP_FRAME_RUI			= $"ui/minimap_square_frame.rpak"
-global const MINIMAP_YOU_RUI			= $"ui/minimap_square_you.rpak"						// north facing implemented
-global const MINIMAP_JAMMER_LAYER_RUI	= $"ui/minimap_square_jammer_layer.rpak"			// north facing implemented
-global const MINIMAP_OBJECT_RUI			= $"ui/minimap_square_object.rpak"					// north facing implemented
-global const MINIMAP_PLAYER_RUI			= $"ui/minimap_square_player.rpak"					// north facing implemented
-global const MINIMAP_RING_PULSE_RUI		= $"ui/minimap_square_ring_pulse.rpak"				// north facing implemented
-global const MINIMAP_SQUARE_SIMPLE_RUI	= $"ui/minimap_square_simple.rpak"					// north facing implemented
+global const MINIMAP_UID_COORDS_RUI		= $"ui/s25/minimap_square_coords.rpak"					// north facing implemented
+global const MINIMAP_BASE_RUI			= $"ui/s25/minimap_square_base.rpak"					// north facing implemented
+global const MINIMAP_FRAME_RUI			= $"ui/s25/minimap_square_frame.rpak"
+global const MINIMAP_YOU_RUI			= $"ui/s25/minimap_square_you.rpak"						// north facing implemented
+global const MINIMAP_JAMMER_LAYER_RUI	= $"ui/s25/minimap_square_jammer_layer.rpak"			// north facing implemented
+global const MINIMAP_OBJECT_RUI			= $"ui/s25/minimap_square_object.rpak"					// north facing implemented
+global const MINIMAP_PLAYER_RUI			= $"ui/s25/minimap_square_player.rpak"					// north facing implemented
+global const MINIMAP_RING_PULSE_RUI		= $"ui/s25/minimap_square_ring_pulse.rpak"				// north facing implemented
+global const MINIMAP_SQUARE_SIMPLE_RUI	= $"ui/s25/minimap_square_simple.rpak"					// north facing implemented
 global const MINIMAP_OBJ_AREA_RUI		= $"ui/minimap_square_obj_area.rpak"				// north facing implemented
-global const MINIMAP_ARC_TRAP_RUI		= $"ui/minimap_square_arc_trap.rpak"				// north facing implemented
+global const MINIMAP_ARC_TRAP_RUI		= $"ui/s25/minimap_square_arc_trap.rpak"				// north facing implemented
 global const MINIMAP_OBJECTIVE_AREA_RUI	= $"ui/minimap_square_objective_area.rpak"			// north facing implemented
 #if MP_PVEMODE
-global const MINIMAP_PVE_TARGETNPC_RUI	= $"ui/minimap_square_pve_targetnpc.rpak"			// north facing implemented
+global const MINIMAP_PVE_TARGETNPC_RUI	= $"ui/s25/minimap_square_pve_targetnpc.rpak"			// north facing implemented
 #endif
 
 global enum eAllegiance
@@ -2201,9 +2201,9 @@ global const bool HAS_FIRST_PERSON_SPECTATE = true
 global const bool HAS_ENEMY_NAMES_OVERHEAD = false
 global const bool HAS_HUD_V2 = true
 
-global const asset SURVIVAL_HUD_DPAD_RUI	= $"ui/survival_dpad_hud_v2.rpak"
+global const asset SURVIVAL_HUD_DPAD_RUI	= $"ui/s25/survival_dpad_hud_v2.rpak"
 global const asset SURVIVAL_HUD_WEAPON_RUI	= $"ui/weapon_hud_v2.rpak"
-global const asset SURVIVAL_HUD_PLAYER		= $"ui/survival_player_hud_v2.rpak"
+global const asset SURVIVAL_HUD_PLAYER		= $"ui/s25/survival_player_hud_v2.rpak"
 
 global const string HUD_SETTING_LOOTPROMPTSTYLE = "hud_setting_showMedals" // TODO: get a real convar for this
 
@@ -2214,10 +2214,10 @@ global enum eLootPromptStyle
 	_COUNT
 }
 
-global const asset LOOT_PICKUP_HINT_DEFAULT_RUI		= $"ui/loot_pickup_hint_v2.rpak"
-global const asset LOOT_PICKUP_HINT_COMPACT_RUI		= $"ui/loot_pickup_hint_compact.rpak"
-global const asset WEAPON_PICKUP_HINT_DEFAULT_RUI	= $"ui/loot_pickup_hint_weapon.rpak"
-global const asset WEAPON_PICKUP_HINT_COMPACT_RUI	= $"ui/loot_pickup_hint_weapon_compact.rpak"
+global const asset LOOT_PICKUP_HINT_DEFAULT_RUI		= $"ui/s25/loot_pickup_hint_v2.rpak"
+global const asset LOOT_PICKUP_HINT_COMPACT_RUI		= $"ui/s25/loot_pickup_hint_compact.rpak"
+global const asset WEAPON_PICKUP_HINT_DEFAULT_RUI	= $"ui/s25/loot_pickup_hint_weapon.rpak"
+global const asset WEAPON_PICKUP_HINT_COMPACT_RUI	= $"ui/s25/loot_pickup_hint_weapon_compact.rpak"
 
 global const int SURVIVAL_BACKPACK_LIMIT = 8
 global const int SURVIVAL_BACKPACK_LIMIT_SMALL = 10

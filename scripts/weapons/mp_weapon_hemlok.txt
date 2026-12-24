@@ -358,7 +358,7 @@ WeaponData
 	"ui1_enable"		"1"
 	UiData1
 	{
-		"ui"							"ui/hemlok_bfr_reticle_sight"
+		"ui"							"ui/s25/hemlok_bfr_reticle_sight"
 		"mesh"							"models/weapons/attachments/hemlok_bfr_rui_upper"
 		Args
 		{

@@ -398,7 +398,7 @@ WeaponData
 	"ui1_enable"		"1"
 	UiData1
 	{
-		"ui"					"ui/peacekeeper_rui_upper"
+		"ui"					"ui/s25/peacekeeper_rui_upper"
 		"mesh"					"models/weapons/attachments/peacekeeper_rui_upper"
 		Args
 		{
@@ -439,7 +439,7 @@ WeaponData
 	"ui21_enable"		"0"
 	UiData21
 	{
-		"ui"					"ui/hopup_peacekeeper_hcog_classic"
+		"ui"					"ui/s25/hopup_peacekeeper_hcog_classic"
 		"mesh"					"models/weapons/attachments/hopup_sights_hcog_classic"
 		Args
 		{
@@ -454,7 +454,7 @@ WeaponData
 	"ui22_enable"		"0"
 	UiData22
 	{
-		"ui"					"ui/hopup_peacekeeper_hcog_bruiser"
+		"ui"					"ui/s25/hopup_peacekeeper_hcog_bruiser"
 		"mesh"					"models/weapons/attachments/hopup_sights_hcog_bruiser"
 		Args
 		{
@@ -469,7 +469,7 @@ WeaponData
 	"ui23_enable"		"0"
 	UiData23
 	{
-		"ui"					"ui/hopup_peacekeeper_holo"
+		"ui"					"ui/s25/hopup_peacekeeper_holo"
 		"mesh"					"models/weapons/attachments/hopup_sights_holosight"
 		Args
 		{
@@ -484,7 +484,7 @@ WeaponData
 	"ui24_enable"		"0"
 	UiData24
 	{
-		"ui"					"ui/hopup_peacekeeper_holo_variable"
+		"ui"					"ui/s25/hopup_peacekeeper_holo_variable"
 		"mesh"					"models/weapons/attachments/hopup_sights_holosight_variable"
 		Args
 		{

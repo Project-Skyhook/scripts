@@ -38,7 +38,7 @@ void function MakeScoreRUI()
 
     UISize screenSize = GetScreenSize()
     var screenAlignmentTopo = RuiTopology_CreatePlane( <( screenSize.width * 0.25),( screenSize.height * 0.31 ), 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ), 0>, false )
-    var rui = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+    var rui = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
     
     RuiSetGameTime( rui, "startTime", Time() )
     RuiSetString( rui, "messageText", "Team IMC: 0  ||  Team MIL: 0" )
@@ -186,7 +186,7 @@ void function ServerCallback_TDM_PlayerKilled()
 
 var function CreateTemporarySpawnRUI(entity parentEnt, float duration)
 {
-	var rui = AddOverheadIcon( parentEnt, RESPAWN_BEACON_ICON, false, $"ui/overhead_icon_respawn_beacon.rpak" )
+	var rui = AddOverheadIcon( parentEnt, RESPAWN_BEACON_ICON, false, $"ui/s25/overhead_icon_respawn_beacon.rpak" )
 	RuiSetFloat2( rui, "iconSize", <80,80,0> )
 	RuiSetFloat( rui, "distanceFade", 50000 )
 	RuiSetBool( rui, "adsFade", true )

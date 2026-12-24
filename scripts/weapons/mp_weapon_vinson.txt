@@ -399,7 +399,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/vinson_sights"
+		"ui"							"ui/s25/vinson_sights"
 		"mesh"							"models/weapons/attachments/vinson_rui_upper"
 		Args
 		{

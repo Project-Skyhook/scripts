@@ -829,7 +829,7 @@
 
 	"UiData6"
 	{
-		"ui" "ui/hcog_classic_sights"
+		"ui" "ui/s25/hcog_classic_sights"
 		"mesh" "models/weapons/attachments/hcog_classic_sights"
 
 		"Args"
@@ -844,7 +844,7 @@
 
 	"UiData7"
 	{
-		"ui" "ui/hcog_upper"
+		"ui" "ui/s25/hcog_upper"
 		"mesh" "models/weapons/attachments/hcog2_rui_upper"
 
 		"Args"
@@ -859,7 +859,7 @@
 
 	"UiData8"
 	{
-		"ui" "ui/holo_sights"
+		"ui" "ui/s25/holo_sights"
 		"mesh" "models/weapons/attachments/holo_rui_upper"
 
 		"Args"
@@ -875,7 +875,7 @@
 
 	"UiData9"
 	{
-		"ui" "ui/holo_variable_sights"
+		"ui" "ui/s25/holo_variable_sights"
 		"mesh" "models/weapons/attachments/holo_variable_sights"
 
 		"Args"
@@ -891,7 +891,7 @@
 
 	"UiData16"
 	{
-		"ui" "ui/hcog_ranged_sights"
+		"ui" "ui/s25/hcog_ranged_sights"
 		"mesh" "models/weapons/attachments/acgs_rui_upper"
 
 		"Args"
@@ -909,7 +909,7 @@
 
 	"UiData17"
 	{
-		"ui" "ui/aog_variable_sights"
+		"ui" "ui/s25/aog_variable_sights"
 		"mesh" "models/weapons/attachments/aog_variable_sights"
 
 		"Args"

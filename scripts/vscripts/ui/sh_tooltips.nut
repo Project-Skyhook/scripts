@@ -56,7 +56,7 @@ void function Sh_InitToolTips()
 	file.enabled = GetConVarBool( "gameCursor_ModeActive" )
 
 	#if UI
-	UpdateTooltipRui( $"ui/generic_tooltip.rpak" )
+	UpdateTooltipRui( $"ui/s25/generic_tooltip.rpak" )
 	#endif
 
 	foreach ( style in eTooltipStyle )
@@ -251,16 +251,16 @@ void function UpdateToolTipElement( var toolTipElement, var focusElement )
 			ruiAsset = WEAPON_PICKUP_HINT_DEFAULT_RUI
 			break
 		case eTooltipStyle.BUTTON_PROMPT:
-			ruiAsset = $"ui/button_tooltip.rpak"
+			ruiAsset = $"ui/s25/button_tooltip.rpak"
 			break
 		case eTooltipStyle.ACCESSIBLE:
-			ruiAsset = $"ui/accessibility_tooltip.rpak"
+			ruiAsset = $"ui/s25/accessibility_tooltip.rpak"
 			break
 		case eTooltipStyle.CURRENCY:
-			ruiAsset = $"ui/currency_tooltip.rpak"
+			ruiAsset = $"ui/s25/currency_tooltip.rpak"
 			break
 		default:
-			ruiAsset = $"ui/generic_tooltip.rpak"
+			ruiAsset = $"ui/s25/generic_tooltip.rpak"
 	}
 
 	#if UI
@@ -290,7 +290,7 @@ void function UpdateToolTipElement( var toolTipElement, var focusElement )
 
 	var rui = GetTooltipRui()
 
-	if ( ruiAsset == "ui/generic_tooltip.rpak" || ruiAsset == $"ui/button_tooltip.rpak" || ruiAsset == $"ui/accessibility_tooltip.rpak" || ruiAsset == $"ui/currency_tooltip.rpak" )
+	if ( ruiAsset == "ui/s25/generic_tooltip.rpak" || ruiAsset == $"ui/s25/button_tooltip.rpak" || ruiAsset == $"ui/s25/accessibility_tooltip.rpak" || ruiAsset == $"ui/s25/currency_tooltip.rpak" )
 	{
 		array<string> actionList
 		if ( dt.actionHint1 != "" )

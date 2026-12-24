@@ -454,7 +454,7 @@
 			wide					188
 			tall					64
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navLeft					ReticleRedSlider
 			navRight				PaletteButton1
 			navDown					PaletteButton2
@@ -471,7 +471,7 @@
 			xpos					c+308
 			ypos					380
 			zpos					20
-			wide					36
+			wide					22
 			tall					48
 			visible					1
 			enabled					0
@@ -490,7 +490,7 @@
 			wide					188
 			tall					64
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navLeft					PaletteButton0
 			navDown					PaletteButton3
 			ruiArgs
@@ -506,7 +506,7 @@
 			xpos					c+500
 			ypos					380
 			zpos					20
-			wide					36
+			wide					22
 			tall					48
 			visible					1
 			enabled					0
@@ -525,7 +525,7 @@
 			wide					188
 			tall					64
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navLeft					ReticleGreenSlider
 			navRight				PaletteButton3
 			navUp					PaletteButton0
@@ -543,7 +543,7 @@
 			xpos					c+308
 			ypos					452
 			zpos					20
-			wide					36
+			wide					22
 			tall					48
 			visible					1
 			enabled					0
@@ -562,7 +562,7 @@
 			wide					188
 			tall					64
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navLeft					PaletteButton2
 			navUp					PaletteButton1
 			navDown					PreviousButton
@@ -579,7 +579,7 @@
 			xpos					c+500
 			ypos					452
 			zpos					20
-			wide					36
+			wide					22
 			tall					48
 			visible					1
 			enabled					0
@@ -625,7 +625,7 @@
 			wide					380
 			tall					62
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navLeft					ReticleBlueSlider
 			navUp					PaletteButton2
 			navDown					PreviousButton
@@ -646,7 +646,7 @@
 			wide					380
 			tall					62
 			visible					1
-			rui						"ui/generic_bar_button.rpak"
+			rui						"ui/s25/generic_bar_button.rpak"
 			navUp					DefaultButton
 			ruiArgs
 			{

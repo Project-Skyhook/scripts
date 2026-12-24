@@ -1509,7 +1509,7 @@ void function TrackingVision_CreateGenericTrackerMarker( entity waypoint )
 	entity localViewPlayer = GetLocalViewPlayer()
 
 	vector pos = waypoint.WaypointGetPOIPosition()
-	var rui = CreateTransientFullscreenRui( $"ui/tracking_vision_object_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui = CreateTransientFullscreenRui( $"ui/s25/tracking_vision_object_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 
 	RuiSetGameTime( rui, "startTime", waypoint.WaypointGetCreationTime() )
 	RuiSetGameTime( rui, "iconCreationTime", Time() )

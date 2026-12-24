@@ -170,7 +170,7 @@ Resource/UI/LoadingProgress.res
 		wide					f0
 		tall					f0
 		visible					0
-		rui 					"ui/loadscreen_game_mode_info.rpak"
+		rui 					"ui/s25/loadscreen_game_mode_info.rpak"
 		drawColor				"255 0 255 255"
 	}
 
@@ -181,7 +181,7 @@ Resource/UI/LoadingProgress.res
 		wide					f0
 		tall					f0
 		visible					0
-		rui 					"ui/loadscreen_detent.rpak"
+		rui 					"ui/s25/loadscreen_detent.rpak"
 		drawColor				"255 0 255 255"
 	}
 
@@ -192,7 +192,7 @@ Resource/UI/LoadingProgress.res
 		wide					f0
 		tall					f0
 		visible					0
-		rui 					"ui/loadscreen_sp_log.rpak"
+		rui 					"ui/s25/loadscreen_sp_log.rpak"
 		drawColor				"255 0 255 255"
 	}
 }

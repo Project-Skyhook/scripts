@@ -223,7 +223,7 @@ string function CharacterQuip_ShortenTextForCommsMenu( ItemFlavor flav )
 
 var function CreateNestedRuiForQuip( var baseRui, string argName, EHI ehi, ItemFlavor quip, ItemFlavor ornull character )
 {
-	asset ruiAsset = $"ui/comms_menu_icon_default.rpak"
+	asset ruiAsset = $"ui/s25/comms_menu_icon_default.rpak"
 
 	int type = ItemFlavor_GetType( quip )
 	switch ( type )

@@ -25,7 +25,7 @@
 		visible					1
 
 		scaleImage			1
-		rui					"ui/scoreboard_title_mp.rpak"
+		rui					"ui/s25/scoreboard_title_mp.rpak"
 	}
 	ScoreboardHeaderGametypeDesc
 	{
@@ -39,7 +39,7 @@
 		visible					1
 
 		scaleImage			1
-		rui					"ui/scoreboard_subtitle_mp.rpak"
+		rui					"ui/s25/scoreboard_subtitle_mp.rpak"
 	}
 
 	// My team info
@@ -94,7 +94,7 @@
 		ypos					0
 		tall					135
 		wide					780
-		rui						"ui/score_header.rpak"
+		rui						"ui/s25/score_header.rpak"
 		zpos					2000
 	}
 
@@ -671,7 +671,7 @@
 		wide					513
 		tall					35
 		visible 				1
-		rui						"ui/scoreboard_ping.rpak"
+		rui						"ui/s25/scoreboard_ping.rpak"
 	}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -688,7 +688,7 @@
 		wide					513
 		tall					35
 		visible 				1
-		rui						"ui/scoreboard_footer.rpak"
+		rui						"ui/s25/scoreboard_footer.rpak"
 	}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

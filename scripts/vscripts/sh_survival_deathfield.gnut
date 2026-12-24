@@ -1709,7 +1709,7 @@ var function SurveyBeacon_CreateHUDMarker( asset beaconImage, entity minimapObj 
 {
 	entity localViewPlayer = GetLocalViewPlayer()
 	vector pos             = minimapObj.GetOrigin() + (minimapObj.GetUpVector() * 96)
-	var rui                = CreateCockpitRui( $"ui/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui                = CreateCockpitRui( $"ui/s25/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 	RuiSetImage( rui, "beaconImage", beaconImage )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat3( rui, "pos", pos )

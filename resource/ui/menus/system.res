@@ -28,7 +28,7 @@ resource/ui/menus/system.res
         ypos                    16
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -49,7 +49,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -70,7 +70,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -91,7 +91,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -112,7 +112,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -133,7 +133,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -154,7 +154,7 @@ resource/ui/menus/system.res
         ypos                    8
         wide					376
         tall					60
-        rui                     "ui/generic_button.rpak"
+        rui                     "ui/s25/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7

@@ -632,7 +632,7 @@ bool function ExtendedSwap( entity pickup, entity player, void functionref( enti
 			settings.loopSound = "UI_Survival_PickupTicker"
 			settings.successSound = data.pickupSound_1p
 			settings.successPlayPickupEffect = true
-			settings.displayRui = $"ui/extended_use_hint.rpak"
+			settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 			settings.displayRuiFunc = DisplayRuiForMainWeaponSwap
 			settings.icon = $""
 			settings.hint = SURVIVAL_GetStringForLootAction( eLootAction.SWAP )

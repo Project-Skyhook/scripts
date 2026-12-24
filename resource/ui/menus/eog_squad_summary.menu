@@ -41,7 +41,7 @@ resource/ui/menus/eog_squad_summary.menu
             ypos					40
             wide 					475
             tall					821
-            rui 					"ui/gladiator_card_squadscreen.rpak"
+            rui 					"ui/s25/gladiator_card_squadscreen.rpak"
             visible					1
             zpos					5
 
@@ -57,7 +57,7 @@ resource/ui/menus/eog_squad_summary.menu
             ypos					0
             wide 					475
             tall					821
-            rui 					"ui/gladiator_card_squadscreen.rpak"
+            rui 					"ui/s25/gladiator_card_squadscreen.rpak"
             visible					1
             zpos					5
 
@@ -73,7 +73,7 @@ resource/ui/menus/eog_squad_summary.menu
             ypos					0
             wide 					475
             tall					821
-            rui 					"ui/gladiator_card_squadscreen.rpak"
+            rui 					"ui/s25/gladiator_card_squadscreen.rpak"
             visible					1
             zpos					5
 
@@ -91,7 +91,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/round_end_squad_member_stats_menu.rpak"
+            rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 
             xpos                    0
             ypos                    0
@@ -114,7 +114,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/round_end_squad_member_stats_menu.rpak"
+            rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 
             xpos                    0
             ypos                    0
@@ -137,7 +137,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/round_end_squad_member_stats_menu.rpak"
+            rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 
             xpos                    0
             ypos                    0
@@ -160,7 +160,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             ruiArgs
             {
 
@@ -190,7 +190,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                2
 
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             ruiArgs
             {
 
@@ -221,7 +221,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    42
             ypos                    -15
@@ -248,7 +248,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    5
             ypos                    0
@@ -275,7 +275,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    5
             ypos                    0
@@ -301,7 +301,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/invite_button.rpak"
+            rui                     "ui/s25/invite_button.rpak"
 
             xpos                    0
             ypos                    -85
@@ -327,7 +327,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/disconnected_widget.rpak"
+            rui                     "ui/s25/disconnected_widget.rpak"
 
             ruiArgs
             {
@@ -357,7 +357,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                2
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    42
             ypos                    -15
@@ -383,7 +383,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                2
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    5
             ypos                    0
@@ -410,7 +410,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                2
 
-            rui                     "ui/mute_button.rpak"
+            rui                     "ui/s25/mute_button.rpak"
 
             xpos                    5
             ypos                    0
@@ -437,7 +437,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                2
 
-            rui                     "ui/invite_button.rpak"
+            rui                     "ui/s25/invite_button.rpak"
 
             xpos                    0
             ypos                    -85
@@ -464,7 +464,7 @@ resource/ui/menus/eog_squad_summary.menu
 
             scriptID                1
 
-            rui                     "ui/disconnected_widget.rpak"
+            rui                     "ui/s25/disconnected_widget.rpak"
 
             ruiArgs
             {

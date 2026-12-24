@@ -462,7 +462,7 @@ void function TrainingEndTimeChanged( entity player, float old, float new, bool 
 {
 	if ( actuallyChanged && new > 0 )
 	{
-		var rui = CreateFullscreenRui( $"ui/training_end_countdown.rpak" )
+		var rui = CreateFullscreenRui( $"ui/s25/training_end_countdown.rpak" )
 		RuiSetGameTime( rui, "quitTime", new )
 		thread QuitToLobbyDelayed( player, new )
 	}
@@ -1651,7 +1651,7 @@ void function RespawnChamberOnUse( entity respawnChamber, entity player, int pic
 	settings.successSound = RESPAWN_BEACON_SUCCESS_SOUND
 	#if CLIENT
 		settings.loopSound = RESPAWN_BEACON_LOOP_SOUND
-		settings.displayRui = $"ui/health_use_progress.rpak"
+		settings.displayRui = $"ui/s25/health_use_progress.rpak"
 		settings.displayRuiFunc = DisplayRuiForRespawnChamber
 		settings.icon = $""
 		settings.hint = "#HINT_RESPAWNING"

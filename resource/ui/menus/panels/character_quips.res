@@ -21,7 +21,7 @@
         zpos                    4
         wide                    550
         tall                    33
-        rui                     "ui/character_items_header.rpak"
+        rui                     "ui/s25/character_items_header.rpak"
     }
 
 	SectionButton0
@@ -34,7 +34,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/character_section_button.rpak"
+        rui					"ui/s25/character_section_button.rpak"
         cursorVelocityModifier  0.7
 	}
 
@@ -48,7 +48,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/character_section_button.rpak"
+        rui					"ui/s25/character_section_button.rpak"
         cursorVelocityModifier  0.7
 
         pin_to_sibling			SectionButton0

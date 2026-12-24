@@ -35,7 +35,7 @@ resource/ui/menus/select_slot.menu
 			ControlName				RuiButton
 			wide					%100
 			tall					%100
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 			labelText               ""
 			visible					1
             ruiArgs
@@ -67,7 +67,7 @@ resource/ui/menus/select_slot.menu
 
             visible					1
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navDown                 PurchaseButton1
@@ -76,7 +76,7 @@ resource/ui/menus/select_slot.menu
         SwapIcon
         {
             ControlName				RuiPanel
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             xpos					0
             ypos					0
             wide					64
@@ -111,7 +111,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navDown                 PurchaseButton1
@@ -138,7 +138,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navUp                   PurchaseButton0
@@ -166,7 +166,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navUp                   PurchaseButton1
@@ -194,7 +194,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navUp                   PurchaseButton2
@@ -222,7 +222,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
             navUp                   PurchaseButton3
@@ -250,7 +250,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
 
@@ -279,7 +279,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
 
@@ -309,7 +309,7 @@ resource/ui/menus/select_slot.menu
 
             visible					0
             labelText               ""
-            rui                     "ui/select_slot_button.rpak"
+            rui                     "ui/s25/select_slot_button.rpak"
             cursorVelocityModifier  0.7
 
 

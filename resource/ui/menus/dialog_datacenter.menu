@@ -36,7 +36,7 @@ resource/ui/menus/dialog_datacenter.menu
 			ControlName				RuiPanel
 			wide					%100
 			tall					664
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 			visible					1
 
 			pin_to_sibling			DarkenBackground

@@ -46,7 +46,7 @@ resource/ui/menus/postgame.menu
 			ControlName             RuiPanel
    			wide					f0
    			tall                    f0
-	        rui                     "ui/customize_character_menu_decoration.rpak"
+	        rui                     "ui/s25/customize_character_menu_decoration.rpak"
 	        visible 0
 		}
 
@@ -67,7 +67,7 @@ resource/ui/menus/postgame.menu
             wide					1800
             tall					208
             visible				    1
-            rui                     "ui/generic_menu_header.rpak"
+            rui                     "ui/s25/generic_menu_header.rpak"
 
             pin_to_sibling			ScreenFrame
             pin_corner_to_sibling	TOP
@@ -87,7 +87,7 @@ resource/ui/menus/postgame.menu
         MatchRank
         {
             ControlName				RuiPanel
-            rui                     "ui/match_rank.rpak"
+            rui                     "ui/s25/match_rank.rpak"
             xpos                    -122
 
             wide					850 //800
@@ -107,7 +107,7 @@ resource/ui/menus/postgame.menu
 
             wide					850
             tall					850
-            rui                     "ui/combined_card.rpak"
+            rui                     "ui/s25/combined_card.rpak"
             visible					1
 
             pin_to_sibling			ScreenFrame
@@ -157,7 +157,7 @@ resource/ui/menus/postgame.menu
         {
             ControlName		        RuiPanel
 
-            rui                     "ui/badge_earned_box.rpak"
+            rui                     "ui/s25/badge_earned_box.rpak"
             xpos                    48
             ypos                    "%-12"
             wide                    850
@@ -172,7 +172,7 @@ resource/ui/menus/postgame.menu
         XPEarned1
         {
             ControlName				RuiPanel
-            rui                     "ui/xp_earned_box.rpak"
+            rui                     "ui/s25/xp_earned_box.rpak"
             xpos                    6
             wide                    380
             tall                    280
@@ -188,7 +188,7 @@ resource/ui/menus/postgame.menu
         XPEarned2
         {
             ControlName             RuiPanel
-            rui                     "ui/xp_earned_box.rpak"
+            rui                     "ui/s25/xp_earned_box.rpak"
             xpos                    32
             ypos                    "%-10"
             wide                    380
@@ -205,7 +205,7 @@ resource/ui/menus/postgame.menu
         XPEarned3
         {
             ControlName             RuiPanel
-            rui                     "ui/xp_earned_box.rpak"
+            rui                     "ui/s25/xp_earned_box.rpak"
             xpos                    172
             ypos                    0
             wide                    480
@@ -286,7 +286,7 @@ resource/ui/menus/postgame.menu
         RewardDisplay
         {
             ControlName             RuiPanel
-            rui                     "ui/reward_display.rpak"
+            rui                     "ui/s25/reward_display.rpak"
             wide                    %100
             tall                    %100
             visible                 1
@@ -301,7 +301,7 @@ resource/ui/menus/postgame.menu
         SquadSummary
         {
             ControlName				RuiPanel
-            rui                     "ui/squad_summary.rpak"
+            rui                     "ui/s25/squad_summary.rpak"
             xpos                    0
             ypos                    0
             wide					1920
@@ -314,7 +314,7 @@ resource/ui/menus/postgame.menu
         XPProgressBarAccount
         {
             ControlName				RuiPanel
-            rui                     "ui/xp_progress_bars.rpak"
+            rui                     "ui/s25/xp_progress_bars.rpak"
             xpos                    0
             ypos                    16
             wide                    512
@@ -331,7 +331,7 @@ resource/ui/menus/postgame.menu
         XPProgressBarBattlePass
         {
             ControlName				RuiPanel
-            rui                     "ui/xp_progress_bars.rpak"
+            rui                     "ui/s25/xp_progress_bars.rpak"
             xpos                    0
             ypos                    16
             wide                    512
@@ -351,7 +351,7 @@ resource/ui/menus/postgame.menu
             classname               "MenuButton"
             wide					384
             tall					66
-            rui                     "ui/generic_button.rpak"
+            rui                     "ui/s25/generic_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7

@@ -90,7 +90,7 @@ void function CreateRecruitModeRuis()
 	int maxTeamSize = GetCurrentPlaylistVarInt( "recruit_max_team_size", 3 ) - 1 //Team Unit Frames are 0 - 1 but only for other teammates.
 	for ( int i = 0; i < maxTeamSize; i++ )
 	{
-		var rui = CreatePermanentCockpitPostFXRui( $"ui/unitframe_recruit_mode.rpak", HUD_Z_BASE )
+		var rui = CreatePermanentCockpitPostFXRui( $"ui/s25/unitframe_recruit_mode.rpak", HUD_Z_BASE )
 		RuiSetInt( rui, "frameSlot", i )
 		RuiSetImage( rui, "icon", $"rui/menu/buttons/lobby_character_select/random" )
 		RuiSetBool( rui, "isVisible", true )

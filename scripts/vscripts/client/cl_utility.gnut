@@ -691,7 +691,7 @@ float function GetNextRespawnTime( entity player )
 void function TwoPinTest()
 {
 	entity player = gp()[0]
-	var rui = RuiCreate( $"ui/twopin_test.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+	var rui = RuiCreate( $"ui/s25/twopin_test.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 }
 #endif
 
@@ -964,7 +964,7 @@ void function __Dev_CreateTextInfoPanel( float orgX, float orgY, float orgZ, flo
 	origin += (AnglesToUp( angles )*-1) * (height*0.5)  // instead of pinning from center, pin from top center for these infopanels
 	var topo = CreateRUITopology_Worldspace( origin, angles, width, height )
 
-	var rui = RuiCreate( $"ui/info_debug_text.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var rui = RuiCreate( $"ui/s25/info_debug_text.rpak", topo, RUI_DRAW_WORLD, 0 )
 	RuiSetString( rui, "titleText", dev_infoPanelTitleString )
 	RuiSetString( rui, "mainText", dev_infoPanelTextString )
 	RuiSetFloat3( rui, "pos", origin )
@@ -1098,7 +1098,7 @@ bool function ShouldShowWeakpoints( entity ent )
 
 /* GENERIC OVERHEAD ICON */
 
-var function AddOverheadIcon( entity prop, asset icon, bool pinToEdge = true, asset ruiFile = $"ui/overhead_icon_generic.rpak" )
+var function AddOverheadIcon( entity prop, asset icon, bool pinToEdge = true, asset ruiFile = $"ui/s25/overhead_icon_generic.rpak" )
 {
 	var rui = CreateCockpitRui( ruiFile, HUD_Z_BASE - 20 )
 	RuiSetImage( rui, "icon", icon )
@@ -1706,7 +1706,7 @@ void function Dev_BuildWorldImageRUI(asset image, vector org, vector ang, float 
 	origin += (AnglesToUp( angles )*-1) * (height*0.5)  // instead of pinning from center, pin from top center
 	var topo = CreateRUITopology_Worldspace( origin, angles, width, height )
 
-	var rui = RuiCreate( $"ui/basic_image.rpak", topo, RUI_DRAW_WORLD, 32767 )
+	var rui = RuiCreate( $"ui/s25/basic_image.rpak", topo, RUI_DRAW_WORLD, 32767 )
     RuiSetImage( rui, "basicImage", image)
 
 	if ( RUIID != -1 )

@@ -22,7 +22,7 @@
 		wide					332
 		tall					48
 		visible					1
-        rui					    "ui/store_header_ec.rpak"
+        rui					    "ui/s25/store_header_ec.rpak"
 	}
 
 	LeftHeader
@@ -33,13 +33,13 @@
 		wide					1004
 		tall					48
 		visible					1
-        rui					    "ui/store_header_ec.rpak"
+        rui					    "ui/s25/store_header_ec.rpak"
 	}
 
 	SpecialPageHeader
 	{
 		ControlName				RuiPanel
-        rui					    "ui/store_header_special.rpak"
+        rui					    "ui/s25/store_header_special.rpak"
 
         pin_corner_to_sibling	TOP
         pin_to_sibling			PanelFrame

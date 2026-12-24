@@ -81,7 +81,7 @@
 			wide			680
 			tall            370
 			visible			1
-			rui           	"ui/custom_loadscreen_image.rpak"
+			rui           	"ui/s25/custom_loadscreen_image.rpak"
 			ypos 			-125
 			xpos			-25
 			zpos 1

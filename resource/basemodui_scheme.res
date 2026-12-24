@@ -2452,7 +2452,7 @@ Scheme
 			zpos					3 // Needed or clicking on the background can hide this
 			visible					1
 			enabled					1
-            rui						"ui/test_button.rpak"
+            rui						"ui/s25/test_button.rpak"
 			labelText				""
 			style					SmallButton
 		}
@@ -2512,7 +2512,7 @@ Scheme
 			zpos					3
 			visible					1
 			enabled					1
-            rui						"ui/gamepad_bindlist_button.rpak"
+            rui						"ui/s25/gamepad_bindlist_button.rpak"
 			labelText				""
 			style					RuiButton
 		}
@@ -2614,7 +2614,7 @@ Scheme
 			zpos					3 // Needed or clicking on the background can hide this
 			visible					1
 			enabled					1
-            rui						"ui/menu_button_small.rpak"
+            rui						"ui/s25/menu_button_small.rpak"
 			labelText				""
 			style					RuiSmallButton
             clip 					0
@@ -2628,7 +2628,7 @@ Scheme
 			zpos					3 // Needed or clicking on the background can hide this
 			visible					1
 			enabled					1
-            rui						"ui/menu_button_small.rpak"
+            rui						"ui/s25/menu_button_small.rpak"
 			labelText				""
 			style					RuiSmallButton
             clip 					0
@@ -2713,7 +2713,7 @@ Scheme
 			wide					800
 			tall					29
 			visible					1
-            rui						"ui/skip_label.rpak"
+            rui						"ui/s25/skip_label.rpak"
 		}
 
 		RuiDialogSpinner
@@ -2721,7 +2721,7 @@ Scheme
 			wide					106
 			tall					106
 			visible					1
-            rui						"ui/dialog_spinner.rpak"
+            rui						"ui/s25/dialog_spinner.rpak"
 		}
 
 		ComboButtonLarge
@@ -2838,7 +2838,7 @@ Scheme
             enabled                 0
             wide                    %100
             tall                    %100
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             ruiArgs
             {
                 basicImageAlpha     0.0
@@ -2888,7 +2888,7 @@ Scheme
             tall					836//740
             visible					1
             enabled 				1
-            rui						"ui/survival_scroll_bar.rpak"
+            rui						"ui/s25/survival_scroll_bar.rpak"
             zpos                    101
         }
 
@@ -2909,7 +2909,7 @@ Scheme
             wide					548
             tall					836//740
             visible					1
-            rui                     "ui/settings_details.rpak"
+            rui                     "ui/s25/settings_details.rpak"
         }
 
 		WideButton
@@ -2919,7 +2919,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					SmallButton
-            rui                     "ui/generic_item_button.rpak"
+            rui                     "ui/s25/generic_item_button.rpak"
             clipRui					1
 			labelText				""
 			ypos                    4
@@ -2932,7 +2932,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					SmallButton
-            rui                     "ui/generic_item_button.rpak"
+            rui                     "ui/s25/generic_item_button.rpak"
             clipRui					1
 			labelText				""
 			ypos                    4
@@ -2947,7 +2947,7 @@ Scheme
 			ypos                    2
 			visible					1
 			enabled					1
-			rui						"ui/settings_base_button.rpak"
+			rui						"ui/s25/settings_base_button.rpak"
 			clipRui					1
 			labelText               ""
             cursorVelocityModifier  0.7
@@ -2965,7 +2965,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					DialogListButton
-			rui						"ui/settings_base_button.rpak"
+			rui						"ui/s25/settings_base_button.rpak"
 			clipRui					1
 			labelText               ""
 			nonDefaultColor	"244 213 166 255"
@@ -2982,7 +2982,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					DialogListButton
-			rui						"ui/settings_base_button.rpak"
+			rui						"ui/s25/settings_base_button.rpak"
 			clipRui					1
 			labelText               ""
 			nonDefaultColor	"244 213 166 255"
@@ -3251,13 +3251,13 @@ Scheme
 		TabButtonLobby
 		{
 			classname				TabButtonClass
-			wide					284
-    		polyShape               "0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0" // height / width to determine offsets
+			wide					190
+    		polyShape               "0.0 0.0 1.0 0.0 1.0 1.0 0.0 1.0"
 			tall					84
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_lobby.rpak"
+            rui						"ui/s25/tab_button_tall.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_focus             "UI_Menu_Focus_Large"
@@ -3290,7 +3290,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_character_customize.rpak"
+            rui						"ui/s25/tab_button_character_customize.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_accept            "UI_Menu_LegendTab_Select"
@@ -3299,13 +3299,13 @@ Scheme
 		TabButtonSettings
 		{
 			classname				TabButtonClass
-			wide					284
-    		polyShape               "0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0" // height / width to determine offsets
+			wide					190
+    		polyShape               "0.0 0.0 1.0 0.0 1.0 1.0 0.0 1.0"
 			tall					84
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_lobby.rpak"
+            rui						"ui/s25/tab_button_tall.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_focus             "UI_Menu_Focus_Large"
@@ -3321,7 +3321,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_character_customize.rpak"
+            rui						"ui/s25/tab_button_character_customize.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_accept            "UI_Menu_ArmoryTab_Select"
@@ -3331,7 +3331,7 @@ Scheme
 		{
             wide					148
             tall					148
-            rui                     "ui/invite_button.rpak"
+            rui                     "ui/s25/invite_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -3347,7 +3347,7 @@ Scheme
 			classname               MenuButton
             wide					60
             tall					60
-            rui                     "ui/generic_icon_button.rpak"
+            rui                     "ui/s25/generic_icon_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -3583,7 +3583,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/survival_inventory_grid_button_v2.rpak"
+			rui						"ui/s25/survival_inventory_grid_button_v2.rpak"
 			rightClickEvents		1
 
 			cursorVelocityModifier  0.6
@@ -3606,7 +3606,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/survival_inventory_list_button.rpak"
+			rui						"ui/s25/survival_inventory_list_button.rpak"
 			clipRui					1
 			rightClickEvents		1
 
@@ -3619,7 +3619,7 @@ Scheme
 		    tall                    96
 		    visible                 1
 		    enabled                 1
-		    rui						"ui/survival_upgrade_currency_counter.rpak"
+		    rui						"ui/s25/survival_upgrade_currency_counter.rpak"
             labelText 				""
 		}
 
@@ -3630,7 +3630,7 @@ Scheme
             visible					1
             enabled					1
             style					RuiButton
-            rui						"ui/survival_upgrade_purchase_button.rpak"
+            rui						"ui/s25/survival_upgrade_purchase_button.rpak"
             labelText 				""
 
             cursorVelocityModifier  0.6
@@ -3643,7 +3643,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/survival_equipment_button_v2.rpak"
+            rui						"ui/s25/survival_equipment_button_v2.rpak"
 			labelText 				""
 
 			cursorVelocityModifier  0.6
@@ -3656,7 +3656,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					RuiButton
-			rui						"ui/survival_inventory_grid_button_v2.rpak"
+			rui						"ui/s25/survival_inventory_grid_button_v2.rpak"
 			rightClickEvents		1
 
 			cursorVelocityModifier  0.6
@@ -3669,7 +3669,7 @@ Scheme
 			visible					1
 			enabled					1
 			style					RuiButton
-			rui						"ui/survival_equipment_button_wide.rpak"
+			rui						"ui/s25/survival_equipment_button_wide.rpak"
 			rightClickEvents		1
 
 			cursorVelocityModifier  0.6
@@ -3679,7 +3679,7 @@ Scheme
         PaginationButton
         {
             classname               "PaginationButton MenuButton"
-            rui                     "ui/generic_selectable_button.rpak"
+            rui                     "ui/s25/generic_selectable_button.rpak"
             wide					48
             tall					48
             visible					1
@@ -3699,7 +3699,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/generic_friend_button.rpak"
+			rui						"ui/s25/generic_friend_button.rpak"
 			rightClickEvents		1
 			cursorVelocityModifier  0.7
             //sound_accept            "UI_Menu_InviteFriend_Send" // Buttons are always disabled?
@@ -3712,7 +3712,7 @@ Scheme
             wide					512
             tall					192
             visible				    0
-            rui                     "ui/generic_tooltip.rpak"
+            rui                     "ui/s25/generic_tooltip.rpak"
             enabled                 0
 
             proportionalToParent    1
@@ -3813,7 +3813,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/arrow_button_left.rpak"
+			rui						"ui/s25/arrow_button_left.rpak"
 		}
 
 		GridPageArrowButtonRight
@@ -3845,7 +3845,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/arrow_button_up.rpak"
+			rui						"ui/s25/arrow_button_up.rpak"
 		}
 
 		GridPageArrowButtonDown
@@ -3861,7 +3861,7 @@ Scheme
 			allcaps					0
 			textAlignment			left
 			labelText 				""
-			rui						"ui/arrow_button_down.rpak"
+			rui						"ui/s25/arrow_button_down.rpak"
 		}
 
 		UserInfo
@@ -3975,7 +3975,7 @@ Scheme
 			tall					126
 			visible					0
 			enabled					1
-            rui						"ui/lobby_character_button.rpak"
+            rui						"ui/s25/lobby_character_button.rpak"
 			labelText				""
 			style					RuiButton
 			polyShape               "0.375 0.0 1.0 0.0 0.625 1.0 0.0 1.0"
@@ -3996,7 +3996,7 @@ Scheme
 			tall					126
 			visible					0
 			enabled					1
-            rui						"ui/character_select_class_button_new.rpak"
+            rui						"ui/s25/character_select_class_button_new.rpak"
 			labelText				""
 			style					RuiButton
 			polyShape               "0.375 0.0 1.0 0.0 0.625 1.0 0.0 1.0"
@@ -4015,7 +4015,7 @@ Scheme
 			tall					183//126
 			visible					1
 			enabled					1
-            rui						"ui/store_character_button.rpak"
+            rui						"ui/s25/store_character_button.rpak"
 			labelText				""
 			style					RuiButton
 			polyShape               "0.375 0.0 1.0 0.0 0.625 1.0 0.0 1.0"
@@ -4028,7 +4028,7 @@ Scheme
 			tall					158
 			visible					1
 			enabled					1
-//            rui						"ui/lobby_character_button.rpak"
+//            rui						"ui/s25/lobby_character_button.rpak"
             rui                     "ui/bonus_character_button.rpak"
 			labelText				""
 			style					RuiButton
@@ -4047,7 +4047,7 @@ Scheme
             tall_nx_handheld		264	 		[$NX || $NX_UI_PC]
 			visible					1
 			enabled					1
-            rui						"ui/weapon_category_button.rpak"
+            rui						"ui/s25/weapon_category_button.rpak"
 			labelText				""
 			style					RuiButton
 			polyShape               "0.2725 0.0 1.0 0.0 0.7275 1.0 0.0 1.0"
@@ -4310,7 +4310,7 @@ Scheme
 		{
 		    classname				LeftRuiFooterButtonClass
 			style					RuiFooterButton
-            rui						"ui/footer_button.rpak"
+            rui						"ui/s25/footer_button.rpak"
 			zpos					3
 			tall					36
 			font                    Default_28
@@ -4327,7 +4327,7 @@ Scheme
 		{
 		    classname				RightRuiFooterButtonClass
 			style					RuiFooterButton
-            rui						"ui/footer_button.rpak"
+            rui						"ui/s25/footer_button.rpak"
 			zpos					3
 			tall					36
 			font                    Default_28
@@ -4682,14 +4682,14 @@ Scheme
             wide                    560
             tall                    82
             visible			        1
-            rui                     "ui/matchmaking_status.rpak"
+            rui                     "ui/s25/matchmaking_status.rpak"
         }
 
 		DeathScreenRecapBlock
 		{
 			wide					540
 			tall					55
-			rui                     "ui/death_recap_damage_block.rpak"
+			rui                     "ui/s25/death_recap_damage_block.rpak"
 			xpos                    0
 			ypos                    3
 			zpos                    0
@@ -5435,7 +5435,7 @@ Scheme
             RightButton
             {
                 ControlName				RuiButton
-                rui						"ui/settings_choice_button.rpak"
+                rui						"ui/s25/settings_choice_button.rpak"
                 ruiArgs
                 {
                     isRightOption       1
@@ -5459,7 +5459,7 @@ Scheme
             LeftButton
             {
                 ControlName				RuiButton
-                rui						"ui/settings_choice_button.rpak"
+                rui						"ui/s25/settings_choice_button.rpak"
                 xpos                    4
                 wide					178
                 tall					60
@@ -5480,7 +5480,7 @@ Scheme
             ValueButton
             {
                 ControlName				RuiPanel
-                rui						"ui/settings_multichoice_value.rpak"
+                rui						"ui/s25/settings_multichoice_value.rpak"
                 wide					0
                 tall					0
                 visible					0
@@ -5506,7 +5506,7 @@ Scheme
             RightButton
             {
                 ControlName				RuiButton
-                rui						"ui/settings_change_button.rpak"
+                rui						"ui/s25/settings_change_button.rpak"
                 ruiArgs
                 {
                     isRightOption       1
@@ -5532,7 +5532,7 @@ Scheme
             LeftButton
             {
                 ControlName				RuiButton
-                rui						"ui/settings_change_button.rpak"
+                rui						"ui/s25/settings_change_button.rpak"
                 wide					60
                 tall					60
                 visible					1
@@ -5555,7 +5555,7 @@ Scheme
             ValueButton
             {
                 ControlName				RuiPanel
-                rui						"ui/settings_multichoice_value.rpak"
+                rui						"ui/s25/settings_multichoice_value.rpak"
                 xpos                    4
                 wide					232
                 tall					60
@@ -5611,7 +5611,7 @@ Scheme
                 visible					1
                 enabled					1
                 tabPosition				0
-                rui                     "ui/settings_slider.rpak"
+                rui                     "ui/s25/settings_slider.rpak"
             }
 
             PnlDefaultMark
@@ -5621,7 +5621,7 @@ Scheme
                 zpos					10
                 wide					12
                 tall					60
-                rui                     "ui/settings_slider_default.rpak"
+                rui                     "ui/s25/settings_slider_default.rpak"
                 ruiArgs
                 {
                     basicImageAlpha     0.15

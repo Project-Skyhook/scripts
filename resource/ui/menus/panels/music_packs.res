@@ -23,7 +23,7 @@
         zpos                    4
         wide                    550
         tall                    33
-        rui                     "ui/character_items_header.rpak"
+        rui                     "ui/s25/character_items_header.rpak"
         visible                 0
     }
 
@@ -43,7 +43,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/generic_item_button.rpak"
+            rui                     "ui/s25/generic_item_button.rpak"
             clipRui                 1
             wide					350
             tall					50
@@ -64,6 +64,6 @@
         wide                    624//780
         tall                    332//416
         visible                 1
-        rui                     "ui/loot_reward_intro_quip.rpak"
+        rui                     "ui/s25/loot_reward_intro_quip.rpak"
     }
 }

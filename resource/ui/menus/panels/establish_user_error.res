@@ -18,7 +18,7 @@
         ControlName				RuiPanel
         wide					%100
         tall					386 //664
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/s25/basic_image.rpak"
         visible					1
 
         pin_to_sibling			DarkenBackground
@@ -70,7 +70,7 @@
         wide					736
         tall                    196
         visible					1
-        rui                     "ui/dialog_message_area.rpak"
+        rui                     "ui/s25/dialog_message_area.rpak"
 
         pin_to_sibling			DialogHeader
         pin_corner_to_sibling	TOP_LEFT
@@ -86,7 +86,7 @@
         wide					160
         tall					160
         visible					1
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/s25/basic_image.rpak"
 
         pin_to_sibling			DialogHeader
         pin_corner_to_sibling	TOP_RIGHT

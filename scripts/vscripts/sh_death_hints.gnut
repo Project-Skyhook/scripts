@@ -627,7 +627,7 @@ void function DeathHintDisplay( string hint )
 	if ( GetConVarInt( "hud_setting_showTips" ) == 0 )
 		return
 
-	file.deathHintRUI = CreatePermanentCockpitRui( $"ui/death_hint_mp.rpak" )
+	file.deathHintRUI = CreatePermanentCockpitRui( $"ui/s25/death_hint_mp.rpak" )
 
 	RuiSetResolutionToScreenSize( file.deathHintRUI )
 	RuiSetString( file.deathHintRUI, "hintText", hint )

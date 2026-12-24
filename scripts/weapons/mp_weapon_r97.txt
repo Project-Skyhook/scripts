@@ -313,7 +313,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/r97_reticle"
+		"ui"							"ui/s25/r97_reticle"
 		"mesh"							"models/weapons/attachments/r97_rui_upper"
 		Args
 		{

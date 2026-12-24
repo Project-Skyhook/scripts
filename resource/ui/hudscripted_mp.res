@@ -180,7 +180,7 @@ Resource/UI/HudScripted_mp.res
         tall                    40
         visible                 0
 
-        rui                     "ui/accessibility_hint.rpak"
+        rui                     "ui/s25/accessibility_hint.rpak"
 
         ruiArgs
         {
@@ -237,7 +237,7 @@ Resource/UI/HudScripted_mp.res
         tall			140
         visible			0
         enabled         0
-        rui                     "ui/notification_box.rpak"
+        rui                     "ui/s25/notification_box.rpak"
 
 		pin_to_sibling				Screen
 		pin_corner_to_sibling		BOTTOM
@@ -254,7 +254,7 @@ Resource/UI/HudScripted_mp.res
 		xpos 					0
 		zpos 					1
 		visible					0
-		rui                     "ui/basic_image.rpak"
+		rui                     "ui/s25/basic_image.rpak"
 
 		pin_to_sibling          Screen
 		pin_corner_to_sibling   TOP_LEFT
@@ -291,7 +291,7 @@ Resource/UI/HudScripted_mp.res
 		xpos 					0
 		zpos 					1
 		visible					0
-		rui                     "ui/basic_image.rpak"
+		rui                     "ui/s25/basic_image.rpak"
 
 		pin_to_sibling          Screen
 		pin_corner_to_sibling   TOP_LEFT

@@ -445,7 +445,7 @@
 	"UiData1"
 	{
 
-		"ui"							"ui/r97_reticle"
+		"ui"							"ui/s25/r97_reticle"
 		"mesh"  "models/weapons/attachments/sentinel_rui_reticle"
 
 		"Args"

@@ -71,7 +71,7 @@ resource/ui/menus/survival_quick_swap.menu
         QuickSwapHeader
         {
             ControlName				RuiPanel
-            rui						"ui/survival_container_header.rpak"
+            rui						"ui/s25/survival_container_header.rpak"
             xpos					2
             ypos					0
             zpos                    3
@@ -159,7 +159,7 @@ resource/ui/menus/survival_quick_swap.menu
         SwapIcon
         {
             ControlName				RuiPanel
-            rui                     "ui/basic_image.rpak"
+            rui                     "ui/s25/basic_image.rpak"
             xpos					8
             ypos					0
             wide					64

@@ -269,7 +269,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/wingman_rui_upper"
+		"ui"							"ui/s25/wingman_rui_upper"
 		"mesh"							"models/weapons/attachments/re45_rui_upper"
 		Args
 		{

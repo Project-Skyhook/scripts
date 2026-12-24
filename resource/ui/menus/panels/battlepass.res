@@ -11,7 +11,7 @@
 	    bgcolor_override		"70 30 30 255"
 		visible					0
 		paintbackground			1
-        rui					    "ui/lobby_button_small.rpak"
+        rui					    "ui/s25/lobby_button_small.rpak"
         proportionalToParent    1
 	}
 
@@ -26,7 +26,7 @@
 	    bgcolor_override		"70 30 70 64"
 		visible					0
 		paintbackground			1
-        rui					    "ui/lobby_button_small.rpak"
+        rui					    "ui/s25/lobby_button_small.rpak"
         proportionalToParent    1
 
         pin_to_sibling			PanelFrame
@@ -42,7 +42,7 @@
 		wide					519
 		tall					357
 		visible					1
-        rui					    "ui/battle_pass_status.rpak"
+        rui					    "ui/s25/battle_pass_status.rpak"
 
         pin_to_sibling			CenterFrame
         pin_corner_to_sibling	TOP_LEFT
@@ -59,7 +59,7 @@
         tall				    100
         visible                 1
         scriptID                0
-        rui					    "ui/battle_pass_purchase_button.rpak"
+        rui					    "ui/s25/battle_pass_purchase_button.rpak"
         sound_focus             "UI_Menu_Focus_Large"
         cursorVelocityModifier  0.7
         proportionalToParent	1
@@ -80,7 +80,7 @@
         tall					36
         visible			        1
         scriptID                1
-        rui					    "ui/generic_popup_button.rpak"
+        rui					    "ui/s25/generic_popup_button.rpak"
         cursorVelocityModifier  0.7
         proportionalToParent	1
         //sound_focus             "UI_Menu_BattlePass_Level_Focus"
@@ -105,7 +105,7 @@
 		wide					460
 		tall					446
 		visible					1
-        rui					    "ui/battle_pass_reward_details.rpak"
+        rui					    "ui/s25/battle_pass_reward_details.rpak"
 
         pin_to_sibling			CenterFrame
         pin_corner_to_sibling	TOP_RIGHT
@@ -121,7 +121,7 @@
         wide                    548
         tall                    308
         visible                 0
-        rui                     "ui/custom_loadscreen_image.rpak"
+        rui                     "ui/s25/custom_loadscreen_image.rpak"
 
         pin_to_sibling			DetailsBox
         pin_corner_to_sibling	RIGHT
@@ -152,7 +152,7 @@
 		wide					340
 		tall					42
 		visible					1
-        rui					    "ui/battle_pass_reqs_button.rpak"
+        rui					    "ui/s25/battle_pass_reqs_button.rpak"
 
         pin_to_sibling			PremiumReqButton
         pin_corner_to_sibling	BOTTOM
@@ -167,7 +167,7 @@
 		wide					340
 		tall					42
 		visible					1
-        rui					    "ui/battle_pass_reqs_button.rpak"
+        rui					    "ui/s25/battle_pass_reqs_button.rpak"
 
         pin_to_sibling			DetailsBox
         pin_corner_to_sibling	BOTTOM_LEFT
@@ -197,7 +197,7 @@
 		wide					1556
 		tall					48
 		visible					1
-        rui					    "ui/battle_pass_footer_bar.rpak"
+        rui					    "ui/s25/battle_pass_footer_bar.rpak"
         //proportionalToParent    1
 
         pin_to_sibling			PanelFrame
@@ -211,7 +211,7 @@
         ypos                    60
         wide					64
         tall					64
-        rui                     "ui/arrow_button_square.rpak"
+        rui                     "ui/s25/arrow_button_square.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -229,7 +229,7 @@
         ypos                    60
         wide					64
         tall					64
-        rui                     "ui/arrow_button_square.rpak"
+        rui                     "ui/s25/arrow_button_square.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7

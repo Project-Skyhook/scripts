@@ -25,7 +25,7 @@
     CallsignCard
     {
         ControlName				RuiPanel
-        rui                     "ui/callsign_basic.rpak"
+        rui                     "ui/s25/callsign_basic.rpak"
         pin_to_sibling          Background
         pin_corner_to_sibling	TOP
         pin_to_sibling_corner	TOP

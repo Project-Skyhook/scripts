@@ -2496,7 +2496,7 @@ void function SetGamemodeButtonRUI(string modeNameText, string modeDescText, boo
 	RuiSetString( Hud_GetRui( file.gamemodeSelectV2Button ), "modeNameText", modeNameText )
 	RuiSetString( Hud_GetRui( file.gamemodeSelectV2Button ), "modeDescText", modeDescText )
 	RuiSetBool( Hud_GetRui( file.gamemodeSelectV2Button ), "alwaysShowDesc", alwaysShowDesc )
-	RuiSetImage( Hud_GetRui( file.gamemodeSelectV2Button ), "modeImage", modeImage )
+	RuiSetImage( Hud_GetRui( file.gamemodeSelectV2Button ), "thumbnailImage", modeImage )
 }
 
 void function R5RPlay_SetSelectedPlaylist(string map, asset mapImage, string playlist, string title)

@@ -242,7 +242,7 @@
 	"bodygroup32_set" "0"
 	"UiData1"
 	{
-		"ui" "ui/arenas/retail_pistols/wingman_rui_upper"
+		"ui" "ui/s25/wingman_rui_upper"
 		"mesh" "models/weapons/attachments/re45_rui_upper"
 		"Args"
 		{
@@ -305,7 +305,7 @@
 	}
 	"UiData6"
 	{
-		"ui" "ui/arenas/retail_pistols/hcog_classic_sights"
+		"ui" "ui/s25/hcog_classic_sights"
 		"mesh" "models/weapons/attachments/hcog_classic_sights"
 		"Args"
 		{
@@ -317,7 +317,7 @@
 	}
 	"UiData7"
 	{
-		"ui" "ui/arenas/retail_pistols/hcog_upper"
+		"ui" "ui/s25/hcog_upper"
 		"mesh" "models/weapons/attachments/hcog2_rui_upper"
 		"Args"
 		{
@@ -329,7 +329,7 @@
 	}
 	"UiData8"
 	{
-		"ui" "ui/arenas/retail_pistols/holo_sights"
+		"ui" "ui/s25/holo_sights"
 		"mesh" "models/weapons/attachments/holo_rui_upper"
 		"Args"
 		{
@@ -342,7 +342,7 @@
 	}
 	"UiData9"
 	{
-		"ui" "ui/arenas/retail_pistols/holo_variable_sights"
+		"ui" "ui/s25/holo_variable_sights"
 		"mesh" "models/weapons/attachments/holo_variable_sights"
 		"Args"
 		{
@@ -355,7 +355,7 @@
 	}
 	"UiData10"
 	{
-		"ui" "ui/arenas/retail_pistols/cro_threat_sights"
+		"ui" "ui/s25/cro_threat_sights"
 		"mesh" "models/weapons/attachments/cro_rui_upper"
 		"Args"
 		{

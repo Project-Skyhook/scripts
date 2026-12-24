@@ -84,7 +84,7 @@ WeaponData
 	"ui16_draw_cloaked"	"1"
 	UiData16
 	{
-		"ui"					"ui/hcog_ranged_sights"
+		"ui"					"ui/s25/hcog_ranged_sights"
 		"mesh"					"models/weapons/attachments/acgs_rui_upper"
 		Args
 		{
@@ -105,7 +105,7 @@ WeaponData
 	"ui17_draw_cloaked"	"1"
 	UiData17
 	{
-		"ui"	"ui/aog_variable_sights"
+		"ui"	"ui/s25/aog_variable_sights"
 		"mesh" "models/weapons/attachments/aog_variable_sights"
 		Args
 		{

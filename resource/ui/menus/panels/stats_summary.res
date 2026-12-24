@@ -33,7 +33,7 @@
 
         wide                1700
         tall                850
-        rui                 "ui/career_stats_card_v2.rpak"
+        rui                 "ui/s25/career_stats_card_v2.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP_LEFT

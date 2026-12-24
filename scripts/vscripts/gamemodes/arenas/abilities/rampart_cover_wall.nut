@@ -1490,7 +1490,7 @@ void function CoverWall_Placement( entity player, entity weapon )
 	wall.Show()
 	DeployableModelHighlight( wall )
 
-	var placementRui = CreateCockpitRui( $"ui/generic_trap_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), wall.GetOrigin() ) )
+	var placementRui = CreateCockpitRui( $"ui/s25/generic_trap_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), wall.GetOrigin() ) )
 	int placementAttachment = wall.LookupAttachment( "fx_top" )
 	RuiSetBool( placementRui, "staticPosition", true )
 	RuiSetInt( placementRui, "trapLimit", COVER_WALL_MAX_WALLS )

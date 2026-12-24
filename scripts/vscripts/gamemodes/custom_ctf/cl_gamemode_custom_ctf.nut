@@ -253,7 +253,7 @@ void function ServerCallback_CTF_RecaptureFlag(int team, float starttime, float 
 
     if(start)
     {
-        FlagRUI.FlagReturnRUI = CreateFullscreenRui( $"ui/consumable_progress.rpak")
+        FlagRUI.FlagReturnRUI = CreateFullscreenRui( $"ui/s25/consumable_progress.rpak")
         RuiSetGameTime( FlagRUI.FlagReturnRUI, "healStartTime", starttime )
         RuiSetString( FlagRUI.FlagReturnRUI, "consumableName", "Returning Flag To Base" )
         RuiSetFloat( FlagRUI.FlagReturnRUI, "raiseTime", 5.0 )
@@ -307,7 +307,7 @@ var function AddPointIconRUI(var rui, entity flag, string text, asset icon)
         return
         
     bool pinToEdge = true
-    asset ruiFile = $"ui/overhead_icon_generic.rpak"
+    asset ruiFile = $"ui/s25/overhead_icon_generic.rpak"
 
     rui = AddCaptureIcon( flag, icon, pinToEdge, ruiFile)
 	RuiSetFloat2( rui, "iconSize", <40,40,0> )
@@ -348,7 +348,7 @@ void function ServerCallback_CTF_SetPointIconHint(int teamflag, int messageid)
     } catch (pe3){ }
 }
 
-var function AddCaptureIcon( entity prop, asset icon, bool pinToEdge = true, asset ruiFile = $"ui/overhead_icon_generic.rpak" )
+var function AddCaptureIcon( entity prop, asset icon, bool pinToEdge = true, asset ruiFile = $"ui/s25/overhead_icon_generic.rpak" )
 {
 	var rui = CreateFullscreenRui( ruiFile, HUD_Z_BASE - 20 )
 	RuiSetImage( rui, "icon", icon )
@@ -418,7 +418,7 @@ void function ServerCallback_CTF_PickedUpFlag(entity player, bool pickedup)
     {
         UISize screenSize = GetScreenSize()
         var screenAlignmentTopo = RuiTopology_CreatePlane( <float( screenSize.width ) * 0.25, 0, 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ) + 100, 0>, false )
-        file.dropflagrui = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+        file.dropflagrui = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 
         RuiSetGameTime( file.dropflagrui, "startTime", Time() )
         RuiSetString( file.dropflagrui, "messageText", "Press %use_alt% to drop the flag" )
@@ -426,7 +426,7 @@ void function ServerCallback_CTF_PickedUpFlag(entity player, bool pickedup)
         RuiSetFloat3( file.dropflagrui, "eventColor", color )
 
         file.baseiconmdl = CreateClientSidePropDynamic( emptymdlloc + <0,0,100>, <0,0,0>, $"mdl/dev/empty_model.rmdl" )
-        file.baseicon = AddCaptureIcon( file.baseiconmdl, icon, false, $"ui/overhead_icon_generic.rpak")
+        file.baseicon = AddCaptureIcon( file.baseiconmdl, icon, false, $"ui/s25/overhead_icon_generic.rpak")
         RuiSetFloat2( file.baseicon, "iconSize", <25,25,0> )
         RuiSetFloat( file.baseicon, "distanceFade", 100000 )
         RuiSetBool( file.baseicon, "adsFade", false )
@@ -460,7 +460,7 @@ void function MakeScoreRUI()
     UISize screenSize = GetScreenSize()
 
     var logoTopo = RuiTopology_CreatePlane( <(screenSize.width / 2) - 25, 25, 0>, <50, 0, 0>, <0, 50, 0>, false )
-    file.teamRui = RuiCreate( $"ui/basic_image.rpak", logoTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
+    file.teamRui = RuiCreate( $"ui/s25/basic_image.rpak", logoTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
     asset icon
     if(GetLocalClientPlayer().GetTeam() == TEAM_IMC)
         icon = $"rui/gamemodes/capture_the_flag/imc_logo"
@@ -468,7 +468,7 @@ void function MakeScoreRUI()
         icon = $"rui/gamemodes/capture_the_flag/mil_logo"
 
     var screenAlignmentTopoTimer = RuiTopology_CreatePlane( <(screenSize.width / 2) - 135, -305, 0>, <200, 0, 0>, <0, 800, 0>, false )
-    teamscore.timer = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopoTimer, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+    teamscore.timer = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopoTimer, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
 
     RuiSetGameTime( teamscore.timer, "startTime", Time() )
     RuiSetString( teamscore.timer, "messageText", "00:00" )
@@ -598,21 +598,21 @@ void function ServerCallback_CTF_PointCaptured(int IMC, int MIL)
     var screenAlignmentTopoIMCText = RuiTopology_CreatePlane( <(screenSize.width / 2) - 269, -230, 0>, <400, 0, 0>, <0, 600, 0>, false )
     var screenAlignmentTopoIMCScore = RuiTopology_CreatePlane( <(screenSize.width / 2) - 640, -230, 0>, <400, 0, 0>, <0, 600, 0>, false )
 
-    teamscore.imcscorebg = RuiCreate( $"ui/basic_image.rpak", screenAlignmentTopoIMCBG, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
+    teamscore.imcscorebg = RuiCreate( $"ui/s25/basic_image.rpak", screenAlignmentTopoIMCBG, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
     RuiSetFloat3( teamscore.imcscorebg, "basicImageColor", SrgbToLinear( <30, 30, 30> / 255 ))
 
-    teamscore.milscorebg = RuiCreate( $"ui/basic_image.rpak", screenAlignmentTopoMILBG, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
+    teamscore.milscorebg = RuiCreate( $"ui/s25/basic_image.rpak", screenAlignmentTopoMILBG, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
     RuiSetFloat3( teamscore.milscorebg, "basicImageColor", SrgbToLinear( <30, 30, 30> / 255 ))
 
-    teamscore.imcscorecurrentbg = RuiCreate( $"ui/basic_image.rpak", screenAlignmentTopoIMC, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
+    teamscore.imcscorecurrentbg = RuiCreate( $"ui/s25/basic_image.rpak", screenAlignmentTopoIMC, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
     RuiSetFloat3( teamscore.imcscorecurrentbg, "basicImageColor", SrgbToLinear( <100, 100, 255> / 255 ))
 
-    teamscore.milscorecurrentbg = RuiCreate( $"ui/basic_image.rpak", screenAlignmentTopoMIL, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
+    teamscore.milscorecurrentbg = RuiCreate( $"ui/s25/basic_image.rpak", screenAlignmentTopoMIL, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1)
     RuiSetFloat3( teamscore.milscorecurrentbg, "basicImageColor", SrgbToLinear( <255, 100, 100> / 255 ))
 
     if(!IsValid(teamscore.miltext))
     {
-        teamscore.miltext = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopoMILText, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+        teamscore.miltext = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopoMILText, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
         RuiSetGameTime( teamscore.miltext, "startTime", Time() )
         RuiSetString( teamscore.miltext, "messageText", "MILITIA" )
         RuiSetFloat( teamscore.miltext, "duration", 9999999 )
@@ -621,7 +621,7 @@ void function ServerCallback_CTF_PointCaptured(int IMC, int MIL)
 
     if(!IsValid(teamscore.imctext))
     {
-        teamscore.imctext = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopoIMCText, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+        teamscore.imctext = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopoIMCText, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
         RuiSetGameTime( teamscore.imctext, "startTime", Time() )
         RuiSetString( teamscore.imctext, "messageText", "IMC" )
         RuiSetFloat( teamscore.imctext, "duration", 9999999 )
@@ -633,7 +633,7 @@ void function ServerCallback_CTF_PointCaptured(int IMC, int MIL)
         if ( IsValid( teamscore.imcscore ) )
 	        try { RuiDestroy( teamscore.imcscore ) } catch (pe4){ }
 
-        teamscore.imcscore = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopoIMCScore, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+        teamscore.imcscore = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopoIMCScore, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
         RuiSetGameTime( teamscore.imcscore, "startTime", Time() )
         RuiSetString( teamscore.imcscore, "messageText", "Captures: " + IMC)
         RuiSetFloat( teamscore.imcscore, "duration", 9999999 )
@@ -645,7 +645,7 @@ void function ServerCallback_CTF_PointCaptured(int IMC, int MIL)
         if ( IsValid( teamscore.milscore ) )
 	        try { RuiDestroy( teamscore.milscore ) } catch (pe4){ }
 
-        teamscore.milscore = RuiCreate( $"ui/announcement_quick_right.rpak", screenAlignmentTopoMILScore, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
+        teamscore.milscore = RuiCreate( $"ui/s25/announcement_quick_right.rpak", screenAlignmentTopoMILScore, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 1 )
         RuiSetGameTime( teamscore.milscore, "startTime", Time() )
         RuiSetString( teamscore.milscore, "messageText", "Captures: " + MIL )
         RuiSetFloat( teamscore.milscore, "duration", 9999999 )
@@ -878,7 +878,7 @@ void function ServerCallback_CTF_OpenCTFRespawnMenu(vector campos, int IMCscore,
 
 void function AddTeamIcons(entity player, asset icon, vector iconsize, string text)
 {
-    var newicon = AddCaptureIcon( player, icon, false, $"ui/overhead_icon_generic.rpak")
+    var newicon = AddCaptureIcon( player, icon, false, $"ui/s25/overhead_icon_generic.rpak")
 	RuiSetFloat2( newicon, "iconSize", iconsize )
 	RuiSetFloat( newicon, "distanceFade", 100000 )
 	RuiSetBool( newicon, "adsFade", false )
@@ -1213,7 +1213,7 @@ void function ShowCTFVictorySequence()
 			entity overheadNameEnt = CreateClientSidePropDynamic( pos + (AnglesToUp( file.victorySequenceAngles ) * 78), <0, 0, 0>, $"mdl/dev/empty_model.rmdl" )
 			overheadNameEnt.Hide()
 
-			var overheadRuiName = RuiCreate( $"ui/winning_squad_member_overhead_name.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+			var overheadRuiName = RuiCreate( $"ui/s25/winning_squad_member_overhead_name.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 			RuiSetString(overheadRuiName, "playerName", playerName)
 			RuiTrackFloat3(overheadRuiName, "position", overheadNameEnt, RUI_TRACK_ABSORIGIN_FOLLOW)
 

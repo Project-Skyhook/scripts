@@ -31,7 +31,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/card_badge_button.rpak"
+            rui                     "ui/s25/card_badge_button.rpak"
             clipRui                 1
             wide					168
             tall					168

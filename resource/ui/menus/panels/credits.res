@@ -23,7 +23,7 @@
     //    tall					80
     //    xpos                    -28
     //    ypos                    -25
-    //    rui                     "ui/generic_loot_button.rpak"
+    //    rui                     "ui/s25/generic_loot_button.rpak"
     //    labelText               ""
     //    visible					0
     //    cursorVelocityModifier  0.7
@@ -58,7 +58,7 @@
         wide                    740
         tall                    153
         visible			        1
-        rui                     "ui/character_select_info.rpak"
+        rui                     "ui/s25/character_select_info.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP_LEFT

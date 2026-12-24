@@ -20,7 +20,7 @@ void function CreatePilotSpeedometer( entity cockpit, entity player )
 	if ( file.rui != null || IsWatchingReplay() )
 		return
 
-	file.rui = CreateCockpitRui( $"ui/pilot_speedometer.rpak" )
+	file.rui = CreateCockpitRui( $"ui/s25/pilot_speedometer.rpak" )
 
 	RuiSetBool( file.rui, "useMetric", file.useMetric )
 	RuiSetGameTime( file.rui, "startTime", Time() )

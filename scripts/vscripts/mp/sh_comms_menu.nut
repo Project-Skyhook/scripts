@@ -301,7 +301,7 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 		file.menuRuiLastShutdown = null
 	}
 
-	asset menuAsset = $"ui/comms_menu.rpak"
+	asset menuAsset = $"ui/s25/comms_menu.rpak"
 	file.menuOptionRuiAsset = $""
 	if ( commsMenuStyle in file.menuRuiOverrides )
 	{

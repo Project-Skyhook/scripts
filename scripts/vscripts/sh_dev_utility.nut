@@ -665,7 +665,7 @@ var function DEV_ToggleScreenAlignmentTool()
 
 	UISize screenSize = GetScreenSize()
 	DEV_screenAlignmentTopo = RuiTopology_CreatePlane( <0, 0, 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ), 0>, false )
-	DEV_screenAlignmentRui = RuiCreate( $"ui/dev_screen_alignment.rpak", DEV_screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9001 )
+	DEV_screenAlignmentRui = RuiCreate( $"ui/s25/dev_screen_alignment.rpak", DEV_screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9001 )
 	RuiSetResolution( DEV_screenAlignmentRui, float( screenSize.width ), float( screenSize.height ) )
 	return DEV_screenAlignmentRui
 }
@@ -700,7 +700,7 @@ void function DEV_PreviewScreenRUI( asset ruiAsset, array<int> bgCol )
 
 	UISize screenSize = GetScreenSize()
 	var topo          = RuiTopology_CreatePlane( <0, 0, 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ), 0>, false )
-	var rui           = RuiCreate( $"ui/preview_screen_rui.rpak", topo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9002 )
+	var rui           = RuiCreate( $"ui/s25/preview_screen_rui.rpak", topo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9002 )
 	RuiSetColorAlpha( rui, "bgCol", <bgCol[0] / 255.0, bgCol[1] / 255.0, bgCol[2] / 255.0>, bgCol[3] / 255.0 )
 	var nestedRui
 	try
@@ -821,7 +821,7 @@ void function DEV_PreviewCurvedRUI( asset ruiAsset )
 				TITAN_COCKPIT_RUI_SCREEN_WIDTH / 1.7665,
 		TITAN_COCKPIT_RUI_SUBDIV
 	)
-	var rui           = RuiCreate( $"ui/preview_screen_rui.rpak", topo, RUI_DRAW_COCKPIT, RUI_SORT_SCREENFADE + 9002 )
+	var rui           = RuiCreate( $"ui/s25/preview_screen_rui.rpak", topo, RUI_DRAW_COCKPIT, RUI_SORT_SCREENFADE + 9002 )
 	RuiSetColorAlpha( rui, "bgCol", <0.0, 0.0, 0.0>, 0.0 )
 	var nestedRui
 	try

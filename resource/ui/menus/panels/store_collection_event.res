@@ -43,7 +43,7 @@
 	    tall					540
 
 	    visible					1
-	    rui					    "ui/collection_event_big_info_box.rpak"
+	    rui					    "ui/s25/collection_event_big_info_box.rpak"
 	}
 
 	AboutButton
@@ -82,7 +82,7 @@
 	    tall				    90
 
 	    visible                 1
-	    rui					    "ui/collection_event_buy_packs_button.rpak"
+	    rui					    "ui/s25/collection_event_buy_packs_button.rpak"
 	    cursorVelocityModifier  0.7
 	    sound_focus             "UI_Menu_Focus_Large"
 	    navUp                   AboutButton
@@ -104,7 +104,7 @@
 	    tall				    90
 
 	    visible                 1
-	    rui					    "ui/collection_event_buy_packs_button.rpak"
+	    rui					    "ui/s25/collection_event_buy_packs_button.rpak"
 	    cursorVelocityModifier  0.7
 	    sound_focus             "UI_Menu_Focus_Large"
 	    navUp                   AboutButton
@@ -125,7 +125,7 @@
 	    wide                    620
 	    tall                    240
 
-	    rui					    "ui/collection_event_heirloom_box.rpak"
+	    rui					    "ui/s25/collection_event_heirloom_box.rpak"
 	    navUp                   Purchase1PackButton
 	    navRight                RewardButton01x01
 	}
@@ -153,7 +153,7 @@
 	    ypos					-185
 		wide					400
 		tall					200
-	    rui					    "ui/collection_event_item_details.rpak"
+	    rui					    "ui/s25/collection_event_item_details.rpak"
 		visible					1
 
 	    pin_corner_to_sibling	TOP_RIGHT
@@ -175,7 +175,7 @@
 	    proportionalToParent    1
 
 	    visible                 0
-	    rui                     "ui/generic_loot_button.rpak"
+	    rui                     "ui/s25/generic_loot_button.rpak"
 	    cursorVelocityModifier  0.7
 	    sound_focus             "UI_Menu_Focus_Large"
 	    sound_accept            "UI_Menu_OpenLootBox"

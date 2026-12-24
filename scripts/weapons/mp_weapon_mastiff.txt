@@ -247,7 +247,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"								"ui/rui_mastiff_reticle"
+		"ui"								"ui/s25/rui_mastiff_reticle"
 		"mesh"							"models/weapons/attachments/mastiff_rui_upper"
 		Args
 		{

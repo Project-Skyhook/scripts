@@ -536,11 +536,11 @@ void function ChangeNestedGladiatorCardPresentation( NestedGladiatorCardHandle h
 	{
 		asset ruiAsset = $""
 		if ( handle.presentation == eGladCardPresentation.FULL_BOX )
-			ruiAsset = $"ui/gladiator_card_full_box.rpak"
+			ruiAsset = $"ui/s25/gladiator_card_full_box.rpak"
 		else if ( handle.isFrontFace )
-			ruiAsset = $"ui/gladiator_card_frontface.rpak"
+			ruiAsset = $"ui/s25/gladiator_card_frontface.rpak"
 		else if ( handle.isBackFace )
-			ruiAsset = $"ui/gladiator_card_backface.rpak"
+			ruiAsset = $"ui/s25/gladiator_card_backface.rpak"
 
 		if ( handle.cardRui != null )
 		{
@@ -691,9 +691,9 @@ GladCardBadgeDisplayData function GetBadgeData( EHI playerEHI, ItemFlavor ornull
 		else
 		{
 			if ( GladiatorCardBadge_IsOversizedImage( badge ) )
-				badgeData.ruiAsset = $"ui/gcard_badge_oversized.rpak"
+				badgeData.ruiAsset = $"ui/s25/gcard_badge_oversized.rpak"
 			else
-				badgeData.ruiAsset = $"ui/gcard_badge_basic.rpak"
+				badgeData.ruiAsset = $"ui/s25/gcard_badge_basic.rpak"
 
 			badgeData.imageAsset = tierDataList[tierIndex].imageAsset
 		}
@@ -711,7 +711,7 @@ var function CreateNestedGladiatorCardBadge( var parentRui, string argName, EHI 
 
 	if ( gcbdd.ruiAsset == $"" )
 	{
-		gcbdd.ruiAsset = $"ui/gcard_badge_basic.rpak" // todo(dw): fix
+		gcbdd.ruiAsset = $"ui/s25/gcard_badge_basic.rpak" // todo(dw): fix
 		gcbdd.imageAsset = $"rui/gladiator_cards/badge_empty"
 	}
 
@@ -733,10 +733,10 @@ void function DisplayGladiatorCardSidePane( int situation, int playerEHI, asset 
 	EndSignal( clGlobal.levelEnt, "DisplayGladiatorCardSidePane" )
 
 	if ( GetBugReproNum() == 8675309 )
-		fileLevel.sidePaneRui = CreateFullscreenPostFXRui( $"ui/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
+		fileLevel.sidePaneRui = CreateFullscreenPostFXRui( $"ui/s25/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
 	else
-		fileLevel.sidePaneRui = CreateFullscreenRui( $"ui/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
-	//fileLevel.sidePaneRui = RuiCreate( $"ui/gladiator_card_side_pane.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 200 )
+		fileLevel.sidePaneRui = CreateFullscreenRui( $"ui/s25/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
+	//fileLevel.sidePaneRui = RuiCreate( $"ui/s25/gladiator_card_side_pane.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 200 )
 	RuiSetImage( fileLevel.sidePaneRui, "titleIcon", icon )
 	RuiSetString( fileLevel.sidePaneRui, "titleText", Localize( titleText ) ) // todo(dw): localize in RUI instead of here
 	if ( EHIHasValidScriptStruct( playerEHI ) )
@@ -1647,7 +1647,7 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 
 	if ( handle.presentation == eGladCardPresentation.FRONT_STANCE_ONLY )
 	{
-		fgFrameRuiAsset = $"ui/gcard_frame_stance_preview.rpak"
+		fgFrameRuiAsset = $"ui/s25/gcard_frame_stance_preview.rpak"
 		bgFrameRuiAsset = $""
 	}
 	else if ( frameOrNull != null )
@@ -1666,8 +1666,8 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 		else
 		{
 			isArtFullFrame = GladiatorCardFrame_IsArtFullFrame( frame )
-			fgFrameRuiAsset = $"ui/gcard_frame_basic_fg.rpak"
-			bgFrameRuiAsset = $"ui/gcard_frame_basic_bg.rpak"
+			fgFrameRuiAsset = $"ui/s25/gcard_frame_basic_fg.rpak"
+			bgFrameRuiAsset = $"ui/s25/gcard_frame_basic_bg.rpak"
 			fgFrameImageAsset = GladiatorCardFrame_GetFGImageAsset( frame )
 			fgFrameBlend = GladiatorCardFrame_GetFGImageBlend( frame )
 			fgFramePremul = GladiatorCardFrame_GetFGImagePremul( frame )
@@ -2210,7 +2210,7 @@ void function DoGladiatorCardCharacterCapture( CharacterCaptureState ccs )
 			}
 			else
 			{
-				bgFrameRuiAsset = $"ui/gcard_frame_basic_bg.rpak"
+				bgFrameRuiAsset = $"ui/s25/gcard_frame_basic_bg.rpak"
 				bgFrameImageAsset = GladiatorCardFrame_GetBGImageAsset( expect ItemFlavor(ccs.frameOrNull) )
 			}
 			if ( bgFrameRuiAsset != $"" )

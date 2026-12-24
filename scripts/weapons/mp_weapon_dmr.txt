@@ -262,7 +262,7 @@
 	"UiData1"
 	{
 
-		"ui"    "ui/rspn101_dmr_reticle"
+		"ui"    "ui/s25/rspn101_dmr_reticle"
 		"mesh"  "models/weapons/attachments/r97_rui_upper"
 
 		"Args"

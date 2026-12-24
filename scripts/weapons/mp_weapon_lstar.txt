@@ -563,7 +563,7 @@ WeaponData
 	"ui2_draw_cloaked"	"1"
 	UiData2
 	{
-		"ui"					"ui/aog_ammo_counter_lstar"
+		"ui"					"ui/s25/aog_ammo_counter_lstar"
 		"mesh"					"models/weapons/attachments/aog_rui_lower"
 		Args
 		{
@@ -592,7 +592,7 @@ WeaponData
     "ui10_draw_cloaked"	"1"
     UiData10
     {
-			"ui"							"ui/cro_threat_sights"
+			"ui"							"ui/s25/cro_threat_sights"
 			"mesh"							"models/weapons/attachments/cro_rui_upper"
 			Args
 			{

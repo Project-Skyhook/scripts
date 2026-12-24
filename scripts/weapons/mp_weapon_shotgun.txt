@@ -356,7 +356,7 @@ WeaponData
 	"ui1_enable"		"1"
 	UiData1
 	{
-		"ui"							"ui/eva_shotgun_reticle"
+		"ui"							"ui/s25/eva_shotgun_reticle"
 		"mesh"					"models/weapons/attachments/eva_shotgun_reticle"
 		Args
 		{

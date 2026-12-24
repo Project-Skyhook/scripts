@@ -119,7 +119,7 @@ resource/ui/menus/gamma.menu
 			wide					448
 			tall					448
 			visible					1
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 
             pin_to_sibling			GammaElementCenter
             pin_corner_to_sibling	RIGHT
@@ -133,7 +133,7 @@ resource/ui/menus/gamma.menu
 			wide					448
 			tall					448
 			visible					1
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 
             pin_to_sibling			GreyBar
             pin_corner_to_sibling	CENTER
@@ -146,7 +146,7 @@ resource/ui/menus/gamma.menu
 			wide					448
 			tall					448
 			visible					1
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 
             pin_to_sibling			GammaElementCenter
             pin_corner_to_sibling	LEFT
@@ -160,7 +160,7 @@ resource/ui/menus/gamma.menu
 			wide					1344
 			tall					80
 			visible					1
-			rui                     "ui/gamma_slider.rpak"
+			rui                     "ui/s25/gamma_slider.rpak"
 
             pin_to_sibling			BlackBar
             pin_corner_to_sibling	BOTTOM
@@ -174,7 +174,7 @@ resource/ui/menus/gamma.menu
 			wide					1024
 			tall					31
 			visible					1
-            rui						"ui/gamma_hint_label.rpak"
+            rui						"ui/s25/gamma_hint_label.rpak"
 
 			pin_to_sibling			BlackBar
 			pin_corner_to_sibling	TOP

@@ -20,7 +20,7 @@ resource/ui/menus/panels/tabs_settings.res
         visible					1
         enabled					1
         proportionalToParent    1
-        rui 					"ui/tabs_background.rpak"
+        rui 					"ui/s25/tall_tabs_background.rpak"
     }
 
 	LeftNavButton
@@ -30,7 +30,7 @@ resource/ui/menus/panels/tabs_settings.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab0
@@ -43,7 +43,7 @@ resource/ui/menus/panels/tabs_settings.res
 		ControlName				RuiButton
 		InheritProperties		TabButtonSettings
 		scriptID				0
-		xpos                    -650 //-700
+		xpos                    -475
 		pin_to_sibling			Anchor
 		pin_corner_to_sibling	TOP_LEFT
 		pin_to_sibling_corner	TOP
@@ -55,7 +55,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				1
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab0
 		pin_corner_to_sibling	TOP_LEFT
@@ -68,7 +68,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				2
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab1
 		pin_corner_to_sibling	TOP_LEFT
@@ -81,7 +81,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				3
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab2
 		pin_corner_to_sibling	TOP_LEFT
@@ -94,7 +94,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				4
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab3
 		pin_corner_to_sibling	TOP_LEFT
@@ -107,7 +107,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				5
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab4
 		pin_corner_to_sibling	TOP_LEFT
@@ -120,7 +120,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				6
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab5
 		pin_corner_to_sibling	TOP_LEFT
@@ -133,7 +133,7 @@ resource/ui/menus/panels/tabs_settings.res
 		InheritProperties		TabButtonSettings
 		scriptID				7
 
-		xpos                    -80
+		xpos                    0
 
 		pin_to_sibling			Tab6
 		pin_corner_to_sibling	TOP_LEFT
@@ -147,7 +147,7 @@ resource/ui/menus/panels/tabs_settings.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab7

@@ -12,9 +12,9 @@ const DATA_KNIFE_TOPO_TAG_0 	= "tag_origin1"
 const DATA_KNIFE_TOPO_TAG_1 	= "tag_origin2"
 const DATA_KNIFE_TOPO_TAG_2 	= "tag_origin3"
 
-const asset DATA_KNIFE_RUI_0 = $"ui/dataknife_lower_panel.rpak"
-const asset DATA_KNIFE_RUI_1 = $"ui/dataknife_middle_panel.rpak"
-const asset DATA_KNIFE_RUI_2 = $"ui/dataknife_upper_panel.rpak"
+const asset DATA_KNIFE_RUI_0 = $"ui/s25/dataknife_lower_panel.rpak"
+const asset DATA_KNIFE_RUI_1 = $"ui/s25/dataknife_middle_panel.rpak"
+const asset DATA_KNIFE_RUI_2 = $"ui/s25/dataknife_upper_panel.rpak"
 
 // displays scale as they move, this defines the sizes that are used
 // - size is in world units, aka inches

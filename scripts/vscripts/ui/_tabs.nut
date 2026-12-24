@@ -454,8 +454,12 @@ void function UpdateMenuTabs()
 				Hud_SetSelected( tabButton, false )
 
 			RuiSetString( tabButtonRUI, "buttonText", tabDef.title )
-			RuiSetBool( tabButtonRUI, "useCustomColors", tabDef.useCustomColors )
-			if ( tabDef.useCustomColors )
+			bool isTallTab = Hud_GetRuiLayoutName( tabButton ) == "tab_button_tall"
+			if ( isTallTab )
+				RuiSetInt( tabButtonRUI, "subTabActive", -1 )
+
+			RuiSetBool( tabButtonRUI, "useCustomColors", tabDef.useCustomColors && !isTallTab )
+			if ( tabDef.useCustomColors && !isTallTab )
 			{
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBGCol", SrgbToLinear( tabDef.customDefaultBGCol ), 1.0 )
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBarCol", SrgbToLinear( tabDef.customDefaultBarCol ), 1.0 )
@@ -530,6 +534,19 @@ void function UpdateMenuTabs()
 
 			SetLabelRuiText( rightShoulder, "" )
 			Hud_SetVisible( rightShoulder, false )
+		}
+
+		if ( Hud_GetRuiLayoutName( leftMostTabButton ) == "tab_button_tall" )
+		{
+			Hud_SetX( tabButtons[0], -totalWidth / 2 )
+			if ( Hud_HasChild( tabsPanel, "Background" ) )
+			{
+				var background = Hud_GetRui( Hud_GetChild( tabsPanel, "Background" ) )
+				RuiSetInt( background, "totalWidth", int( totalWidth * 1080.0 / GetScreenSize().height ) )
+				RuiSetColorAlpha( background, "gradientColor", <0, 0, 0>, 0.0 )
+				RuiSetFloat( background, "darkenAlpha", 0.65 )
+			}
+			return
 		}
 
 		if ( tabData.centerTabs )

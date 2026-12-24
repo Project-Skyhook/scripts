@@ -98,7 +98,7 @@ void function LoadMaps(int page)
 		if(!invalidIndex)
 		{
 			RuiSetString( Hud_GetRui( Hud_GetChild( file.panel, "MapButton" + i ) ), "modeNameText", GetUIMapName(file.m_vMaps[adjustedPageIndex]) )
-			RuiSetImage( Hud_GetRui( Hud_GetChild( file.panel, "MapButton" + i ) ), "modeImage", GetUIMapAsset(file.m_vMaps[adjustedPageIndex], true) )
+			RuiSetImage( Hud_GetRui( Hud_GetChild( file.panel, "MapButton" + i ) ), "thumbnailImage", GetUIMapAsset(file.m_vMaps[adjustedPageIndex], true) )
 		}
 	}
 }

@@ -133,7 +133,7 @@ void function CryptoTT_OnUse( entity panel, entity user, int useInputFlags )
 	#if CLIENT
 		settings.loopSound = "survival_titan_linking_loop"
 		settings.displayRuiFunc = DisplayHoldUseRUIForCryptoTTSatellite
-		settings.displayRui = $"ui/health_use_progress.rpak"
+		settings.displayRui = $"ui/s25/health_use_progress.rpak"
 		settings.icon = $"rui/hud/gametype_icons/survival/data_knife"
 		settings.hint = "ACTIVATING SATELLITE SCAN"
 	#endif

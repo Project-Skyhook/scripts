@@ -32,7 +32,7 @@ resource/ui/menus/confirm_dialog.menu
 			wide					%100
 			tall					%100
 			visible					1
-			rui                     "ui/basic_image.rpak"
+			rui                     "ui/s25/basic_image.rpak"
 
             ruiArgs
             {
@@ -63,7 +63,7 @@ resource/ui/menus/confirm_dialog.menu
             wide					%100
             tall					515
             visible				    1
-            rui                     "ui/dialog_content.rpak"
+            rui                     "ui/s25/dialog_content.rpak"
 
 			pin_to_sibling			DialogFrame
 			pin_corner_to_sibling	TOP

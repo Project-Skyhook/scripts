@@ -20,7 +20,7 @@
         ypos					0
         wide					1163
         tall					240
-        rui					    "ui/collection_event_reward_bar.rpak"
+        rui					    "ui/s25/collection_event_reward_bar.rpak"
         visible					1
 
         pin_to_sibling			PanelFrame
@@ -37,7 +37,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -62,7 +62,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -87,7 +87,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -112,7 +112,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -137,7 +137,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -162,7 +162,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -187,7 +187,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -212,7 +212,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -237,7 +237,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -262,7 +262,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -287,7 +287,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -312,7 +312,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -336,7 +336,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -360,7 +360,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -384,7 +384,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -408,7 +408,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -432,7 +432,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -456,7 +456,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -480,7 +480,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -504,7 +504,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -528,7 +528,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -552,7 +552,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -576,7 +576,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 
@@ -600,7 +600,7 @@
 		wide					95
 		tall					95
 		visible					0
-        rui					    "ui/collection_event_reward_button.rpak"
+        rui					    "ui/s25/collection_event_reward_button.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
 

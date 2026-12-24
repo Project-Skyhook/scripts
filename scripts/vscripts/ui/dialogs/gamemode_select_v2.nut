@@ -92,7 +92,7 @@ void function GamemodeSelectV2_UpdateSelectButton( var button, string playlistNa
 		else
 			Warning( "Playlist '%s' has invalid value for 'image': %s", playlistName, imageKey )
 	}
-	RuiSetImage( Hud_GetRui( button ), "modeImage", imageAsset )
+	RuiSetImage( Hud_GetRui( button ), Hud_GetRuiLayoutName( button ) == "gamemode_select_lobby_button" ? "thumbnailImage" : "modeImage", imageAsset )
 
 
 	bool isPlaylistAvailable = Lobby_IsPlaylistAvailable( playlistName )

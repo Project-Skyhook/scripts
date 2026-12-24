@@ -190,7 +190,7 @@ void function Arenas_LobaUltimateBlackMarket_LevelInit()
 				MINIMAP_OBJ_AREA_RUI, void function( entity ent, var rui ) {
 					SetupMapRui( ent, rui, false )
 				},
-				$"ui/in_world_minimap_objective_area.rpak", void function( entity ent, var rui ) {
+				$"ui/s25/in_world_minimap_objective_area.rpak", void function( entity ent, var rui ) {
 					SetupMapRui( ent, rui, true )
 				}
 			)
@@ -1157,7 +1157,7 @@ void function OnBlackMarketUsed( entity blackMarket, entity player, int useInput
 		settings.successSound = ""
 		#if SERVER
 		#elseif CLIENT
-			settings.displayRui = $"ui/extended_use_hint.rpak"
+			settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 			settings.displayRuiFunc = void function( entity blackMarket, entity player, var rui, ExtendedUseSettings settings )
 			{
 				RuiSetString( rui, "holdButtonHint", settings.holdHint )

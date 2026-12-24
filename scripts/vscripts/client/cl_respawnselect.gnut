@@ -50,7 +50,7 @@ void function ClRespawnselect_MP_Init()
 	RegisterSignal( "TitanReadyPulse" )
 	RegisterSignal( "RefreshDelayed" )
 
-	file.respawnHintRui = CreatePermanentCockpitRui( $"ui/respawn_hint.rpak", HUD_Z_BASE )
+	file.respawnHintRui = CreatePermanentCockpitRui( $"ui/s25/respawn_hint.rpak", HUD_Z_BASE )
 
 	RegisterServerVarChangeCallback( "gameState", RespawnSelect_GameStateChanged )
 	RegisterServerVarChangeCallback( "respawnAvailableBits0", RespawnSelect_OnRespawnAvailableChanged )

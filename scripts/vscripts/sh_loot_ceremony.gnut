@@ -2142,7 +2142,7 @@ GladiatorCardData function ShowRewards_GladiatorCard_Create( ItemFlavor item, in
 	float width      = GLADIATOR_CARD_WIDTH / 16.0
 	float height     = GLADIATOR_CARD_HEIGHT / 16.0
 	var topo         = CreateRUITopology_Worldspace( ruiOrigin + <0, 0, height * 0.5>, ruiAngles, width, height )
-	var parentRui    = RuiCreate( $"ui/loot_ceremony_glad_card.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var parentRui    = RuiCreate( $"ui/s25/loot_ceremony_glad_card.rpak", topo, RUI_DRAW_WORLD, 0 )
 
 	int gcardPresentation
 	if ( itemType == eItemType.gladiator_card_frame )
@@ -2230,13 +2230,13 @@ void function ShowRewards_Quip( ItemFlavor item, vector origin, vector angles, i
 
 	if ( ItemFlavor_GetType( item ) == eItemType.gladiator_card_intro_quip )
 	{
-		ruiQuip = RuiCreate( $"ui/loot_reward_intro_quip.rpak", topoQuip, RUI_DRAW_WORLD, 0 )
+		ruiQuip = RuiCreate( $"ui/s25/loot_reward_intro_quip.rpak", topoQuip, RUI_DRAW_WORLD, 0 )
 		quipCharacter = CharacterIntroQuip_GetCharacterFlavor( item )
 		labelText = "#LOOT_QUIP_INTRO"
 	}
 	else
 	{
-		ruiQuip = RuiCreate( $"ui/loot_reward_kill_quip.rpak", topoQuip, RUI_DRAW_WORLD, 0 )
+		ruiQuip = RuiCreate( $"ui/s25/loot_reward_kill_quip.rpak", topoQuip, RUI_DRAW_WORLD, 0 )
 		quipCharacter = CharacterKillQuip_GetCharacterFlavor( item )
 		labelText = "#LOOT_QUIP_Kill"
 	}
@@ -2286,7 +2286,7 @@ void function ShowRewards_MusicPack( ItemFlavor item, vector origin, vector angl
 	var topo = CreateRUITopology_Worldspace( placardOrigin + <0, 0, (height * 0.5)>, placardAngles, width, height )
 
 	//
-	var rui = RuiCreate( $"ui/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var rui = RuiCreate( $"ui/s25/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
 
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetInt( rui, "rarity", rarity )
@@ -2385,7 +2385,7 @@ void function ShowRewards_Badge( ItemFlavor item, vector origin, vector angles, 
 	float height = BATTLEPASS_BADGE_HEIGHT * BATTLEPASS_BADGE_SCALE
 
 	var topoBadge = CreateRUITopology_Worldspace( placardOrigin + <0, 0, (height * 0.5)>, placardAngles, width, height )
-	var ruiBadge  = RuiCreate( $"ui/world_space_badge.rpak", topoBadge, RUI_DRAW_VIEW_MODEL, 0 )
+	var ruiBadge  = RuiCreate( $"ui/s25/world_space_badge.rpak", topoBadge, RUI_DRAW_VIEW_MODEL, 0 )
 	RuiSetFloat( ruiBadge, "bloomScale", 0.2 )
 
 	entity bgModel = null//
@@ -2444,7 +2444,7 @@ void function ShowRewards_Loadscreen( ItemFlavor item, vector origin, vector ang
 
 	//
 	var topo = CreateRUITopology_Worldspace( placardOrigin, placardAngles, width, height )
-	var rui  = RuiCreate( $"ui/world_space_loadscreen.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var rui  = RuiCreate( $"ui/s25/world_space_loadscreen.rpak", topo, RUI_DRAW_WORLD, 0 )
 
 	if ( IsSpecialItemPresentationModeActive() )
 		PopulateInspectMenuDetails( item, rarity, 1, "", "" ) //
@@ -2504,7 +2504,7 @@ void function ShowRewards_PLACEHOLDER( ItemFlavor item, vector origin, vector an
 	vector placardAngles = VectorToAngles( AnglesToForward( angles ) * -1 )
 
 	var topoPlaceholder = CreateRUITopology_Worldspace( placardOrigin, placardAngles, width, height )
-	var ruiPlaceholder  = RuiCreate( $"ui/loot_reward_temp.rpak", topoPlaceholder, RUI_DRAW_WORLD, 0 )
+	var ruiPlaceholder  = RuiCreate( $"ui/s25/loot_reward_temp.rpak", topoPlaceholder, RUI_DRAW_WORLD, 0 )
 
 	RuiSetString( ruiPlaceholder, "bodyText", Localize( ItemFlavor_GetLongName( item ) ) )
 
@@ -2544,7 +2544,7 @@ void function ShowRewards_Placard( ItemFlavor item, vector origin, vector angles
 	vector placardAngles = VectorToAngles( AnglesToForward( angles ) * -1 )
 
 	var topoPlacard = CreateRUITopology_Worldspace( placardOrigin + <0, 0, (height * 0.5)>, placardAngles, width, height )
-	var ruiPlacard  = RuiCreate( $"ui/loot_placard.rpak", topoPlacard, RUI_DRAW_WORLD, 1 )
+	var ruiPlacard  = RuiCreate( $"ui/s25/loot_placard.rpak", topoPlacard, RUI_DRAW_WORLD, 1 )
 
 	RuiSetInt( ruiPlacard, "rarity", rarity )
 	if ( ItemFlavor_GetType( item ) == eItemType.account_currency )

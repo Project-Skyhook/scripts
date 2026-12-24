@@ -19,7 +19,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 		ypos					0
 		wide 					%100
 		tall					%100
-		rui 					"ui/squad_summary_header_data.rpak"
+		rui 					"ui/s25/squad_summary_header_data.rpak"
 		visible					1
 		zpos					3
 
@@ -35,7 +35,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 		ypos					65
 		wide 					500
 		tall					705
-		rui 					"ui/squad_summary_gladiator_card.rpak"
+		rui 					"ui/s25/squad_summary_gladiator_card.rpak"
 		visible					1
 		zpos					5
 
@@ -51,7 +51,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 		ypos					0
 		wide 					500
 		tall					705
-		rui 					"ui/squad_summary_gladiator_card.rpak"
+		rui 					"ui/s25/squad_summary_gladiator_card.rpak"
 		visible					1
 		zpos					5
 
@@ -67,7 +67,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 		ypos					0
 		wide 					500
 		tall					705
-		rui 					"ui/squad_summary_gladiator_card.rpak"
+		rui 					"ui/s25/squad_summary_gladiator_card.rpak"
 		visible					1
 		zpos					5
 
@@ -85,7 +85,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 //
 //		scriptID                1
 //
-//		rui                     "ui/round_end_squad_member_stats_menu.rpak"
+//		rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 //
 //		xpos                    0
 //		ypos                    0
@@ -108,7 +108,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 //
 //		scriptID                1
 //
-//		rui                     "ui/round_end_squad_member_stats_menu.rpak"
+//		rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 //
 //		xpos                    0
 //		ypos                    0
@@ -131,7 +131,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 //
 //		scriptID                1
 //
-//		rui                     "ui/round_end_squad_member_stats_menu.rpak"
+//		rui                     "ui/s25/round_end_squad_member_stats_menu.rpak"
 //
 //		xpos                    0
 //		ypos                    0
@@ -154,7 +154,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/basic_image.rpak"
+		rui                     "ui/s25/basic_image.rpak"
 		ruiArgs
 		{
 
@@ -184,7 +184,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/basic_image.rpak"
+		rui                     "ui/s25/basic_image.rpak"
 		ruiArgs
 		{
 
@@ -215,7 +215,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    -14
 		ypos                    -14
@@ -242,7 +242,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    5
 		ypos                    0
@@ -269,7 +269,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    5
 		ypos                    0
@@ -295,7 +295,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/invite_button.rpak"
+		rui                     "ui/s25/invite_button.rpak"
 
 		xpos                    0
 		ypos                    -85
@@ -321,7 +321,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                1
 
-		rui                     "ui/disconnected_widget.rpak"
+		rui                     "ui/s25/disconnected_widget.rpak"
 
 		ruiArgs
 		{
@@ -351,7 +351,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    -14
 		ypos                    -14
@@ -377,7 +377,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    5
 		ypos                    0
@@ -404,7 +404,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/mute_button.rpak"
+		rui                     "ui/s25/mute_button.rpak"
 
 		xpos                    5
 		ypos                    0
@@ -431,7 +431,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/invite_button.rpak"
+		rui                     "ui/s25/invite_button.rpak"
 
 		xpos                    0
 		ypos                    -85
@@ -458,7 +458,7 @@ resource/ui/menus/panels/death_screen_squad_summary.res
 
 		scriptID                2
 
-		rui                     "ui/disconnected_widget.rpak"
+		rui                     "ui/s25/disconnected_widget.rpak"
 
 		ruiArgs
 		{

@@ -3872,7 +3872,7 @@ void function UpdatePlayerHUD( entity player )
 	//
 	//
 	if ( !IsValid( file.countdownRui ) )
-		file.countdownRui = CreateFullscreenRui( $"ui/generic_timer.rpak" )
+		file.countdownRui = CreateFullscreenRui( $"ui/s25/generic_timer.rpak" )
 
 	float countdownTimerStart = GetGlobalNetTime( "countdownTimerStart" )
 	float countdownTimerEnd = GetGlobalNetTime( "countdownTimerEnd" )
@@ -3904,9 +3904,9 @@ void function UpdatePlayerHUD( entity player )
 
 			//
 			if ( IsShadowVictory() )
-				SetChampionScreenRuiAsset( $"ui/shadowfall_shadow_champion_screen.rpak" )
+				SetChampionScreenRuiAsset( $"ui/s25/shadowfall_shadow_champion_screen.rpak" )
 			else
-				SetChampionScreenRuiAsset( $"ui/shadowfall_legend_champion_screen.rpak" )
+				SetChampionScreenRuiAsset( $"ui/s25/shadowfall_legend_champion_screen.rpak" )
 
 			return
 		default:

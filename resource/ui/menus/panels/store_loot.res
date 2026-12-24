@@ -28,7 +28,7 @@
 		tall			    96
 		visible			    1
 		labelText           ""
-        rui					"ui/generic_loot_button.rpak"
+        rui					"ui/s25/generic_loot_button.rpak"
         cursorVelocityModifier  0.7
 		proportionalToParent	1
 
@@ -108,7 +108,7 @@
             tall			    96
             visible			    1
             scriptID            0
-            rui					"ui/generic_bar_desc_button.rpak"
+            rui					"ui/s25/generic_bar_desc_button.rpak"
             cursorVelocityModifier  0.7
             proportionalToParent	1
             sound_accept            ""
@@ -132,7 +132,7 @@
             tall			    96
             visible			    1
             scriptID            1
-            rui					"ui/generic_bar_desc_button.rpak"
+            rui					"ui/s25/generic_bar_desc_button.rpak"
             cursorVelocityModifier  0.7
             proportionalToParent	1
             sound_accept            ""

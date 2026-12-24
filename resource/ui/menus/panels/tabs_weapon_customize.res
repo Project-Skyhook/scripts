@@ -22,7 +22,7 @@ resource/ui/menus/panels/tabs_weapon_customize.res
 //        visible					1
 //        enabled					1
 //        proportionalToParent    1
-//        rui 					"ui/basic_image.rpak"
+//        rui 					"ui/s25/basic_image.rpak"
 //    }
 
 	LeftNavButton
@@ -32,7 +32,7 @@ resource/ui/menus/panels/tabs_weapon_customize.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab0
@@ -143,7 +143,7 @@ resource/ui/menus/panels/tabs_weapon_customize.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab7

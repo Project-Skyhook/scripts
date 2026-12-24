@@ -23,7 +23,7 @@
         wide                    740
         tall                    153
         visible			        1
-        rui                     "ui/character_select_info.rpak"
+        rui                     "ui/s25/character_select_info.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP_LEFT
@@ -333,7 +333,7 @@
     AllLegendsPanel
     {
         ControlName				RuiPanel
-        rui                     "ui/all_legends.rpak"
+        rui                     "ui/s25/all_legends.rpak"
         ypos					-64
         wide					%100
         tall					%100

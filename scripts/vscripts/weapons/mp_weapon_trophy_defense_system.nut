@@ -473,7 +473,7 @@ void function Trophy_PlacementProxy( entity player, asset model )
 	int fxHandle = StartParticleEffectOnEntity( proxy, GetParticleSystemIndex( TROPHY_PLACEMENT_RADIUS_FX ), FX_PATTACH_POINT_FOLLOW, proxy.LookupAttachment( "REF" ) )
 	printl("particle " + fxHandle)
 
-	var placementRui        = CreateCockpitPostFXRui( $"ui/trophy_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), proxy.GetOrigin() ) )
+	var placementRui        = CreateCockpitPostFXRui( $"ui/s25/trophy_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), proxy.GetOrigin() ) )
 
 	int placementAttachment = proxy.LookupAttachment( "REF" )
 	RuiTrackFloat3( placementRui, "trophyPos", proxy, RUI_TRACK_POINT_FOLLOW, placementAttachment )
@@ -537,7 +537,7 @@ void function SCB_WattsonRechargeHint()
 	if ( !IsAlive( GetLocalClientPlayer() ) )
 		return
 
-	CreateTransientCockpitRui( $"ui/wattson_ult_charge_tactical.rpak", HUD_Z_BASE )
+	CreateTransientCockpitRui( $"ui/s25/wattson_ult_charge_tactical.rpak", HUD_Z_BASE )
 }
 
 #endif //
@@ -998,7 +998,7 @@ void function Trophy_CreateHUDMarker( entity trophy )
 		return
 
 	vector pos = trophy.GetOrigin() + ( trophy.GetUpVector() * TROPHY_ICON_HEIGHT )
-	var rui = CreateCockpitRui( $"ui/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui = CreateCockpitRui( $"ui/s25/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiTrackFloat3( rui, "pos", trophy, RUI_TRACK_OVERHEAD_FOLLOW )
 	RuiKeepSortKeyUpdated( rui, true, "pos" )

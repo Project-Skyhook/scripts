@@ -2664,7 +2664,7 @@ bool function Ping_IconForPing_IsAdditive( entity player, int pingType, entity p
 asset function Ping_RuiForPing_Hud( entity player, int pingType, entity pingedEnt, entity owner )
 {
 	if ( !GetCurrentPlaylistVarBool( "use_new_ping", true ) )
-		return $"ui/waypoint_basic_entpos.rpak"
+		return $"ui/s25/waypoint_basic_entpos.rpak"
 
 	int commsAction = GetCommsActionForPing( player, pingType, pingedEnt )
 	asset pingAsset = GetPingAssetForCommsAction( commsAction )
@@ -2679,11 +2679,11 @@ asset function Ping_RuiForPing_Hud( entity player, int pingType, entity pingedEn
 		case ePingType.BLEEDOUT:
 		case ePingType.RESPAWN_BANNER:
 
-			return $"ui/waypoint_status_timer_entpos.rpak"
+			return $"ui/s25/waypoint_status_timer_entpos.rpak"
 
 	}
 
-	return $"ui/waypoint_basic_entpos.rpak"
+	return $"ui/s25/waypoint_basic_entpos.rpak"
 }
 
 ItemFlavor ornull function Ping_ItemFlavorForPing( entity player, int pingType, entity pingedEnt )
@@ -2823,7 +2823,7 @@ void function DoLocalPingConfirm( vector origin, int pingType, entity pingedEnt,
 	if ( doSound )
 		EmitSoundOnEntity( GetLocalViewPlayer(), PING_SOUND_LOCAL_CONFIRM )
 
-	var rui = CreateTransientFullscreenRui( $"ui/waypoint_confirm_entpos.rpak", 200 )
+	var rui = CreateTransientFullscreenRui( $"ui/s25/waypoint_confirm_entpos.rpak", 200 )
 	RuiSetString( rui, "promptText", "" )
 	RuiSetImage( rui, "iconImage", $"rui/hud/gametype_icons/obj_foreground_diamond" )    // WAYPOINT_ICON_TARGET
 	RuiSetFloat3( rui, "targetPos", origin )
@@ -2838,7 +2838,7 @@ void function PendingPingMarkerStart( vector origin, int pingType )
 {
 	PendingPingMarkerStop()
 
-	var rui = CreateTransientFullscreenRui( $"ui/ping_pending_marker.rpak", 210 )
+	var rui = CreateTransientFullscreenRui( $"ui/s25/ping_pending_marker.rpak", 210 )
 	RuiSetImage( rui, "iconImage", $"rui/hud/gametype_icons/obj_foreground_diamond" )    // WAYPOINT_ICON_TARGET
 	RuiSetFloat3( rui, "targetPos", origin )
 
@@ -3326,7 +3326,7 @@ void function CreatePingBlockingHint( string msg, float endTime )
 		RuiDestroy( file.warnRui )
 	}
 
-	file.warnRui = CreateFullscreenRui( $"ui/wraith_comms_hint.rpak" )
+	file.warnRui = CreateFullscreenRui( $"ui/s25/wraith_comms_hint.rpak" )
 	RuiSetGameTime( file.warnRui, "startTime", Time() )
 	RuiSetGameTime( file.warnRui, "endTime", endTime )
 	RuiSetBool( file.warnRui, "commsMenuOpen", IsCommsMenuActive() )

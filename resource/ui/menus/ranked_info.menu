@@ -89,7 +89,7 @@ resource/ui/menus/ranked_info.menu
         InfoScoring
         {
             ControlName				RuiPanel
-            rui                     "ui/xp_earned_box.rpak"
+            rui                     "ui/s25/xp_earned_box.rpak"
             xpos                    -100
             ypos                    150
             wide                    380
@@ -135,7 +135,7 @@ resource/ui/menus/ranked_info.menu
             zpos                    10
             ypos                    -250
             xpos                    0
-            rui                     "ui/ranked_progress_bar.rpak"
+            rui                     "ui/s25/ranked_progress_bar.rpak"
             labelText               ""
             visible					1
 
@@ -154,7 +154,7 @@ resource/ui/menus/ranked_info.menu
             zpos                    10
             ypos                    -110
             xpos                    45
-            rui                     "ui/ranked_scoring_table.rpak"
+            rui                     "ui/s25/ranked_scoring_table.rpak"
             labelText               ""
             visible					1
 

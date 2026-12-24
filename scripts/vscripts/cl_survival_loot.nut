@@ -99,7 +99,7 @@ void function Cl_Survival_LootInit()
 	AddCreatePilotCockpitCallback( OnPilotCockpitCreated )
 	AddCallback_OnBleedoutStarted( Sur_OnBleedoutStarted )
 
-	file.healthUseProgressRui = CreateCockpitRui( $"ui/health_use_progress.rpak", HUD_Z_BASE )
+	file.healthUseProgressRui = CreateCockpitRui( $"ui/s25/health_use_progress.rpak", HUD_Z_BASE )
 
 	AddCallback_OnPlayerLifeStateChanged( OnPlayerLifeStateChanged )
 
@@ -115,7 +115,7 @@ void function Cl_Survival_LootInit()
 		for ( int i = 0; i < VERTICAL_LINE_COUNT; i++ )
 		{
 			var topo = RuiTopology_CreatePlane( <0, 0, 0>, <VERTICAL_LINE_WIDTH, 0, 0>, <0, 0, VERTICAL_LINE_HEIGHT>, true )
-			var rui  = RuiCreate( $"ui/loot_pickup_line.rpak", topo, RUI_DRAW_WORLD, 0 )
+			var rui  = RuiCreate( $"ui/s25/loot_pickup_line.rpak", topo, RUI_DRAW_WORLD, 0 )
 			VerticalLineStruct v
 			v.topo = topo
 			v.rui = rui
@@ -441,7 +441,7 @@ void function CreateDeathBoxRui( entity deathBox )
 	var topo = RuiTopology_CreatePlane( org - right * 0.5 - fwd * 0.5, fwd, right, true )
 	RuiTopology_SetParent( topo, deathBox )
 
-	var rui = RuiCreate( $"ui/gladiator_card_deathbox.rpak", topo, RUI_DRAW_WORLD, MINIMAP_Z_BASE + 10 )
+	var rui = RuiCreate( $"ui/s25/gladiator_card_deathbox.rpak", topo, RUI_DRAW_WORLD, MINIMAP_Z_BASE + 10 )
 
 	NestedGladiatorCardHandle nestedGCHandle = CreateNestedGladiatorCard( rui, "card", eGladCardDisplaySituation.DEATH_BOX_STILL, eGladCardPresentation.FRONT_DETAILS )
 	#if SERVER
@@ -1435,16 +1435,16 @@ void function TrackLootToPing( entity player )
 				switch ( lootData.lootType )
 				{
 					case eLootType.MAINWEAPON:
-						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_weapon_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_weapon_far.rpak", -1 )
 						break
 
 					case eLootType.AMMO:
-						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_far.rpak", -1 )
 						//RuiSetInt( e.farRui, "promptFlags", PF_IS_AMMO )
 						break
 
 					default:
-						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_far.rpak", -1 )
 				}
 
 				RuiSetGameTime( e.farRui, "lastItemChangeTime", Time() )
@@ -1721,7 +1721,7 @@ void function SURVIVAL_Loot_QuickSwap_Internal( entity pickup, entity player, in
 	ExtendedUseSettings settings
 	settings.loopSound = "UI_Survival_PickupTicker"
 	settings.successSound = "UI_Survival_DeathBoxOpen"
-	settings.displayRui = $"ui/extended_use_hint.rpak"
+	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 	settings.displayRuiFunc = DefaultExtendedUseRui
 	settings.icon = $""
 	settings.hint = "#PROMPT_SWAP"
@@ -1754,7 +1754,7 @@ ExtendedUseSettings function DeathBoxGetExtendedUseSettings( entity ent, entity 
 	ExtendedUseSettings settings
 	settings.loopSound = "UI_Survival_PickupTicker"
 	settings.successSound = "UI_Survival_DeathBoxOpen"
-	settings.displayRui = $"ui/extended_use_hint.rpak"
+	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 	settings.displayRuiFunc = DefaultExtendedUseRui
 	settings.icon = $""
 	settings.hint = "#PROMPT_OPEN"
@@ -1825,7 +1825,7 @@ void function TryHolsterWeapon( entity player )
 	//ExtendedUseSettings settings
 	//settings.loopSound = ""
 	//settings.successSound = ""
-	//settings.displayRui = $"ui/extended_use_hint.rpak"
+	//settings.displayRui = $"ui/s25/extended_use_hint.rpak"
 	//settings.displayRuiFunc = DisplayRuiForDeathBox
 	//settings.icon = $""
 	//settings.hint = ""

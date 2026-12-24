@@ -680,9 +680,9 @@ asset function GetDataRuiAssetForGamemode()
 		return $"ui/header_data_shadow_squad.rpak"
 
 	if ( IsSoloMode() )
-		return $"ui/header_data_solo.rpak"
+		return $"ui/s25/header_data_solo.rpak"
 
-	return $"ui/header_data_squad.rpak"
+	return $"ui/s25/header_data_squad.rpak"
 }
 
 
@@ -1185,7 +1185,7 @@ void function DisplaySpectatorCardSidePane( int situation, int playerEHI, asset 
 	Signal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 	EndSignal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 
-	file.sidePaneRui = CreateFullscreenRui( $"ui/spectator_card.rpak", RUI_SORT_GLADCARD )
+	file.sidePaneRui = CreateFullscreenRui( $"ui/s25/spectator_card.rpak", RUI_SORT_GLADCARD )
 
 	RuiSetImage( file.sidePaneRui, "titleIcon", icon )
 	RuiSetString( file.sidePaneRui, "titleText", Localize( titleText ) ) //
@@ -1207,7 +1207,7 @@ void function DisplaySpectatorCardSidePane( int situation, int playerEHI, asset 
 
 void function DeathScreenCreateNonMenuBlackBars()
 {
-	file.blackBarRui = CreateFullscreenRui( $"ui/death_screen_black_bar.rpak", 1000 )
+	file.blackBarRui = CreateFullscreenRui( $"ui/s25/death_screen_black_bar.rpak", 1000 )
 
 	UpdateBlackBarRui()
 }

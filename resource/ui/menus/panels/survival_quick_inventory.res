@@ -81,7 +81,7 @@ resource/ui/menus/panels/survival_quick_inventory.res
         visible					0
         enabled 				1
         scaleImage				1
-        rui                     "ui/survival_inventory_grid_button_v2.rpak"
+        rui                     "ui/s25/survival_inventory_grid_button_v2.rpak"
         zpos                    20
 	}
 }

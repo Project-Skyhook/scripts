@@ -323,7 +323,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/p2011_green_sights"
+		"ui"							"ui/s25/p2011_green_sights"
 		"mesh"							"models/weapons/attachments/p2011_rui_upper"
 		Args
 		{
