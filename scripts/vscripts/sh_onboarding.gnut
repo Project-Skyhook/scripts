@@ -355,7 +355,11 @@ void function TakeLoadoutRelatedWeapons( entity player )
 
     ItemFlavor passiveAbility = CharacterClass_GetPassiveAbility( character )
     if(GameRules_GetGameMode() == SURVIVAL)
-        TakePassive( player, CharacterAbility_GetPassiveIndex( passiveAbility ) )
+    {
+        int passiveIndex = CharacterAbility_GetPassiveIndex( passiveAbility )
+        if ( passiveIndex != ePassives.INVALID )
+            TakePassive( player, passiveIndex )
+    }
 }
 
 void function GiveLoadoutRelatedWeapons( entity player )
@@ -364,15 +368,19 @@ void function GiveLoadoutRelatedWeapons( entity player )
 	
 	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	ItemFlavor tactical = CharacterClass_GetTacticalAbility( character )
-	ItemFlavor ultimate = CharacterClass_GetUltimateAbility( character )
 	ItemFlavor passive = CharacterClass_GetPassiveAbility( character )
 	
 	player.GiveOffhandWeapon( CONSUMABLE_WEAPON_NAME, OFFHAND_SLOT_FOR_CONSUMABLES, [] )
 	player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( tactical ), OFFHAND_TACTICAL, [] )
-	player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( ultimate ), OFFHAND_ULTIMATE, [] )
+	if ( CharacterClass_HasUltimateAbility( character ) )
+		player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ), OFFHAND_ULTIMATE, [] )
 	
 	if(GameRules_GetGameMode() == SURVIVAL)
-		GivePassive( player, CharacterAbility_GetPassiveIndex( passive ) )
+	{
+		int passiveIndex = CharacterAbility_GetPassiveIndex( passive )
+		if ( passiveIndex != ePassives.INVALID )
+			GivePassive( player, passiveIndex )
+	}
 	
 	if(GetCurrentPlaylistVarBool( "enable_bolo_heirloom", false ))
 	{

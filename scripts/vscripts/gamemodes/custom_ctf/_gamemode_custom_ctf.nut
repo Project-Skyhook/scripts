@@ -1104,10 +1104,10 @@ void function GiveBackWeapons(entity player)
     else
     {
         ItemFlavor character = LoadoutSlot_WaitForItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
-        ItemFlavor ultiamteAbility = CharacterClass_GetUltimateAbility( character )
         ItemFlavor tacticalAbility = CharacterClass_GetTacticalAbility( character )
         player.GiveOffhandWeapon(CharacterAbility_GetWeaponClassname(tacticalAbility), OFFHAND_TACTICAL, [] )
-        player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( ultiamteAbility ), OFFHAND_ULTIMATE, [] )
+        if ( CharacterClass_HasUltimateAbility( character ) )
+            player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ), OFFHAND_ULTIMATE, [] )
     }
 
     player.TakeOffhandWeapon(OFFHAND_MELEE)

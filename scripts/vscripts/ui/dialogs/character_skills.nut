@@ -80,9 +80,9 @@ void function CharacterSkillsDialog_OnOpen()
 	RuiSetString( file.contentRui, "tacticalDesc", Localize( ItemFlavor_GetLongDescription( CharacterClass_GetTacticalAbility( file.character ) ) ) )
 	RuiSetString( file.contentRui, "tacticalType", Localize( "#TACTICAL" ) )
 
-	RuiSetImage( file.contentRui, "ultimateIcon", ItemFlavor_GetIcon( CharacterClass_GetUltimateAbility( file.character ) ) )
-	RuiSetString( file.contentRui, "ultimateName", Localize( ItemFlavor_GetLongName( CharacterClass_GetUltimateAbility( file.character ) ) ) )
-	RuiSetString( file.contentRui, "ultimateDesc", Localize( ItemFlavor_GetLongDescription( CharacterClass_GetUltimateAbility( file.character ) ) ) )
+	RuiSetImage( file.contentRui, "ultimateIcon", (CharacterClass_HasUltimateAbility( file.character ) ? ItemFlavor_GetIcon( CharacterClass_GetUltimateAbility( file.character ) ) : $"rui/alter/ability_unavailable") )
+	RuiSetString( file.contentRui, "ultimateName", (CharacterClass_HasUltimateAbility( file.character ) ? Localize( ItemFlavor_GetLongName( CharacterClass_GetUltimateAbility( file.character ) ) ) : Localize( "#ARENAS_ABILITY_UNAVAILABLE" )) )
+	RuiSetString( file.contentRui, "ultimateDesc", (CharacterClass_HasUltimateAbility( file.character ) ? Localize( ItemFlavor_GetLongDescription( CharacterClass_GetUltimateAbility( file.character ) ) ) : "") )
 	RuiSetString( file.contentRui, "ultimateType", Localize( "#ULTIMATE" ) )
 
 	RuiSetGameTime( file.contentRui, "initTime", Time() )
