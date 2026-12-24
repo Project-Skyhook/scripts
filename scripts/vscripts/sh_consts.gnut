@@ -95,6 +95,7 @@ global const HAS_MISSIONINFO_SYSTEM     = false
 global const MENUFALL                   = "menufall"
 global const TEAM_DEATHMATCH            = "tdm"
 global const SURVIVAL                   = "survival"
+global const SURVIVAL_ARENAS            = "survival_arenas"
 global const FREELANCE                  = "freelance"
 global const CUSTOM_TDM                 = "custom_tdm"
 global const CUSTOM_CTF                 = "custom_ctf"

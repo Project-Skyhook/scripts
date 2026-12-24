@@ -92,12 +92,12 @@ var function Arenas_GetNativeHudElement( string name )
 
 bool function GameMode_Rounds_IsWinBy2( string gameModeName )
 {
-	return gameModeName == MENUFALL && IsArenaMode()
+	return gameModeName == SURVIVAL_ARENAS && IsArenaMode()
 }
 
 int function GameMode_GetWinBy2MinScore( string gameModeName )
 {
-	if ( gameModeName == MENUFALL && IsArenaMode() )
+	if ( gameModeName == SURVIVAL_ARENAS && IsArenaMode() )
 		return ARENAS_COMPAT_WIN_BY_2_MIN_SCORE
 
 	return 0
@@ -105,7 +105,7 @@ int function GameMode_GetWinBy2MinScore( string gameModeName )
 
 int function GameMode_GetWinBy2MaxTies( string gameModeName )
 {
-	if ( gameModeName == MENUFALL && IsArenaMode() )
+	if ( gameModeName == SURVIVAL_ARENAS && IsArenaMode() )
 		return ARENAS_COMPAT_WIN_BY_2_MAX_TIES
 
 	return 0

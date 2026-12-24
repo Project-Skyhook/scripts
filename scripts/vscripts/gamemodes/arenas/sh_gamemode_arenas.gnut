@@ -566,19 +566,14 @@ void function ShArenas_RegisterNetworking()
 	{
 		return
 	}
-	// This target has no ARENAS branch in _remote_functions_mp.gnut, so the mod
-	// owns the Season 9 remote callbacks and global Arena state.
-	Remote_RegisterClientFunction( "ServerCallback_AddWinningSquadData", "int", -1, 127, "int", -1, INT_MAX, "int", 0, 5001, "int", 0, INT_MAX, "int", -1, 5001, "int", 0, 9999, "int", 0, 9999 )
-	Remote_RegisterClientFunction( "ServerCallback_ShowWinningSquadSequence" )
+	// _remote_functions_mp.gnut already registers the Survival callbacks for this
+	// mode, so only register the ones Arenas adds.
 	Remote_RegisterClientFunction( "ServerCallback_EnableDeathScreenBanner" )
 	Remote_RegisterClientFunction( "ServerCallback_DisplayArenasPrematch", "int", 0, 30, "int", 0, 30, "int", 0, 5000, "int", 0, 100, "int", 0, 100 )
 	Remote_RegisterClientFunction( "ServerCallback_DisplayRoundLost" )
 	Remote_RegisterClientFunction( "ServerCallback_DisplayRoundWon", "int", 0, 4 )
 	Remote_RegisterClientFunction( "ServerCallback_Arenas_AnnounceResourcesCollected", "int", 0, 255 )
 	Remote_RegisterClientFunction( "ServerCallback_Arenas_UpdateAirdropPreview", "int", -1, INT_MAX, "int", -1, INT_MAX, "int", -1, INT_MAX )
-	// The stock care package helper calls this remote, normally registered by Survival.
-	if ( GameRules_GetGameMode() != SURVIVAL )
-		Remote_RegisterClientFunction( "ServerCallback_SUR_PingMinimap", "vector", -1.0, 1.0, 32, "float", 0.0, 300.0, 8, "float", 1.0, 5000.0, 8, "float", 1.0, 5000.0, 8, "int", 0, 2047 )
 	Remote_RegisterClientFunction( "ServerCallback_Arenas_AnnounceRoundStart", "int", 0, 255 )
 	Remote_RegisterClientFunction( "ServerCallback_RefreshMenu" )
 	// Cash updates arrive through the arenas_current_cash netvar callback.

@@ -306,6 +306,11 @@ playlists
 			inherit defaults
 		}
 
+		survival_arenas
+		{
+			inherit defaults
+		}
+
 		custom_ctf
 		{
 			inherit defaults
@@ -1510,7 +1515,7 @@ playlists
 			}
 			gamemodes
 			{
-				menufall
+				survival_arenas
 				{
 					maps
 					{
@@ -1604,7 +1609,7 @@ playlists
 			}
 			gamemodes
 			{
-				menufall
+				survival_arenas
 				{
 					maps
 					{

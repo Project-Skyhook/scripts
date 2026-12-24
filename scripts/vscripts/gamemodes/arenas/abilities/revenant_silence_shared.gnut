@@ -170,7 +170,6 @@ void function Arenas_TrackSilenceHud( entity localPlayer )
 		fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
 		fx.SetOwner( ent )
 
-		SetCanDoDamageCallout( ent, false )
 		int victimTeam = ent.GetTeam() //Ent is assumed to be a player above
 
 		// This target branch only exposes Revenant's long-duration silence. Keep
@@ -230,9 +229,6 @@ void function Arenas_TrackSilenceHud( entity localPlayer )
 		else
 			EmitSoundOnEntity( ent, silenceLoopSound_3p )
 
-		if( ent.IsPlayer() && silenceOwner.IsPlayer() && ent != silenceOwner )
-			AddAssistingPlayerToVictim( silenceOwner, ent, Arenas_Silence_GetEffectDuration() ) //Note: Only works because we don't have things that prematurely clears status effects, e.g. no cleanse etc.
-
 		bool shouldSwap = true
 		array <entity> activeWeapons = ent.GetAllActiveWeapons()
 		if ( activeWeapons.len() > 0 )
@@ -260,7 +256,7 @@ void function Arenas_TrackSilenceHud( entity localPlayer )
 		ent.Server_DisableAbilities()
 
 		if( PlayerHasPassive( ent, ePassives.PAS_CRYPTO ) )
-			Drone_ExitView( ent )
+			ent.Signal( "ExitCameraView" )
 
 		OnThreadEnd
 		(
@@ -273,7 +269,6 @@ void function Arenas_TrackSilenceHud( entity localPlayer )
 					if ( Arenas_AreAbilitiesEnabled() )
 						ent.Server_EnableAbilities()
 
-					SetCanDoDamageCallout( ent, true )
 					StopSoundOnEntity( ent, silenceLoopSound_3p )
 
 					// A duel/round cleanup ends timed Silence early too. Stop only

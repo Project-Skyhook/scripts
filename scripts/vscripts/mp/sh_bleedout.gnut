@@ -68,7 +68,7 @@ struct
 
 #if SERVER
 	array< bool functionref( entity ) > selfResEligibilityCallbacks
-	array< void functionref( entity ) > Callbacks_OnPlayerBleedoutStateChanged
+	array< void functionref( entity, int ) > Callbacks_OnPlayerBleedoutStateChanged
 #endif // SERVER
 } file
 
@@ -471,7 +471,7 @@ int function Bleedout_GetPlayerBleedoutTypeCount()
 }
 
 #if SERVER
-void function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged( void functionref( entity ) callbackFunc )
+void function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged( void functionref( entity, int ) callbackFunc )
 {
 	Assert( !file.Callbacks_OnPlayerBleedoutStateChanged.contains( callbackFunc ), "Already added " + string( callbackFunc ) + " with BleedoutState_AddCallback_OnPlayerBleedoutStateChanged" )
 	file.Callbacks_OnPlayerBleedoutStateChanged.append( callbackFunc )
@@ -490,7 +490,7 @@ void function BleedoutState_SetPlayerBleedoutState( entity player, int newState 
 
 	foreach( callbackFunc in file.Callbacks_OnPlayerBleedoutStateChanged )
 	{
-		callbackFunc( player )
+		callbackFunc( player, newState )
 	}
 }
 #endif // SERVER

@@ -4536,9 +4536,14 @@ void function DelayedDestroy( entity mover, float lifetime )
 	mover.Destroy()
 }
 
-void function SwapToLastEquippedPrimary( entity player )
+bool function SwapToLastEquippedPrimary( entity player )
 {
-	player.SetActiveWeaponByName( eActiveInventorySlot.mainHand, SURVIVAL_GetLastActiveWeapon( player ).GetClassName() )
+	entity weapon = SURVIVAL_GetLastActiveWeapon( player )
+	if ( !IsValid( weapon ) )
+		return false
+
+	player.SetActiveWeaponByName( eActiveInventorySlot.mainHand, weapon.GetClassName() )
+	return true
 }
 
 entity function CreateTraceBlockerVolume( vector origin, float radius, bool isBoxShape, int contents, int team, string scriptName, entity ownerEnt = null )
