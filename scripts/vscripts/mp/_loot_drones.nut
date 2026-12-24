@@ -108,7 +108,7 @@ array<LootDroneData> function SpawnLootDrones( int numToSpawn )
 //////////////////////////
 array<entity> function LootDrones_GetRandomPath()
 {
-	Assert( !Flag( "DronePathsInitialized" ), "Trying to get a random path while having uninitialized paths!" )
+	Assert( Flag( "DronePathsInitialized" ), "Trying to get a random path while having uninitialized paths!" )
 
 	return file.dronePaths.getrandom()
 }

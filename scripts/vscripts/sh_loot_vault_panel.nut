@@ -151,13 +151,13 @@ void function SetVaultPanelState( entity panel, int panelState )
 			return
 		case ePanelState.UNLOCKING:
 		{
-			//printf( "LootVaultPanelDebug: Changing panel state to UNLOCKING" )
 			LootVaultPanelState_Unlocking( panelData, panelState )
+			break
 		}
 		case ePanelState.UNLOCKED:
 		{
-			//printf( "LootVaultPanelDebug: Changing panel state to UNLOCKED" )
 			LootVaultPanelState_Unlocked( panelData, panelState )
+			break
 		}
 		default:
 			return

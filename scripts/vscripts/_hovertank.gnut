@@ -1,69 +1,228 @@
-// stub script
+// HoverTank / Kings Canyon Supply Ship Server Logic (Backported from S21 Respawn logic)
 
 global function HoverTank_Init
 global function IsPointWithinAnyHoverTank
+global function IsPlayerRidingAnyHoverTank
+global function GetAllHoverTanks
 global function SpawnHoverTank_Cheap
 global function HoverTankTeleportToPosition
 global function HoverTankSetCustomFlySpeed
+global function HoverTankClearCustomFlySpeed
 global function HoverTankEngineBoost
 global function HoverTankFlyToNode
 global function HoverTankCanFlyPath
+global function DeleteHoverTank
+global function HoverTank_AddCallback_OnPlayerEnteredVolume
+global function HoverTank_AddCallback_OnPlayerExitedVolume
 
-global const HOVER_TANK_RADIUS = 0
-global const HOVER_TANK_DURATION = 120
+global const float HOVER_TANK_RADIUS = 1400.0
+global const float HOVER_TANK_DURATION = 120.0
+const float HOVER_TANK_DEFAULT_FLY_SPEED = 450.0
+const float HOVER_TANK_VOLUME_RADIUS = 950.0
+const float HOVER_TANK_VOLUME_HALF_HEIGHT = 450.0
+
+struct
+{
+	array<HoverTank>                      allHoverTanks
+	table<HoverTank, float>               customFlySpeeds
+	table<HoverTank, array<entity> >      ridersPerTank
+	array< void functionref( entity ) >   onPlayerEnteredVolumeCallbacks
+	array< void functionref( entity ) >   onPlayerExitedVolumeCallbacks
+	int                                   nextSpawnerIndex = 0
+} file
 
 void function HoverTank_Init()
 {
+	RegisterSignal( "HoverTankPathFinished" )
+}
 
+array<HoverTank> function GetAllHoverTanks()
+{
+	return file.allHoverTanks
+}
+
+void function HoverTank_AddCallback_OnPlayerEnteredVolume( void functionref( entity ) func )
+{
+	Assert( !file.onPlayerEnteredVolumeCallbacks.contains( func ) )
+	file.onPlayerEnteredVolumeCallbacks.append( func )
+}
+
+void function HoverTank_AddCallback_OnPlayerExitedVolume( void functionref( entity ) func )
+{
+	Assert( !file.onPlayerExitedVolumeCallbacks.contains( func ) )
+	file.onPlayerExitedVolumeCallbacks.append( func )
 }
 
 bool function IsPointWithinAnyHoverTank( vector pos )
 {
-    return false
+	float rSq = HOVER_TANK_VOLUME_RADIUS * HOVER_TANK_VOLUME_RADIUS
+	foreach ( HoverTank ht in file.allHoverTanks )
+	{
+		if ( !IsValid( ht.flightMover ) )
+			continue
+
+		vector tankPos = ht.flightMover.GetOrigin()
+		if ( Distance2DSqr( pos, tankPos ) <= rSq && fabs( pos.z - tankPos.z ) <= HOVER_TANK_VOLUME_HALF_HEIGHT )
+			return true
+	}
+
+	return false
+}
+
+bool function IsPlayerRidingAnyHoverTank( entity player )
+{
+	if ( !IsValid( player ) )
+		return false
+
+	return IsPointWithinAnyHoverTank( player.GetOrigin() )
 }
 
 HoverTank function SpawnHoverTank_Cheap( string spawnerName )
 {
-    HoverTank hoverTank
+	HoverTank hoverTank
 
-    entity ent = GetEntArrayByScriptName( "_hover_tank_mover" )[0] // bad
+	array<entity> movers = GetEntArrayByScriptName( "_hover_tank_mover" )
+	if ( movers.len() == 0 )
+		return hoverTank
 
-    
-    hoverTank.interiorModel = ent
-    hoverTank.flightMover = ent
-    
-    return hoverTank
+	int idx = file.nextSpawnerIndex % movers.len()
+	file.nextSpawnerIndex++
+
+	entity ent = movers[ idx ]
+	ent.DisableHibernation()
+
+	hoverTank.interiorModel = ent
+	hoverTank.flightMover = ent
+	hoverTank.hoverTankOrigin = ent.GetOrigin()
+
+	file.allHoverTanks.append( hoverTank )
+	file.ridersPerTank[ hoverTank ] <- []
+
+	thread HoverTankRiderMonitor_Thread( hoverTank )
+	return hoverTank
+}
+
+void function HoverTankRiderMonitor_Thread( HoverTank hoverTank )
+{
+	if ( !IsValid( hoverTank.flightMover ) )
+		return
+
+	entity mover = hoverTank.flightMover
+	EndSignal( mover, "OnDestroy" )
+
+	float rSq = HOVER_TANK_VOLUME_RADIUS * HOVER_TANK_VOLUME_RADIUS
+	while ( IsValid( mover ) )
+	{
+		vector tankPos = mover.GetOrigin()
+		hoverTank.hoverTankOrigin = tankPos
+
+		array<entity> currentRiders = file.ridersPerTank[ hoverTank ]
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			bool inside = ( Distance2DSqr( player.GetOrigin(), tankPos ) <= rSq && fabs( player.GetOrigin().z - tankPos.z ) <= HOVER_TANK_VOLUME_HALF_HEIGHT )
+			bool wasInside = currentRiders.contains( player )
+
+			if ( inside && !wasInside )
+			{
+				currentRiders.append( player )
+				foreach ( cb in file.onPlayerEnteredVolumeCallbacks )
+					cb( player )
+			}
+			else if ( !inside && wasInside )
+			{
+				currentRiders.fastremovebyvalue( player )
+				foreach ( cb in file.onPlayerExitedVolumeCallbacks )
+					cb( player )
+			}
+		}
+
+		// Prune disconnected/dead riders
+		for ( int i = currentRiders.len() - 1; i >= 0; i-- )
+		{
+			if ( !IsValid( currentRiders[i] ) || !IsAlive( currentRiders[i] ) )
+				currentRiders.remove( i )
+		}
+
+		wait 0.25
+	}
 }
 
 void function HoverTankTeleportToPosition( HoverTank hoverTank, vector origin, vector angles )
 {
-    if( !IsValid( hoverTank ) )
-        return
+	if ( !IsValid( hoverTank.flightMover ) )
+		return
 
-    hoverTank.flightMover.SetOrigin( origin )
-    hoverTank.flightMover.SetAngles( angles )
+	hoverTank.flightMover.SetOrigin( origin )
+	hoverTank.flightMover.SetAngles( angles )
+	hoverTank.hoverTankOrigin = origin
 }
 
 void function HoverTankSetCustomFlySpeed( HoverTank hoverTank, float speed )
 {
-
+	file.customFlySpeeds[ hoverTank ] <- max( 50.0, speed )
 }
 
-void function HoverTankEngineBoost( HoverTank hovertank )
+void function HoverTankClearCustomFlySpeed( HoverTank hoverTank )
 {
+	if ( hoverTank in file.customFlySpeeds )
+		delete file.customFlySpeeds[ hoverTank ]
+}
 
+float function GetHoverTankFlySpeed( HoverTank hoverTank )
+{
+	if ( hoverTank in file.customFlySpeeds )
+		return file.customFlySpeeds[ hoverTank ]
+
+	return HOVER_TANK_DEFAULT_FLY_SPEED
+}
+
+void function HoverTankEngineBoost( HoverTank hoverTank )
+{
+	if ( !IsValid( hoverTank.flightMover ) )
+		return
+
+	StopSoundOnEntity( hoverTank.flightMover, "HoverTank_Mvmt_ThrusterStart_Survival" )
+	EmitSoundOnEntity( hoverTank.flightMover, "HoverTank_Mvmt_ThrusterStart_Survival" )
 }
 
 void function HoverTankFlyToNode( HoverTank hoverTank, entity node )
 {
-    // HoverTankTeleportToPosition( hoverTank, node.GetOrigin(), node.GetAngles() )
+	if ( !IsValid( hoverTank.flightMover ) || !IsValid( node ) )
+		return
 
-    hoverTank.flightMover.NonPhysicsMoveTo( node.GetOrigin(), HOVER_TANK_DURATION, 10, 10)
-    wait HOVER_TANK_DURATION
+	EndSignal( hoverTank.flightMover, "OnDestroy" )
 
+	vector startPos = hoverTank.flightMover.GetOrigin()
+	vector goalPos = node.GetOrigin()
+	vector goalAng = node.GetAngles()
+
+	float dist = Distance( startPos, goalPos )
+	float speed = GetHoverTankFlySpeed( hoverTank )
+	float duration = clamp( dist / speed, 2.0, HOVER_TANK_DURATION )
+	float accelTime = min( 6.0, duration * 0.25 )
+
+	thread HoverTankEngineBoost( hoverTank )
+	hoverTank.flightMover.NonPhysicsMoveTo( goalPos, duration, accelTime, accelTime )
+	hoverTank.flightMover.NonPhysicsRotateTo( goalAng, duration, accelTime, accelTime )
+	wait duration
+
+	if ( IsValid( hoverTank.flightMover ) )
+		hoverTank.hoverTankOrigin = hoverTank.flightMover.GetOrigin()
 }
 
 bool function HoverTankCanFlyPath( vector currentStartNode, entity currentEndNode )
 {
-    return true
+	return IsValid( currentEndNode )
+}
+
+void function DeleteHoverTank( HoverTank hoverTank )
+{
+	file.allHoverTanks.fastremovebyvalue( hoverTank )
+	if ( hoverTank in file.customFlySpeeds )
+		delete file.customFlySpeeds[ hoverTank ]
+	if ( hoverTank in file.ridersPerTank )
+		delete file.ridersPerTank[ hoverTank ]
+
+	if ( IsValid( hoverTank.flightMover ) )
+		hoverTank.flightMover.Destroy()
 }
