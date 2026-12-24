@@ -965,14 +965,23 @@ void function MoverThink( entity mover, array<entity> nodes = [] )
 		easeOut = pathNode.HasKey( "ease_from_node" ) && pathNode.GetValueForKey( "ease_from_node" ) == "1"
 
 		if ( pathNode.HasKey( "scr_flag_set" ) )
-			FlagSet( pathNode.GetValueForKey( "scr_flag_set" ) )
+		{
+			string flagName = pathNode.GetValueForKey( "scr_flag_set" )
+			FlagInit( flagName )
+			FlagSet( flagName )
+		}
 
 		if ( pathNode.HasKey( "scr_flag_clear" ) )
-			FlagClear( pathNode.GetValueForKey( "scr_flag_clear" ) )
+		{
+			string flagName = pathNode.GetValueForKey( "scr_flag_clear" )
+			FlagInit( flagName )
+			FlagClear( flagName )
+		}
 
 		if ( pathNode.HasKey( "scr_flag_wait" ) )
 		{
 			string flag = pathNode.GetValueForKey( "scr_flag_wait" )
+			FlagInit( flag )
 			if ( !Flag( flag ) )
 			{
 				isMoving = false
@@ -985,6 +994,7 @@ void function MoverThink( entity mover, array<entity> nodes = [] )
 		if ( pathNode.HasKey( "scr_flag_wait_clear" ) )
 		{
 			string flag = pathNode.GetValueForKey( "scr_flag_wait_clear" )
+			FlagInit( flag )
 			if ( Flag( flag ) )
 			{
 				isMoving = false
@@ -1182,14 +1192,16 @@ void function InitMoverNodeFlagsAndErrorCheck( entity node )
 		FlagInit( node.GetValueForKey( "scr_flag_clear" ) )
 	if ( node.HasKey( "scr_flag_wait" ) )
 		FlagInit( node.GetValueForKey( "scr_flag_wait" ) )
+	if ( node.HasKey( "scr_flag_wait_clear" ) )
+		FlagInit( node.GetValueForKey( "scr_flag_wait_clear" ) )
 	if ( node.HasKey( "switchtrack_flag" ) )
 		FlagInit( node.GetValueForKey( "switchtrack_flag" ), true )
 
 	node.e.moverPathPrecached = true
 
 	array<entity> pathNodes = GetNextMoverPathNodes( node, true )
-	foreach( entity node0 in pathNodes )
-		InitMoverNodeFlagsAndErrorCheck( node )
+	foreach ( entity nextnode in pathNodes )
+		InitMoverNodeFlagsAndErrorCheck( nextnode )
 }
 
 entity function GetLinkedTrigger( entity ent )
