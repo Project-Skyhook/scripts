@@ -101,7 +101,9 @@ global struct LootZone
 
 global struct ThreatEventCallbackData
 {
-	int typeState
+	int type
+	int typeState = -1
+	int threatFlags
 }
 
 global enum eThreatDetectionZoneType

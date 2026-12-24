@@ -1,28 +1,278 @@
-// stub script
+// Bloodhound Tracker / Tracking Vision Server System (Backported from S21 Respawn logic)
 global function GetAllTrackingPlayers
 global function HeatMapStat
 global function TrackingVision_CreatePOI
 global function TrackingVision_Init
 
+const float TRACKING_VISION_WEAPON_FIRE_POI_DEBOUNCE      = 4.0
+const float TRACKING_VISION_DAMAGE_POI_HEALTH_FRAC        = 0.05
+const float TRACKING_VISION_TRAVERSAL_POI_FOOTPRINT_DIST  = 384.0
+const float TRACKING_VISION_TRAVERSAL_POI_JUMP_DOWN_DIST  = 98.0
+const float TRACKING_VISION_FOOTPRINT_TICK_INTERVAL       = 0.5
+
+struct
+{
+	array<entity>         registeredPlayers
+	table<entity, float>  lastWeaponFireTime
+	table<entity, vector> lastGroundTouchPos
+	table<entity, vector> footprintLastPos
+	table<entity, float>  footprintDist
+} file
+
+void function TrackingVision_Init()
+{
+	Bleedout_AddCallback_OnPlayerStartBleedout( TrackingVision_OnPlayerStartBleedout )
+	Bleedout_AddCallback_OnPlayerGotFirstAid( TrackingVision_OnPlayerGotFirstAid )
+
+	AddCallback_OnClientConnected( TrackingVision_OnClientConnected )
+	AddCallback_OnClientDisconnected( TrackingVision_OnClientDisconnected )
+	AddCallback_OnPlayerKilled( TrackingVision_OnPlayerKilled )
+	AddCallback_OnWeaponAttack( TrackingVision_OnWeaponAttack )
+	AddPostDamageCallback( "player", TrackingVision_OnPlayerPostDamage )
+
+	AddSpawnCallback( "prop_script", TrackingVision_OnPropScriptCreated )
+	AddCallback_GameStateEnter( eGameState.Playing, TrackingVision_OnGamePlaying )
+}
+
 array<entity> function GetAllTrackingPlayers()
 {
-	array<entity> players
-	return players
-	
-	//return GetPlayerArray()
+	array<entity> trackers
+	foreach ( entity player in GetPlayerArray_Alive() )
+	{
+		if ( IsValid( player ) && PlayerHasPassive( player, ePassives.PAS_TRACKING_VISION ) )
+			trackers.append( player )
+	}
+	return trackers
 }
 
 void function HeatMapStat( entity player, string id, vector origin )
 {
+}
 
+void function TrackingVision_OnClientConnected( entity player )
+{
+	if ( file.registeredPlayers.contains( player ) )
+		return
+
+	file.registeredPlayers.append( player )
+	file.lastWeaponFireTime[ player ] <- 0.0
+	file.lastGroundTouchPos[ player ] <- <0, 0, 0>
+	file.footprintLastPos[ player ] <- <0, 0, 0>
+	file.footprintDist[ player ] <- 0.0
+
+	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.MANTLE, TrackingVision_OnPlayerMantle )
+	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.LEAVE_GROUND, TrackingVision_OnPlayerLeaveGround )
+	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.TOUCH_GROUND, TrackingVision_OnPlayerTouchGround )
+	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.BEGIN_SLIDE, TrackingVision_OnPlayerSlide )
+}
+
+void function TrackingVision_OnClientDisconnected( entity player )
+{
+	if ( !file.registeredPlayers.contains( player ) )
+		return
+
+	file.registeredPlayers.fastremovebyvalue( player )
+
+	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.MANTLE, TrackingVision_OnPlayerMantle )
+	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.LEAVE_GROUND, TrackingVision_OnPlayerLeaveGround )
+	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.TOUCH_GROUND, TrackingVision_OnPlayerTouchGround )
+	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.BEGIN_SLIDE, TrackingVision_OnPlayerSlide )
+
+	if ( player in file.lastWeaponFireTime )
+		delete file.lastWeaponFireTime[ player ]
+	if ( player in file.lastGroundTouchPos )
+		delete file.lastGroundTouchPos[ player ]
+	if ( player in file.footprintLastPos )
+		delete file.footprintLastPos[ player ]
+	if ( player in file.footprintDist )
+		delete file.footprintDist[ player ]
+}
+
+void function TrackingVision_OnGamePlaying()
+{
+	thread TrackingVision_FootprintThink_Thread()
+}
+
+void function TrackingVision_FootprintThink_Thread()
+{
+	while ( GetGameState() == eGameState.Playing )
+	{
+		wait TRACKING_VISION_FOOTPRINT_TICK_INTERVAL
+
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			if ( !IsValid( player ) || !( player in file.footprintLastPos ) )
+				continue
+
+			if ( player.GetPlayerNetBool( "playerInPlane" ) || !player.IsOnGround() )
+			{
+				file.footprintLastPos[ player ] = player.GetOrigin()
+				continue
+			}
+
+			vector curPos = player.GetOrigin()
+			vector lastPos = file.footprintLastPos[ player ]
+			file.footprintLastPos[ player ] = curPos
+
+			float stepDist = Distance2D( curPos, lastPos )
+			if ( stepDist > 600.0 )
+				continue // teleported / jumped
+
+			file.footprintDist[ player ] += stepDist
+			if ( file.footprintDist[ player ] >= TRACKING_VISION_TRAVERSAL_POI_FOOTPRINT_DIST )
+			{
+				file.footprintDist[ player ] = 0.0
+				TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_TRAVERSAL_FOOTPRINT, player, curPos, player.GetTeam(), player )
+			}
+		}
+	}
 }
 
 void function TrackingVision_CreatePOI( int poiType, entity target, vector position, int team, entity player )
 {
+	if ( GetGameState() >= eGameState.WinnerDetermined )
+		return
 
+	if ( !IsValid( target ) )
+		return
+
+	if ( target.IsPlayer() && ( target in file.footprintDist ) )
+		file.footprintDist[ target ] = 0.0
+
+	vector offset = TrackingVision_GetOffsetForPOI( poiType )
+	int priority = TrackingVision_GetPriorityForPOIType( poiType )
+	entity realmsEnt = IsValid( player ) ? player : target
+
+	CreateBasicPOI( poiType, position + offset, target, team, priority, realmsEnt )
 }
 
-void function TrackingVision_Init()
+void function TrackingVision_OnPropScriptCreated( entity ent )
 {
-	
+	thread TrackingVision_OnPropScriptCreated_Internal( ent )
+}
+
+void function TrackingVision_OnPropScriptCreated_Internal( entity ent )
+{
+	WaitFrame()
+
+	if ( GetGameState() >= eGameState.WinnerDetermined || !IsValid( ent ) )
+		return
+
+	int poiType = -1
+	switch ( ent.GetScriptName() )
+	{
+		case "dirty_bomb":
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_DIRTY_BOMB
+			break
+		case "jump_pad":
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_JUMP_PAD
+			break
+		default:
+			return
+	}
+
+	TrackingVision_CreatePOI( poiType, ent, ent.GetOrigin(), ent.GetTeam(), ent )
+}
+
+void function TrackingVision_OnPlayerStartBleedout( entity player, entity attacker, var damageInfo )
+{
+	if ( !IsValid( player ) )
+		return
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_STARTBLEEDOUT, player, player.GetOrigin(), player.GetTeam(), player )
+}
+
+void function TrackingVision_OnPlayerGotFirstAid( entity injured, entity healer )
+{
+	if ( !IsValid( injured ) )
+		return
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_HEAL, injured, injured.GetOrigin(), injured.GetTeam(), injured )
+}
+
+void function TrackingVision_OnPlayerReload( entity player, entity weapon )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_RELOAD, player, player.GetOrigin(), player.GetTeam(), player )
+}
+
+void function TrackingVision_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( !IsValid( victim ) || !victim.IsPlayer() )
+		return
+
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_DEATH, victim, victim.GetOrigin(), victim.GetTeam(), victim )
+
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim )
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_KILLER, attacker, attacker.GetOrigin(), attacker.GetTeam(), attacker )
+}
+
+void function TrackingVision_OnWeaponAttack( entity player, entity weapon, string weaponName, int ammoUsed, vector attackOrigin, vector attackDir )
+{
+	if ( !IsValid( player ) || !IsValid( weapon ) || !( player in file.lastWeaponFireTime ) )
+		return
+
+	if ( Time() < file.lastWeaponFireTime[ player ] )
+		return
+
+	int flags = weapon.GetWeaponDamageFlags()
+	if ( ( flags & DF_EXPLOSION ) == 0 && !weapon.IsWeaponOffhand() && !weapon.IsTossWeapon() )
+	{
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_FIRE_WEAPON_BULLET, player, player.GetOrigin(), player.GetTeam(), player )
+		file.lastWeaponFireTime[ player ] = Time() + TRACKING_VISION_WEAPON_FIRE_POI_DEBOUNCE
+	}
+	else if ( ( flags & DF_EXPLOSION ) != 0 && weapon.IsTossWeapon() )
+	{
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_FIRE_WEAPON_GRENADE, player, player.GetOrigin(), player.GetTeam(), player )
+		file.lastWeaponFireTime[ player ] = Time() + TRACKING_VISION_WEAPON_FIRE_POI_DEBOUNCE
+	}
+}
+
+void function TrackingVision_OnPlayerPostDamage( entity victim, var damageInfo )
+{
+	if ( !IsValid( victim ) || !IsAlive( victim ) || victim.IsTitan() )
+		return
+
+	float damage = DamageInfo_GetDamage( damageInfo )
+	if ( damage >= victim.GetHealth() )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) )
+		return
+
+	if ( damage >= float( victim.GetMaxHealth() ) * TRACKING_VISION_DAMAGE_POI_HEALTH_FRAC )
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_TOOK_DAMAGE, victim, victim.GetOrigin(), victim.GetTeam(), victim )
+}
+
+void function TrackingVision_OnPlayerMantle( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_TRAVERSAL_MANTLE, player, player.GetCenter(), player.GetTeam(), player )
+}
+
+void function TrackingVision_OnPlayerSlide( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_TRAVERSAL_SLIDE, player, player.GetOrigin(), player.GetTeam(), player )
+}
+
+void function TrackingVision_OnPlayerLeaveGround( entity player )
+{
+	if ( player in file.lastGroundTouchPos )
+		file.lastGroundTouchPos[ player ] = player.GetOrigin()
+}
+
+void function TrackingVision_OnPlayerTouchGround( entity player )
+{
+	if ( !( player in file.lastGroundTouchPos ) )
+		return
+
+	vector lastTouchPos = file.lastGroundTouchPos[ player ]
+	vector curPos = player.GetOrigin()
+	if ( lastTouchPos.z - curPos.z >= TRACKING_VISION_TRAVERSAL_POI_JUMP_DOWN_DIST )
+	{
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_TRAVERSAL_JUMP_DOWN_STOP, player, curPos, player.GetTeam(), player )
+	}
 }

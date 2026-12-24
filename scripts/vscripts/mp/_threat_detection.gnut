@@ -1,31 +1,347 @@
-
+// Threat Detection System (Backported from S21 Respawn server logic for Wraith Passive & Squad Callouts)
 global function ThreatDetection_Init
 global function ThreatDetection_StartForPlayer
-global function ThreatDetection_CreateThreatZoneForBombardment
+global function ThreatDetection_StopForPlayer
+
+global function AddCallback_OnThreatEventActivation
+global function AddCallback_OnThreatEventStateChange
+
 global function ThreatDetection_CreateThreatZoneForTrap
+global function ThreatDetection_CreateThreatZoneForPing
+global function ThreatDetection_CreateThreatZoneForBombardment
+global function ThreatDetection_CreateThreatZoneForKillzone
+global function ThreatDetection_CreateThreatZoneForGrenade
 global function ThreatDetection_DestroyThreatZone
+
+global function CodeCallback_ThreatDetection_OnNewSource
+global function CodeCallback_ThreatDetection_OnStateChange
+global function CodeCallback_ThreatDetection_OnSourcesCeased
+
+const float THREAT_ZONE_RADIUS_TRAP     = 512.0
+const float THREAT_ZONE_RADIUS_PING     = 512.0
+const float THREAT_ZONE_RADIUS_KILLZONE = 320.0
+const float THREAT_ZONE_RADIUS_GRENADE  = 320.0
+const float THREAT_VIEW_CHECK_INTERVAL  = 0.35
+const float THREAT_ZONE_DEBOUNCE        = 8.0
+
+struct ThreatZoneEntry
+{
+	int    zoneID
+	int    type
+	int    team
+	entity owner
+	vector origin
+	float  radiusSq
+	float  endTime // <= 0 means infinite until DestroyThreatZone
+}
+
+struct PlayerThreatEventData
+{
+	table<int, float> lastZoneTriggerTime
+	int               lastHostileViewState = -1
+	table<int, array< void functionref( entity, ThreatEventCallbackData ) > > threatActivationCallbacks
+	table<int, table<int, table<int, array< void functionref( entity, ThreatEventCallbackData ) > > > > threatStateChangeCallbacks
+}
+
+struct
+{
+	int nextThreatZoneID = 1
+	table<int, ThreatZoneEntry> threatZones
+	table<entity, PlayerThreatEventData> playerThreatEvents
+} file
 
 void function ThreatDetection_Init()
 {
-	
+	RegisterSignal( "ThreatDetection_StopDetection" )
+
+	AddCallback_OnClientDisconnected( ThreatDetection_ClientDisconnected )
+	AddCallback_OnPlayerKilled( ThreatDetection_OnPlayerKilled )
+	AddSpawnCallback( "grenade", ThreatDetection_AddGrenade )
 }
 
-void function ThreatDetection_StartForPlayer( entity player )
+void function ThreatDetection_ClientDisconnected( entity player )
 {
-	
+	ThreatDetection_StopForPlayer( player )
 }
 
-void function ThreatDetection_CreateThreatZoneForBombardment( entity player, vector origin, int num0, float radius, float num1 )
+void function ThreatDetection_StartForPlayer( entity player, array<int> threatTypesToMonitor = [] )
 {
-	
+	if ( !IsValid( player ) )
+		return
+
+	ThreatDetection_StopForPlayer( player )
+
+	PlayerThreatEventData data
+	file.playerThreatEvents[ player ] <- data
+
+	thread ThreatDetection_MonitorPlayer_Thread( player )
 }
 
-int function ThreatDetection_CreateThreatZoneForTrap( entity player, vector origin, int team )
+void function ThreatDetection_StopForPlayer( entity player )
 {
-	return 0
+	if ( IsValid( player ) )
+		player.Signal( "ThreatDetection_StopDetection" )
+
+	if ( player in file.playerThreatEvents )
+		delete file.playerThreatEvents[ player ]
+}
+
+void function ThreatDetection_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( !IsValid( victim ) || !victim.IsPlayer() )
+		return
+
+	int team = IsValid( attacker ) ? attacker.GetTeam() : TEAM_UNASSIGNED
+	ThreatDetection_CreateThreatZoneForKillzone( victim.GetOrigin(), team )
+}
+
+void function ThreatDetection_AddGrenade( entity grenade )
+{
+	if ( !IsValid( grenade ) || !grenade.IsProjectile() )
+		return
+
+	entity projOwner = grenade.GetOwner()
+	if ( !IsValid( projOwner ) )
+		return
+
+	thread ThreatDetection_TrackGrenade_Thread( grenade, projOwner.GetTeam() )
+}
+
+void function ThreatDetection_TrackGrenade_Thread( entity grenade, int team )
+{
+	EndSignal( grenade, "OnDestroy" )
+	int zoneID = ThreatDetection_CreateThreatZoneForGrenade( grenade.GetOrigin(), team )
+
+	OnThreadEnd(
+		function() : ( zoneID )
+		{
+			ThreatDetection_DestroyThreatZone( zoneID )
+		}
+	)
+
+	while ( IsValid( grenade ) )
+	{
+		if ( zoneID in file.threatZones )
+			file.threatZones[ zoneID ].origin = grenade.GetOrigin()
+		wait 0.2
+	}
+}
+
+int function ThreatDetection_CreateZoneInternal( entity owner, vector origin, float radius, int type, int team, float duration )
+{
+	int zoneID = file.nextThreatZoneID++
+
+	ThreatZoneEntry entry
+	entry.zoneID   = zoneID
+	entry.type     = type
+	entry.team     = team
+	entry.owner    = owner
+	entry.origin   = origin
+	entry.radiusSq = radius * radius
+	entry.endTime  = ( duration > 0.0 ) ? ( Time() + duration ) : -1.0
+
+	file.threatZones[ zoneID ] <- entry
+	return zoneID
+}
+
+int function ThreatDetection_CreateThreatZoneForTrap( entity owner, vector origin, int team )
+{
+	return ThreatDetection_CreateZoneInternal( owner, origin, THREAT_ZONE_RADIUS_TRAP, eThreatDetectionZoneType.TRAP, team, -1.0 )
+}
+
+int function ThreatDetection_CreateThreatZoneForPing( entity owner, vector origin, int team )
+{
+	return ThreatDetection_CreateZoneInternal( owner, origin, THREAT_ZONE_RADIUS_PING, eThreatDetectionZoneType.PING, team, 1.5 )
+}
+
+void function ThreatDetection_CreateThreatZoneForBombardment( entity owner, vector origin, int team, float radius, float duration )
+{
+	ThreatDetection_CreateZoneInternal( owner, origin, radius, eThreatDetectionZoneType.BOMBARDMENT, team, max( 1.0, duration ) )
+}
+
+void function ThreatDetection_CreateThreatZoneForKillzone( vector origin, int team )
+{
+	ThreatDetection_CreateZoneInternal( null, origin, THREAT_ZONE_RADIUS_KILLZONE, eThreatDetectionZoneType.KILLZONE, team, 15.0 )
+}
+
+int function ThreatDetection_CreateThreatZoneForGrenade( vector origin, int team )
+{
+	return ThreatDetection_CreateZoneInternal( null, origin, THREAT_ZONE_RADIUS_GRENADE, eThreatDetectionZoneType.GRENADE, team, -1.0 )
 }
 
 void function ThreatDetection_DestroyThreatZone( int threatZoneID )
 {
+	if ( threatZoneID in file.threatZones )
+		delete file.threatZones[ threatZoneID ]
+}
 
+void function AddCallback_OnThreatEventActivation( entity player, int type, void functionref( entity, ThreatEventCallbackData ) callbackFunc )
+{
+	if ( !( player in file.playerThreatEvents ) )
+		ThreatDetection_StartForPlayer( player )
+
+	PlayerThreatEventData pdata = file.playerThreatEvents[ player ]
+	if ( !( type in pdata.threatActivationCallbacks ) )
+		pdata.threatActivationCallbacks[ type ] <- []
+
+	if ( !pdata.threatActivationCallbacks[ type ].contains( callbackFunc ) )
+		pdata.threatActivationCallbacks[ type ].append( callbackFunc )
+}
+
+void function AddCallback_OnThreatEventStateChange( entity player, int type, int startTypeState, int endTypeState, void functionref( entity, ThreatEventCallbackData ) callbackFunc )
+{
+	if ( !( player in file.playerThreatEvents ) )
+		ThreatDetection_StartForPlayer( player )
+
+	PlayerThreatEventData pdata = file.playerThreatEvents[ player ]
+	if ( !( type in pdata.threatStateChangeCallbacks ) )
+		pdata.threatStateChangeCallbacks[ type ] <- {}
+
+	if ( !( startTypeState in pdata.threatStateChangeCallbacks[ type ] ) )
+		pdata.threatStateChangeCallbacks[ type ][ startTypeState ] <- {}
+
+	if ( !( endTypeState in pdata.threatStateChangeCallbacks[ type ][ startTypeState ] ) )
+		pdata.threatStateChangeCallbacks[ type ][ startTypeState ][ endTypeState ] <- []
+
+	pdata.threatStateChangeCallbacks[ type ][ startTypeState ][ endTypeState ].append( callbackFunc )
+}
+
+void function FireThreatActivation( entity player, int threatType, int threatFlags, int newThreatState )
+{
+	if ( !( player in file.playerThreatEvents ) )
+		return
+
+	ThreatEventCallbackData data
+	data.type = threatType
+	data.typeState = newThreatState
+	data.threatFlags = threatFlags
+
+	PlayerThreatEventData pdata = file.playerThreatEvents[ player ]
+	if ( threatType in pdata.threatActivationCallbacks )
+	{
+		foreach ( func in pdata.threatActivationCallbacks[ threatType ] )
+			func( player, data )
+	}
+}
+
+void function FireThreatStateChange( entity player, int threatType, int threatFlags, int oldThreatState, int newThreatState )
+{
+	if ( !( player in file.playerThreatEvents ) )
+		return
+
+	ThreatEventCallbackData data
+	data.type = threatType
+	data.typeState = newThreatState
+	data.threatFlags = threatFlags
+
+	PlayerThreatEventData pdata = file.playerThreatEvents[ player ]
+	if ( threatType in pdata.threatStateChangeCallbacks )
+		if ( oldThreatState in pdata.threatStateChangeCallbacks[ threatType ] )
+			if ( newThreatState in pdata.threatStateChangeCallbacks[ threatType ][ oldThreatState ] )
+				foreach ( func in pdata.threatStateChangeCallbacks[ threatType ][ oldThreatState ][ newThreatState ] )
+					func( player, data )
+}
+
+void function ThreatDetection_MonitorPlayer_Thread( entity player )
+{
+	EndSignal( player, "OnDestroy" )
+	EndSignal( player, "ThreatDetection_StopDetection" )
+
+	while ( IsValid( player ) && ( player in file.playerThreatEvents ) )
+	{
+		wait THREAT_VIEW_CHECK_INTERVAL
+
+		if ( !IsValid( player ) || !IsAlive( player ) || player.IsPhaseShifted() )
+			continue
+
+		if ( !( player in file.playerThreatEvents ) )
+			break
+
+		PlayerThreatEventData pdata = file.playerThreatEvents[ player ]
+		float now = Time()
+		vector playerPos = player.GetOrigin()
+		int playerTeam = player.GetTeam()
+
+		// 1) Check active threat zones (Traps, Bombardments, Grenades, Killzones)
+		array<int> expiredZones = []
+		foreach ( int zoneID, ThreatZoneEntry zone in file.threatZones )
+		{
+			if ( zone.endTime > 0.0 && now >= zone.endTime )
+			{
+				expiredZones.append( zoneID )
+				continue
+			}
+
+			if ( zone.team == playerTeam && zone.type != eThreatDetectionZoneType.BOMBARDMENT )
+				continue
+
+			if ( Distance2DSqr( playerPos, zone.origin ) <= zone.radiusSq )
+			{
+				float lastTime = ( zone.type in pdata.lastZoneTriggerTime ) ? pdata.lastZoneTriggerTime[ zone.type ] : -999.0
+				if ( now - lastTime >= THREAT_ZONE_DEBOUNCE )
+				{
+					pdata.lastZoneTriggerTime[ zone.type ] <- now
+					FireThreatActivation( player, zone.type, 0, 0 )
+				}
+			}
+		}
+		foreach ( int expiredID in expiredZones )
+			delete file.threatZones[ expiredID ]
+
+		// 2) Check enemy ADS / aiming / sniping view detection (Wraith Voices from the Void)
+		int bestViewState = -1
+		vector playerEye = player.EyePosition()
+		foreach ( entity enemy in GetPlayerArray_Alive() )
+		{
+			if ( !IsValid( enemy ) || enemy == player || enemy.GetTeam() == playerTeam )
+				continue
+
+			vector enemyEye = enemy.EyePosition()
+			float dist = Distance( enemyEye, playerEye )
+			if ( dist > 12000.0 || dist < 1.0 )
+				continue
+
+			vector dirToPlayer = Normalize( playerEye - enemyEye )
+			float dot = DotProduct( enemy.GetViewVector(), dirToPlayer )
+			if ( dot < 0.985 )
+				continue
+
+			// Line of sight check
+			TraceResults tr = TraceLine( enemyEye, playerEye, [ enemy, player ], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+			if ( tr.fraction < 0.96 )
+				continue
+
+			int candidateState = TDS_VIEW_WATCH
+			if ( enemy.GetZoomFrac() > 0.5 )
+			{
+				candidateState = ( dist > 2600.0 ) ? TDS_VIEW_SNIPE : TDS_VIEW_AIM
+			}
+
+			if ( candidateState > bestViewState )
+				bestViewState = candidateState
+		}
+
+		if ( bestViewState != -1 )
+		{
+			if ( pdata.lastHostileViewState == -1 )
+				FireThreatActivation( player, TDT_HOSTILE_ENTITY_VIEW, 0, bestViewState )
+			else if ( bestViewState != pdata.lastHostileViewState )
+				FireThreatStateChange( player, TDT_HOSTILE_ENTITY_VIEW, 0, pdata.lastHostileViewState, bestViewState )
+		}
+		pdata.lastHostileViewState = bestViewState
+	}
+}
+
+void function CodeCallback_ThreatDetection_OnNewSource( entity player, int threatType, int threatFlags, int newThreatState, int oldThreatState )
+{
+	FireThreatActivation( player, threatType, threatFlags, newThreatState )
+}
+
+void function CodeCallback_ThreatDetection_OnStateChange( entity player, int threatType, int threatFlags, int newThreatState, int oldThreatState )
+{
+	FireThreatStateChange( player, threatType, threatFlags, oldThreatState, newThreatState )
+}
+
+void function CodeCallback_ThreatDetection_OnSourcesCeased( entity player, int threatType )
+{
 }

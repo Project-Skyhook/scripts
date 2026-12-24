@@ -46,8 +46,6 @@ global function AddCallback_OnPreClientDisconnected
 global function AddCallback_OnDeathBoxSpawned
 global function AddCallback_OnGetBestObserverTarget
 global function AddCallback_GameStatePostEnter
-global function AddCallback_OnThreatEventActivation
-global function AddCallback_OnThreatEventStateChange
 
 // Register functions are called when an entity spawns.
 global function RegisterForDamageDeathCallbacks
@@ -632,16 +630,6 @@ void function AddCallback_OnGetBestObserverTarget( entity functionref( entity pl
 void function AddCallback_GameStatePostEnter( int number, void functionref( ) callbackFunc )
 {
 
-}
-
-void function AddCallback_OnThreatEventActivation( entity player, int threat, void functionref( entity player, ThreatEventCallbackData data ) callbackFunc )
-{
-	
-}
-
-void function AddCallback_OnThreatEventStateChange( entity player, int threat, int watch, int view, void functionref( entity player, ThreatEventCallbackData data ) callbackFunc )
-{
-	
 }
 
 //=====================================================================================

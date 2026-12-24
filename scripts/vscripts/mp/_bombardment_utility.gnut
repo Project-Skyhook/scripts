@@ -1,4 +1,4 @@
-// stub script
+// Bombardment Utility for Gibraltar Defensive Bombardment & Bangalore Rolling Thunder (Backported S21 fixes)
 
 global function Bombardment_Init
 global function VerifyBombardmentWeapon
@@ -7,91 +7,96 @@ global function Bombardment_MortarBarrageDetCord
 
 void function Bombardment_Init()
 {
-
 }
 
 entity function VerifyBombardmentWeapon( entity owner, string weapon )
 {
-	foreach(entity w in GetAllPlayerWeapons(owner))
+	if ( !IsValid( owner ) )
+		return null
+
+	foreach ( entity w in GetAllPlayerWeapons( owner ) )
 	{
-		if(w.GetWeaponClassName() == weapon)
+		if ( IsValid( w ) && w.GetWeaponClassName() == weapon )
 			return w
 	}
-    return null
+	return null
 }
 
 void function Bombardment_MortarBarrageFocused( entity weapon, asset effect, vector origin, float radius, int intensity, float duration, float delay )
 {
 	wait delay
-	
-	if(!IsValid(weapon))
+
+	if ( !IsValid( weapon ) )
 		return
-	
+
 	entity owner = weapon.GetOwner()
-	
-	if(!IsValid(owner))
+	if ( !IsValid( owner ) )
 		return
-	
-	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString(weapon.GetWeaponClassName(), "fire_sound_1_player_3p")
-	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString(weapon.GetWeaponClassName(), "sound_incoming")
-	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat(weapon.GetWeaponClassName(), "projectile_launch_speed")
-	
+
+	// Register live bombardment threat zone for Wraith passive & squadmate airstrike callouts
+	ThreatDetection_CreateThreatZoneForBombardment( owner, origin, owner.GetTeam(), radius + 256.0, duration + 2.5 )
+
+	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
+	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )
+	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat( weapon.GetWeaponClassName(), "projectile_launch_speed" )
+
 	int damageFlags = weapon.GetWeaponDamageFlags()
 	WeaponFireGrenadeParams fireGrenadeParams
-	fireGrenadeParams.pos = origin+<0,0,10000>
-	fireGrenadeParams.vel = <0,0,0>
-	fireGrenadeParams.angVel = <0,0,0>
+	fireGrenadeParams.pos = origin + <0, 0, 10000>
+	fireGrenadeParams.vel = <0, 0, 0>
+	fireGrenadeParams.angVel = <0, 0, 0>
 	fireGrenadeParams.fuseTime = 8
-	fireGrenadeParams.scriptTouchDamageType = (damageFlags & ~DF_EXPLOSION) // when a grenade "bonks" something, that shouldn't count as explosive.explosive
+	fireGrenadeParams.scriptTouchDamageType = ( damageFlags & ~DF_EXPLOSION )
 	fireGrenadeParams.scriptExplosionDamageType = damageFlags
 	fireGrenadeParams.clientPredicted = false
 	fireGrenadeParams.lagCompensated = true
 	fireGrenadeParams.useScriptOnDamage = true
-	
+
 	float endTime = Time() + duration
-	
 	bool isFirst = true
-	
-	while(Time() < endTime)
-	{		
-		wait 1.0/intensity
-		
-		if (weapon == null || !IsValid(weapon))
+
+	while ( Time() < endTime )
+	{
+		wait 1.0 / max( 1, intensity )
+
+		if ( !IsValid( weapon ) || !IsValid( owner ) )
 			return
-		
-		vector landRadiusOffset = <RandomFloatRange(-radius,radius)/2,RandomFloatRange(-radius,radius)/2,0>
-		
+
+		// Uniform circular distribution inside radius
+		float angle = RandomFloatRange( 0.0, 2.0 * PI )
+		float dist = sqrt( RandomFloatRange( 0.0, 1.0 ) ) * radius
+		vector landRadiusOffset = <cos( angle ) * dist, sin( angle ) * dist, 0>
+
 		entity projectile = weapon.FireWeaponGrenade( fireGrenadeParams )
-		
-		if(!IsValid(projectile))
+		if ( !IsValid( projectile ) )
 			return
-		
-		if (isFirst)
+
+		if ( isFirst && fire_sound_1_player_3p != "" )
 		{
 			EmitSoundOnEntity( projectile, fire_sound_1_player_3p )
 			isFirst = false
 		}
-		EmitSoundOnEntity( projectile, sound_incoming )
-		
-		TraceResults trace = TraceLine( fireGrenadeParams.pos + landRadiusOffset, origin+landRadiusOffset - <0,0,8000>, null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
-		vector skyOriginToGround = trace.endPos - fireGrenadeParams.pos;
-		// The reason we are going from the sky to (sky + sky->ground + (norm(sky->ground) * 100)) is that if we just went to ground (trace.endPos), we would rarely get markers because it would 
-		// rarely actually "hit" the ground and instead just stop there, not hitting anything, not making a marker.
-		TraceResults trace2 = TraceLine (fireGrenadeParams.pos, fireGrenadeParams.pos + skyOriginToGround + (Normalize(skyOriginToGround) * 100), null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE)
-		vector groundPos2 = trace2.endPos
+		if ( sound_incoming != "" )
+			EmitSoundOnEntity( projectile, sound_incoming )
 
-		vector velocity = Normalize(trace2.endPos - fireGrenadeParams.pos) * projectile_launch_speed
+		TraceResults trace = TraceLine( fireGrenadeParams.pos + landRadiusOffset, origin + landRadiusOffset - <0, 0, 8000>, null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+		vector skyOriginToGround = trace.endPos - fireGrenadeParams.pos
+		TraceResults trace2 = TraceLine( fireGrenadeParams.pos, fireGrenadeParams.pos + skyOriginToGround + ( Normalize( skyOriginToGround ) * 100 ), null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
 
-		projectile.SetAngles(<90,0,0>)
-		projectile.SetOrigin(fireGrenadeParams.pos)
-		projectile.SetVelocity(velocity)
+		vector velocity = Normalize( trace2.endPos - fireGrenadeParams.pos ) * projectile_launch_speed
+		projectile.SetAngles( <90, 0, 0> )
+		projectile.SetOrigin( fireGrenadeParams.pos )
+		projectile.SetVelocity( velocity )
 		projectile.kv.gravity = 0
 
 		if ( IsValid( trace2.hitEnt ) )
 		{
-			entity marker = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( effect ), trace2.endPos, <0,0,0> )
-			AddToUltimateRealm( owner, marker )
-			EntFireByHandle( marker, "Kill", "", 2, null, null ) // kill after 2s
+			entity marker = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( effect ), trace2.endPos, <0, 0, 0> )
+			if ( IsValid( marker ) )
+			{
+				AddToUltimateRealm( owner, marker )
+				EntFireByHandle( marker, "Kill", "", 2.0, null, null )
+			}
 		}
 	}
 }
@@ -99,57 +104,78 @@ void function Bombardment_MortarBarrageFocused( entity weapon, asset effect, vec
 void function Bombardment_MortarBarrageDetCord( entity weapon, asset effect, vector direction, vector origin, vector projectileOrigin, float width, float perStep, int count, float interval, float delay )
 {
 	wait delay
-	
-	if(!IsValid(weapon))
+
+	if ( !IsValid( weapon ) )
 		return
-	
+
 	entity owner = weapon.GetOwner()
-	
-	if (!IsValid(owner))
+	if ( !IsValid( owner ) )
 		return
-	
-	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString(weapon.GetWeaponClassName(), "fire_sound_1_player_3p")
-    // todo sound effects for warnings ("incoming!")
-	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat(weapon.GetWeaponClassName(), "projectile_launch_speed")
-	
+
+	// Register rolling bombardment threat zone for Wraith passive & squadmate airstrike callouts
+	vector barrageCenter = projectileOrigin + ( direction * perStep * ( count * 0.5 ) )
+	float barrageRadius = max( width * 0.65, perStep * count * 0.55 )
+	ThreatDetection_CreateThreatZoneForBombardment( owner, barrageCenter, owner.GetTeam(), barrageRadius, ( interval * count ) + 8.0 )
+
+	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
+	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )
+	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat( weapon.GetWeaponClassName(), "projectile_launch_speed" )
+
 	int damageFlags = weapon.GetWeaponDamageFlags()
-	WeaponFireMissileParams fireGrenadeParams
-	fireGrenadeParams.pos = origin+<0,0,10000>
-	fireGrenadeParams.dir = <0, 0, 0>
-	fireGrenadeParams.speed = 2
-	fireGrenadeParams.scriptTouchDamageType = (damageFlags & ~DF_EXPLOSION) // when a grenade "bonks" something, that shouldn't count as explosive.explosive
-	fireGrenadeParams.scriptExplosionDamageType = damageFlags
-	fireGrenadeParams.doRandomVelocAndThinkVars = false
-	fireGrenadeParams.clientPredicted = false
+	WeaponFireMissileParams fireMissileParams
+	fireMissileParams.pos = origin + <0, 0, 10000>
+	fireMissileParams.dir = <0, 0, 0>
+	fireMissileParams.speed = 2
+	fireMissileParams.scriptTouchDamageType = ( damageFlags & ~DF_EXPLOSION )
+	fireMissileParams.scriptExplosionDamageType = damageFlags
+	fireMissileParams.doRandomVelocAndThinkVars = false
+	fireMissileParams.clientPredicted = false
 
 	bool isFirst = true
 
-	float bombCount = width / perStep
-	vector missileOrigin = projectileOrigin + (direction * perStep * ((count / 2) + 1)) + <0, 0, 15000>
-	for (int cur = 0; cur < count; cur++) {
-		vector stepCenter = projectileOrigin + (direction * perStep * (cur + 1))
-		vector rot270 = <direction.y, -direction.x, direction.z> * (width / 2)
-		bool even = cur % 2 == 0;
-		vector lineStart = even ? (stepCenter - rot270) : (stepCenter + rot270)
-		vector lineDirection = Normalize(rot270)
+	int bombCount = maxint( 1, int( width / perStep ) )
+	vector missileOrigin = projectileOrigin + ( direction * perStep * ( ( count / 2 ) + 1 ) ) + <0, 0, 15000>
+
+	for ( int cur = 0; cur < count; cur++ )
+	{
+		if ( !IsValid( weapon ) || !IsValid( owner ) )
+			return
+
+		vector stepCenter = projectileOrigin + ( direction * perStep * ( cur + 1 ) )
+		vector rot270 = <direction.y, -direction.x, direction.z> * ( width * 0.5 )
+		bool even = ( cur % 2 ) == 0
+		vector lineStart = even ? ( stepCenter - rot270 ) : ( stepCenter + rot270 )
+		vector lineDirection = Normalize( rot270 )
 		lineDirection = <-lineDirection.x, -lineDirection.y, lineDirection.z>
-		for (int curStep = 0 ; curStep < bombCount ; curStep++) {
-			wait (interval / (2 * bombCount))
-			vector targetPosition = even ? (lineStart - (lineDirection * perStep * curStep) - (lineDirection * (perStep / 2))) : (lineStart + (lineDirection * perStep * curStep) + (lineDirection * (perStep / 2)))
-			entity projectile = weapon.FireWeaponMissile( fireGrenadeParams )
-		
-			if (isFirst)
+
+		for ( int curStep = 0; curStep < bombCount; curStep++ )
+		{
+			wait ( interval / ( 2.0 * float( bombCount ) ) )
+
+			if ( !IsValid( weapon ) || !IsValid( owner ) )
+				return
+
+			vector targetPosition = even
+				? ( lineStart - ( lineDirection * perStep * curStep ) - ( lineDirection * ( perStep * 0.5 ) ) )
+				: ( lineStart + ( lineDirection * perStep * curStep ) + ( lineDirection * ( perStep * 0.5 ) ) )
+
+			entity projectile = weapon.FireWeaponMissile( fireMissileParams )
+			if ( !IsValid( projectile ) )
+				continue
+
+			if ( isFirst && fire_sound_1_player_3p != "" )
 			{
 				EmitSoundOnEntity( projectile, fire_sound_1_player_3p )
 				isFirst = false
 			}
-			// todo sounds for incoming warning EmitSoundOnEntity( projectile, sound_incoming )
-			
-			projectile.SetAngles(<90,0,0>)
-			projectile.SetOrigin(missileOrigin)
-			vector velocity = Normalize(targetPosition - missileOrigin) * projectile_launch_speed
+			if ( sound_incoming != "" )
+				EmitSoundOnEntity( projectile, sound_incoming )
+
+			projectile.SetAngles( <90, 0, 0> )
+			projectile.SetOrigin( missileOrigin )
+			vector velocity = Normalize( targetPosition - missileOrigin ) * projectile_launch_speed
 			projectile.kv.gravity = 0
-			projectile.SetVelocity(velocity)
+			projectile.SetVelocity( velocity )
 		}
 	}
 }
