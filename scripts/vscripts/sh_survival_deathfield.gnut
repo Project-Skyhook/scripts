@@ -305,6 +305,9 @@ bool function PlayerShouldSeeSurveyBeaconMarkers( entity player )
 #if SERVER
 void function EntitiesDidLoad_DeathField()
 {
+	// Initialize safe default C++ deathfield params so paused/dev modes don't display garbage minimap distance
+	SetDeathFieldParams( <0, 0, 0>, 100000, 100000, 90000, 99999 )
+
 	if ( file.deathFieldStartStage > 0 )
 		SetCurrentDeathFieldStage( file.deathFieldStartStage )
 

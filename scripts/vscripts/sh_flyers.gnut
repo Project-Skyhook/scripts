@@ -257,9 +257,10 @@ void function ShFlyers_Init()
 													}
 
 	#if SERVER
-
 		AddDamageCallback( "script_mover", Flyer_TookDamage )
-		AddSpawnCallbackEditorClass( "prop_dynamic", "script_survival_flyer_with_corpse", SVFlyerCreationCallback )
+		AddSpawnCallbackEditorClass( "prop_dynamic", "script_survival_flyer_with_corpse", OnSurvivalFlyerWithCorpseCreated )
+		AddSpawnCallback( "trigger_multiple", OnSurvivalFlyerInCageTriggerSpawned )
+		AddCallback_EntitiesDidLoad( EntitiesDidLoad_Flyers )
 
 		// used to replace the animation used for dropships dropping off soldiers by zipline
 		// only works with RunDropshipDropoff( ... ) in _goblin_dropship.nut
@@ -281,14 +282,557 @@ void function ShFlyers_Init()
 }
 
 #if SERVER
-void function SVFlyerCreationCallback( entity flyer )
+void function OnSurvivalFlyerWithCorpseCreated( entity flyerModel )
 {
-	if( flyer.GetModelName().tolower() == FLYER_MODEL.tolower() )
+	if ( !IsValid( flyerModel ) )
+		return
+
+	file.deathBoxFlyerNodes.append( flyerModel )
+}
+
+void function EntitiesDidLoad_Flyers()
+{
+	if ( GetCurrentPlaylistVarInt( "enableFlyers", 1 ) != 1 )
 	{
-		flyer.kv.fadedist = 14000
-		flyer.kv.rendercolor = "255 255 255"
-		flyer.kv.modelscale = 1
-		flyer.kv.solid = SOLID_BBOX
+		foreach ( entity flyerNode in file.deathBoxFlyerNodes )
+		{
+			if ( IsValid( flyerNode ) )
+				flyerNode.Destroy()
+		}
+		file.deathBoxFlyerNodes.clear()
+
+		foreach ( entity cagedFlyer, CagedFlyerDataStruct dataStruct in clone file.cagedFlyerToDataStructTable )
+		{
+			if ( IsValid( cagedFlyer ) )
+				cagedFlyer.Destroy()
+		}
+		return
+	}
+
+	// Setup Deathbox Flyers (authentic S21 spacing + animated flight/perch + loot drop)
+	array<entity> listOfFlyerCandidates = clone file.deathBoxFlyerNodes
+	array<entity> firstPassCandidates = clone file.deathBoxFlyerNodes
+	file.deathBoxFlyerNodes.clear()
+
+	int defaultCount = ( FLYER_WITH_DEATHBOX_COUNT_TO_SPAWN > 0 ) ? FLYER_WITH_DEATHBOX_COUNT_TO_SPAWN : 6
+	int numFlyersToSpawn = GetCurrentPlaylistVarInt( "num_flyer_spawns", defaultCount )
+	const float MIN_FLYER_SPAWN_DISTANCE = 6000.0
+
+	for ( int i = 0; i < numFlyersToSpawn; i++ )
+	{
+		if ( firstPassCandidates.len() == 0 )
+			break
+
+		int randomIndex = RandomInt( firstPassCandidates.len() )
+		entity candidate = firstPassCandidates[ randomIndex ]
+		firstPassCandidates.fastremove( randomIndex )
+
+		if ( !IsValid( candidate ) )
+			continue
+
+		bool placeFlyer = true
+		foreach ( entity placedFlyer in file.deathBoxFlyerNodes )
+		{
+			if ( IsValid( placedFlyer ) && Distance( placedFlyer.GetOrigin(), candidate.GetOrigin() ) < MIN_FLYER_SPAWN_DISTANCE )
+			{
+				placeFlyer = false
+				break
+			}
+		}
+
+		if ( placeFlyer )
+		{
+			InitDeathBoxFlyer( candidate )
+			file.deathBoxFlyerNodes.append( candidate )
+			listOfFlyerCandidates.fastremovebyvalue( candidate )
+		}
+	}
+
+	// Second pass if spacing filtered too many
+	while ( file.deathBoxFlyerNodes.len() < numFlyersToSpawn && listOfFlyerCandidates.len() > 0 )
+	{
+		int randomIndex = RandomInt( listOfFlyerCandidates.len() )
+		entity candidate = listOfFlyerCandidates[ randomIndex ]
+		listOfFlyerCandidates.fastremove( randomIndex )
+		if ( IsValid( candidate ) )
+		{
+			InitDeathBoxFlyer( candidate )
+			file.deathBoxFlyerNodes.append( candidate )
+		}
+	}
+
+	// Destroy unused static flyer spawn nodes so frozen flyers don't linger in mid-air
+	foreach ( entity unusedFlyer in listOfFlyerCandidates )
+	{
+		if ( IsValid( unusedFlyer ) )
+			unusedFlyer.Destroy()
+	}
+
+	// Setup Caged Flyers
+	foreach ( entity cagedFlyer, CagedFlyerDataStruct dataStruct in clone file.cagedFlyerToDataStructTable )
+	{
+		if ( IsValid( cagedFlyer ) )
+			InitCagedFlyer( cagedFlyer )
+	}
+}
+
+void function InitDeathBoxFlyer( entity flyerModelNode )
+{
+	if ( !IsValid( flyerModelNode ) )
+		return
+
+	vector flyerOrigin = flyerModelNode.GetOrigin()
+	vector flyerAngles = flyerModelNode.GetAngles()
+	bool startsInFlight = flyerModelNode.HasKey( "starts_in_flight" ) && flyerModelNode.GetValueForKey( "starts_in_flight" ) == "1"
+
+	entity deathBox = CreateFlyerLootDeathBox( flyerOrigin, flyerAngles )
+
+	flyerModelNode.SetValueForModelKey( FLYER_MODEL )
+	flyerModelNode.kv.solid = SOLID_HITBOXES
+	flyerModelNode.kv.DisableBoneFollowers = 1
+	flyerModelNode.kv.fadedist = 16000
+	flyerModelNode.kv.CollisionGroup = TRACE_COLLISION_GROUP_BLOCK_WEAPONS
+	flyerModelNode.kv.contents = ( int( flyerModelNode.kv.contents ) | CONTENTS_BLOCK_PING )
+	flyerModelNode.SetScriptName( DEATHBOX_FLYER_SCRIPT_NAME )
+	flyerModelNode.SetMaxHealth( GetCurrentPlaylistVarInt( "deathbox_flyer_health", FLYER_WITH_DEATHBOX_HEALTH ) )
+	flyerModelNode.SetHealth( GetCurrentPlaylistVarInt( "deathbox_flyer_health", FLYER_WITH_DEATHBOX_HEALTH ) )
+	flyerModelNode.Highlight_Enable()
+
+	if ( EvilFlyersEnabled() )
+		flyerModelNode.SetSkin( 3 )
+
+	DeathBoxFlyerDataStruct dataStruct
+	dataStruct.startsFlying = startsInFlight
+	dataStruct.deathBox = deathBox
+	file.deathBoxFlyerToDataStructTable[ flyerModelNode ] <- dataStruct
+
+	if ( IsValid( deathBox ) )
+		deathBox.SetParent( flyerModelNode, "ATTACH_DEATH_BOX_01" )
+
+	AddEntityCallback_OnPostDamaged( flyerModelNode, DeathBoxFlyer_TookDamageThread )
+	AddEntityDestroyedCallback( flyerModelNode, OnDeathBoxFlyerDestroyed )
+
+	thread DeathBoxFlyerThink( flyerModelNode )
+}
+
+entity function CreateFlyerLootDeathBox( vector origin, vector angles )
+{
+	entity deathBox = CreatePropDeathBox_NoDispatchSpawn( DEATH_BOX, origin, angles, 0 )
+	deathBox.kv.fadedist = 14000
+	deathBox.kv.CollisionGroup = TRACE_COLLISION_GROUP_DEBRIS
+	SetTargetName( deathBox, DEATH_BOX_TARGETNAME )
+	deathBox.NotSolid()
+	DispatchSpawn( deathBox )
+
+	// Populate tier-rolled Rare/Epic/Legendary loot inside the flyer's deathbox
+	float tierRoll = RandomFloat( 1.0 )
+	string lootGroup = "zone_medium"
+	if ( tierRoll <= FLYER_LOOT_LEGENDARY_TIER_PROBABILTY )
+		lootGroup = "data_knife_vault"
+	else if ( tierRoll <= ( FLYER_LOOT_LEGENDARY_TIER_PROBABILTY + FLYER_LOOT_EPIC_TIER_PROBABILITY ) )
+		lootGroup = "zone_high"
+
+	int numItems = RandomIntRange( FLYER_LOOT_ITEMS_FLOOR, FLYER_LOOT_ITEMS_CEILING + 1 )
+	for ( int i = 0; i < numItems; i++ )
+	{
+		string itemRef = SURVIVAL_GetWeightedItemFromGroup( lootGroup )
+		if ( itemRef == "" || itemRef == "blank" || !SURVIVAL_Loot_IsRefValid( itemRef ) )
+			continue
+
+		LootData data = SURVIVAL_Loot_GetLootDataByRef( itemRef )
+		entity loot = SpawnGenericLoot( itemRef, deathBox.GetOrigin(), < 0, 0, 0 >, data.countPerDrop )
+		AddToDeathBox( loot, deathBox )
+	}
+
+	UpdateDeathBoxHighlight( deathBox )
+	return deathBox
+}
+
+void function OnDeathBoxFlyerDestroyed( entity flyer )
+{
+	if ( flyer in file.deathBoxFlyerToDataStructTable )
+	{
+		entity mover = file.deathBoxFlyerToDataStructTable[ flyer ].scriptMoverParent
+		if ( IsValid( mover ) )
+			mover.Destroy()
+
+		delete file.deathBoxFlyerToDataStructTable[ flyer ]
+	}
+}
+
+bool function ShouldFlyerDropLootBox( entity flyer )
+{
+	if ( !( flyer in file.deathBoxFlyerToDataStructTable ) )
+		return false
+
+	DeathBoxFlyerDataStruct data = file.deathBoxFlyerToDataStructTable[ flyer ]
+	if ( data.droppedLoot )
+		return false
+
+	if ( flyer.GetHealth() <= 1 )
+		return true
+
+	if ( data.timeTakeoffStarted < 0.0 )
+		return false
+
+	return ( Time() - data.timeTakeoffStarted ) >= TIME_BEFORE_FLYER_DROPS_LOOT
+}
+
+void function DeathBoxFlyer_TookDamageThread( entity flyer, var damageInfo )
+{
+	if ( !IsValid( flyer ) || flyer.GetHealth() <= 1 )
+		return
+
+	float damageAmount = DamageInfo_GetDamage( damageInfo )
+	if ( damageAmount <= 0.0 )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( IsValid( attacker ) && attacker.IsPlayer() && IsAlive( attacker ) )
+	{
+		attacker.NotifyDidDamage(
+			flyer,
+			DamageInfo_GetHitBox( damageInfo ),
+			DamageInfo_GetDamagePosition( damageInfo ),
+			DamageInfo_GetCustomDamageType( damageInfo ),
+			damageAmount,
+			DamageInfo_GetDamageFlags( damageInfo ),
+			DamageInfo_GetHitGroup( damageInfo ),
+			DamageInfo_GetWeapon( damageInfo ),
+			DamageInfo_GetDistFromAttackOrigin( damageInfo )
+		)
+	}
+
+	flyer.SetHealth( maxint( 1, int( flyer.GetHealth() - damageAmount ) ) )
+
+	if ( !( flyer in file.deathBoxFlyerToDataStructTable ) )
+		return
+
+	DeathBoxFlyerDataStruct data = file.deathBoxFlyerToDataStructTable[ flyer ]
+	if ( IsValid( data.scriptMoverParent ) )
+	{
+		flyer.ClearParent()
+		data.scriptMoverParent.Destroy()
+		data.scriptMoverParent = null
+	}
+
+	// Drop the glowing deathbox if startled long enough or killed
+	if ( ShouldFlyerDropLootBox( flyer ) )
+	{
+		entity deathBox = data.deathBox
+		if ( IsValid( deathBox ) )
+		{
+			deathBox.kv.CollisionGroup = TRACE_COLLISION_GROUP_NONE
+			deathBox.ClearParent()
+			deathBox.Solid()
+			deathBox.SetUsable()
+			deathBox.SetUsableValue( USABLE_BY_ALL | USABLE_CUSTOM_HINTS )
+
+			foreach ( entity loot in deathBox.GetLinkEntArray() )
+			{
+				if ( IsValid( loot ) )
+				{
+					loot.SetOrigin( deathBox.GetOrigin() )
+					loot.SetParent( deathBox )
+				}
+			}
+
+			vector dropVel = < 0, 0, 260 > + flyer.GetForwardVector() * 140.0
+			FakePhysicsThrow( null, deathBox, dropVel, 4.5 )
+
+			foreach ( entity player in GetPlayerArray() )
+				Remote_CallFunction_Replay( player, "ServerCallback_PlayLootRarityFXOnDeathboxDrop", deathBox )
+
+			data.deathBox = null
+			data.droppedLoot = true
+		}
+	}
+
+	if ( flyer.GetHealth() > 1 )
+		return
+
+	// Flyer killed!
+	flyer.Anim_Stop()
+	flyer.Signal( "FlyerDeath" )
+	flyer.NotSolid()
+
+	if ( IsValid( attacker ) && attacker.IsPlayer() )
+		PlayBattleChatterLineToSpeakerAndTeam( attacker, "bc_iKilledFlyer" )
+
+	thread DeathBoxFlyerDeathCleanup( flyer )
+}
+
+void function DeathBoxFlyerDeathCleanup( entity flyer )
+{
+	if ( !IsValid( flyer ) )
+		return
+
+	flyer.EndSignal( "OnDestroy" )
+	thread PlayAnim( flyer, "fl_death" )
+	wait 2.5
+	if ( IsValid( flyer ) )
+		flyer.Dissolve( ENTITY_DISSOLVE_NONE, < 0, 0, 0 >, 0 )
+}
+
+void function DeathBoxFlyerThink( entity flyer )
+{
+	flyer.EndSignal( "FlyerDeath" )
+	flyer.EndSignal( "OnDestroy" )
+
+	int prevState = -1
+	int state = -1
+
+	while ( IsValid( flyer ) )
+	{
+		prevState = state
+		state = CalcDeathBoxFlyerState( flyer )
+
+		if ( state == perchedFlyerState.takeOff )
+		{
+			thread DeathBoxFlyerTakeOff_Thread( flyer )
+			return
+		}
+		else if ( state == perchedFlyerState.idle )
+		{
+			if ( prevState != perchedFlyerState.idle )
+			{
+				DeathBoxFlyerDataStruct data = file.deathBoxFlyerToDataStructTable[ flyer ]
+				if ( FLYER_WITH_DEATHBOX_FLYING_IDLE_ALWAYS || data.startsFlying )
+				{
+					data.isPerched = false
+					thread DeathBoxFlyerFlyIdle( flyer )
+				}
+				else
+				{
+					data.isPerched = true
+					thread DeathBoxFlyerPerchedIdle( flyer )
+				}
+			}
+
+			waitthread PerchedFlyerWait( flyer, 1.0 )
+			WaitEndFrame()
+		}
+	}
+}
+
+int function CalcDeathBoxFlyerState( entity flyer )
+{
+	if ( flyer.GetHealth() < flyer.GetMaxHealth() )
+		return perchedFlyerState.takeOff
+
+	DeathBoxFlyerDataStruct data = file.deathBoxFlyerToDataStructTable[ flyer ]
+	float reactDist = data.startsFlying ? float( FLYER_FLYING_APPROACH_DISTANCE_THRESHOLD ) : float( FLYER_PERCHED_APPROACH_DISTANCE_THRESHOLD )
+	float reactDistSqr = reactDist * reactDist
+
+	foreach ( entity player in GetPlayerArray_AliveConnected() )
+	{
+		if ( !IsValid( player ) || player.IsNoclipping() )
+			continue
+
+		if ( DistanceSqr( flyer.GetOrigin(), player.GetOrigin() ) < reactDistSqr )
+			return perchedFlyerState.takeOff
+	}
+
+	return perchedFlyerState.idle
+}
+
+void function DeathBoxFlyerFlyIdle( entity flyer )
+{
+	flyer.EndSignal( "FlyerDeath" )
+	flyer.EndSignal( "OnDestroy" )
+	flyer.EndSignal( "StopFlyerIdle" )
+
+	string animName = CoinFlip() ? "fl_flap_cycle_carry_rotate_R1500" : "fl_flap_cycle_carry_rotate_L1500"
+	flyer.Anim_PlayWithRefPoint( animName, flyer.GetOrigin(), flyer.GetAngles(), 1.0 )
+	WaitForever()
+}
+
+void function DeathBoxFlyerPerchedIdle( entity flyer )
+{
+	flyer.EndSignal( "FlyerDeath" )
+	flyer.EndSignal( "OnDestroy" )
+	flyer.EndSignal( "StopFlyerIdle" )
+
+	OnThreadEnd(
+		function() : ( flyer )
+		{
+			if ( IsValid( flyer ) )
+				flyer.Anim_Stop()
+		}
+	)
+
+	flyer.Anim_Play( "ACT_IDLE" )
+	flyer.SetCycle( RandomFloat( 1.0 ) )
+	WaitForever()
+}
+
+void function DeathBoxFlyerTakeOff_Thread( entity flyer )
+{
+	flyer.Signal( "StopFlyerIdle" )
+	flyer.EndSignal( "FlyerDeath" )
+	flyer.EndSignal( "OnDestroy" )
+
+	DeathBoxFlyerDataStruct data = file.deathBoxFlyerToDataStructTable[ flyer ]
+	data.timeTakeoffStarted = Time()
+
+	string takeoffAnim = "fl_cliff_eat_deathbox_attacked"
+	float animStartTime = data.isPerched ? 0.0 : 1.17
+	float blendTime = data.isPerched ? 1.0 : 2.0
+	vector offset = data.isPerched ? < 0, 0, 0 > : ( flyer.GetForwardVector() * 50.0 )
+	data.isPerched = false
+
+	float seqDuration = max( 0.1, flyer.GetSequenceDuration( takeoffAnim ) )
+	flyer.Anim_PlayWithRefPoint( takeoffAnim, flyer.GetOrigin() + offset, flyer.GetAngles(), blendTime )
+	flyer.SetCycle( animStartTime / seqDuration )
+
+	wait seqDuration
+	if ( IsValid( flyer ) && flyer.GetHealth() > 1 )
+		flyer.Destroy()
+}
+
+//---------------------------------------------------------
+// Caged Flyers (Kings Canyon)
+//---------------------------------------------------------
+void function OnSurvivalFlyerInCageTriggerSpawned( entity trigger )
+{
+	if ( !IsValid( trigger ) || trigger.GetTargetName() != "flyerTrigger" )
+		return
+
+	trigger.SetEnterCallback( SurvivalFlyerInCageTrigger_OnEnter )
+	trigger.SetLeaveCallback( SurvivalFlyerInCageTrigger_OnLeave )
+
+	entity cagedFlyer = trigger.GetLinkEnt()
+	if ( cagedFlyer != null )
+	{
+		CagedFlyerDataStruct dataStruct
+		dataStruct.linkedTrigger = trigger
+		file.cagedFlyerToDataStructTable[ cagedFlyer ] <- dataStruct
+	}
+}
+
+void function SurvivalFlyerInCageTrigger_OnEnter( entity trigger, entity ent )
+{
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
+	entity cagedFlyer = trigger.GetLinkEnt()
+	if ( IsValid( cagedFlyer ) && ( cagedFlyer in file.cagedFlyerToDataStructTable ) )
+	{
+		file.cagedFlyerToDataStructTable[ cagedFlyer ].timeTriggerLastVacated = -1.0
+		cagedFlyer.Signal( "RecalculateFlyerState" )
+	}
+}
+
+void function SurvivalFlyerInCageTrigger_OnLeave( entity trigger, entity ent )
+{
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
+	if ( trigger.GetTouchingEntities().len() == 0 )
+	{
+		entity cagedFlyer = trigger.GetLinkEnt()
+		if ( IsValid( cagedFlyer ) && ( cagedFlyer in file.cagedFlyerToDataStructTable ) )
+		{
+			file.cagedFlyerToDataStructTable[ cagedFlyer ].timeTriggerLastVacated = Time()
+			cagedFlyer.Signal( "RecalculateFlyerState" )
+		}
+	}
+}
+
+void function InitCagedFlyer( entity cagedFlyer )
+{
+	cagedFlyer.kv.fadedist = 16000
+	cagedFlyer.SetScriptName( CAGED_FLYER_SCRIPT_NAME )
+	cagedFlyer.SetMaxHealth( GetCurrentPlaylistVarInt( "caged_flyer_health", CAGED_FLYER_HEALTH ) )
+	cagedFlyer.SetHealth( GetCurrentPlaylistVarInt( "caged_flyer_health", CAGED_FLYER_HEALTH ) )
+	cagedFlyer.kv.solid = SOLID_HITBOXES
+	cagedFlyer.Highlight_Enable()
+
+	AddEntityCallback_OnPostDamaged( cagedFlyer, CagedFlyer_TookDamageThread )
+	AddEntityDestroyedCallback( cagedFlyer, OnCagedFlyerDestroyed )
+	thread CagedFlyerThink( cagedFlyer )
+}
+
+void function OnCagedFlyerDestroyed( entity cagedFlyer )
+{
+	if ( cagedFlyer in file.cagedFlyerToDataStructTable )
+		delete file.cagedFlyerToDataStructTable[ cagedFlyer ]
+}
+
+void function CagedFlyer_TookDamageThread( entity flyer, var damageInfo )
+{
+	if ( !IsValid( flyer ) || flyer.GetHealth() <= 1 )
+		return
+
+	float damageAmount = DamageInfo_GetDamage( damageInfo )
+	if ( damageAmount <= 0.0 )
+		return
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( IsValid( attacker ) && attacker.IsPlayer() && IsAlive( attacker ) )
+	{
+		attacker.NotifyDidDamage(
+			flyer,
+			DamageInfo_GetHitBox( damageInfo ),
+			DamageInfo_GetDamagePosition( damageInfo ),
+			DamageInfo_GetCustomDamageType( damageInfo ),
+			damageAmount,
+			DamageInfo_GetDamageFlags( damageInfo ),
+			DamageInfo_GetHitGroup( damageInfo ),
+			DamageInfo_GetWeapon( damageInfo ),
+			DamageInfo_GetDistFromAttackOrigin( damageInfo )
+		)
+	}
+
+	flyer.SetHealth( maxint( 1, int( flyer.GetHealth() - damageAmount ) ) )
+	if ( flyer in file.cagedFlyerToDataStructTable )
+		file.cagedFlyerToDataStructTable[ flyer ].timeLastDamaged = Time()
+
+	flyer.Signal( "RecalculateFlyerState" )
+
+	if ( flyer.GetHealth() > 1 )
+		return
+
+	flyer.Anim_Stop()
+	flyer.Signal( "FlyerDeath" )
+	flyer.NotSolid()
+
+	string deathAnimName = CoinFlip() ? "flyer_caged_death" : "flyer_caged_death_02"
+	thread PlayAnim( flyer, deathAnimName )
+	thread CleanUpCagedFlyerCorpse( flyer )
+}
+
+void function CleanUpCagedFlyerCorpse( entity flyer )
+{
+	flyer.EndSignal( "OnDestroy" )
+	wait 5.0
+	if ( IsValid( flyer ) )
+		flyer.Dissolve( ENTITY_DISSOLVE_NONE, < 0, 0, 0 >, 0 )
+}
+
+void function CagedFlyerThink( entity cagedFlyer )
+{
+	cagedFlyer.EndSignal( "FlyerDeath" )
+	cagedFlyer.EndSignal( "OnDestroy" )
+
+	array<string> aggroAnims = [ "flyer_caged_aggro_01", "flyer_caged_aggro_02", "flyer_caged_aggro_03" ]
+
+	while ( IsValid( cagedFlyer ) && ( cagedFlyer in file.cagedFlyerToDataStructTable ) )
+	{
+		CagedFlyerDataStruct data = file.cagedFlyerToDataStructTable[ cagedFlyer ]
+		bool triggered = IsValid( data.linkedTrigger ) && data.linkedTrigger.GetTouchingEntities().len() > 0
+		bool recentlyDamaged = data.timeLastDamaged > 0.0 && ( Time() - data.timeLastDamaged ) < TIME_FOR_CAGED_FLYER_DAMAGED_STATE_TRANSITIONS
+
+		if ( triggered || recentlyDamaged )
+		{
+			cagedFlyer.Anim_Play( aggroAnims.getrandom() )
+			wait 2.5
+		}
+		else
+		{
+			cagedFlyer.Anim_Play( "ACT_IDLE" )
+			wait 1.5
+		}
 	}
 }
 #endif

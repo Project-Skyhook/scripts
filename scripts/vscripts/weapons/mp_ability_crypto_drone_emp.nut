@@ -90,20 +90,26 @@ void function DroneFireEMP( entity weapon )
 	camera.Anim_Play( "drone_EMP" )
 
 
-	// TODO: Fix particles not displaying correctly, glow shows from chargeFX, radius doesn't seem to do anything
-	// Likely params for them are missing, need to check in
-	entity chargeFX = StartParticleEffectOnEntity_ReturnEntity( camera, GetParticleSystemIndex( EMP_CHARGE_UP_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
-	SetTeam( chargeFX, camera.GetTeam() )
+	int attachIndex = camera.LookupAttachment( "handle" )
+	int fxAttachType = ( attachIndex >= 0 ) ? FX_PATTACH_POINT_FOLLOW : FX_PATTACH_ABSORIGIN_FOLLOW
+	entity chargeFX = StartParticleEffectOnEntity_ReturnEntity( camera, GetParticleSystemIndex( EMP_CHARGE_UP_FX ), fxAttachType, attachIndex )
+	if ( IsValid( chargeFX ) )
+		SetTeam( chargeFX, camera.GetTeam() )
 
-//	entity radiusFX = StartParticleEffectOnEntity_ReturnEntity( camera, GetParticleSystemIndex( EMP_RADIUS_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
-//	SetTeam( radiusFX, camera.GetTeam() )
+	// Backported S21 control point 5 so the EMP sphere radius ring renders accurately
+	entity radiusFX = StartParticleEffectOnEntity_ReturnEntity( camera, GetParticleSystemIndex( EMP_RADIUS_FX ), fxAttachType, attachIndex )
+	if ( IsValid( radiusFX ) )
+	{
+		SetTeam( radiusFX, camera.GetTeam() )
+		EffectSetControlPointVector( radiusFX, 5, < 0.49, 0, 0 > )
+	}
 
 	entity triggerWarning = CreateEMPWarningNotifier( camera )
 	triggerWarning.SetParent( camera )
 
 	EmitSoundOnEntity( camera, EMP_CHARGING_3P )
 
-	thread DroneFireEMP_Thread( weapon, camera, [ triggerWarning, chargeFX ] )
+	thread DroneFireEMP_Thread( weapon, camera, [ triggerWarning, chargeFX, radiusFX ] )
 }
 
 entity function CreateEMPWarningNotifier(entity camera)
@@ -146,43 +152,74 @@ void function OnEMPWarningTriggerLeave( entity trigger, entity ent )
 
 void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> toRemove )
 {
+	entity owner = IsValid( camera ) ? camera.GetOwner() : null
+	bool completed = false
+
+	OnThreadEnd(
+		function() : ( weapon, camera, owner, toRemove, completed )
+		{
+			foreach ( entity e in toRemove )
+			{
+				if ( IsValid( e ) )
+					e.Destroy()
+			}
+
+			if ( IsValid( camera ) )
+				StopSoundOnEntity( camera, EMP_CHARGING_3P )
+
+			// Restore ultimate charge if the drone was destroyed during charge-up (authentic S21 rule)
+			if ( !completed && IsValid( weapon ) && IsValid( owner ) )
+				weapon.SetWeaponPrimaryClipCount( weapon.GetWeaponPrimaryClipCountMax() )
+		}
+	)
+
+	if ( IsValid( camera ) )
+		camera.EndSignal( "OnDestroy" )
+
 	wait EMP_TIME_TO_DETONATE
 
-	foreach( entity e in toRemove )
-		if( IsValid(e) )
-			e.Destroy()
-
-	// Drone destroyed or user dead / weapon removed -> don't explode
-	if( !IsValid(camera) || !IsValid(weapon))
+	if ( !IsValid( camera ) || !IsValid( weapon ) )
 		return
 
-	entity owner = camera.GetOwner()
+	completed = true
+	owner = camera.GetOwner()
 	vector pos = camera.GetOrigin()
+	int cameraTeam = camera.GetTeam()
 
 	StartParticleEffectOnEntity( camera, GetParticleSystemIndex( FX_EMP_SUPPORT_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
-	/*Sound*/ PlayImpactFXTable( pos, owner, CAMERA_EMP_EXPLOSION )
+	PlayImpactFXTable( pos, owner, CAMERA_EMP_EXPLOSION )
 
-	foreach(entity target in GetPlayersNpcsInRadius(pos, EMP_RADIUS))
+	foreach ( entity target in GetPlayersNpcsInRadius( pos, EMP_RADIUS ) )
 	{
+		StatusEffect_StopAllOfType( target, eStatusEffect.crypto_emp_warning )
+
+		if ( target.IsPhaseShifted() )
+			continue
+
+		// Friendly teammates are unaffected; Crypto self-damages and slows if inside his own EMP
+		if ( IsFriendlyTeam( target.GetTeam(), cameraTeam ) && target != owner )
+			continue
+
 		target.TakeDamage( MAX_SHIELD_DAMAGE, owner, weapon,
 		{
 			scriptType = DF_SHIELD_DAMAGE,
 			damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp
 		})
-		StatusEffect_StopAllOfType( target, eStatusEffect.crypto_emp_warning )
 	}
 
-	foreach(entity target in GetTargets(pos, EMP_RADIUS))
+	foreach ( entity target in GetTargets( pos, EMP_RADIUS ) )
 	{
+		if ( IsFriendlyTeam( target.GetTeam(), cameraTeam ) )
+			continue
 
-		if ( target.GetScriptName() == "gas_trap")
+		if ( target.GetScriptName() == "gas_trap" )
 			target.Signal( "DirtyBomb_Disarmed" )
 
-		if (target.GetScriptName() == "jump_pad")
-			target.Signal("OnDestroy")
+		if ( target.GetScriptName() == "jump_pad" )
+			target.Signal( "OnDestroy" )
 
-		if (target.GetScriptName() == "pylon" || target.GetScriptName() == "fence_node")
-			target.TakeDamage( target.GetMaxHealth() + 1, owner, weapon, { damageSourceId=eDamageSourceId.mp_ability_crypto_drone_emp } )
+		if ( target.GetScriptName() == "pylon" || target.GetScriptName() == "fence_node" )
+			target.TakeDamage( target.GetMaxHealth() + 1, owner, weapon, { damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp } )
 	}
 
 	camera.Anim_Play( "drone_active_twitch" )

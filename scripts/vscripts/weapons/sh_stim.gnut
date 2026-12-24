@@ -64,7 +64,7 @@ void function StimPlayer_Internal( entity player, float duration, float effectSe
 	}
 
 #if SERVER
-
+	thread StimThink( player, duration, endlessStatusEffectHandle, offhandWeapon )
 #else
 
 	if ( IsFirstTimePredicted() )
@@ -79,92 +79,83 @@ void function StimPlayer_Internal( entity player, float duration, float effectSe
 }
 
 #if SERVER
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-//
-
-
-
-
-
-
-
-//
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+void function StimThink( entity player, float duration, int endlessStatusEffectHandle, entity offhandWeapon )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnChangedPlayerClass" )
+	player.EndSignal( "EndStim" )
+	if ( endlessStatusEffectHandle != 0 )
+		player.EndSignal( "StopEndlessStim" )
+	player.EndSignal( "BleedOut_OnStartDying" )
+
+	if ( player.IsPlayer() )
+	{
+		EmitSoundOnEntityOnlyToPlayer( player, player, "octane_stimpack_loop_1P" )
+		EmitSoundOnEntityExceptToPlayer( player, player, "octane_stimpack_loop_3P" )
+	}
+	else
+	{
+		EmitSoundOnEntity( player, "octane_stimpack_loop_3P" )
+	}
+
+	int attachmentIndex = player.LookupAttachment( "HEADFOCUS" )
+	entity stimFX = null
+	if ( attachmentIndex >= 0 )
+	{
+		stimFX = StartParticleEffectOnEntity_ReturnEntity( player, s_headFx, FX_PATTACH_POINT_FOLLOW, attachmentIndex )
+		if ( IsValid( stimFX ) )
+		{
+			stimFX.SetOwner( player )
+			stimFX.kv.VisibilityFlags = ( ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY )
+		}
+	}
+
+	int attachmentIndexBody = player.LookupAttachment( "CHESTFOCUS" )
+	entity stimBodyFX = null
+	if ( attachmentIndexBody >= 0 )
+	{
+		stimBodyFX = StartParticleEffectOnEntity_ReturnEntity( player, s_bodyFx, FX_PATTACH_POINT_FOLLOW, attachmentIndexBody )
+		if ( IsValid( stimBodyFX ) )
+		{
+			stimBodyFX.SetOwner( player )
+			stimBodyFX.kv.VisibilityFlags = ( ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY )
+		}
+	}
+
+	OnThreadEnd(
+		function() : ( player, stimFX, stimBodyFX, endlessStatusEffectHandle )
+		{
+			if ( IsValid( stimFX ) )
+				EffectStop( stimFX )
+			if ( IsValid( stimBodyFX ) )
+				EffectStop( stimBodyFX )
+
+			if ( !IsValid( player ) )
+				return
+
+			StopSoundOnEntity( player, "octane_stimpack_loop_1P" )
+			StopSoundOnEntity( player, "octane_stimpack_loop_3P" )
+
+			if ( endlessStatusEffectHandle != 0 )
+				StatusEffect_Stop( player, endlessStatusEffectHandle )
+		}
+	)
+
+	if ( duration == USE_TIME_INFINITE )
+		WaitForever()
+
+	float preDeactivateWait = max( 0.0, duration - 2.0 )
+	if ( preDeactivateWait > 0.0 )
+		wait preDeactivateWait
+
+	if ( player.IsPlayer() )
+	{
+		EmitSoundOnEntityOnlyToPlayer( player, player, "octane_stimpack_deactivate_1P" )
+		EmitSoundOnEntityExceptToPlayer( player, player, "octane_stimpack_deactivate_3P" )
+	}
+
+	wait min( 2.0, duration )
+}
 #else // SERVER
 void function StimVisualsEnabled( entity ent, int statusEffect, bool actuallyChanged )
 {

@@ -1,4 +1,17 @@
+//=========================================================
+//	mp/sh_warp_gates.gnut
+//	Singh Labs Giant Phase Portal & Olympus Phase Runner
+//	Backported from real Season 21 Respawn server logic for Skyhook
+//=========================================================
+
 global function ShWarpGates_Init
+
+#if SERVER
+global function AddCallback_OnEnterWarpGate
+global function RemoveCallback_OnEnterWarpGate
+global function AddCallback_OnExitWarpGate
+global function RemoveCallback_OnExitWarpGate
+#endif
 
 #if CLIENT
 global function ServerCallback_StartWarpGateExitSequence
@@ -13,843 +26,911 @@ const string PHASE_GATE_EXIT_1P 	= "PhaseGate_Exit_1p"
 #endif
 
 #if SERVER
-//
-//
-//
-
-
-
-
-
-
-
-
-
-//
-//
-//
-
-
-//
-
-
-
-//
-
-
-
-
-
-
-
-//
-//
-//
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+const float WARP_DEBOUNCE = 0.75
+const int   NUM_WARP_PATH_BEZIER_SEGMENTS = 20
+const int   PATH_IDX_TO_BEZIER_IDX = NUM_WARP_PATH_BEZIER_SEGMENTS - 1
+const asset FX_PLAYER_ENTER_WARP_GATE = $"P_wrth_tt_phase"
+
+const float TRACE_DIST_IS_AIRBORNE = 1500.0
+const float MIN_IS_AIRBORNE_DIST = 900.0
+
+const string PHASE_GATE_ENTER_3P  = "PhaseGate_Enter_3p"
+const string PHASE_GATE_TRAVEL_3P = "PhaseGate_Travel_3p"
+const string PHASE_GATE_EXIT_3P   = "PhaseGate_Exit_3p"
+
+const float SCRIPT_FRAME_TIME = 0.1
+const float MOVER_UPDATE_TIME = 0.099
+const int   WARP_PATH_NUM_LOOKAHEAD_NODES = 5
+
+enum eWarpGateStates
+{
+	OPENING,
+	ACTIVE,
+	CLOSING,
+	INACTIVE,
+
+	_count
+}
+
+struct AngleOverrideData
+{
+	array<int>    keyframeBezierPathIndexes
+	array<int>    keyframeWarpPathIndexes
+	array<vector> angleKeyframes
+	array<float>  magnitudeKeyframes
+	array<float>  keyframeDistances
+	int           idx_keyActual = 1
+}
+
+struct WarpTunnelNodeData
+{
+	vector endPos_extended
+	float  warpTime_extended
+	float  warpTime
+	bool   angleOverride
+	vector angles
+}
+
+struct WarpGateData
+{
+	array< array< array< WarpTunnelNodeData > > > smoothWarpPathDataList
+	array< array< array< AngleOverrideData > > >  allAngleOverrides
+	array< array< array< int > > >                screenFlashIndexes
+
+	array< entity > teleportTrigs
+	array< entity > warpExitHints
+	array< float >  totalWarpTime
+	array< int >    totalNumWarpNodes
+
+	bool   instantTravel = false
+	bool   useFixedTravelTime = false
+	float  fixedTravelTime = 1.0
+	float  warpTravelSpeed = 1500.0
+	bool   shouldTeleportToFirstNode = false
+	bool   oneWay = false
+
+	bool   startActive = true
+	float  activeTime = -1.0
+	float  timeActivated = 0.0
+	string activateFlag = ""
+	int    warpGateState = eWarpGateStates.ACTIVE
+
+	table<entity, float> debouncingPlayers
+	array<entity>        objectsInWarp
+}
+
+struct
+{
+	bool warpGatesEnabled = false
+	table<entity, WarpGateData> warpTrigToWarpData
+	array<void functionref( entity, entity )> enterWarpGateCallbacks
+	array<void functionref( entity, entity )> exitWarpGateCallbacks
+} file
 #endif // SERVER
+
 
 void function ShWarpGates_Init()
 {
-
 	#if CLIENT
-	PrecacheParticleSystem( FX_1P_GATE_ENTER )
+		PrecacheParticleSystem( FX_1P_GATE_ENTER )
 	#endif
 
 	#if SERVER
-
-
-	#endif // SERVER
+		AddSpawnCallbackEditorClass( "trigger_multiple", "trigger_warp_gate", InitWarpGateData )
+		PrecacheParticleSystem( FX_PLAYER_ENTER_WARP_GATE )
+	#endif
 
 	Remote_RegisterClientFunction( "ServerCallback_StartWarpGateExitSequence", "float", 0.0, 100.0, 8 )
 	Remote_RegisterClientFunction( "ServerCallback_FlashScreenForPlayer" )
 	Remote_RegisterClientFunction( "ServerCallback_PlayPhaseGateSoundSuite" )
+
+	RegisterSignal( "WarpGates_PlayerExitPortal" )
 }
 
+
 #if SERVER
-//
-//
-//
-//
-//
-//
-//
-
-//
-
-
-
-
-
-
-//
-//
-//
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-//
-//
-//
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-//
-//
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-//
-//
-//
-//
-//
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-//
-//
-//
-//
-//
-//
-//
-
-
-
-//
-//
-//
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-//
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-//
-//
-//
-//
-//
-//
-
-//
-
-
-
-
-
-
-
-//
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-//
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-//
-//
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-//
-
-
-//
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+void function AddCallback_OnEnterWarpGate( void functionref( entity, entity ) cb )
+{
+	Assert( !file.enterWarpGateCallbacks.contains( cb ) )
+	file.enterWarpGateCallbacks.append( cb )
+}
+
+void function RemoveCallback_OnEnterWarpGate( void functionref( entity, entity ) cb )
+{
+	file.enterWarpGateCallbacks.fastremovebyvalue( cb )
+}
+
+void function AddCallback_OnExitWarpGate( void functionref( entity, entity ) cb )
+{
+	Assert( !file.exitWarpGateCallbacks.contains( cb ) )
+	file.exitWarpGateCallbacks.append( cb )
+}
+
+void function RemoveCallback_OnExitWarpGate( void functionref( entity, entity ) cb )
+{
+	file.exitWarpGateCallbacks.fastremovebyvalue( cb )
+}
+
+bool function IsInfoWarpNode( entity entToCheck )
+{
+	if ( !IsValid( entToCheck ) )
+		return false
+
+	string edClass = GetEditorClass( entToCheck )
+	if ( edClass == "info_warp_gate_path_node" )
+		return true
+
+	return entToCheck.GetClassName() == "info_warp_gate_path_node"
+}
+
+bool function WarpNodeShouldSnapToAngles( entity warpNode )
+{
+	return warpNode.HasKey( "snap_to_facing_angles" ) && int( warpNode.GetValueForKey( "snap_to_facing_angles" ) ) == 1
+}
+
+bool function WarpNodeHasAngleOverride( entity warpNode )
+{
+	return warpNode.HasKey( "facing_angles_override" ) && int( warpNode.GetValueForKey( "facing_angles_override" ) ) == 1
+}
+
+bool function WarpNodeHasScreenFlash( entity warpNode )
+{
+	return warpNode.HasKey( "screen_flash_on_node" ) && int( warpNode.GetValueForKey( "screen_flash_on_node" ) ) == 1
+}
+
+bool function WarpTriggerShouldTeleportToFirstNode( entity warpTrigger )
+{
+	return warpTrigger.HasKey( "should_teleport_to_first_node" ) && int( warpTrigger.GetValueForKey( "should_teleport_to_first_node" ) ) == 1
+}
+
+bool function WarpNodeIsCinematicPathNode( entity warpNode )
+{
+	return warpNode.HasKey( "cinematic_path_node" ) && int( warpNode.GetValueForKey( "cinematic_path_node" ) ) == 1
+}
+
+bool function HasWarpTriggerBeenInitialized( entity trigger )
+{
+	if ( trigger in file.warpTrigToWarpData )
+		return true
+
+	foreach ( WarpGateData data in file.warpTrigToWarpData )
+	{
+		if ( !data.oneWay && data.teleportTrigs.len() > 1 && trigger == data.teleportTrigs[ 1 ] )
+			return true
+	}
+
+	return false
+}
+
+void function InitWarpGateData( entity warpTrig )
+{
+	if ( !IsValid( warpTrig ) || HasWarpTriggerBeenInitialized( warpTrig ) )
+		return
+
+	WarpGateData data
+	data.teleportTrigs.append( warpTrig )
+	file.warpTrigToWarpData[ warpTrig ] <- data
+
+	if ( warpTrig.HasKey( "use_fixed_travel_time" ) )
+		data.useFixedTravelTime = string( warpTrig.kv.use_fixed_travel_time ) == "1"
+	if ( warpTrig.HasKey( "fixed_travel_time" ) )
+		data.fixedTravelTime = float( warpTrig.kv.fixed_travel_time )
+	if ( warpTrig.HasKey( "instant_travel" ) )
+		data.instantTravel = string( warpTrig.kv.instant_travel ) == "1"
+	if ( warpTrig.HasKey( "start_active" ) )
+		data.startActive = int( warpTrig.kv.start_active ) != 0
+	if ( warpTrig.HasKey( "active_time" ) )
+		data.activeTime = float( warpTrig.kv.active_time )
+	if ( warpTrig.HasKey( "warp_travel_speed" ) )
+		data.warpTravelSpeed = max( 250.0, float( warpTrig.kv.warp_travel_speed ) )
+
+	data.shouldTeleportToFirstNode = WarpTriggerShouldTeleportToFirstNode( warpTrig )
+
+	if ( warpTrig.HasKey( "activate_flag" ) )
+		data.activateFlag = string( warpTrig.kv.activate_flag )
+
+	if ( data.activateFlag != "" )
+	{
+		FlagInit( data.activateFlag, data.startActive )
+	}
+
+	data.warpGateState = data.startActive ? eWarpGateStates.ACTIVE : eWarpGateStates.INACTIVE
+
+	array<entity> warpPathChain_startingNodes = [ null, null ]
+	data.warpExitHints = [ null, null ]
+	int numWarpChains = 0
+
+	foreach ( entity ent in warpTrig.GetLinkEntArray() )
+	{
+		if ( !IsValid( ent ) )
+			continue
+
+		if ( GetEditorClass( ent ) == "trigger_warp_gate" )
+		{
+			file.warpGatesEnabled = true
+			data.teleportTrigs.append( ent )
+			file.warpTrigToWarpData[ ent ] <- data
+
+			foreach ( entity linkedEnt in ent.GetLinkEntArray() )
+			{
+				if ( !IsValid( linkedEnt ) )
+					continue
+
+				if ( IsInfoWarpNode( linkedEnt ) )
+				{
+					if ( linkedEnt.GetLinkEntArray().len() == 0 )
+						data.warpExitHints[ 1 ] = linkedEnt
+					else
+					{
+						warpPathChain_startingNodes[ 1 ] = linkedEnt
+						numWarpChains++
+					}
+				}
+			}
+		}
+		else if ( IsInfoWarpNode( ent ) )
+		{
+			if ( ent.GetLinkEntArray().len() > 0 )
+			{
+				warpPathChain_startingNodes[ 0 ] = ent
+				numWarpChains++
+			}
+			else
+			{
+				data.warpExitHints[ 0 ] = ent
+			}
+		}
+	}
+
+	if ( numWarpChains == 0 )
+	{
+		Warning( "ShWarpGates: trigger_warp_gate at " + warpTrig.GetOrigin() + " has no linked warp path nodes." )
+		return
+	}
+
+	// Handle one-way warp gates (e.g. Singh Labs underground -> sky exit)
+	if ( numWarpChains < 2 )
+	{
+		data.oneWay = true
+		int oneWayEntranceIndex = ( warpPathChain_startingNodes[ 0 ] == null ) ? 1 : 0
+		if ( oneWayEntranceIndex > 0 )
+		{
+			data.teleportTrigs.reverse()
+			data.warpExitHints.reverse()
+			warpPathChain_startingNodes.reverse()
+		}
+	}
+
+	foreach ( entity trigger in data.teleportTrigs )
+	{
+		if ( IsValid( trigger ) )
+		{
+			trigger.SetEnterCallback( OnEnterWarpTrigger )
+			trigger.SetLeaveCallback( OnLeaveWarpTrigger )
+		}
+	}
+
+	array< array< array< entity > > >            warpPathChains_nodesOnly
+	array< array< array< vector > > >            warpPathChains_bezierPath
+	array< array< array< AngleOverrideData > > > warpPathChains_angleOverrides
+	array< array< array< int > > >               warpPathChains_screenFlashIndexes
+
+	int iter_end = data.oneWay ? 1 : 2
+
+	for ( int i = 0; i < iter_end; i++ )
+	{
+		entity startNode = warpPathChain_startingNodes[ i ]
+		if ( !IsValid( startNode ) )
+			continue
+
+		array< array< entity > > warpPathChain_allEntities
+		array< array< vector > > warpPathChain_vectorPath
+		int idx_curTrig   = i
+		int idx_otherTrig = 1 - idx_curTrig
+
+		warpPathChains_nodesOnly.append( GetWarpPathChainsFromStartNode( startNode ) )
+
+		int numSubChains = warpPathChains_nodesOnly[ idx_curTrig ].len()
+		warpPathChains_bezierPath.append( [] )
+
+		for ( int idx_subChain = 0; idx_subChain < numSubChains; idx_subChain++ )
+		{
+			warpPathChain_allEntities.append( clone warpPathChains_nodesOnly[ idx_curTrig ][ idx_subChain ] )
+
+			if ( idx_subChain == 0 && idx_curTrig < data.teleportTrigs.len() && !WarpTriggerShouldTeleportToFirstNode( data.teleportTrigs[ idx_curTrig ] ) )
+			{
+				warpPathChain_allEntities[ 0 ].insert( 0, data.teleportTrigs[ idx_curTrig ] )
+			}
+
+			if ( idx_subChain == ( numSubChains - 1 ) && idx_otherTrig < data.teleportTrigs.len() && IsValid( data.teleportTrigs[ idx_otherTrig ] ) && !WarpTriggerShouldTeleportToFirstNode( data.teleportTrigs[ idx_otherTrig ] ) )
+			{
+				warpPathChain_allEntities[ idx_subChain ].append( data.teleportTrigs[ idx_otherTrig ] )
+			}
+
+			int numNodesInSubChain = warpPathChain_allEntities[ idx_subChain ].len()
+			warpPathChain_vectorPath.append( [] )
+			for ( int idx_nodes = 0; idx_nodes < numNodesInSubChain; idx_nodes++ )
+			{
+				warpPathChain_vectorPath[ idx_subChain ].append( warpPathChain_allEntities[ idx_subChain ][ idx_nodes ].GetOrigin() )
+			}
+
+			if ( warpPathChain_vectorPath[ idx_subChain ].len() > 2 )
+			{
+				warpPathChains_bezierPath[ idx_curTrig ].append( GetBezierOfPath( warpPathChain_vectorPath[ idx_subChain ], NUM_WARP_PATH_BEZIER_SEGMENTS ) )
+			}
+			else
+			{
+				warpPathChains_bezierPath[ idx_curTrig ].append( warpPathChain_vectorPath[ idx_subChain ] )
+			}
+		}
+
+		// Record fallback exit hint from final path node if LevelEd didn't place an explicit exit hint
+		int exitHintSlot = ( idx_otherTrig < data.warpExitHints.len() ) ? idx_otherTrig : 0
+		if ( !IsValid( data.warpExitHints[ exitHintSlot ] ) && warpPathChain_allEntities.len() > 0 )
+		{
+			array<entity> lastSub = warpPathChain_allEntities.top()
+			if ( lastSub.len() > 0 )
+				data.warpExitHints[ exitHintSlot ] = CreateScriptRef( lastSub.top().GetOrigin(), lastSub.top().GetAngles() )
+		}
+
+		warpPathChains_angleOverrides.append( [] )
+		warpPathChains_screenFlashIndexes.append( [] )
+
+		PopulateWarpPathChainDataArrays( warpPathChain_allEntities, warpPathChains_angleOverrides[ idx_curTrig ], warpPathChains_screenFlashIndexes[ idx_curTrig ] )
+		PopulateWarpPathDataForTravelDirection( data, warpPathChains_bezierPath[ idx_curTrig ], warpPathChains_angleOverrides[ idx_curTrig ], warpPathChains_screenFlashIndexes[ idx_curTrig ] )
+	}
+
+	// Clean up level path node entities now that we sampled their bezier curves
+	foreach ( array< array< entity > > entChain in warpPathChains_nodesOnly )
+	{
+		foreach ( array< entity > entSubChain in entChain )
+		{
+			foreach ( entity ent in entSubChain )
+			{
+				if ( IsValid( ent ) && !data.warpExitHints.contains( ent ) && !data.teleportTrigs.contains( ent ) )
+					ent.Destroy()
+			}
+		}
+	}
+
+	thread WarpGateStateMachine( data )
+}
+
+array< array<entity> > function GetWarpPathChainsFromStartNode( entity startNode )
+{
+	array<entity> warpPathChain               = GetEntityChainOfType( startNode )
+	array< array<entity> > splitWarpPathChain = []
+	int idx_curChain                          = 0
+	int numTotalNodes                         = warpPathChain.len()
+	splitWarpPathChain.append( [] )
+	bool expectingSecondCinematicNode = false
+
+	for ( int i = 0; i < numTotalNodes; i++ )
+	{
+		entity node = warpPathChain[ i ]
+		splitWarpPathChain[ idx_curChain ].append( node )
+		if ( WarpNodeIsCinematicPathNode( node ) && i != ( numTotalNodes - 1 ) )
+		{
+			if ( !expectingSecondCinematicNode )
+			{
+				idx_curChain++
+				splitWarpPathChain.append( [] )
+			}
+			expectingSecondCinematicNode = !expectingSecondCinematicNode
+		}
+	}
+
+	return splitWarpPathChain
+}
+
+void function PopulateWarpPathChainDataArrays( array< array< entity > > completeEntChain, array< array< AngleOverrideData > > completeOverrideDataArray, array< array< int > > completeScreenFlashIdxArray )
+{
+	int numSubChains = completeEntChain.len()
+	for ( int idx_subChain = 0; idx_subChain < numSubChains; idx_subChain++ )
+	{
+		completeOverrideDataArray.append( [] )
+		completeScreenFlashIdxArray.append( [] )
+
+		PopulateWarpPathSubChainDataArrays( completeEntChain[ idx_subChain ], completeOverrideDataArray[ idx_subChain ], completeScreenFlashIdxArray[ idx_subChain ] )
+	}
+}
+
+void function PopulateWarpPathSubChainDataArrays( array< entity > entChain, array< AngleOverrideData > overrideDataArray, array< int > screenFlashIdxArray )
+{
+	int numEnts = entChain.len()
+	if ( numEnts <= 1 )
+		return
+
+	int indexConvert = ( numEnts > 2 ) ? PATH_IDX_TO_BEZIER_IDX : 1
+
+	for ( int i = 0; i < numEnts; i++ )
+	{
+		entity node                  = entChain[ i ]
+		bool shouldGenerateEndNode   = ( i == numEnts - 1 ) && WarpNodeHasAngleOverride( entChain[ i - 1 ] )
+		bool shouldGenerateStartNode = ( i == 0 ) && WarpNodeHasAngleOverride( entChain[ 1 ] )
+
+		if ( WarpNodeHasAngleOverride( node ) || WarpNodeShouldSnapToAngles( node ) || shouldGenerateEndNode || shouldGenerateStartNode )
+		{
+			vector angles = node.GetAngles()
+			AngleOverrideData angleOverrideData
+
+			if ( shouldGenerateEndNode )
+				angles = entChain[ i - 1 ].GetAngles()
+			else if ( shouldGenerateStartNode )
+				angles = entChain[ 1 ].GetAngles()
+
+			if ( WarpNodeShouldSnapToAngles( node ) )
+			{
+				angleOverrideData.idx_keyActual = 0
+				AddAngleOverrideKeyframeToData( angleOverrideData, i * indexConvert, angles, 1.0 )
+			}
+			else
+			{
+				if ( i > 0 )
+					AddAngleOverrideKeyframeToData( angleOverrideData, ( i - 1 ) * indexConvert, angles, 0.0 )
+				else
+					angleOverrideData.idx_keyActual = 0
+
+				AddAngleOverrideKeyframeToData( angleOverrideData, i * indexConvert, angles, 1.0 )
+
+				if ( i < ( numEnts - 1 ) )
+					AddAngleOverrideKeyframeToData( angleOverrideData, ( i + 1 ) * indexConvert, angles, 0.0 )
+			}
+
+			overrideDataArray.append( angleOverrideData )
+		}
+
+		if ( WarpNodeHasScreenFlash( node ) )
+			screenFlashIdxArray.append( i * indexConvert )
+	}
+}
+
+void function AddAngleOverrideKeyframeToData( AngleOverrideData data, int idx, vector angles, float magnitude )
+{
+	data.keyframeBezierPathIndexes.append( idx )
+	data.angleKeyframes.append( angles )
+	data.magnitudeKeyframes.append( magnitude )
+}
+
+void function PopulateWarpPathDataForTravelDirection( WarpGateData data, array< array< vector > > warpPath_subChain, array< array< AngleOverrideData > > angleOverrides, array< array< int > > screenFlashIdxArray )
+{
+	data.totalWarpTime.append( 0.0 )
+	data.totalNumWarpNodes.append( 0 )
+	data.smoothWarpPathDataList.append( [] )
+	data.allAngleOverrides.append( [] )
+	data.screenFlashIndexes.append( [] )
+
+	int numSubChains = warpPath_subChain.len()
+	for ( int idx_subChain = 0; idx_subChain < numSubChains; idx_subChain++ )
+	{
+		data.smoothWarpPathDataList.top().append( [] )
+		data.allAngleOverrides.top().append( [] )
+		data.screenFlashIndexes.top().append( [] )
+
+		PopulateWarpPathSubChainData(
+			data.warpTravelSpeed,
+			data.smoothWarpPathDataList.top()[ idx_subChain ],
+			data.allAngleOverrides.top()[ idx_subChain ],
+			data.screenFlashIndexes.top()[ idx_subChain ],
+			data.totalWarpTime,
+			data.totalNumWarpNodes,
+			warpPath_subChain[ idx_subChain ],
+			angleOverrides[ idx_subChain ],
+			screenFlashIdxArray[ idx_subChain ]
+		)
+	}
+}
+
+void function PopulateWarpPathSubChainData(
+	float warpTravelSpeed,
+	array< WarpTunnelNodeData > smoothWarpPathDataList,
+	array< AngleOverrideData > allAngleOverrides,
+	array< int > screenFlashIndexes,
+	array< float > totalWarpTime,
+	array< int > totalNumWarpNodes,
+	array< vector > warpPath_subChain,
+	array< AngleOverrideData > angleOverrides_subChain,
+	array< int > screenFlashIdxArray_subChain )
+{
+	float scriptMoverUpdateTime          = MOVER_UPDATE_TIME
+	float scriptMoverUpdateTime_extended = MOVER_UPDATE_TIME + SCRIPT_FRAME_TIME
+
+	float subChainTotalDist = GetPathDistance_VectorArray( warpPath_subChain, false )
+	if ( subChainTotalDist <= 1.0 )
+		return
+
+	float moverIntervalDist               = warpTravelSpeed * scriptMoverUpdateTime
+	float moverIntervalDist_extended      = warpTravelSpeed * scriptMoverUpdateTime_extended
+	int   numScriptMoverIntervalsInSubChain = maxint( 1, int( ceil( subChainTotalDist / moverIntervalDist ) ) )
+	float moverIntervalFrac_extended      = moverIntervalDist_extended / subChainTotalDist
+	float moverIntervalFrac               = moverIntervalDist / subChainTotalDist
+
+	int appendIdx = totalWarpTime.len() - 1
+	float curFrac = 0.0
+	for ( int i = 0; i < numScriptMoverIntervalsInSubChain; i++ )
+	{
+		float endPosFrac_extended = min( curFrac + moverIntervalFrac_extended, 1.0 )
+		float segmentFracRatio    = ( endPosFrac_extended - curFrac ) / max( 0.0001, moverIntervalFrac_extended )
+		vector endPos_extended    = GetPointOnPathForFraction_VectorArray( warpPath_subChain, endPosFrac_extended )
+		float fracTime_extended   = max( 0.02, scriptMoverUpdateTime_extended * segmentFracRatio )
+
+		WarpTunnelNodeData newPathNodeData
+		newPathNodeData.endPos_extended = endPos_extended
+		newPathNodeData.warpTime_extended = fracTime_extended
+		newPathNodeData.warpTime = min( fracTime_extended, scriptMoverUpdateTime )
+
+		smoothWarpPathDataList.append( newPathNodeData )
+		totalWarpTime[ appendIdx ] += newPathNodeData.warpTime
+		totalNumWarpNodes[ appendIdx ]++
+		curFrac += moverIntervalFrac
+	}
+
+	int numAngleOverrides = angleOverrides_subChain.len()
+	for ( int i = 0; i < numAngleOverrides; i++ )
+	{
+		angleOverrides_subChain[ i ].keyframeDistances.extend( GetPathDistancesFromIdxArray_VectorArray( warpPath_subChain, angleOverrides_subChain[ i ].keyframeBezierPathIndexes, false ) )
+		int numKeyframeBezierPathIndexes = angleOverrides_subChain[ i ].keyframeBezierPathIndexes.len()
+		for ( int j = 0; j < numKeyframeBezierPathIndexes; j++ )
+		{
+			angleOverrides_subChain[ i ].keyframeWarpPathIndexes.append( int( angleOverrides_subChain[ i ].keyframeDistances[ j ] / moverIntervalDist ) )
+		}
+	}
+
+	allAngleOverrides.extend( angleOverrides_subChain )
+
+	int numScreenFlashes = screenFlashIdxArray_subChain.len()
+	if ( numScreenFlashes > 0 )
+	{
+		array< float > screenFlashDistances = GetPathDistancesFromIdxArray_VectorArray( warpPath_subChain, screenFlashIdxArray_subChain, false )
+		for ( int i = 0; i < numScreenFlashes; i++ )
+			screenFlashIndexes.append( int( screenFlashDistances[ i ] / moverIntervalDist ) )
+	}
+}
+
+void function OnEnterWarpTrigger( entity trigger, entity ent )
+{
+	if ( !IsValid( trigger ) || !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
+	if ( !IsAlive( ent ) )
+		return
+
+	if ( StatusEffect_GetSeverity( ent, eStatusEffect.placing_phase_tunnel ) > 0.0 )
+		ent.Signal( "ForceEndPhaseTunnel" )
+
+	if ( ent.IsPhaseShifted() || ent.ContextAction_IsActive() || ent.IsTitan() )
+		return
+
+	if ( !( trigger in file.warpTrigToWarpData ) )
+		return
+
+	WarpGateData data = file.warpTrigToWarpData[ trigger ]
+
+	if ( data.oneWay && data.teleportTrigs.len() > 1 && trigger == data.teleportTrigs[ 1 ] )
+		return
+
+	if ( data.warpGateState != eWarpGateStates.ACTIVE )
+		return
+
+	if ( ent in data.debouncingPlayers && ( Time() - data.debouncingPlayers[ ent ] ) < WARP_DEBOUNCE )
+		return
+
+	if ( data.objectsInWarp.contains( ent ) )
+		return
+
+	data.objectsInWarp.append( ent )
+	thread MovePlayerThroughWarpGate( trigger, ent )
+}
+
+void function OnLeaveWarpTrigger( entity trigger, entity ent )
+{
+}
+
+void function MovePlayerThroughWarpGate( entity trigger, entity player )
+{
+	EndSignal( player, "OnDestroy" )
+	EndSignal( player, "OnDeath" )
+
+	WarpGateData data = file.warpTrigToWarpData[ trigger ]
+	int idx_startTrig = data.teleportTrigs.find( trigger )
+	if ( idx_startTrig < 0 || idx_startTrig >= data.smoothWarpPathDataList.len() )
+	{
+		data.objectsInWarp.fastremovebyvalue( player )
+		return
+	}
+
+	int idx_endTrig = ( data.warpExitHints.len() > 1 ) ? ( 1 - idx_startTrig ) : 0
+	entity exitHint = data.warpExitHints[ idx_endTrig ]
+	vector warpExitPos = IsValid( exitHint ) ? exitHint.GetOrigin() : data.smoothWarpPathDataList[ idx_startTrig ].top().top().endPos_extended
+	vector exitFaceAngles = IsValid( exitHint ) ? exitHint.GetAngles() : player.GetAngles()
+
+	foreach ( cb in file.enterWarpGateCallbacks )
+		cb( trigger, player )
+
+	player.Zipline_Stop()
+	player.ClearTraverse()
+	player.SetPredictionEnabled( false )
+	player.FreezeControlsOnServer()
+	HolsterAndDisableWeapons( player )
+
+	EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), PHASE_GATE_ENTER_3P )
+
+	float totalWarpTime = data.useFixedTravelTime ? data.fixedTravelTime : data.totalWarpTime[ idx_startTrig ]
+
+	entity mover = CreateScriptMover( player.GetCenter(), player.GetAngles() )
+	mover.EnableNonPhysicsMoveInterpolation( false )
+	player.SetParent( mover )
+
+	int fxId = GetParticleSystemIndex( FX_PLAYER_ENTER_WARP_GATE )
+	int attachId = player.LookupAttachment( "CHESTFOCUS" )
+	vector fxOrg = attachId >= 0 ? player.GetAttachmentOrigin( attachId ) : player.GetOrigin()
+	vector fxAng = attachId >= 0 ? player.GetAttachmentAngles( attachId ) : player.GetAngles()
+	entity fx = StartParticleEffectInWorld_ReturnEntity( fxId, fxOrg, fxAng )
+	if ( IsValid( fx ) )
+	{
+		fx.RemoveFromAllRealms()
+		fx.AddToOtherEntitysRealms( player )
+	}
+
+	player.Hide()
+	player.NotSolid()
+
+	OnThreadEnd(
+		function() : ( player, mover, fx, data, trigger )
+		{
+			data.objectsInWarp.fastremovebyvalue( player )
+
+			if ( IsValid( player ) )
+			{
+				data.debouncingPlayers[ player ] <- Time()
+				player.ClearParent()
+				player.Show()
+				player.Solid()
+				player.SetPredictionEnabled( true )
+				player.UnfreezeControlsOnServer()
+				DeployAndEnableWeapons( player )
+
+				foreach ( cb in file.exitWarpGateCallbacks )
+					cb( trigger, player )
+			}
+
+			if ( IsValid( mover ) )
+			{
+				StopSoundOnEntity( mover, PHASE_GATE_TRAVEL_3P )
+				mover.Destroy()
+			}
+
+			if ( IsValid( fx ) )
+				fx.Destroy()
+		}
+	)
+
+	array< array< WarpTunnelNodeData > > warpTunnelData = clone data.smoothWarpPathDataList[ idx_startTrig ]
+
+	if ( data.instantTravel )
+	{
+		ScreenFade( player, 180, 210, 215, 255, 1.25, 1.5, FFADE_IN )
+		mover.SetOrigin( warpExitPos )
+	}
+	else
+	{
+		if ( data.shouldTeleportToFirstNode && warpTunnelData.len() > 0 && warpTunnelData[ 0 ].len() > 0 )
+			mover.SetOrigin( warpTunnelData[ 0 ][ 0 ].endPos_extended )
+
+		PhaseShift( player, SCRIPT_FRAME_TIME, totalWarpTime + 0.5, eShiftStyle.Gate )
+
+		Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
+		Remote_CallFunction_NonReplay( player, "ServerCallback_PlayPhaseGateSoundSuite" )
+		EmitSoundOnEntityExceptToPlayer( mover, player, PHASE_GATE_TRAVEL_3P )
+
+		int idx_node           = 0
+		int idx_chain          = 0
+		int numSubChains       = warpTunnelData.len()
+		int numNodesInSubChain = warpTunnelData[ idx_chain ].len()
+		bool startedExitSequence = false
+
+		while ( idx_chain < numSubChains && numNodesInSubChain > 0 )
+		{
+			WarpTunnelNodeData nodeData = warpTunnelData[ idx_chain ][ idx_node ]
+			mover.NonPhysicsMoveTo( nodeData.endPos_extended, nodeData.warpTime_extended, 0.0, 0.0 )
+
+			if ( data.screenFlashIndexes[ idx_startTrig ][ idx_chain ].contains( idx_node ) )
+			{
+				Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
+			}
+
+			vector targetLookAngle = WarpGate_GetNextAngleToLookAt( mover, idx_node, warpTunnelData[ idx_chain ], data.allAngleOverrides[ idx_startTrig ][ idx_chain ] )
+			if ( idx_chain == 0 && idx_node == 0 )
+				mover.SetAngles( targetLookAngle )
+			else
+				mover.NonPhysicsRotateTo( targetLookAngle, nodeData.warpTime_extended, 0.0, 0.0 )
+
+			float remainingWarpTime = GetEstimatedRemainingTimeInWarpTunnel( idx_chain, idx_node, warpTunnelData )
+			if ( remainingWarpTime < 4.0 && !startedExitSequence )
+			{
+				Remote_CallFunction_NonReplay( player, "ServerCallback_StartWarpGateExitSequence", remainingWarpTime )
+				startedExitSequence = true
+			}
+
+			wait nodeData.warpTime
+
+			idx_node++
+			if ( idx_node >= numNodesInSubChain )
+			{
+				idx_chain++
+				if ( idx_chain >= numSubChains )
+					break
+
+				if ( warpTunnelData[ idx_chain ].len() == 0 )
+					break
+
+				mover.SetOrigin( warpTunnelData[ idx_chain ][ 0 ].endPos_extended )
+				targetLookAngle = WarpGate_GetNextAngleToLookAt( mover, 0, warpTunnelData[ idx_chain ], data.allAngleOverrides[ idx_startTrig ][ idx_chain ] )
+				mover.SetAngles( targetLookAngle )
+
+				idx_node = 1
+				numNodesInSubChain = warpTunnelData[ idx_chain ].len()
+			}
+		}
+	}
+
+	Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
+	EmitSoundAtPosition( TEAM_ANY, warpExitPos, PHASE_GATE_EXIT_3P )
+
+	player.Signal( "WarpGates_PlayerExitPortal" )
+	player.ClearParent()
+	mover.Destroy()
+
+	WaitFrame()
+
+	vector endPos = warpExitPos - ( player.GetCenter() - player.GetOrigin() )
+	PutEntityInSafeSpot( player, null, null, endPos, endPos )
+	player.SetAngles( exitFaceAngles )
+
+	// If exiting high in the sky (e.g. Singh Labs sky portal), launch into authentic skydive!
+	TraceResults airborneResult = TraceLine( player.GetOrigin(), player.GetOrigin() + < 0, 0, -TRACE_DIST_IS_AIRBORNE >, [ player ], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE )
+	if ( airborneResult.fraction * TRACE_DIST_IS_AIRBORNE >= MIN_IS_AIRBORNE_DIST )
+	{
+		EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), "PhaseGate_Exit_Sky_3P" )
+		thread WarpGate_LaunchAirborneExit_Thread( player, exitFaceAngles )
+	}
+}
+
+void function WarpGate_LaunchAirborneExit_Thread( entity player, vector exitAngles )
+{
+	WaitFrame()
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	player.SetAngles( exitAngles )
+	thread PlayerSkydiveFromCurrentPosition( player )
+}
+
+float function GetEstimatedRemainingTimeInWarpTunnel( int idx_chain, int idx_node, array< array< WarpTunnelNodeData > > fullWarpTunnelChain )
+{
+	int numSubChains = fullWarpTunnelChain.len()
+	float remainingTime = 0.0
+	for ( int c = idx_chain; c < numSubChains; c++ )
+	{
+		int numNodes = fullWarpTunnelChain[ c ].len()
+		int startNode = ( c == idx_chain ) ? ( idx_node + 1 ) : 0
+		for ( int n = startNode; n < numNodes; n++ )
+			remainingTime += fullWarpTunnelChain[ c ][ n ].warpTime
+	}
+	return remainingTime
+}
+
+bool function IsEnteringAngleOverride( int index, AngleOverrideData data )
+{
+	return index >= data.keyframeWarpPathIndexes[ 0 ] && index < data.keyframeWarpPathIndexes[ data.idx_keyActual ] && data.keyframeWarpPathIndexes[ 0 ] != data.keyframeWarpPathIndexes[ data.idx_keyActual ]
+}
+
+vector function WarpGate_GetNextAngleToLookAt( entity mover, int idx_start, array< WarpTunnelNodeData > pathNodeDataArray, array< AngleOverrideData > allAngleOverrides )
+{
+	vector angleOverrideAdjustment = < 0, 0, 0 >
+	vector pathNodeLookaheadAdjustment = < 0, 0, 0 >
+	float pathNodeOriginLookaheadInfluence = 1.0
+	vector currentMoverAngles = mover.GetAngles()
+
+	int numAngleOverrides = allAngleOverrides.len()
+	for ( int i = 0; i < numAngleOverrides; i++ )
+	{
+		AngleOverrideData overrideData = allAngleOverrides[ i ]
+		int keyActualIdx = overrideData.keyframeWarpPathIndexes[ overrideData.idx_keyActual ]
+		int keyEndIdx    = overrideData.keyframeWarpPathIndexes.top()
+
+		if ( IsEnteringAngleOverride( idx_start, overrideData ) )
+		{
+			vector curOverrideTargetFaceAngle = overrideData.angleKeyframes[ overrideData.idx_keyActual ]
+			int numNodesToKeyActual = maxint( 1, keyActualIdx - idx_start )
+			float angleSegment = AngleDiff( currentMoverAngles.y, curOverrideTargetFaceAngle.y ) / float( numNodesToKeyActual )
+			float pitchSegment = AngleDiff( currentMoverAngles.x, curOverrideTargetFaceAngle.x ) / float( numNodesToKeyActual )
+			angleOverrideAdjustment = < pitchSegment, angleSegment, 0 >
+			pathNodeOriginLookaheadInfluence = 0.0
+		}
+		else if ( idx_start == keyActualIdx )
+		{
+			vector curOverrideTargetFaceAngle = overrideData.angleKeyframes[ overrideData.idx_keyActual ]
+			float yawDiff   = AngleDiff( currentMoverAngles.y, curOverrideTargetFaceAngle.y )
+			float pitchDiff = AngleDiff( currentMoverAngles.x, curOverrideTargetFaceAngle.x )
+			angleOverrideAdjustment = < pitchDiff, yawDiff, 0.0 >
+			pathNodeOriginLookaheadInfluence = 0.0
+			break
+		}
+		else if ( idx_start > keyActualIdx && idx_start <= keyEndIdx && keyEndIdx != keyActualIdx )
+		{
+			int numNodesToKeyEnd          = keyEndIdx - idx_start
+			int numNodesKeyActualToKeyEnd = maxint( 1, keyEndIdx - keyActualIdx )
+			pathNodeOriginLookaheadInfluence = float( numNodesKeyActualToKeyEnd - numNodesToKeyEnd ) / float( numNodesKeyActualToKeyEnd )
+		}
+	}
+	angleOverrideAdjustment *= ( 1.0 - pathNodeOriginLookaheadInfluence )
+
+	if ( pathNodeOriginLookaheadInfluence > 0.0 )
+	{
+		vector pathNodeOriginLookahead = < 0, 0, 0 >
+		int lookAhead   = WARP_PATH_NUM_LOOKAHEAD_NODES
+		int total       = 0
+		int idx_current = idx_start
+		int numNodes    = pathNodeDataArray.len()
+
+		while ( idx_current < numNodes && lookAhead > 0 )
+		{
+			pathNodeOriginLookahead += pathNodeDataArray[ idx_current ].endPos_extended
+			lookAhead--
+			total++
+			idx_current++
+		}
+
+		if ( total > 0 )
+			pathNodeOriginLookahead = pathNodeOriginLookahead / float( total )
+		else
+			pathNodeOriginLookahead = pathNodeDataArray[ numNodes - 1 ].endPos_extended
+
+		vector dir = pathNodeOriginLookahead - mover.GetOrigin()
+		if ( LengthSqr( dir ) > 1.0 )
+		{
+			vector rawAngles = VectorToAngles( dir )
+			float pnlYaw     = AngleDiff( currentMoverAngles.y, rawAngles.y )
+			float pnlPitch   = AngleDiff( currentMoverAngles.x, rawAngles.x )
+			pathNodeLookaheadAdjustment = < pnlPitch, pnlYaw, 0 > * pathNodeOriginLookaheadInfluence
+		}
+	}
+
+	vector result = currentMoverAngles + angleOverrideAdjustment + pathNodeLookaheadAdjustment
+	result.z = 0.0
+	return result
+}
+
+void function WarpGateStateMachine( WarpGateData data )
+{
+	while ( true )
+	{
+		WaitFrame()
+		if ( data.warpGateState == eWarpGateStates.ACTIVE )
+		{
+			if ( data.activeTime < 0.0 )
+				return
+
+			if ( ( Time() - data.timeActivated ) > data.activeTime )
+			{
+				data.warpGateState = eWarpGateStates.INACTIVE
+				if ( data.activateFlag != "" )
+					FlagClear( data.activateFlag )
+			}
+		}
+		else if ( data.warpGateState == eWarpGateStates.INACTIVE && data.activateFlag != "" )
+		{
+			FlagWait( data.activateFlag )
+			data.warpGateState = eWarpGateStates.ACTIVE
+			data.timeActivated = Time()
+		}
+	}
+}
 #endif // SERVER
 
-#if CLIENT
 
+#if CLIENT
 void function ServerCallback_StartWarpGateExitSequence( float duration )
 {
 	thread WarpGateExitSequence_Thread( duration )
@@ -870,8 +951,13 @@ void function WarpGateExitSequence_Thread( float duration )
 void function ServerCallback_FlashScreenForPlayer()
 {
 	entity player = GetLocalViewPlayer()
-	//
+	if ( !IsValid( player ) )
+		return
+
 	entity cockpit = player.GetCockpit()
+	if ( !IsValid( cockpit ) )
+		return
+
 	int fxHandle = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( FX_1P_GATE_ENTER ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
 	EffectSetIsWithCockpit( fxHandle, true )
 }
@@ -879,9 +965,13 @@ void function ServerCallback_FlashScreenForPlayer()
 void function ServerCallback_PlayPhaseGateSoundSuite()
 {
 	entity player = GetLocalViewPlayer()
+	if ( !IsValid( player ) )
+		return
+
 	entity mover = player.GetParent()
 	EmitSoundOnEntity( player, PHASE_GATE_ENTER_1P )
-	EmitSoundOnEntity( mover, PHASE_GATE_TRAVEL_1P )
+	if ( IsValid( mover ) )
+		EmitSoundOnEntity( mover, PHASE_GATE_TRAVEL_1P )
 
 	thread StopPhaseSoundsOnPlayer_Thread( player, mover )
 }
@@ -893,9 +983,7 @@ void function StopPhaseSoundsOnPlayer_Thread( entity player, entity mover )
 		function() : ( player, mover )
 		{
 			if ( IsValid( player ) )
-			{
 				EmitSoundOnEntity( player, PHASE_GATE_EXIT_1P )
-			}
 
 			if ( IsValid( mover ) )
 				StopSoundOnEntity( mover, PHASE_GATE_TRAVEL_1P )
@@ -905,10 +993,8 @@ void function StopPhaseSoundsOnPlayer_Thread( entity player, entity mover )
 	EndSignal( player, "OnDestroy" )
 	EndSignal( player, "OnDeath" )
 
-	
 	WaitFrame()
 
-	//
 	float startWaitTime = Time()
 	while ( ( Time() - startWaitTime ) < WAIT_ENTER_PHASE_TIMEOUT )
 	{
@@ -922,23 +1008,13 @@ void function StopPhaseSoundsOnPlayer_Thread( entity player, entity mover )
 	while ( true )
 	{
 		if ( !IsValid( player ) || !IsAlive( player ) )
-		{
 			break
-		}
-		//
 		else if ( player != localViewPlayer )
-		{
 			break
-		}
 		else if ( !player.IsPhaseShifted() )
-		{
 			break
-		}
 
 		WaitFrame()
 	}
-
-	//
 }
-
 #endif // CLIENT
