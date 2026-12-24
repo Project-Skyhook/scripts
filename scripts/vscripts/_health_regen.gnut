@@ -1,220 +1,507 @@
-
 global function HealthRegen_Init
 
-//global function PilotHealthRegenThinkSP
-global function PilotShieldHealthUpdate
+global function HealthRegen_IsOctane
+global function HealthRegen_IsWattson
+global function GetPlaylistVar_HealthRegenDelay
+global function GetPlaylistVar_HealthRegenPerSec
 
+global function HealthRegen_StartOctanePassive
+global function HealthRegen_StartWattsonPassive
+global function HealthRegen_Thread
+global function HealthRegen_End
+global function HealthRegen_OnPlayerHealingEnded
+
+global function PilotShieldHealthUpdate
+global function AddCallback_OnPlayerShieldBreak
+global function AddCallback_OnPlayerShieldDamage
+global function AddCallback_OnHealRegenMPStateChanged
+
+// Kept for S3 _base_gametype.gnut damage notification compatibility
 global bool isPermanentDmg = false
 global float sPermanentDmg = 0.0
+
+const string SIGNAL_PLAYER_REGEN_THREAD    = "HealthRegen_StartThread"
+const string SIGNAL_PLAYER_REGEN_INTERRUPT = "HealthRegen_TryToInterrupt"
+
+const float TIME_REGEN_TICK = 0.5
+const float OCTANE_REGEN_DELAY = 6.0
+const float OCTANE_REGEN_PER_SEC = 1.0
+const float WATTSON_SHIELD_REGEN_DELAY = 6.0
+const float WATTSON_SHIELD_REGEN_PER_SEC = 0.5
+
+const string SOUND_SHIELD_BREAK_3P_VS_1P = "humanshield_break_3p_vs_1p"
+const string SOUND_SHIELD_BREAK_1P_VS_3P = "humanshield_break_1p_vs_3p"
+const string SOUND_SHIELD_BREAK_3P_VS_3P = "humanshield_break_3p_vs_3p"
+
+global enum eRegenSource
+{
+	INVALID,
+	STIM_PASSIVE,    // Octane passive
+	CAMPFIRE,        // Campfire mode
+	SHIELD_PASSIVE,  // Wattson passive
+	MODE,            // Playlist-driven regen (TDM / Gun Run / Control)
+}
+
+struct HealInfo
+{
+	bool  healingState = false
+	bool  regenStartNow = false
+	int   regenSource = eRegenSource.INVALID
+	float regenStartDelay = 0.0
+	float regenHealthPerSec = 0.0
+	float regenShieldPerSec = 0.0
+	float healthAccum = 0.0
+	float shieldAccum = 0.0
+}
+
 struct
 {
-	int healthRegenRate
-	float healthRegenStartDelay
-	float healthRegenTickTime
+	array< void functionref( entity ent, var damageInfo ) > shieldBreakFuncs
+	array< float functionref( entity ent, var damageInfo ) > shieldDamageScaleCallbacks
+	array< void functionref( entity, bool, bool, int ) > healRegenStateUpdatedCallbacks
+
+	table< entity, HealInfo > playersHealInfo
 } file
 
 void function HealthRegen_Init()
 {
-/*	if ( IsSingleplayer() )
+	RegisterSignal( SIGNAL_PLAYER_REGEN_THREAD )
+	RegisterSignal( SIGNAL_PLAYER_REGEN_INTERRUPT )
+
+	AddCallback_PlayerClassChanged( HealthRegen_OnPlayerClassChangedMP )
+	AddCallback_OnPassiveChanged( ePassives.PAS_OCTANE, HealthRegen_OnPassiveChanged )
+	AddCallback_OnPassiveChanged( ePassives.PAS_WATTSON_CIRCLE_REFUND, HealthRegen_OnPassiveChanged )
+	AddCallback_OnClientDisconnected( HealthRegen_OnClientDisconnected )
+
+	if ( GetPlaylistVar_KillStartsRegen() )
 	{
-		file.healthRegenRate = 1
-	}
-	else*/
-	{
-		file.healthRegenRate = 1 //6.0 ttf2
-		file.healthRegenTickTime = 2.0 // HEALTH_REGEN_TICK_TIME
-		file.healthRegenStartDelay = 5.0 // ttf2 value
-		AddCallback_PlayerClassChanged( HealthRegen_OnPlayerClassChangedMP )
-		AddCallback_OnPassiveChanged( ePassives.PAS_OCTANE, HealthRegen_OnPassiveChanged )
-		RegisterSignal( "PilotHealthRegenThink" )
-	}
-}
-
-/*
-void function PilotHealthRegenThinkSP( entity player )
-{
-	player.EndSignal( "OnDestroy" )
-
-	while ( IsValid( player ) )
-	{
-		wait( HEALTH_REGEN_TICK_TIME )
-
-		if ( !IsAlive( player ) )
-			continue
-
-		if ( !IsPilot( player ) )
-			continue
-
-		// if ( shGlobal.proto_pilotHealthRegenDisabled )
-		// 	continue
-
-		//Assert( IsTestMap() || player.GetPlayerSettings() == DEFAULT_PILOT_SETTINGS, "for now, we should all be pilot_solo at all times, or in a test map." )
-
-		if ( player.GetHealth() == player.GetMaxHealth() )
-			continue
-
-		float healthRegenRate = 4.0
-		float healthRegenStartDelay = GraphCapped( player.GetHealth(), 0, player.GetMaxHealth(), 3.0, 0.8 )
-
-		//printt( "recentDamage " + recentDamage + " delay " + healthRegenStartDelay + " rate " + healthRegenRate )
-
-		if ( Time() - player.p.lastDamageTime < healthRegenStartDelay )
-		{
-			continue
-		}
-
-		player.SetHealth( min( player.GetMaxHealth(), player.GetHealth() + healthRegenRate ) )
+		AddCallback_OnPlayerKilled( HealthRegen_OnPlayerKilled )
 	}
 }
-*/
 
-bool function IsHealActive( entity player )
+void function HealthRegen_OnClientDisconnected( entity player )
 {
-	return StatusEffect_GetSeverity( player, eStatusEffect.stim_visual_effect ) > 0.0
+	if ( player in file.playersHealInfo )
+		delete file.playersHealInfo[ player ]
 }
 
-void function PilotHealthRegenThinkMP( entity player )
+void function HealthRegen_OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
 {
-	player.EndSignal( "OnDestroy" )
-	player.Signal( "PilotHealthRegenThink" )
-	player.EndSignal( "PilotHealthRegenThink" )
-	
-	// There's a delay when you change legends, have to compensate
-	wait 1
-	
-	if(!HealthRegen_IsPlayerAllowed(player))	// Don't give it if they shouldn't have it
+	HealthRegen_OnPlayerClassChangedMP( player )
+}
+
+void function HealthRegen_OnPlayerClassChangedMP( entity player )
+{
+	if ( !IsValid( player ) )
 		return
 
-	//float healthRegenStartDelay = player.GetPlayerSettingsField( "powerRegenRateOp" ) // seconds after we take damager to start regen
-//	float healthRegenStartDelay = 5.0 //Needs to use GetPlayerSettingsField() instead of hard coding, waiting on Bug 129567
-//	if ( PlayerHasPassive( player, ePassives.PAS_FAST_HEALTH_REGEN ) )
-//		healthRegenStartDelay = 2.5
+	HealthRegen_End( player )
 
-	while ( IsValid( player ) )
+	if ( GetPlaylistVar_IsModeRegenActive() )
 	{
-		wait( file.healthRegenTickTime /*HEALTH_REGEN_TICK_TIME*/ )
-
-		if ( !IsAlive( player ) )
-			continue
-
-		if ( !IsPilot( player ) )
-			continue
-
-		// if ( shGlobal.proto_pilotHealthRegenDisabled )
-		// 	continue
-
-		// float healthRegenRate = file.healthRegenRate 	// health regen per tick
-
-		if ( player.GetHealth() == player.GetMaxHealth() )
-			continue
-
-		// No regen during phase shift
-		if ( player.IsPhaseShifted() )
-			continue
-
-		if ( IsHealActive( player ) )
-		{
-			continue
-			// if ( Time() - player.p.lastDamageTime < min( ABILITY_STIM_REGEN_DELAY, healthRegenStartDelay ) )
-			// 	continue
-			// else
-			// 	healthRegenRate = healthRegenRate * ABILITY_STIM_REGEN_MOD
-		}
-		else if ( Time() - player.p.lastDamageTime < file.healthRegenStartDelay )
-		{
-			continue
-		}
-
-		player.SetHealth( min( player.GetMaxHealth(), player.GetHealth() + file.healthRegenRate ) )
-		if ( player.GetHealth() == player.GetMaxHealth() )
-		{
-			ClearRecentDamageHistory( player )
-			ClearLastAttacker( player )
-		}
-
-		// Green regen HUD bar
-		StatusEffect_AddTimed
-		(
-			player, 
-			eStatusEffect.target_health, // effect
-			float(player.GetHealth() + file.healthRegenRate*2) / player.GetMaxHealth(), // effect frac
-			file.healthRegenTickTime+0.1, // duration
-			0 // duration 2?
-		)
+		float regenHealthPerSec = GetPlaylistVar_HealthRegenPerSec()
+		float regenStartDelay = GetPlaylistVar_HealthRegenDelay()
+		thread HealthRegen_Thread( player, eRegenSource.MODE, regenHealthPerSec, 0.0, regenStartDelay, false )
+	}
+	else if ( HealthRegen_IsOctane( player ) )
+	{
+		HealthRegen_StartOctanePassive( player )
+	}
+	else if ( HealthRegen_IsWattson( player ) )
+	{
+		HealthRegen_StartWattsonPassive( player )
 	}
 }
 
-bool function HealthRegen_IsPlayerAllowed( entity player )
+void function HealthRegen_StartOctanePassive( entity player )
 {
-	if(PlayerHasPassive( player, ePassives.PAS_OCTANE ))
+	float delay = GetCurrentPlaylistVarFloat( "octane_passive_regen_delay", OCTANE_REGEN_DELAY )
+	float rate  = GetCurrentPlaylistVarFloat( "octane_passive_regen_rate", OCTANE_REGEN_PER_SEC )
+	thread HealthRegen_Thread( player, eRegenSource.STIM_PASSIVE, rate, 0.0, delay, false )
+}
+
+void function HealthRegen_StartWattsonPassive( entity player )
+{
+	float delay = GetCurrentPlaylistVarFloat( "wattson_passive_shield_regen_delay", WATTSON_SHIELD_REGEN_DELAY )
+	float rate  = GetCurrentPlaylistVarFloat( "wattson_passive_shield_regen_rate", WATTSON_SHIELD_REGEN_PER_SEC )
+	thread HealthRegen_Thread( player, eRegenSource.SHIELD_PASSIVE, 0.0, rate, delay, false )
+}
+
+void function HealthRegen_HealInfo_Init( entity player, int regenSource, float regenHealthPerSec, float regenShieldPerSec, float regenStartDelay )
+{
+	HealInfo info
+	info.regenSource       = regenSource
+	info.regenHealthPerSec = regenHealthPerSec
+	info.regenShieldPerSec = regenShieldPerSec
+	info.regenStartDelay   = regenStartDelay
+	file.playersHealInfo[ player ] <- info
+}
+
+void function HealthRegen_End( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	player.Signal( SIGNAL_PLAYER_REGEN_THREAD )
+	if ( player in file.playersHealInfo )
+	{
+		HealthRegen_TryHealingStateCallbacks( player, false, file.playersHealInfo[ player ].regenSource )
+		delete file.playersHealInfo[ player ]
+	}
+}
+
+void function HealthRegen_TryToInterrupt( entity player )
+{
+	if ( IsValid( player ) )
+		player.Signal( SIGNAL_PLAYER_REGEN_INTERRUPT )
+}
+
+bool function HealthRegen_IsTimeToStart( entity player )
+{
+	if ( !( player in file.playersHealInfo ) )
+		return false
+
+	HealInfo info = file.playersHealInfo[ player ]
+	if ( info.regenStartNow )
 		return true
 
-	return false
+	if ( Time() - player.p.lastDamageTime < info.regenStartDelay )
+		return false
+
+	return true
 }
 
-void function HealthRegen_OnPassiveChanged(entity player, int passive, bool didHave, bool nowHas )
+bool function HealthRegen_CanHealHealth( entity player )
 {
-	thread PilotHealthRegenThinkMP( player )
+	if ( !( player in file.playersHealInfo ) )
+		return false
+
+	if ( file.playersHealInfo[ player ].regenHealthPerSec <= 0.0 )
+		return false
+
+	return ( player.GetHealth() < player.GetMaxHealth() )
 }
-void function HealthRegen_OnPlayerClassChangedMP( entity player )
-{	
-	thread PilotHealthRegenThinkMP( player )
+
+bool function HealthRegen_CanHealShields( entity player )
+{
+	if ( !( player in file.playersHealInfo ) )
+		return false
+
+	if ( file.playersHealInfo[ player ].regenShieldPerSec <= 0.0 )
+		return false
+
+	return ( player.GetShieldHealth() < player.GetShieldHealthMax() )
+}
+
+bool function HealthRegen_ShouldRegenContinue( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || !IsPilot( player ) || player.IsPhaseShifted() )
+		return false
+
+	if ( !( player in file.playersHealInfo ) )
+		return false
+
+	if ( BleedoutState_GetPlayerBleedoutState( player ) != BS_NOT_BLEEDING_OUT )
+		return false
+
+	if ( !HealthRegen_CanHealHealth( player ) && !HealthRegen_CanHealShields( player ) )
+		return false
+
+	return true
+}
+
+void function HealthRegen_TryHealingStateCallbacks( entity player, bool newState, int regenSource )
+{
+	if ( !( player in file.playersHealInfo ) )
+		return
+
+	bool prevState = file.playersHealInfo[ player ].healingState
+	if ( prevState == newState )
+		return
+
+	file.playersHealInfo[ player ].healingState = newState
+	foreach ( func in file.healRegenStateUpdatedCallbacks )
+	{
+		func( player, prevState, newState, regenSource )
+	}
+}
+
+void function HealthRegen_StartRegenNow( entity player )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return
+
+	if ( !( player in file.playersHealInfo ) )
+		return
+
+	if ( !HealthRegen_IsTimeToStart( player ) )
+	{
+		file.playersHealInfo[ player ].regenStartNow = true
+		HealthRegen_TryToInterrupt( player )
+	}
+}
+
+void function HealthRegen_Thread( entity player, int regenSource, float regenHealthPerSec, float regenShieldPerSec, float regenStartDelay, bool chunkyProgress )
+{
+	Assert( IsNewThread(), "HealthRegen_Thread must be threaded off" )
+	player.EndSignal( "OnDestroy" )
+	player.Signal( SIGNAL_PLAYER_REGEN_THREAD )
+	player.EndSignal( SIGNAL_PLAYER_REGEN_THREAD )
+
+	// Small settle delay on character swap
+	wait 0.5
+	if ( !IsValid( player ) )
+		return
+
+	HealthRegen_HealInfo_Init( player, regenSource, regenHealthPerSec, regenShieldPerSec, regenStartDelay )
+
+	OnThreadEnd(
+		function() : ( player )
+		{
+			if ( IsValid( player ) && ( player in file.playersHealInfo ) )
+			{
+				HealthRegen_TryHealingStateCallbacks( player, false, file.playersHealInfo[ player ].regenSource )
+			}
+		}
+	)
+
+	while ( IsValid( player ) && ( player in file.playersHealInfo ) )
+	{
+		wait TIME_REGEN_TICK
+
+		if ( !IsValid( player ) || !( player in file.playersHealInfo ) )
+			break
+
+		if ( !HealthRegen_ShouldRegenContinue( player ) )
+		{
+			file.playersHealInfo[ player ].healthAccum = 0.0
+			file.playersHealInfo[ player ].shieldAccum = 0.0
+			file.playersHealInfo[ player ].regenStartNow = false
+			HealthRegen_TryHealingStateCallbacks( player, false, regenSource )
+			continue
+		}
+
+		// Pause Octane passive while Stim is actively draining/running
+		if ( regenSource == eRegenSource.STIM_PASSIVE && StatusEffect_GetSeverity( player, eStatusEffect.stim_visual_effect ) > 0.0 )
+		{
+			HealthRegen_TryHealingStateCallbacks( player, false, regenSource )
+			continue
+		}
+
+		if ( !HealthRegen_IsTimeToStart( player ) )
+		{
+			file.playersHealInfo[ player ].healthAccum = 0.0
+			file.playersHealInfo[ player ].shieldAccum = 0.0
+			HealthRegen_TryHealingStateCallbacks( player, false, regenSource )
+			continue
+		}
+
+		HealInfo info = file.playersHealInfo[ player ]
+
+		if ( HealthRegen_CanHealHealth( player ) )
+		{
+			info.healthAccum += info.regenHealthPerSec * TIME_REGEN_TICK
+			if ( info.healthAccum >= 1.0 )
+			{
+				int healAmount = int( info.healthAccum )
+				info.healthAccum -= float( healAmount )
+
+				int newHealth = minint( player.GetMaxHealth(), player.GetHealth() + healAmount )
+				player.SetHealth( newHealth )
+				HealthRegen_TryHealingStateCallbacks( player, true, regenSource )
+
+				if ( newHealth >= player.GetMaxHealth() )
+				{
+					ClearRecentDamageHistory( player )
+					ClearLastAttacker( player )
+					info.regenStartNow = false
+				}
+				else
+				{
+					float targetFrac = min( 1.0, float( newHealth + maxint( 1, int( info.regenHealthPerSec ) ) ) / float( player.GetMaxHealth() ) )
+					StatusEffect_AddTimed( player, eStatusEffect.target_health, targetFrac, TIME_REGEN_TICK + 0.15, 0.0 )
+				}
+			}
+		}
+
+		if ( HealthRegen_CanHealShields( player ) )
+		{
+			info.shieldAccum += info.regenShieldPerSec * TIME_REGEN_TICK
+			if ( info.shieldAccum >= 1.0 )
+			{
+				int shieldAmount = int( info.shieldAccum )
+				info.shieldAccum -= float( shieldAmount )
+
+				int newShield = minint( player.GetShieldHealthMax(), player.GetShieldHealth() + shieldAmount )
+				player.SetShieldHealth( newShield )
+				HealthRegen_TryHealingStateCallbacks( player, true, regenSource )
+			}
+		}
+	}
+}
+
+void function HealthRegen_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( !IsValid( victim ) )
+		return
+
+	if ( GetPlaylistVar_KillStartsRegen() )
+	{
+		HealthRegen_StartRegenNow( attacker )
+	}
+}
+
+void function HealthRegen_OnPlayerHealingEnded( entity player )
+{
+	if ( !( player in file.playersHealInfo ) )
+		return
+
+	if ( GetPlaylistVar_OtherHealingStartsRegen() )
+		HealthRegen_StartRegenNow( player )
+}
+
+void function AddCallback_OnPlayerShieldBreak( void functionref( entity, var ) func )
+{
+	Assert( !file.shieldBreakFuncs.contains( func ) )
+	file.shieldBreakFuncs.append( func )
+}
+
+void function AddCallback_OnPlayerShieldDamage( float functionref( entity, var ) func )
+{
+	Assert( !file.shieldDamageScaleCallbacks.contains( func ) )
+	file.shieldDamageScaleCallbacks.append( func )
+}
+
+void function AddCallback_OnHealRegenMPStateChanged( void functionref( entity, bool, bool, int ) func )
+{
+	Assert( !file.healRegenStateUpdatedCallbacks.contains( func ) )
+	file.healRegenStateUpdatedCallbacks.append( func )
 }
 
 float function PilotShieldHealthUpdate( entity player, var damageInfo )
 {
+	if ( player.GetShieldHealthMax() <= 0 )
+		return 0.0
+
 	if ( DamageInfo_GetForceKill( damageInfo ) )
 	{
 		player.SetShieldHealth( 0 )
 		return 0.0
 	}
 
-	int shieldHealth = player.GetShieldHealth()
+	if ( player.GetShieldHealth() == 0 )
+		return 0.0
 
-	float shieldDamage = 0
+	float baseDamage = DamageInfo_GetDamage( damageInfo )
+	if ( baseDamage <= 0.0 )
+		return 0.0
 
-	if ( shieldHealth )
-	{
-		DamageInfo_AddCustomDamageType( damageInfo, DF_SHIELD_DAMAGE )
-
-		shieldDamage = PilotShieldModifyDamage( player, damageInfo )
-
-	//	if ( shieldDamage )
-		//	DamageInfo_SetDamage( damageInfo, shieldDamage )
-	}
-
-	return shieldDamage
+	return PilotShieldModifyDamage( player, damageInfo )
 }
 
 float function PilotShieldModifyDamage( entity player, var damageInfo )
 {
+	if ( ( DamageInfo_GetCustomDamageType( damageInfo ) & DF_BYPASS_SHIELD ) != 0 )
+		return 0.0
 
-	float shieldHealth = float( player.GetShieldHealth() )
-	float damage = DamageInfo_GetDamage( damageInfo )
+	DamageInfo_AddCustomDamageType( damageInfo, DF_SHIELD_DAMAGE )
 
-	float newShieldHealth = shieldHealth - damage
-	float permanentDamage = 0.0
+	float shieldDamageScale = DamageInfo_GetDamageShieldScale( damageInfo )
+	if ( shieldDamageScale <= 0.0 )
+		shieldDamageScale = 1.0
 
-	if ( newShieldHealth < 0 )
-		permanentDamage = fabs( newShieldHealth )
-
-	player.SetShieldHealth( maxint( 0, int( newShieldHealth ) ) )
-
-	entity attacker = DamageInfo_GetAttacker( damageInfo )
-
-	if ( shieldHealth && newShieldHealth <= 0 )
+	foreach ( func in file.shieldDamageScaleCallbacks )
 	{
-		if( player != attacker && attacker != null && attacker.IsPlayer() && IsValid( attacker ) )
-			EmitSoundOnEntityOnlyToPlayer( attacker, attacker, "humanshield_break_1p_vs_3p" )
-
-		EmitSoundOnEntityOnlyToPlayer( player, player, "humanshield_break_3p_vs_1p" )
-		EmitSoundOnEntity( player, "humanshield_break_3p_vs_3p" )
+		shieldDamageScale *= func( player, damageInfo )
 	}
-	if(permanentDamage > 0)
+
+	int startingShieldHealth = player.GetShieldHealth()
+	float baseDamage = DamageInfo_GetDamage( damageInfo )
+
+	// Scale shield portion accurately (e.g. Disruptor Rounds / Arc Stars / Hammerpoints)
+	float scaledDamage = baseDamage * shieldDamageScale
+	float shieldDamage = min( float( startingShieldHealth ), scaledDamage )
+	int remainingShieldHealth = maxint( 0, startingShieldHealth - int( ceil( shieldDamage ) ) )
+
+	// Compute flesh spillover damage cleanly without applying shield multiplier to flesh
+	float normalDamage = 0.0
+	if ( scaledDamage > float( startingShieldHealth ) && shieldDamageScale > 0.0 )
+	{
+		float absorbedBaseDamage = float( startingShieldHealth ) / shieldDamageScale
+		normalDamage = max( 0.0, baseDamage - absorbedBaseDamage )
+	}
+
+	player.SetShieldHealth( remainingShieldHealth )
+
+	if ( startingShieldHealth > 0 && remainingShieldHealth <= 0 )
+	{
+		entity attacker = DamageInfo_GetAttacker( damageInfo )
+		if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != player )
+			EmitSoundOnEntityOnlyToPlayer( attacker, attacker, SOUND_SHIELD_BREAK_1P_VS_3P )
+
+		if ( player.IsPlayer() )
+			EmitSoundOnEntityOnlyToPlayer( player, player, SOUND_SHIELD_BREAK_3P_VS_1P )
+
+		EmitSoundOnEntity( player, SOUND_SHIELD_BREAK_3P_VS_3P )
+
+		DamageInfo_AddCustomDamageType( damageInfo, DF_SHIELD_BREAK )
+
+		foreach ( func in file.shieldBreakFuncs )
+		{
+			func( player, damageInfo )
+		}
+	}
+
+	if ( normalDamage > 0.0 )
 	{
 		isPermanentDmg = true
-		sPermanentDmg = damage
-		DamageInfo_SetDamage( damageInfo, permanentDamage )
+		sPermanentDmg = baseDamage
+		DamageInfo_SetDamage( damageInfo, normalDamage )
 	}
-	return min( shieldHealth, damage )
+
+	float actualShieldDamage = min( float( startingShieldHealth ), shieldDamage )
+	if ( actualShieldDamage > 0.0 )
+	{
+		foreach ( func in player.e.entPostShieldDamageCallbacks )
+		{
+			func( player, damageInfo, actualShieldDamage )
+		}
+	}
+
+	return actualShieldDamage
+}
+
+bool function HealthRegen_IsOctane( entity player )
+{
+	return PlayerHasPassive( player, ePassives.PAS_OCTANE )
+}
+
+bool function HealthRegen_IsWattson( entity player )
+{
+	return PlayerHasPassive( player, ePassives.PAS_WATTSON_CIRCLE_REFUND )
+}
+
+bool function GetPlaylistVar_OtherHealingStartsRegen()
+{
+	return GetCurrentPlaylistVarBool( "health_regen_other_healing_starts", false )
+}
+
+float function GetPlaylistVar_HealthRegenDelay()
+{
+	return GetCurrentPlaylistVarFloat( "health_regen_delay", 6.0 )
+}
+
+float function GetPlaylistVar_HealthRegenPerSec()
+{
+	return GetCurrentPlaylistVarFloat( "health_regen_per_sec", 15.0 )
+}
+
+bool function GetPlaylistVar_KillStartsRegen()
+{
+	return GetCurrentPlaylistVarBool( "health_regen_kill_starts", false )
+}
+
+bool function GetPlaylistVar_IsModeRegenActive()
+{
+	return GetCurrentPlaylistVarBool( "health_regen_mode_active", false )
 }

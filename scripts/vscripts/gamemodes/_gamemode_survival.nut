@@ -18,6 +18,7 @@ global function SURVIVAL_AddLootBin
 global function SURVIVAL_AddLootGroupRemapping
 global function SURVIVAL_DebugLoot
 global function Survival_AddCallback_OnAirdropLaunched
+global function Survival_OnAirdropLaunched
 global function Survival_CleanupPlayerPermanents
 global function Survival_SetCallback_Leviathan_ConsiderLookAtEnt
 global function Survival_Leviathan_ConsiderLookAtEnt
@@ -25,7 +26,14 @@ global function CreateSurvivalDeathBoxForPlayer
 
 struct
 {
-    void functionref( entity, float, float ) leviathanConsiderLookAtEntCallback = null
+	void functionref( entity, float, float ) leviathanConsiderLookAtEntCallback = null
+	array< void functionref( entity, vector ) > onAirdropLaunchedCallbacks
+	int initialSquadCount = 0
+	bool announcedHalfSquads = false
+	bool announcedSixSquads = false
+	bool announcedThreeSquads = false
+	bool announcedTwoSquads = false
+	bool announcedOneVsOne = false
 } file
 
 void function GamemodeSurvival_Init()
@@ -34,11 +42,14 @@ void function GamemodeSurvival_Init()
 	Sh_ArenaDeathField_Init()
 	SurvivalShip_Init()
 
+	RegisterSignal( "CleanupPlayerPermanents" )
+
 	FlagInit( "SpawnInDropship", false )
 	FlagInit( "PlaneDrop_Respawn_SetUseCallback", false )
 
 	AddCallback_OnPlayerKilled( OnPlayerKilled )
 	AddCallback_OnClientConnected( OnClientConnected )
+	AddCallback_OnClientDisconnected( OnClientDisconnected )
 
 	AddCallback_GameStateEnter(
 		eGameState.Playing,
@@ -175,7 +186,7 @@ void function Sequence_Playing()
 			bool foundJumpmaster = false
 			entity ornull jumpMaster = null
 
-			for ( int idx = teamMembers.len() - 1; idx == 0; idx-- )
+			for ( int idx = teamMembers.len() - 1; idx >= 0; idx-- )
 			{
 				entity teamMember = teamMembers[idx]
 
@@ -247,6 +258,8 @@ void function Sequence_Playing()
 
 	wait 5.0
 
+	file.initialSquadCount = GetNumTeamsRemaining()
+
 	if ( GetCurrentPlaylistVarBool( "survival_deathfield_enabled", true ) )
 		FlagSet( "DeathCircleActive" )
 
@@ -257,8 +270,13 @@ void function Sequence_Playing()
 	{
 		if ( GetNumTeamsRemaining() <= 1 )
 		{
-			int winnerTeam = GetTeamsForPlayers( GetPlayerArray_AliveConnected() )[0]
+			array<int> remainingTeams = GetTeamsForPlayers( GetPlayerArray_AliveConnected() )
+			int winnerTeam = remainingTeams.len() > 0 ? remainingTeams[0] : TEAM_UNASSIGNED
 			level.nv.winningTeam = winnerTeam
+			SetServerVar( "winningTeam", winnerTeam )
+
+			if ( winnerTeam != TEAM_UNASSIGNED )
+				AddSurvivalCommentaryEvent( eSurvivalEventType.WINNER_WINNER )
 
 			SetGameState( eGameState.WinnerDetermined )
 		}
@@ -350,12 +368,61 @@ void function UpdateMatchSummaryPersistentVars( int team )
 void function HandleSquadElimination( int team )
 {
 	RespawnBeacons_OnSquadEliminated( team )
-	StatsHook_SquadEliminated( GetPlayerArrayOfTeam_Connected( team ) )
+	array<entity> squadPlayers = GetPlayerArrayOfTeam_Connected( team )
+	StatsHook_SquadEliminated( squadPlayers )
+
+	foreach ( entity squadPlayer in squadPlayers )
+	{
+		if ( IsValid( squadPlayer ) )
+			Survival_CleanupPlayerPermanents( squadPlayer )
+	}
 
 	UpdateMatchSummaryPersistentVars( team )
 
 	foreach ( player in GetPlayerArray() )
 		Remote_CallFunction_NonReplay( player, "ServerCallback_SquadEliminated", team )
+
+	UpdateSquadsRemainingCommentary()
+}
+
+void function UpdateSquadsRemainingCommentary()
+{
+	if ( GetGameState() != eGameState.Playing )
+		return
+
+	int teamsLeft = GetNumTeamsRemaining()
+	int playersLeft = GetPlayerArray_AliveConnected().len()
+
+	if ( teamsLeft == 2 && playersLeft == 2 && !file.announcedOneVsOne )
+	{
+		file.announcedOneVsOne = true
+		file.announcedTwoSquads = true
+		AddSurvivalCommentaryEvent( eSurvivalEventType.ONE_VS_ONE )
+	}
+	else if ( teamsLeft == 2 && !file.announcedTwoSquads )
+	{
+		file.announcedTwoSquads = true
+		AddSurvivalCommentaryEvent( eSurvivalEventType.TWO_SQUADS_LEFT )
+	}
+	else if ( teamsLeft == 3 && !file.announcedThreeSquads )
+	{
+		file.announcedThreeSquads = true
+		AddSurvivalCommentaryEvent( eSurvivalEventType.SQUADS_ALIVE_3 )
+	}
+	else if ( teamsLeft == 6 && !file.announcedSixSquads )
+	{
+		file.announcedSixSquads = true
+		AddSurvivalCommentaryEvent( eSurvivalEventType.SQUADS_ALIVE_6 )
+	}
+	else if ( file.initialSquadCount >= 6 && teamsLeft <= ( file.initialSquadCount / 2 ) && !file.announcedHalfSquads )
+	{
+		file.announcedHalfSquads = true
+		AddSurvivalCommentaryEvent( eSurvivalEventType.HALF_SQUADS_ALIVE )
+	}
+	else
+	{
+		AddSurvivalCommentaryEvent( eSurvivalEventType.SQUAD_ELIMINATED )
+	}
 }
 
 // Fully doomed, no chance to respawn, game over
@@ -392,16 +459,16 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 	if ( currentHealth - damage <= 0 && PlayerRevivingEnabled() && !IsInstantDeath( damageInfo ) )
 	{
 		// Supposed to be bleeding
-		Bleedout_StartPlayerBleedout( victim, attacker )
+		Bleedout_StartPlayerBleedout( victim, attacker, damageInfo )
 
 		// Add the cool splashy blood and big red crosshair hitmarker
 		DamageInfo_AddCustomDamageType( damageInfo, DF_KILLSHOT )
 
 		// Notify the player of the damage (even though it's *technically* canceled and we're hijacking the damage in order to not make an alive 100hp player instantly dead with a well placed kraber shot)
-		if (attacker.IsPlayer() && !IsWorldSpawn( attacker ))
-        {
-            attacker.NotifyDidDamage( victim, DamageInfo_GetHitBox( damageInfo ), damagePosition, damageType, damage, DamageInfo_GetDamageFlags( damageInfo ), DamageInfo_GetHitGroup( damageInfo ), DamageInfo_GetWeapon( damageInfo ), DamageInfo_GetDistFromAttackOrigin( damageInfo ) )
-        }
+		if ( IsValid( attacker ) && attacker.IsPlayer() && !IsWorldSpawn( attacker ) )
+		{
+			attacker.NotifyDidDamage( victim, DamageInfo_GetHitBox( damageInfo ), damagePosition, damageType, damage, DamageInfo_GetDamageFlags( damageInfo ), DamageInfo_GetHitGroup( damageInfo ), DamageInfo_GetWeapon( damageInfo ), DamageInfo_GetDistFromAttackOrigin( damageInfo ) )
+		}
 		// Cancel the damage
 		// Setting damage to 0 cancels all knockback, setting it to 1 doesn't
 		// There might be a better way to do this, but this works well enough
@@ -410,11 +477,9 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 		// Delete any shield health remaining
 		victim.SetShieldHealth( 0 )
 
-		if( GetGameState() >= eGameState.Playing && attacker.IsPlayer() && attacker != victim )
+		if ( GetGameState() >= eGameState.Playing && IsValid( attacker ) && attacker.IsPlayer() && attacker != victim )
 		{
-			ScoreEvent event = GetScoreEvent( "Sur_DownedPilot" )
-
-			Remote_CallFunction_NonReplay( attacker, "ServerCallback_ScoreEvent", event.eventId, event.pointValue, event.displayType, victim.GetEncodedEHandle(), GetTotalDamageTakenByPlayer( victim, attacker ), 0 )
+			AddPlayerScore( attacker, "Sur_DownedPilot", victim )
 		}
 
 		foreach ( cbPlayer in GetPlayerArray() )
@@ -506,10 +571,10 @@ void function CreateSurvivalDeathBoxForPlayer( entity victim, entity attacker, v
 
 void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 {
-	if ( !IsValid( victim ) || !IsValid( attacker ) || !victim.IsPlayer() )
+	if ( !IsValid( victim ) || !victim.IsPlayer() )
 		return
 
-	if( victim.GetObserverTarget() != null )
+	if ( victim.GetObserverTarget() != null )
 		victim.SetObserverTarget( null )
 
 	victim.StartObserverMode( OBS_MODE_DEATHCAM )
@@ -519,6 +584,8 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 		thread function() : ( victim )
 		{
 			wait 5.0
+			if ( !IsValid( victim ) )
+				return
 
 			SetRandomStagingPositionForPlayer( victim )
 			DecideRespawnPlayer( victim )
@@ -527,8 +594,30 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 		return
 	}
 
+	// Refill shields on completing a Finisher (authentic Apex mechanic)
+	int sourceId = damageInfo != null ? DamageInfo_GetDamageSourceIdentifier( damageInfo ) : 0
+	if ( sourceId == eDamageSourceId.human_execution && IsValid( attacker ) && attacker.IsPlayer() && IsAlive( attacker ) )
+	{
+		int maxShield = attacker.GetShieldHealthMax()
+		if ( maxShield > 0 )
+			attacker.SetShieldHealth( maxShield )
+	}
+
+	// Attribute kill to the player who originally knocked the victim when finished by another source
+	entity creditedKiller = attacker
+	entity bleedoutAttacker = Bleedout_GetBleedoutAttacker( victim )
+	if ( IsValid( bleedoutAttacker ) && bleedoutAttacker.IsPlayer() && bleedoutAttacker.GetTeam() != victim.GetTeam() )
+		creditedKiller = bleedoutAttacker
+
+	if ( IsValid( creditedKiller ) && creditedKiller.IsPlayer() && creditedKiller != victim && creditedKiller.GetTeam() != victim.GetTeam() )
+	{
+		PreScoreEventUpdateStats( creditedKiller, victim )
+		ScoreEvent_PlayerKilled( victim, creditedKiller, damageInfo )
+		PostScoreEventUpdateStats( creditedKiller, victim )
+	}
+
 	SetPlayerEliminated( victim )
-	PlayerStartSpectating( victim, attacker )
+	PlayerStartSpectating( victim, IsValid( creditedKiller ) ? creditedKiller : attacker )
 
 	int victimTeamNumber = victim.GetTeam()
 	array<entity> victimTeam = GetPlayerArrayOfTeam_Alive( victimTeamNumber )
@@ -538,7 +627,6 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 
 	// PlayerFullyDoomed MUST be called before HandleSquadElimination
 	// HandleSquadElimination accesses player.p.respawnChanceExpiryTime which is set by PlayerFullyDoomed
-	// if it isn't called in this order, the survivalTime will be 0
 	if ( !canPlayerBeRespawned )
 		PlayerFullyDoomed( victim )
 
@@ -552,7 +640,18 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 	int droppableItems = GetAllDroppableItems( victim ).len()
 
 	if ( canPlayerBeRespawned || droppableItems > 0 )
-		CreateSurvivalDeathBoxForPlayer( victim, attacker, damageInfo )
+		CreateSurvivalDeathBoxForPlayer( victim, IsValid( creditedKiller ) ? creditedKiller : attacker, damageInfo )
+
+	UpdatePlayerCounts()
+}
+
+void function OnClientDisconnected( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	Survival_CleanupPlayerPermanents( player )
+	UpdatePlayerCounts()
 }
 
 void function OnClientConnected( entity player )
@@ -618,17 +717,18 @@ void function OnClientConnected( entity player )
 
 void function Survival_SetFriendlyOwnerHighlight( entity player, entity characterModel )
 {
+	if ( !IsValid( player ) || !IsValid( characterModel ) )
+		return
 
+	Highlight_SetFriendlyHighlight( characterModel, "sp_friendly_hero" )
 }
 
 void function SURVIVAL_AddSpawnPointGroup( string ref )
 {
-
 }
 
 void function RateSpawnpoints_Directional( int checkClass, array<entity> spawnpoints, int team, entity player )
 {
-
 }
 
 bool function SURVIVAL_IsCharacterClassLocked( entity player )
@@ -638,7 +738,20 @@ bool function SURVIVAL_IsCharacterClassLocked( entity player )
 
 bool function SURVIVAL_IsValidCircleLocation( vector origin )
 {
-	return false
+	if ( Distance2D( origin, <0, 0, 0> ) > REALBIG_CIRCLE_END_RADIUS )
+		return false
+
+	if ( IsPointOutOfBounds( origin ) )
+		return false
+
+	TraceResults trace = TraceHull( <origin.x, origin.y, 10000>, <origin.x, origin.y, -512>, <-40, -40, 0>, <40, 40, 128>, null, TRACE_MASK_TITANSOLID, TRACE_COLLISION_GROUP_NONE )
+	if ( trace.fraction >= 1.0 )
+		return false
+
+	if ( IsPointOutOfBounds( trace.endPos ) )
+		return false
+
+	return true
 }
 
 int function _GetSquadRank( entity player )
@@ -730,27 +843,30 @@ void function SURVIVAL_CalculateAirdropPositions()
 
         vector center = data.endPos
         float radius = data.endRadius
-        for (int j = 0; j < numAirdropsForThisRound; j++)
+        const int MAX_AIRDROP_ATTEMPTS = 25
+        for ( int j = 0; j < numAirdropsForThisRound; j++ )
         {
-            Point airdropPoint = FindRandomAirdropDropPoint(AIRDROP_ANGLE_DEVIATION, center, radius, previousAirdrops)
-
-            if(!VerifyAirdropPoint( airdropPoint.origin, airdropPoint.angles.y ))
+            bool foundPoint = false
+            for ( int attempt = 0; attempt < MAX_AIRDROP_ATTEMPTS; attempt++ )
             {
-                //force this to loop again if we didn't verify our airdropPoint
-                j--;
+                Point airdropPoint = FindRandomAirdropDropPoint( AIRDROP_ANGLE_DEVIATION, center, radius, previousAirdrops )
+                if ( VerifyAirdropPoint( airdropPoint.origin, airdropPoint.angles.y ) )
+                {
+                    previousAirdrops.push( airdropPoint.origin )
+                    airdropData.originArray.append( airdropPoint.origin )
+                    airdropData.anglesArray.append( airdropPoint.angles )
+                    airdropData.contents.append( [ dataArr[2], dataArr[3], dataArr[4] ] )
+                    foundPoint = true
+                    break
+                }
             }
-            else
-            {
-                previousAirdrops.push(airdropPoint.origin)
-                printt("Added airdrop with origin ", airdropPoint.origin, " to the array")
-                airdropData.originArray.append(airdropPoint.origin)
-                airdropData.anglesArray.append(airdropPoint.angles)
 
-                //Should impl contents here.
-                airdropData.contents.append([dataArr[2], dataArr[3], dataArr[4]])
-            }
+            if ( !foundPoint )
+                Warning( "SURVIVAL_CalculateAirdropPositions: could not find valid drop point for round " + i + " slot " + j )
         }
-        calculatedAirdropData.append(airdropData)
+        airdropData.dropCount = airdropData.originArray.len()
+        if ( airdropData.dropCount > 0 )
+            calculatedAirdropData.append( airdropData )
     }
     thread AirdropSpawnThink()
 }
@@ -762,20 +878,29 @@ void function SURVIVAL_AddLootBin( entity lootbin )
 
 void function SURVIVAL_AddLootGroupRemapping( string hovertank, string supplyship )
 {
-
 }
 
 void function SURVIVAL_DebugLoot( string lootBinsLootInside, vector origin )
 {
-
 }
 
 void function Survival_AddCallback_OnAirdropLaunched( void functionref( entity dropPod, vector origin ) callbackFunc )
 {
+	Assert( !file.onAirdropLaunchedCallbacks.contains( callbackFunc ) )
+	file.onAirdropLaunchedCallbacks.append( callbackFunc )
+}
 
+void function Survival_OnAirdropLaunched( entity dropPod, vector origin )
+{
+	foreach ( callbackFunc in file.onAirdropLaunchedCallbacks )
+		callbackFunc( dropPod, origin )
 }
 
 void function Survival_CleanupPlayerPermanents( entity player )
 {
+	if ( !IsValid( player ) )
+		return
 
+	player.Signal( "CleanupPlayerPermanents" )
+	PROTO_CleanupTrackedProjectiles( player )
 }

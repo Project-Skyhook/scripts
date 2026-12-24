@@ -43,6 +43,8 @@ global function HasDeathFieldImmunity
 global function SURVIVAL_DeathFieldIsValid
 global function SURVIVAL_GetDeathFieldCenter
 global function SURVIVAL_GetDeathFieldCurrentRadius
+global function SURVIVAL_GetDeathFieldProgressPercentage
+global function Survival_GetNumDeathfieldStages
 global function SURVIVAL_GetCurrentDeathFieldStage
 global function SURVIVAL_GetCurrentRoundString
 global function SURVIVAL_IsFinalDeathFieldStage
@@ -288,30 +290,41 @@ void function InitDeathFieldDataAndStageData()
 
 bool function PlayerShouldSeeSurveyBeaconMarkers( entity player )
 {
-	#if MP_PVEMODE
-		if ( IsAlive( player ) )
-			return player.HasPassive( ePassives.PAS_PATHFINDER )
+	if ( player.HasPassive( ePassives.PAS_PATHFINDER ) )
+		return true
 
-		LoadoutEntry characterSlot = Loadout_CharacterClass()
-		if ( !LoadoutSlot_IsReady( ToEHI( player ), characterSlot ) )
-			return false
+	if ( GetCurrentPlaylistVarBool( "recon_legends_use_survey_beacons", true ) )
+	{
+		if ( player.HasPassive( ePassives.PAS_TRACKING_VISION ) || player.HasPassive( ePassives.PAS_CRYPTO ) )
+			return true
+	}
 
-		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), characterSlot )
-		string ref = ItemFlavor_GetHumanReadableRef( character )
-		return (ref == "character_pathfinder")
-
-	#else // MP_PVEMODE
-		return player.HasPassive( ePassives.PAS_PATHFINDER )
-
-	#endif // MP_PVEMODE
+	return false
 }
 
 #if SERVER
 void function EntitiesDidLoad_DeathField()
 {
-    if(file.deathFieldStartStage > 0)
-        SetCurrentDeathFieldStage( file.deathFieldStartStage )
+	if ( file.deathFieldStartStage > 0 )
+		SetCurrentDeathFieldStage( file.deathFieldStartStage )
+
+	SURVIVAL_PopulateDesignerPlacedOverrideLocations()
 	DeathFieldCreatePositions()
+}
+
+void function SURVIVAL_PopulateDesignerPlacedOverrideLocations()
+{
+	foreach ( entity ent in GetEntArrayByScriptName( DESIGNER_PLACED_CIRCLE_END_SCRIPT_NAME ) )
+	{
+		float radius = 0.0
+		if ( ent.HasKey( DESIGNER_PLACED_CIRCLE_END_RADIUS_NAME ) )
+			radius = float( ent.GetValueForKey( DESIGNER_PLACED_CIRCLE_END_RADIUS_NAME ) )
+
+		if ( radius <= 0.0 )
+			radius = 2500.0
+
+		file.overrideCircleEndPos[ ent.GetOrigin() ] <- radius
+	}
 }
 
 bool s_deathFieldSynchronized = false
@@ -608,7 +621,7 @@ void function SURVIVAL_RunArenaDeathField()
 				p.SetMinimapZoomScale( 0.7, 3.0 )
 			}
 		}
-		if ( data.currentRadius < 2000 )
+		else if ( data.currentRadius < 2000 )
 		{
 			foreach ( p in GetPlayerArray() )
 			{
@@ -705,26 +718,52 @@ void function CleanupOutsideCircle( vector startPos, float startRadius )
 	}
 }
 
+bool function ShouldDeathFieldDamage()
+{
+	if ( GamePlaying() )
+		return true
+
+	if ( GetGameState() == eGameState.Prematch && GetCurrentPlaylistVarBool( "deathfield_starts_in_prematch", false ) )
+		return true
+
+	return false
+}
+
 void function DeathFieldDamage( DeathFieldData data, entity deathField )
 {
 	deathField.EndSignal( "OnDestroy" )
 
 	const float DAMAGE_CHECK_STEP_TIME = 1.5
+	bool damagesShield = GetCurrentPlaylistVarBool( "deathfield_damages_shield", false )
 
-	while ( GamePlaying() )
+	while ( ShouldDeathFieldDamage() )
 	{
+		FlagWaitClear( "DeathFieldPaused" )
+
 		float currentRadius = data.currentRadius
 
 		foreach ( player in GetPlayerArray_Alive() )
 		{
+			if ( !IsValid( player ) )
+				continue
+
+			if ( HasDeathFieldImmunity( player ) )
+				continue
+
+			if ( player.GetPlayerNetBool( "playerInPlane" ) )
+				continue
+
 			if ( player.IsPhaseShifted() )
 				continue
 
 			float playerDist = Distance2D( player.GetOrigin(), data.center )
-			if ( playerDist > currentRadius )
+			if ( playerDist > currentRadius || fabs( playerDist - currentRadius ) < 0.0001 )
 			{
-				Remote_CallFunction_Replay( player, "ServerCallback_PlayerTookDamage", 0, 0, 0, 0, DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, eDamageSourceId.deathField, null )
-				player.TakeDamage( int( data.percentDamagePerTick * float( player.GetMaxHealth() ) ), null, null, { scriptType = DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, damageSourceId = eDamageSourceId.deathField } )
+				int scriptFlags = damagesShield ? DF_DOOMED_HEALTH_LOSS : ( DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS )
+				int damageAmount = maxint( 1, int( data.percentDamagePerTick * float( player.GetMaxHealth() ) ) )
+
+				Remote_CallFunction_Replay( player, "ServerCallback_PlayerTookDamage", 0, 0, 0, 0, scriptFlags, eDamageSourceId.deathField, null )
+				player.TakeDamage( damageAmount, null, null, { scriptType = scriptFlags, damageSourceId = eDamageSourceId.deathField } )
 			}
 		}
 
@@ -903,32 +942,40 @@ vector function GetFinalDeathFieldLocation()
             invalidEndZones.push(lzEnt)
 		}
 		bool coinFlip = CoinFlip()
-        while(true)
-        {
-            if ( coinFlip ) 
-                endPoint = GetRandomCenter( <0, 0, 0>, minDeviation, REALBIG_CIRCLE_END_RADIUS * 0.9)
-            else
-                endPoint = GetRandomCenterBiasedToEdge( <0, 0, 0>, minDeviation, REALBIG_CIRCLE_END_RADIUS * 0.9 )
-            
-            if(invalidEndZones.len() == 0)
-                break
+		const int MAX_ENDZONE_ATTEMPTS = 64
+		for ( int attempt = 0; attempt < MAX_ENDZONE_ATTEMPTS; attempt++ )
+		{
+			if ( coinFlip )
+				endPoint = GetRandomCenter( <0, 0, 0>, minDeviation, REALBIG_CIRCLE_END_RADIUS * 0.9 )
+			else
+				endPoint = GetRandomCenterBiasedToEdge( <0, 0, 0>, minDeviation, REALBIG_CIRCLE_END_RADIUS * 0.9 )
 
-            TraceResults trace = TraceHull( <endPoint.x, endPoint.y, 10000>, <endPoint.x, endPoint.y, -512>, <-80,-80,0>, <80,80,256>, null, TRACE_MASK_TITANSOLID, TRACE_COLLISION_GROUP_NONE )
-            if ( trace.fraction == 1 )
-                continue
+			if ( invalidEndZones.len() == 0 )
+				break
 
-            endPoint = trace.endPos
-            
-            if(IsPointOutOfBounds(endPoint))
-                continue
-            
-            foreach( invalidZone in invalidEndZones )
-            {
-                if((Distance2D(endPoint, invalidZone.GetOrigin()) < float(invalidZone.kv.script_radius)))
-                    continue
-            }
-            break
-        }
+			TraceResults trace = TraceHull( <endPoint.x, endPoint.y, 10000>, <endPoint.x, endPoint.y, -512>, <-80, -80, 0>, <80, 80, 256>, null, TRACE_MASK_TITANSOLID, TRACE_COLLISION_GROUP_NONE )
+			if ( trace.fraction == 1 )
+				continue
+
+			endPoint = trace.endPos
+
+			if ( IsPointOutOfBounds( endPoint ) )
+				continue
+
+			bool inInvalidZone = false
+			foreach ( invalidZone in invalidEndZones )
+			{
+				if ( Distance2D( endPoint, invalidZone.GetOrigin() ) < float( invalidZone.kv.script_radius ) )
+				{
+					inInvalidZone = true
+					break
+				}
+			}
+			if ( inInvalidZone )
+				continue
+
+			break
+		}
 			
 	}
 	vector lootLocation  = SURVIVAL_GetClosestValidCircleEndLocation( endPoint )
@@ -986,18 +1033,21 @@ float function GetDistanceToBounds( vector origin, vector direction, float radiu
 	vector o1 = origin
 	vector o2 = origin + direction
 	float a   = pow( o2.x - o1.x, 2 ) + pow( o2.y - o1.y, 2 )
-	float b   = 2 * (o2.x - o1.x) * (o1.x) + 2 * (o2.y - o1.y) * (o1.y)
+	if ( a <= 0.0001 )
+		return 0.0
+
+	float b   = 2.0 * (o2.x - o1.x) * (o1.x) + 2.0 * (o2.y - o1.y) * (o1.y)
 	float c   = pow( o1.x, 2 ) + pow( o1.y, 2 ) - pow( radius, 2 )
 
-	float d = pow( b, 2 ) - 4 * a * c
+	float d = max( 0.0, pow( b, 2 ) - 4.0 * a * c )
 
-	float t1 = (-1 * b + sqrt( d )) / 2 * a
-	float t2 = (-1 * b - sqrt( d )) / 2 * a
+	float t1 = (-1.0 * b + sqrt( d )) / (2.0 * a)
+	float t2 = (-1.0 * b - sqrt( d )) / (2.0 * a)
 
 	if ( t1 >= 0 )
 		return t1
 
-	return t2
+	return max( 0.0, t2 )
 }
 
 vector function SURVIVAL_FindClosestTitanDropPoint( vector center )
@@ -1101,8 +1151,9 @@ void function Pathfinder_SurveySuccess( entity beacon, entity player )
 	int team = player.GetTeam()
 
 	DeathFieldStageData deathField
-	int currentDeathFieldStageVaue = int( max( 0, SURVIVAL_GetCurrentDeathFieldStage() ) )
-	deathField = file.deathFieldStages[ int( min( currentDeathFieldStageVaue + 1, file.deathFieldStages.len() ) ) ]
+	int currentDeathFieldStageValue = maxint( 0, SURVIVAL_GetCurrentDeathFieldStage() )
+	int nextStageIdx = minint( currentDeathFieldStageValue + 1, maxint( 0, file.deathFieldStages.len() - 1 ) )
+	deathField = file.deathFieldStages[ nextStageIdx ]
 
 	PlayBattleChatterLineToSpeakerAndTeam( player, "bc_pathfinder_passive" )
 
@@ -1144,7 +1195,7 @@ void function Pathfinder_RemoveSuveryZones()
 {
 	foreach ( ent in file.surveyMinimapEnts )
 	{
-		if ( ent.GetTargetName() == "surveyZone" )
+		if ( IsValid( ent ) && ent.GetTargetName() == "surveyZone" )
 			ent.Destroy()
 	}
 
@@ -2010,4 +2061,19 @@ void function DisplayHolsterWeaponHint()
 entity function SURVIVAL_GetDeathField()
 {
 	return file.deathField
+}
+
+int function Survival_GetNumDeathfieldStages()
+{
+	return file.deathFieldStages.len()
+}
+
+float function SURVIVAL_GetDeathFieldProgressPercentage()
+{
+	int curStage = SURVIVAL_GetCurrentDeathFieldStage()
+	int total = file.deathFieldStages.len()
+	if ( total <= 0 || curStage < 0 )
+		return 0.0
+
+	return clamp( float( curStage ) / float( total ), 0.0, 1.0 )
 }

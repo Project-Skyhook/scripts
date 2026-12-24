@@ -259,7 +259,7 @@ void function InitLootBin( entity lootbin )
 	
 	if ( GetCurrentPlaylistVarBool( "lootbin_loot_enable", true ) )
 	{
-		AddMultipleLootItemsToLootBin( lootbin, SURVIVAL_GetMultipleWeightedItemsFromGroup( LootZones_GetRefForOrigin( lootbin.GetOrigin() ), RandomIntRange(3, 4) ) )
+		AddMultipleLootItemsToLootBin( lootbin, SURVIVAL_GetMultipleWeightedItemsFromGroup( LootZones_GetRefForOrigin( lootbin.GetOrigin() ), RandomIntRange( 3, 5 ) ) )
 	}
 }
 
@@ -307,12 +307,17 @@ void function RemoveLootBinReferences_Preprocess( entity lootBin )
 	if ( IsValid( lootBin ) )
 		lootBin.UnsetUsable()
 
-	delete file.lootBinsSpawnedLootMap[lootBin]
+	if ( lootBin in file.lootBinsSpawnedLootMap )
+		delete file.lootBinsSpawnedLootMap[lootBin]
 
-	delete file.lootBinsLootInside[lootBin]
+	if ( lootBin in file.lootBinsLootInside )
+		delete file.lootBinsLootInside[lootBin]
 
-	file.lootBinList.removebyvalue( lootBin )
-	file.numLootBins--
+	if ( file.lootBinList.contains( lootBin ) )
+	{
+		file.lootBinList.removebyvalue( lootBin )
+		file.numLootBins = maxint( 0, file.numLootBins - 1 )
+	}
 }
 #endif
 
@@ -328,17 +333,15 @@ void function DestroyMovableLootBin( entity mover )
 void function DestroyLootBin( entity lootBin )
 {
 	if ( !IsValid( lootBin ) )
-	{
-		printt( "!!! WARNING !!! Attempting to destroy lootbin:", lootBin, "that doesn't exist!" )
 		return
-	}
 
-	array<entity> loot = file.lootBinsSpawnedLootMap[ lootBin ]
-
-	foreach( ent in loot)
+	if ( lootBin in file.lootBinsSpawnedLootMap )
 	{
-		if ( IsValid( ent ) )
-			ent.Destroy()
+		foreach ( ent in file.lootBinsSpawnedLootMap[ lootBin ] )
+		{
+			if ( IsValid( ent ) )
+				ent.Destroy()
+		}
 	}
 
 	RemoveLootBinReferences_Preprocess( lootBin )
@@ -357,18 +360,17 @@ void function Thread_DissolveMovableLootBin( entity mover )
 void function DissolveLootBin( entity lootBin )
 {
 	if ( !IsValid( lootBin ) )
-	{
-		printt( "!!! WARNING !!! Attempting to dissolve lootbin:", lootBin, "that doesn't exist!" )
 		return
-	}
 
-	array<entity> loot = file.lootBinsSpawnedLootMap[ lootBin ]
-	foreach( ent in loot)
+	if ( lootBin in file.lootBinsSpawnedLootMap )
 	{
-		if ( IsValid( ent ) )
+		foreach ( ent in file.lootBinsSpawnedLootMap[ lootBin ] )
 		{
-			ent.UnsetUsable()
-			ent.Dissolve( ENTITY_DISSOLVE_CORE, <0, 0, 0>, 500 )
+			if ( IsValid( ent ) )
+			{
+				ent.UnsetUsable()
+				ent.Dissolve( ENTITY_DISSOLVE_CORE, <0, 0, 0>, 500 )
+			}
 		}
 	}
 

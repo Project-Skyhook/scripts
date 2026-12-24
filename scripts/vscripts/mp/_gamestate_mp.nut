@@ -1,21 +1,65 @@
-// stub script
+untyped
 
 global function GameState_GetTimeLimitOverride
+global function GameState_SetTimeLimitOverride
 global function IsRoundBasedGameOver
 global function ShouldRunEvac
 global function GiveTitanToPlayer
-global function GetTimeLimit_ForGameMode
 global function SetGameState
+global function WaittillGameStateOrHigher
 global function GameState_EntitiesDidLoad
+
+global function SetWinner
+global function IsWinnerDeterminedPlayable
+global function GetMatchWinnerFromScore
+global function RoundScoreLimit_Complete
+global function GetWinnerDeterminedWait
+global function SetCustomWinnerDeterminedLength
+global function GetResolutionDuration
+global function GetCustomResolutionDuration
+global function SetCustomResolutionDuration
+global function ForceResolutionEnd
+
+global function SetEndRoundPlayerState
+global function PlayerEnterEndRoundState
+global function ClearPlayers
+global function ClearPlayer
+global function ClearWeapons
+global function ShouldClearPlayersInWinnerDetermined
+
+global function ProtectTeamFromElimination
+global function ClearTeamEliminationProtection
+global function SetSwitchSidesBased
+global function SetRoundBasedUsingTeamScore
+global function SetForceNoMoreRounds
+global function GetGameWonAnnouncement
+global function SetGameWonAnnouncement
+global function GetGameLostAnnouncement
+global function SetGameLostAnnouncement
+
+struct
+{
+	table teamProtectedFromElimination = {
+		[ TEAM_MILITIA ] = false,
+		[ TEAM_IMC ] = false
+	}
+
+	float timeLimitOverride = -1.0
+	float customWinnerDeterminedLength = -1.0
+	float customResolutionDuration = -1.0
+
+	string gameWonAnnouncement = "#GAMEMODE_WIN_ANNOUNCEMENT"
+	string gameLostAnnouncement = "#GAMEMODE_LOSS_ANNOUNCEMENT"
+} file
 
 float function GameState_GetTimeLimitOverride()
 {
-	return 100
+	return file.timeLimitOverride
 }
 
-bool function IsRoundBasedGameOver()
+void function GameState_SetTimeLimitOverride( float timeLimitOverride )
 {
-	return false
+	file.timeLimitOverride = timeLimitOverride
 }
 
 bool function ShouldRunEvac()
@@ -23,32 +67,299 @@ bool function ShouldRunEvac()
 	return true
 }
 
-void function GiveTitanToPlayer(entity player)
+void function GiveTitanToPlayer( entity player )
 {
-
-}
-
-float function GetTimeLimit_ForGameMode()
-{
-	return 100.0
 }
 
 void function SetGameState( int newState )
 {
+	if ( newState == GetGameState() )
+		return
+
 	RegisterSignal( "GameStateChanged" )
 	level.nv.gameStateChangeTime = Time()
 	level.nv.gameState = newState
-	svGlobal.levelEnt.Signal( "GameStateChanged" )
 	SetServerVar( "gameState", newState )
+	SetGlobalNetInt( "gameState", newState )
 
-	// added in AddCallback_GameStateEnter
+	Signal( svGlobal.levelEnt, "GameStateChanged", { newState = newState } )
+
+	// Added via AddCallback_GameStateEnter
 	foreach ( callbackFunc in svGlobal.gameStateEnterCallbacks[ newState ] )
 	{
 		callbackFunc()
 	}
 }
 
+void function WaittillGameStateOrHigher( int state )
+{
+	for ( ;; )
+	{
+		if ( GetGameState() >= state )
+			return
+		svGlobal.levelEnt.WaitSignal( "GameStateChanged" )
+	}
+}
+
 void function GameState_EntitiesDidLoad()
 {
+}
 
+void function SetSwitchSidesBased( bool state )
+{
+	level.nv.switchSides = state
+}
+
+void function SetRoundBasedUsingTeamScore( bool state )
+{
+	level.roundBasedUsingTeamScore = state
+}
+
+void function SetForceNoMoreRounds( bool state )
+{
+	level.forceNoMoreRounds = state
+}
+
+string function GetGameWonAnnouncement()
+{
+	return file.gameWonAnnouncement
+}
+
+void function SetGameWonAnnouncement( string announcement )
+{
+	file.gameWonAnnouncement = announcement
+}
+
+string function GetGameLostAnnouncement()
+{
+	return file.gameLostAnnouncement
+}
+
+void function SetGameLostAnnouncement( string announcement )
+{
+	file.gameLostAnnouncement = announcement
+}
+
+void function SetCustomWinnerDeterminedLength( float duration )
+{
+	file.customWinnerDeterminedLength = duration
+}
+
+float function GetWinnerDeterminedWait()
+{
+	if ( file.customWinnerDeterminedLength >= 0.0 )
+		return file.customWinnerDeterminedLength
+
+	if ( IsRoundBased() )
+	{
+		if ( RoundScoreLimit_Complete() )
+			return GAME_WINNER_DETERMINED_WAIT
+		return GetCurrentPlaylistVarFloat( "round_end_fade_time", GAME_WINNER_DETERMINED_ROUND_WAIT )
+	}
+
+	return GAME_WINNER_DETERMINED_WAIT
+}
+
+void function SetCustomResolutionDuration( float duration )
+{
+	file.customResolutionDuration = duration
+}
+
+float function GetCustomResolutionDuration()
+{
+	return file.customResolutionDuration
+}
+
+float function GetResolutionDuration()
+{
+	float customDuration = GetCustomResolutionDuration()
+	if ( customDuration > 0.0 )
+		return customDuration
+
+	return 2.0
+}
+
+void function ForceResolutionEnd()
+{
+	if ( GetGameState() >= eGameState.WinnerDetermined )
+		SetGameState( eGameState.Postmatch )
+}
+
+void function SetEndRoundPlayerState( int endRoundType )
+{
+	level.endOfRoundPlayerState = endRoundType
+}
+
+void function PlayerEnterEndRoundState( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	switch ( level.endOfRoundPlayerState )
+	{
+		case ENDROUND_MOVEONLY:
+			TakeAmmoFromPlayer( player )
+			break
+
+		case ENDROUND_FREE:
+			break
+
+		case ENDROUND_FREEZE:
+		default:
+			player.FreezeControlsOnServer()
+			break
+	}
+}
+
+bool function ShouldClearPlayersInWinnerDetermined()
+{
+	if ( !IsRoundBased() )
+		return false
+
+	return !RoundScoreLimit_Complete()
+}
+
+void function ClearPlayers()
+{
+	foreach ( player in GetPlayerArray() )
+	{
+		ClearPlayer( player )
+	}
+
+	array<entity> batteries = GetEntArrayByClass_Expensive( "item_titan_battery" )
+	foreach ( battery in batteries )
+		battery.Destroy()
+
+	svGlobal.levelEnt.Signal( "ClearedPlayers" )
+}
+
+void function ClearPlayer( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	player.ClearInvulnerable()
+	player.ClearParent()
+	SetPlayerEliminated( player )
+
+	if ( IsAlive( player ) )
+		player.Die( svGlobal.worldspawn, svGlobal.worldspawn, { damageSourceId = eDamageSourceId.round_end } )
+}
+
+void function ClearWeapons()
+{
+	array<entity> weapons = GetWeaponArray( true )
+	foreach ( weapon in weapons )
+	{
+		if ( IsValid( weapon ) )
+			weapon.Destroy()
+	}
+}
+
+void function ProtectTeamFromElimination( int team )
+{
+	file.teamProtectedFromElimination[ team ] <- true
+}
+
+void function ClearTeamEliminationProtection()
+{
+	foreach ( team, isProtected in file.teamProtectedFromElimination )
+	{
+		file.teamProtectedFromElimination[ team ] = false
+	}
+}
+
+bool function RoundScoreLimit_Complete()
+{
+	if ( "forceNoMoreRounds" in level && level.forceNoMoreRounds )
+		return true
+
+	int roundScoreLimit = GetRoundScoreLimit_FromPlaylist()
+	if ( roundScoreLimit <= 0 )
+		return false
+
+	foreach ( entity player in GetPlayerArray() )
+	{
+		int team = player.GetTeam()
+		if ( GameRules_GetTeamScore2( team ) >= roundScoreLimit )
+			return true
+	}
+
+	return false
+}
+
+bool function IsWinnerDeterminedPlayable()
+{
+	if ( IsRoundBased() )
+		return RoundScoreLimit_Complete()
+
+	return true
+}
+
+bool function IsRoundBasedGameOver()
+{
+	if ( !IsRoundBased() )
+		return false
+
+	if ( RoundScoreLimit_Complete() )
+		return true
+
+	int populatedTeams = 0
+	table<int, bool> seenTeams
+	foreach ( entity player in GetPlayerArray() )
+	{
+		int team = player.GetTeam()
+		if ( team == TEAM_SPECTATOR || team == TEAM_UNASSIGNED )
+			continue
+		if ( !( team in seenTeams ) )
+		{
+			seenTeams[ team ] <- true
+			populatedTeams++
+		}
+	}
+
+	return ( populatedTeams <= 1 && GetRoundsPlayed() > 1 )
+}
+
+int function GetMatchWinnerFromScore()
+{
+	int bestTeam = TEAM_UNASSIGNED
+	int bestScore = 0
+
+	foreach ( entity player in GetPlayerArray() )
+	{
+		int playerTeam = player.GetTeam()
+		if ( playerTeam == bestTeam || playerTeam == TEAM_SPECTATOR || playerTeam == TEAM_UNASSIGNED )
+			continue
+
+		int score = IsRoundBased() ? GameRules_GetTeamScore2( playerTeam ) : GameRules_GetTeamScore( playerTeam )
+		if ( score > bestScore )
+		{
+			bestTeam = playerTeam
+			bestScore = score
+		}
+		else if ( score == bestScore && bestTeam != TEAM_UNASSIGNED )
+		{
+			return TEAM_UNASSIGNED
+		}
+	}
+
+	return bestTeam
+}
+
+void function SetWinner( int winningTeam, int winReason = eWinReason.DEFAULT, string winReasonText = "", string lossReasonText = "", bool overrideWinLossReasonForLastRound = true )
+{
+	if ( GetGameState() >= eGameState.WinnerDetermined )
+		return
+
+	SetServerVar( "winningTeam", winningTeam )
+	level.nv.winningTeam = winningTeam
+
+	if ( IsRoundBased() )
+	{
+		int curRoundScore = GameRules_GetTeamScore2( winningTeam )
+		GameRules_SetTeamScore2( winningTeam, curRoundScore + 1 )
+	}
+
+	SetGameState( eGameState.WinnerDetermined )
 }

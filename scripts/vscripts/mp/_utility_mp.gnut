@@ -1,12 +1,29 @@
-// stub script
+untyped
 
 global function Utility_MP_Init
 global function ClientCommand_OnDevnetBugScreenshot
 global function SetPlayerSettings
 
+global function DefaultStayPut
+global function GetTimeLimit_ForGameMode
+global function SetupAssaultPointKeyValues
+global function SetupAssaultPoint
+global function GetTimeTillGameStarts
+global function SetSilentDeath
+global function PlayerFullyConnected
+global function ForceMatchEnd
+global function ForceTeamWin
+global function HasGameStateProtection
+global function GetPlayersSortedByTeam
+global function GetDistanceToNearestTeammate
+
+#if DEVELOPER
+global function GetPlayerByName
+global function PlayerKillsPlayer
+#endif
+
 void function Utility_MP_Init()
 {
-    
 }
 
 bool function ClientCommand_OnDevnetBugScreenshot( entity player, array<string> args )
@@ -16,8 +33,204 @@ bool function ClientCommand_OnDevnetBugScreenshot( entity player, array<string> 
 
 void function SetPlayerSettings( entity player, table settings )
 {
-  foreach(k, v in settings)
-  {
-    player.kv[k] = v
-  }
+	foreach ( k, v in settings )
+	{
+		player.kv[k] = v
+	}
 }
+
+void function DefaultStayPut( entity guys )
+{
+	foreach ( guy in guys )
+	{
+		guy.AssaultPoint( guy.GetOrigin() )
+		guy.DisableNPCFlag( NPC_ALLOW_PATROL | NPC_ALLOW_INVESTIGATE )
+	}
+}
+
+float function GetTimeLimit_ForGameMode()
+{
+	#if DEVELOPER
+		if ( "devForcedTimeLimit" in level && level.devForcedTimeLimit )
+			return 0.1
+	#endif
+
+	if ( GameState_GetTimeLimitOverride() >= 0 )
+		return GameState_GetTimeLimitOverride()
+
+	return GetCurrentPlaylistVarFloat( "timelimit", 30.0 )
+}
+
+void function SetupAssaultPointKeyValues()
+{
+	printt( "WARNING, USED GETENTARRAY INSTEAD OF ADDSPAWNCALLBACK" )
+	array<entity> assaultpoints = GetEntArrayByClass_Expensive( "assault_assaultpoints" )
+	foreach ( point in assaultpoints )
+	{
+		SetupAssaultPoint( point )
+	}
+}
+
+void function SetupAssaultPoint( entity point )
+{
+	point.kv.allowdiversionradius = 1000
+	point.kv.faceAssaultPointAngles = 1
+	point.kv.arrivaltolerance = 120
+}
+
+float function GetTimeTillGameStarts()
+{
+	if ( level.nv.gameStartTime != null )
+		return expect float( level.nv.gameStartTime ) - Time()
+
+	return 0.0
+}
+
+//////////////////////////////////////////////////////////////
+// No death screams from npcs
+void function SetSilentDeath( entity npc, bool silent )
+{
+	Assert( npc.IsNPC(), "Cannot call SetSilentDeath on a non-npc: " + npc.GetClassName() )
+	Assert( IsAlive( npc ), "Cannot call SetSilentDeath on a dead npc" )
+
+	if ( silent )
+	{
+		if ( !( "silentDeath" in npc.s ) )
+			npc.s.silentDeath <- true
+	}
+	else
+	{
+		if ( "silentDeath" in npc.s )
+			delete npc.s.silentDeath
+	}
+}
+
+bool function PlayerFullyConnected( player )
+{
+	if ( !IsValid( player ) )
+		return false
+
+	if ( !player.hasConnected || player.GetTeam() == TEAM_SPECTATOR )
+		return false
+
+	if ( player.IsMarkedForDeletion() )
+		return false
+
+	return true
+}
+
+void function ForceMatchEnd()
+{
+	printt( "Match ended with ForceMatchEnd()" )
+	int winningTeam = GetWinningTeam()
+
+	if ( winningTeam == TEAM_UNASSIGNED )
+	{
+		array<entity> players = GetPlayerArray()
+		if ( players.len() > 0 )
+			winningTeam = players.getrandom().GetTeam()
+	}
+
+	ForceTeamWin( winningTeam )
+}
+
+void function ForceTeamWin( int team )
+{
+	level.devForcedWin = true
+	svGlobal.levelEnt.Signal( "devForcedWin" )
+	SetWinner( team, eWinReason.DEFAULT, "#DEV_COMMAND_FORCED_WIN_ANNOUNCEMENT", "#DEV_COMMAND_FORCED_LOSS_ANNOUNCEMENT" )
+}
+
+bool function HasGameStateProtection( entity ent )
+{
+	// return true if the ent CAN'T die in the current gamestate
+	switch ( GetGameState() )
+	{
+		case eGameState.WaitingForCustomStart:
+		case eGameState.WaitingForPlayers:
+		case eGameState.PickLoadout:
+		case eGameState.Playing:
+		case eGameState.SuddenDeath:
+		case eGameState.Epilogue:
+		case eGameState.Resolution:
+			return false
+
+		case eGameState.Prematch:
+			if ( "canDieInPrematch" in ent.s )
+				return false // some ents can die in Prematch
+			return true
+
+		case eGameState.SwitchingSides:
+		case eGameState.Postmatch:
+			return true
+
+		case eGameState.WinnerDetermined:
+			return !IsWinnerDeterminedPlayable()
+
+		default:
+			Assert( false, "Unknown gamestate " + GetGameState() )
+	}
+
+	return false
+}
+
+// Return a table which organizes players (from the passed-in array of players) into their teams
+table< int, array<entity> > function GetPlayersSortedByTeam( array<entity> players )
+{
+	table< int, array<entity> > groupedPlayers
+
+	foreach ( entity player in players )
+	{
+		if ( !IsValid( player ) )
+			continue
+
+		int team = player.GetTeam()
+		if ( !( team in groupedPlayers ) )
+			groupedPlayers[ team ] <- []
+
+		groupedPlayers[ team ].append( player )
+	}
+
+	return groupedPlayers
+}
+
+float function GetDistanceToNearestTeammate( entity player )
+{
+	float dist = -1
+	array<entity> teammates = GetPlayerArrayOfTeam_Alive( player.GetTeam() )
+	if ( teammates.len() <= 1 )
+		return dist
+
+	foreach ( entity teammate in teammates )
+	{
+		if ( teammate == player )
+			continue
+		float d = Distance( teammate.GetOrigin(), player.GetOrigin() )
+		if ( dist < 0 || d < dist )
+			dist = d
+	}
+	return dist
+}
+
+#if DEVELOPER
+entity function GetPlayerByName( string name )
+{
+	foreach ( player in GetPlayerArray() )
+	{
+		if ( player.GetPlayerName().tolower() == name.tolower() )
+			return player
+	}
+
+	return null
+}
+
+void function PlayerKillsPlayer( string killerName, string victimName )
+{
+	entity killer = GetPlayerByName( killerName )
+	entity victim = GetPlayerByName( victimName )
+	if ( !IsValid( killer ) || !IsValid( victim ) )
+		return
+
+	victim.TakeDamage( 1000, killer, killer, {} )
+}
+#endif

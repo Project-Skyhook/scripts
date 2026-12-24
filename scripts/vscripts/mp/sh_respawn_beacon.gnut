@@ -918,6 +918,7 @@ void function OnDeathBoxSpawned( entity deathbox, entity attacker, int damageSou
 	//}
 
 	entity respawnBeacon = CreateWaypoint_RespawnBanner( player, deathbox )
+	player.p.respawnBeacon = respawnBeacon
 	player.SetPlayerNetInt( "respawnStatus", eRespawnStatus.WAITING_FOR_PICKUP )
 	player.SetPlayerNetTime( "respawnStatusEndTime", Time() + RESPAWN_DNA_LIFETIME )
 	Remote_CallFunction_NonReplay( player, "ServerCallback_DisplayWaitingForRespawn", respawnBeacon, Time(), player.GetPlayerNetTime( "respawnStatusEndTime" ) )
@@ -973,6 +974,8 @@ void function DeathBoxOnUse( entity box, entity playerUser, int useFlags )
 
 		owner.SetPlayerNetInt( "respawnStatus", eRespawnStatus.WAITING_FOR_DELIVERY )
 		owner.SetPlayerNetTime( "respawnStatusEndTime", 0 )
+		owner.SetPlayerNetTime( "respawnBannerPickedUpTime", Time() )
+		owner.p.respawnBeacon = null
 		Remote_CallFunction_Replay( playerUser, "ServerCallback_RespawnDNAHint" )
 		SetTeam( box, TEAM_UNASSIGNED )
 
@@ -1069,6 +1072,7 @@ void function RespawnBeacon_PutPlayerInDropship( entity player, entity ship, int
 				if ( e[ "didHolsterAndDisableWeapons" ] )
 					DeployAndEnableWeapons( player )
 
+				player.SetPlayerCanToggleObserverMode( true )
 				player.SetPlayerNetInt( "respawnStatus", 0 )
 				player.p.respawnPod = null
 				player.p.respawnPodLanded = false
@@ -1088,6 +1092,17 @@ void function RespawnBeacon_PutPlayerInDropship( entity player, entity ship, int
 	ResetPlayerInventory( player )
 	if ( !IsAlive( player ) )
 		DecideRespawnPlayer( player )
+
+	// S21 QoL: grant basic starter kit on respawn (level 1 armor/helmet/knockdown + small heals)
+	if ( GetCurrentPlaylistVarBool( "survival_respawn_starter_kit", true ) )
+	{
+		Inventory_SetPlayerEquipment( player, "armor_pickup_lv1", "armor" )
+		Inventory_SetPlayerEquipment( player, "helmet_pickup_lv1", "helmet" )
+		Inventory_SetPlayerEquipment( player, "incapshield_pickup_lv1", "incapshield" )
+		SURVIVAL_AddToPlayerInventory( player, "health_pickup_health_small", 2 )
+		SURVIVAL_AddToPlayerInventory( player, "health_pickup_combo_small", 2 )
+	}
+
 	player.SetOrigin( ship.GetOrigin() )
 
 	thread FadePlayerView( player, 0.1, e )
@@ -1122,6 +1137,8 @@ entity function GetClosestValidStation( vector origin )
 	for ( int i = 0; i < allResults.len(); i++ )
 	{
 		entity station = allResults[i].ent
+		if ( !IsValid( station ) || station.e.isBusy )
+			continue
 
 		if ( !SURVIVAL_DeathFieldIsValid() )
 			return station
