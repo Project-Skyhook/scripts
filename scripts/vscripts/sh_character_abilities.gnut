@@ -8,6 +8,7 @@ global function ShCharacterAbilities_LevelInit
 #if SERVER || CLIENT || UI
 global function CharacterClass_GetTacticalAbility
 global function CharacterClass_GetUltimateAbility
+global function CharacterClass_HasUltimateAbility
 global function CharacterClass_GetPassiveAbility
 global function CharacterAbility_GetWeaponClassname
 global function CharacterAbility_GetPassiveIndex
@@ -95,7 +96,10 @@ void function OnItemFlavorRegistered_Character( ItemFlavor character )
 			{
 				expect ItemFlavor(ability)
 				Assert( CharacterAbility_GetWeaponClassname( ability ) == "" )
-				Assert( CharacterAbility_GetPassiveIndex( ability ) != ePassives.INVALID )  // no real reason for this other than sanity
+				// A declared custom character may implement its passive in script without
+                // inventing a native ePassives enum. Stock passive validation stays strict.
+                bool scriptOnlyCustom = GetCustomCharacterAssets().contains( ItemFlavor_GetAsset( character ) ) && GetGlobalSettingsString( ItemFlavor_GetAsset( ability ), "passiveScriptRef" ) == ""
+                Assert( CharacterAbility_GetPassiveIndex( ability ) != ePassives.INVALID || scriptOnlyCustom )
 				fileLevel.characterPasAbilityMap[character] <- ability
 				abilityList.append( ability )
 			}
@@ -132,6 +136,14 @@ ItemFlavor function CharacterClass_GetTacticalAbility( ItemFlavor character )
 }
 #endif
 
+
+#if SERVER || CLIENT || UI
+bool function CharacterClass_HasUltimateAbility( ItemFlavor character )
+{
+    Assert( ItemFlavor_GetType( character ) == eItemType.character )
+    return character in fileLevel.characterUltAbilityMap
+}
+#endif
 
 #if SERVER || CLIENT || UI
 ItemFlavor function CharacterClass_GetUltimateAbility( ItemFlavor character )

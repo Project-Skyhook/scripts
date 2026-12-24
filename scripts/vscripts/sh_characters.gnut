@@ -152,10 +152,20 @@ void function OnRegisterRootItemFlavors()
 	fileLevel.characterSelectionSlot = entry
 
 	array<ItemFlavor> characterList = []
-	foreach( asset characterAsset in CHARACTER_ASSETS )
+	array<asset> characterAssets = clone CHARACTER_ASSETS
+	characterAssets.extend( GetCustomCharacterAssets() )
+	foreach( asset characterAsset in characterAssets )
 	{
 		if ( characterAsset == $"" )
 			continue
+
+		string declaredFlavorKey = ModSystem_GetCustomCharacterFlavorKey( string( characterAsset ) )
+		if ( declaredFlavorKey != "" )
+		{
+			string actualFlavorKey = format( "SAID%011d", GetUniqueIdForSettingsAsset( characterAsset ) )
+			if ( actualFlavorKey != declaredFlavorKey )
+				throw format( "Mod character %s has loaded settings ID %s but persistence reserved %s. Check for mismatched or overriding character packs and restart.", string( characterAsset ), actualFlavorKey, declaredFlavorKey )
+		}
 
 		ItemFlavor ornull characterOrNull = RegisterItemFlavorFromSettingsAsset( characterAsset )
 		if ( characterOrNull == null )

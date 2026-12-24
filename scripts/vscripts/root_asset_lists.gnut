@@ -129,3 +129,19 @@ global const array<asset> WEAPON_ASSETS =
 	$"settings/itemflav/loot/main_weapon/lstar.rpak",
 	$"settings/itemflav/loot/main_weapon/chargerifle.rpak",
 ]
+
+// Character mods declare their settings assets in mod.vdf. The SDK resolves
+// their saved ItemFlavor IDs before the persistence schema is loaded.
+global function GetCustomCharacterAssets
+
+array<asset> function GetCustomCharacterAssets()
+{
+	array<asset> result = []
+	foreach ( string assetPath in ModSystem_GetCustomCharacterAssets() )
+	{
+		asset characterAsset = GetAssetFromString( assetPath )
+		if ( !CHARACTER_ASSETS.contains( characterAsset ) && !result.contains( characterAsset ) )
+			result.append( characterAsset )
+	}
+	return result
+}

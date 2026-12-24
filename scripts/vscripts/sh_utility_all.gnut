@@ -2429,3 +2429,11 @@ string function StripRuiStringFormatting( string text )
 
 	return newText
 }
+
+#if SERVER
+// Native on CLIENT and UI only.
+asset function GetAssetFromString( string str )
+{
+	return GetKeyValueAsAsset( { kn = str }, "kn" )
+}
+#endif
