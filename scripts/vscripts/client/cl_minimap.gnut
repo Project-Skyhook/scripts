@@ -90,8 +90,6 @@ struct {
 	array<var> fullmap_unitframesRui
 	var        fullmap_gamestateRui
 
-	var fullmap_challengeBoxRui
-
 	array<MapFeature> mapFeatureList
 } file
 
@@ -309,11 +307,6 @@ void function ClMinimap_Init()
 	InitHUDRui( file.fullmap_legendRui, false )
 	Fullmap_AddRui( file.fullmap_legendRui )
 
-	file.fullmap_challengeBoxRui = RuiCreate( $"ui/s25/minimap_challenge_box.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, RUI_SORT_SCREENFADE - 1 )
-	//
-	InitHUDRui( file.fullmap_challengeBoxRui, false )
-	Fullmap_AddRui( file.fullmap_challengeBoxRui )
-
 	// create unitframe ruis for the fullmap screen
 	// Taking off one of these to save memory. If we ever need to go above a 3 person team, add it back.
 	//file.fullmap_unitframesRui.append( RuiCreate( $"ui/s25/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
@@ -323,6 +316,7 @@ void function ClMinimap_Init()
 	foreach( rui in file.fullmap_unitframesRui )
 	{
 		InitHUDRui( rui, false )
+		RuiSetBool( rui, "showProgressMeter", false )
 		Fullmap_AddRui( rui )
 	}
 
@@ -1510,14 +1504,6 @@ void function UpdateFullmapRuiTracks()
 	bool gamestateIsPlaying = GamePlaying()
 	RuiSetBool( file.fullmap_gamestateRui, "gamestateIsPlaying", gamestateIsPlaying )
 
-	UISize screenSize        = GetScreenSize()
-	float clampedAspectRatio = GetNearestAspectRatio( screenSize.width, screenSize.height )
-	bool isAspectRatio16x10  = clampedAspectRatio == 1.6
-	RuiSetBool( file.fullmap_challengeBoxRui, "isAspectRatio16x10", isAspectRatio16x10 )
-
-	// if ( IsLocalClientEHIValid() ) // TODO:
-	// 	UpdateChallengeBoxRows( 5, file.fullmap_challengeBoxRui )
-
 	RuiTrackBool( file.fullmap_legendRui, "pingEnabled", viewPlayer, RUI_TRACK_SCRIPT_NETWORK_VAR_BOOL, GetNetworkedVariableIndex( "pingEnabled" ) )
 
 	// set circle data
@@ -1570,6 +1556,8 @@ void function UpdateEquipmentSlot( entity player, var rui )
 
 			RuiSetInt( rui, es.unitFrameTierVar, tier )
 			RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
+			if ( equipSlot == "armor" )
+				RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
 		}
 	}
 }

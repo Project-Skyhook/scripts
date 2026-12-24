@@ -2691,6 +2691,7 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 	RuiSetImage( rui, "playerIcon", classIcon )
 
 	RuiSetInt( rui, "micStatus", player.HasMic() ? 3 : -1 ) //
+	RuiSetBool( rui, "showProgressMeter", false )
 
 	while ( 1 )
 	{
@@ -2713,6 +2714,8 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
+				if ( equipSlot == "armor" )
+					RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
 			}
 		}
 
@@ -2752,6 +2755,7 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 	RuiSetImage( rui, "icon", classIcon )
 
 	RuiSetInt( rui, "micStatus", ent.HasMic() ? 3 : -1 ) //
+	RuiSetBool( rui, "showProgressMeter", false )
 
 	bool weaponDrivenConsumables = WeaponDrivenConsumablesEnabled()
 
@@ -2767,6 +2771,8 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
+				if ( equipSlot == "armor" )
+					RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
 			}
 		}
 

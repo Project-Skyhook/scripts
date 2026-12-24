@@ -642,17 +642,11 @@ void function Cl_Survival_AddClient( entity player )
 	getroottable().testRui <- file.dpadMenuRui
 	SetDpadMenuVisible()
 
-	#if DEVELOPER
-		if ( GetBugReproNum() == 1972 )
-			file.pilotRui = CreatePermanentCockpitPostFXRui( $"ui/s25/survival_player_hud_editor_version.rpak", HUD_Z_BASE )
-		else
-			file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
-	#else
-		file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
-	#endif
+	file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
 
 	RuiSetBool( file.pilotRui, "isVisible", GetHudDefaultVisibility() )
 	RuiSetBool( file.pilotRui, "useShields", true )
+	RuiSetBool( file.pilotRui, "showProgressMeter", false )
 
 	#if(false)
 
@@ -1434,6 +1428,8 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 	{
 		RuiSetInt( file.pilotRui, es.unitFrameTierVar, tier )
 		RuiSetImage( file.pilotRui, es.unitFrameImageVar, hudIcon )
+		if ( equipSlot == "armor" )
+			RuiSetInt( file.pilotRui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
 
 		#if(false)
 
@@ -2315,6 +2311,9 @@ void function AddInWorldMinimapObjectInternal( entity ent, var screen, asset def
 
 
 #endif //
+
+	if ( ent.IsPlayer() )
+		RuiSetString( rui, "playerName", "" ) // Name tags are for spectators
 
 	if ( isLocalPlayer )
 	{
