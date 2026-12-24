@@ -20,6 +20,7 @@ global function PROTO_FadeModelIntensityOverTime
 
 global const float METERS_TO_INCHES = 39.3701
 global const float FLT_LOWEST = -3.40282e+38
+global const float FLT_EPSILON = 0.000000119209
 global const int ATTACHMENTID_INVALID = -1
 global const int PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA = 0x00100
 global const string GIBRALTAR_GUN_SHIELD_NAME = "gibraltar_gun_shield"
