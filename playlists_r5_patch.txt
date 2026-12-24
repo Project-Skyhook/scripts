@@ -1252,7 +1252,7 @@ playlists
 			{
 				name                                           "menufall"
 				visible                                        0
-				menu_fall_ltm                                  1
+				menu_fall_ltm                                  0
 
 				// Sets the legend in the lobby.
 				set_legend                                     "character_wraith"
