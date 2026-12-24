@@ -116,6 +116,16 @@ global function GetAllWeaponAttachments
 global function SURVIVAL_GetAllPlayerOrdnance
 global function SURVIVAL_CanPlayerPickup
 global function SURVIVAL_PlayerAllowedToPickup
+#if SERVER || CLIENT
+global function Survival_RegisterDeathBoxLootAccessPolicy
+global function Survival_UnregisterDeathBoxLootAccessPolicy
+global function Survival_GetDeathBoxLootUseDistance
+global function Survival_CanPickupFromDeathBox
+global function IsPlayerCloseEnoughToDeathBoxToLoot
+global function IsPlayerWithinStandardDeathBoxUseDistance
+global function IsValidAndUsableDeathBoxEnt
+global function IsLootEntAccessibleViaDeathBox
+#endif
 global function SURVIVAL_PlayerCanSwitchOrdnance
 global function SURVIVAL_IsPlayerCarryingLoot
 global function SURVIVAL_GetHighlightForTier
@@ -349,6 +359,15 @@ global struct AttachmentData
 	AttachmentTagData& tagData
 }
 
+#if SERVER || CLIENT
+struct DeathBoxLootAccessPolicy
+{
+    string name
+    float functionref( entity player, entity deathBox ) rangeCallback
+    bool functionref( entity player, entity deathBox, entity lootEnt ) itemCallback
+}
+#endif
+
 struct CachedLootActionData
 {
 	LootActionStruct& actionStruct
@@ -358,6 +377,10 @@ struct CachedLootActionData
 struct
 {
 	table<string, AttachmentData > attachmentMatrix
+
+	#if SERVER || CLIENT
+	array<DeathBoxLootAccessPolicy> deathBoxLootAccessPolicies
+	#endif
 
 	array<entity> allLoot
 
@@ -3760,6 +3783,127 @@ void function OnUseSurvivalPickup( entity pickup, entity player, int useInputFla
 		pickedUp = Survival_PickupItem( pickup, player, PICKUP_FLAG_LONG )
 }
 
+bool function IsValidAndUsableDeathBoxEnt( entity deathBox )
+{
+	if ( !IsValid( deathBox ) )
+		return false
+
+	if ( deathBox.GetNetworkedClassName() == "prop_death_box" )
+		return true
+
+	return false
+}
+
+bool function IsPlayerWithinStandardDeathBoxUseDistance( entity player, entity deathBox )
+{
+	float distanceToDeathbox = DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() )
+	float maxSquareDist = ( DEATH_BOX_MAX_DIST * DEATH_BOX_MAX_DIST )
+
+	return distanceToDeathbox <= maxSquareDist
+}
+
+bool function IsLootEntAccessibleViaDeathBox( entity lootEnt, entity deathBox )
+{
+	return deathBox.GetLinkEntArray().contains( lootEnt )
+}
+
+// Callbacks are trusted synchronous script code. Register the same policy in both
+// script VMs; only SERVER decides whether the actual inventory mutation is allowed.
+void function Survival_RegisterDeathBoxLootAccessPolicy( string name, float functionref( entity, entity ) rangeCallback, bool functionref( entity, entity, entity ) itemCallback )
+{
+    Assert( name != "", "A deathbox policy requires a name" )
+    foreach ( DeathBoxLootAccessPolicy existing in file.deathBoxLootAccessPolicies )
+        Assert( existing.name != name, "Duplicate deathbox loot policy: " + name )
+    DeathBoxLootAccessPolicy policy
+    policy.name = name
+    policy.rangeCallback = rangeCallback
+    policy.itemCallback = itemCallback
+    file.deathBoxLootAccessPolicies.append( policy )
+}
+
+void function Survival_UnregisterDeathBoxLootAccessPolicy( string name )
+{
+    for ( int i = file.deathBoxLootAccessPolicies.len() - 1; i >= 0; i-- )
+        if ( file.deathBoxLootAccessPolicies[i].name == name )
+            file.deathBoxLootAccessPolicies.remove( i )
+}
+
+bool function DeathBoxPolicy_SharesRealm( entity first, entity second )
+{
+    array<int> realms = first.GetRealms()
+    foreach ( int realm in second.GetRealms() )
+        if ( realms.contains( realm ) )
+            return true
+    return false
+}
+
+bool function DeathBoxPolicy_CanExtendAccess( entity player, entity deathBox )
+{
+    if ( !IsValid( player ) || !player.IsPlayer() || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+        return false
+    if ( !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return false
+    #if SERVER
+        // S3 exposes usable flags only to SERVER; mutation remains authoritative.
+        if ( deathBox.GetUsableValue() == 0 )
+            return false
+    #endif
+    if ( !SURVIVAL_PlayerAllowedToPickup( player ) )
+        return false
+    return DeathBoxPolicy_SharesRealm( player, deathBox )
+}
+
+float function Survival_GetDeathBoxLootUseDistance( entity player, entity deathBox )
+{
+    // Normal boxes retain the native 200 HU distance. No callback means no extension.
+    float result = DEATH_BOX_MAX_DIST
+    if ( !DeathBoxPolicy_CanExtendAccess( player, deathBox ) )
+        return result
+    foreach ( DeathBoxLootAccessPolicy policy in file.deathBoxLootAccessPolicies )
+    {
+        float granted = policy.rangeCallback( player, deathBox )
+        // This comparison also rejects NaN and infinity. This is a generic world
+        // safety bound, not a global gameplay-range increase.
+        if ( granted > result && granted <= 100000.0 )
+            result = granted
+    }
+    return result
+}
+
+bool function IsPlayerCloseEnoughToDeathBoxToLoot( entity player, entity deathBox )
+{
+    if ( !IsValid( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return false
+    float distance = Survival_GetDeathBoxLootUseDistance( player, deathBox )
+    return DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() ) <= distance * distance
+}
+
+bool function Survival_CanPickupFromDeathBox( entity player, entity deathBox, entity lootEnt )
+{
+    if ( !IsValid( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) || !IsValid( lootEnt ) )
+        return false
+    if ( lootEnt.GetNetworkedClassName() != "prop_survival" || !IsLootEntAccessibleViaDeathBox( lootEnt, deathBox ) )
+        return false
+    // Preserve ordinary close-range loot rules. Existing callers still enforce
+    // the normal player/loot restrictions; policy code cannot override those.
+    if ( IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox ) )
+        return true
+    if ( !DeathBoxPolicy_CanExtendAccess( player, deathBox ) || !DeathBoxPolicy_SharesRealm( player, lootEnt ) )
+        return false
+    if ( !SURVIVAL_Loot_IsLootIndexValid( lootEnt.GetSurvivalInt() ) )
+        return false
+    float distanceSquared = DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() )
+    foreach ( DeathBoxLootAccessPolicy policy in file.deathBoxLootAccessPolicies )
+    {
+        float granted = policy.rangeCallback( player, deathBox )
+        if ( !(granted > DEATH_BOX_MAX_DIST && granted <= 100000.0) )
+            continue
+        if ( distanceSquared <= granted * granted && policy.itemCallback( player, deathBox, lootEnt ) )
+            return true
+    }
+    return false
+}
+
 bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags = 0, entity deathBox = null )
 {
 	if ( !IsValid( pickup ) )
@@ -3767,6 +3911,16 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 
 	if ( !SURVIVAL_Loot_IsLootIndexValid( pickup.GetSurvivalInt() ) )
 		return false
+
+	// The box link and range must be rechecked on the authoritative mutation
+	// path, including predicted requests and forced actions.
+	if ( IsValid( deathBox ) && !Survival_CanPickupFromDeathBox( player, deathBox, pickup ) )
+		return false
+	bool policyDeathBoxPickup = IsValid( deathBox ) && !IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox )
+	// Remote looting uses the inventory path, so the extended swap thread cannot
+	// escape this synchronous permission/consumption pair.
+	if ( policyDeathBoxPickup )
+		pickupFlags = pickupFlags | PICKUP_FLAG_FROM_MENU
 
 	bool pickedUp = false
 
@@ -3840,6 +3994,10 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 		PIN_ItemPickup( player, pickup, lootRef.lootData.ref, unitsPickedUp )
 
 		//printt( "LOOTED:", lootRef.lootData.ref, "x" + unitsPickedUp )
+
+		// Notify before later handlers can destroy the entity.
+		if ( policyDeathBoxPickup && unitsPickedUp > 0 )
+			Loot_DispatchPolicyDeathBoxPickup( player, pickup, data.ref, unitsPickedUp, shouldDestroy, deathBox, pickupFlags )
 
 		SURVIVAL_PlayerPickedupItem( pickup, player, as.action, pickupFlags, !shouldDestroy )
 	}

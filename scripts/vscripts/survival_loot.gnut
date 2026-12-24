@@ -25,6 +25,8 @@ global function SpawnAllOptics
 global function SURVIVAL_DropMainWeapon
 global function SURVIVAL_DropBackpackItem
 global function Loot_AddCallback_OnPlayerLootPickup
+global function Loot_AddCallback_OnPolicyDeathBoxPickup
+global function Loot_DispatchPolicyDeathBoxPickup
 global function SURVIVAL_NumItemsInInventory
 global function ResetPlayerInventory
 global function GetAllLootZones
@@ -59,6 +61,7 @@ struct {
 	LootZone hotZone
 	table<vector, array<string> > vaultLootSpawned
 	array< void functionref( entity, entity, string, bool ) > onPlayerLootPickupCallbacks
+	array< void functionref( entity, entity, string, int, bool, entity, int ) > callbacksOnPolicyDeathBoxPickup
 } file
 
 bool function InfiniteAmmoEnabled()
@@ -648,6 +651,11 @@ bool function ClientCommand_SwapSurvivalItem( entity player, array<string> args 
 		if ( !deathBox.GetLinkEntArray().contains( lootEnt ) )
 			return true
 	}
+
+	// Check the exact requested box item before dropping the current stack. The
+	// central pickup repeats this check immediately before applying the action.
+	if ( IsValid( deathBox ) && !Survival_CanPickupFromDeathBox( player, deathBox, lootEnt ) )
+		return true
 
 	if ( deathBox != null )
 	{
@@ -2101,6 +2109,23 @@ void function Loot_AddCallback_OnPlayerLootPickup( void functionref( entity user
 {
 	Assert( !file.onPlayerLootPickupCallbacks.contains( callback ) )
 	file.onPlayerLootPickupCallbacks.append( callback )
+}
+
+// Separate opt-in route: intentionally does not enable the dormant Retail list.
+void function Loot_AddCallback_OnPolicyDeathBoxPickup( void functionref(entity, entity, string, int, bool, entity, int) callbackFunc )
+{
+    Assert( !file.callbacksOnPolicyDeathBoxPickup.contains( callbackFunc ), "Duplicate policy deathbox pickup callback" )
+    file.callbacksOnPolicyDeathBoxPickup.append( callbackFunc )
+}
+
+// Internal success route from Survival_PickupItem; do not call speculatively.
+// Callbacks must not yield: consumption must be recorded before another request.
+void function Loot_DispatchPolicyDeathBoxPickup( entity player, entity lootEnt, string ref, int unitsPickedUp, bool willDestroy, entity deathBox, int pickupFlags )
+{
+    if ( unitsPickedUp <= 0 || !IsValid( player ) || !IsValid( lootEnt ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return
+    foreach ( callbackFunc in file.callbacksOnPolicyDeathBoxPickup )
+        callbackFunc( player, lootEnt, ref, unitsPickedUp, willDestroy, deathBox, pickupFlags )
 }
 
 int function SURVIVAL_NumItemsInInventory( entity player, string itemRef )

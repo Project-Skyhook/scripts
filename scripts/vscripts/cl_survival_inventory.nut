@@ -645,7 +645,7 @@ void function TrackDistanceFromDeathBox( entity player, entity deathBox )
 
 	while ( Survival_IsGroundlistOpen() )
 	{
-		if ( Distance( player.GetOrigin(), deathBox.GetOrigin() ) > DEATH_BOX_MAX_DIST || file.filteredGroundItems.len() == 0 )
+		if ( !IsPlayerCloseEnoughToDeathBoxToLoot( player, deathBox ) || file.filteredGroundItems.len() == 0 )
 			return
 
 		WaitFrame()
@@ -1325,7 +1325,14 @@ void function UICallback_UpdateGroundItem( var button, int position )
 		RuiSetImage( rui, "ammoTypeImage", icon )
 	}
 
-	Hud_SetLocked( button, !groundLootData.isRelevant )
+	// Mirror the same item permission used by the authoritative pickup. Keep the
+	// real item, icon and count visible while disabling disallowed remote rows.
+	bool policyBlocked = IsValid( file.currentGroundListData.deathBox ) &&
+		!IsPlayerWithinStandardDeathBoxUseDistance( player, file.currentGroundListData.deathBox ) &&
+		!Survival_CanPickupFromDeathBox( player, file.currentGroundListData.deathBox, ent )
+	if ( policyBlocked )
+		Hud_SetEnabled( button, false )
+	Hud_SetLocked( button, policyBlocked || !groundLootData.isRelevant )
 	RuiSetBool( rui, "isUpgrade", groundLootData.isUpgrade )
 
 	ToolTipData dt
