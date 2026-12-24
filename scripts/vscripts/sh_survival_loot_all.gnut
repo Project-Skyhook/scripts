@@ -1,4 +1,6 @@
 global function SURVIVAL_Loot_All_InitShared
+global function RegisterCustomLootDataTable
+global function RegisterScriptedAttachment
 
 global function SURVIVAL_Loot_GetLootDataTable
 global function SURVIVAL_Loot_GetLootDataByIndex
@@ -153,6 +155,9 @@ global struct OverrideDeathBoxRUI_NetworkOptimizedStruct
 
 struct
 {
+	array<asset>              registeredLootDataTables
+	array<CustomHopupData>    scriptedAttachments
+
 	table< string, LootData > lootData
 	array<string>             lootIndexToString
 	bool                      initialized
@@ -229,25 +234,89 @@ float function GetLootTableFloat( string ref, var datatable, int rowIndex, strin
 
 void function SURVIVAL_Loot_All_InitShared()
 {
-	#if(!UI)
-		//
-	#endif
-	var dt = GetDataTable( $"datatable/survival_loot.rpak" )
+	file.initialized = false
 	file.lootIndexToString.clear()
 	file.lootData.clear()
-
-	var attachmentTable = GetDataTable( $"datatable/survival_weapon_mods.rpak" )
 
 	file.disabledRefs.clear()
 	string disabledRefs = GetCurrentPlaylistVarString( "survival_disabled_loot", " " )
 	file.disabledRefs = split( disabledRefs, " " )
 
-	array<string> icons = []
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( $"datatable/survival_loot.rpak" ), false )
+
+	// Datatables registered by mods in ModPreInit
+	foreach ( asset datatable in file.registeredLootDataTables )
+	{
+		printt( "[Loot] Loading mod datatable:", datatable )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
+	}
+
+	RegisterCustomWeapons()
+
+	#if(UI)
+		RegisterSignal( "GatherFriendInfo" )
+		RegisterSignal( "GatheredEnoughFriendInfo" )
+		SURVIVAL_UIInit_Override_DeathBox_RUI()
+	#endif
+
+	// Attachments registered by mods in ModPreInit
+	foreach ( CustomHopupData attachment in file.scriptedAttachments )
+	{
+		for ( int i = file.customHopups.len() - 1; i >= 0; i-- )
+		{
+			if ( file.customHopups[i].className == attachment.className )
+				file.customHopups.remove( i )
+		}
+
+		CreateCustomHopup( attachment )
+		#if SERVER || CLIENT
+			PrecacheModel( attachment.model )
+		#endif
+	}
+
+	file.initialized = true
+}
+
+void function RegisterCustomLootDataTable( asset datatable )
+{
+	if ( file.registeredLootDataTables.contains( datatable ) )
+		return
+
+	if ( file.initialized )
+		throw "Cannot register loot datatables after initialization"
+
+	file.registeredLootDataTables.append( datatable )
+}
+
+void function RegisterScriptedAttachment( CustomHopupData attachment )
+{
+	foreach ( CustomHopupData existing in file.scriptedAttachments )
+	{
+		if ( existing.className == attachment.className )
+			return
+	}
+
+	file.scriptedAttachments.append( attachment )
+}
+
+void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
+{
+	var attachmentTable = GetDataTable( $"datatable/survival_weapon_mods.rpak" )
+
 	int numRows = GetDatatableRowCount( dt )
 	for ( int i = 0; i < numRows; i++ )
 	{
 		LootData data
 		data.ref = GetDataTableString( dt, i, GetDataTableColumnByName( dt, "ref" ) )
+
+		if ( isModTable && data.ref in file.lootData )
+		{
+			if ( data.ref == "blank" )
+				continue
+
+			throw "Duplicate loot reference: " + data.ref
+		}
+
 		string featureFlagRef = GetLootTableString( data.ref, dt, i, "featureFlag" )
 		if ( featureFlagRef != "" && !GetFeatureFlagByString( featureFlagRef ) )
 		{
@@ -432,19 +501,6 @@ void function SURVIVAL_Loot_All_InitShared()
 		#endif
 	}
 
-	// foreach(string icon in icons)
-	// {
-
-	// }
-	RegisterCustomWeapons()
-
-	#if(UI)
-		RegisterSignal( "GatherFriendInfo" )
-		RegisterSignal( "GatheredEnoughFriendInfo" )
-		SURVIVAL_UIInit_Override_DeathBox_RUI()
-	#endif
-
-	file.initialized = true
 }
 
 struct CustomWeaponData
