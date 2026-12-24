@@ -1,0 +1,66 @@
+global function ArenaDuels_GetLocations
+global function ArenaDuels_BoundaryCenter
+global function ArenaDuels_BoundaryRadius
+
+global struct ArenaDuelsLocation
+{
+	vector first
+	vector second
+}
+
+vector function ArenaDuels_BoundaryCenter( ArenaDuelsLocation location )
+{
+	return (location.first + location.second) * 0.5
+}
+
+float function ArenaDuels_BoundaryRadius( ArenaDuelsLocation location )
+{
+	return max( 600.0, Distance2D( location.first, location.second ) * 0.5 + 400.0 )
+}
+
+array<ArenaDuelsLocation> function ArenaDuels_GetLocations()
+{
+	array<vector> points
+	switch ( GetMapName() )
+	{
+		case "mp_rr_arena_skygarden":
+			points = [
+				<-431.56,-3313.81,2831.03>, <573.33,-1534.40,2856.49>,
+				<3904,-1000,2660.60>, <3906,1000.80,2660.50>,
+				<663.60,1150.80,2634.79>, <-642,1150.30,2630.90>,
+				<-3841,-825.40,2657.40>, <-3845.20,625,2660.50>,
+				<813,-90,2694>, <-791,-90,2693>,
+				<434.49,2095.02,2925.03>, <-392.91,2100.82,2922.89>
+			]
+			break
+		case "mp_rr_arena_habitat":
+			points = [
+				<-318.10,-2009.50,2301.60>, <-761.10,-2683.90,2303.46>,
+				<-1398.60,-1210.60,2167.70>, <-2892.70,-563,2165.07>,
+				<-398.51,-3465.27,2392.07>, <468.74,-3452.18,2398.80>,
+				<-434.68,-115.40,1912.17>, <499.03,-92.43,1913.18>,
+				<863.93,1968.44,2564.80>, <-829.66,1953.12,2564.85>,
+				<1038,2827.70,2572.60>, <-1018.50,2839.30,2570.80>
+			]
+			break
+		case "mp_rr_party_crasher":
+			points = [
+				<-1225.82,424.64,1287.90>, <-717.81,-1439.63,1272.26>,
+				<3912.10,-2631.30,566.28>, <4124.40,-723.90,567.22>,
+				<2478.87,1272.69,923.03>, <1946.34,2189.34,924.03>,
+				<810.73,58.13,547.61>, <1513.45,344.88,559.03>,
+				<907,3145.90,944.03>, <473.70,2760.10,945>,
+				<2275.60,-3146.90,567.28>, <1036.50,-3464.10,566.26>
+			]
+			break
+	}
+	array<ArenaDuelsLocation> locations
+	for ( int i = 0; i + 1 < points.len(); i += 2 )
+	{
+		ArenaDuelsLocation location
+		location.first = points[i]
+		location.second = points[i+1]
+		locations.append( location )
+	}
+	return locations
+}

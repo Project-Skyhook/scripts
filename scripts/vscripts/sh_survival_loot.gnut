@@ -175,6 +175,10 @@ global function VerifyToggleMods
 global function ApplyDefaultToggledMods
 
 global function SURVIVAL_GetLootDataFromWeapon
+global function GetWeaponClassNameWithLockedSet
+#if SERVER
+global function SetWeaponLockedSet
+#endif
 global function SURVIVAL_Weapon_IsAttachmentLocked
 global function SURVIVAL_Weapon_IsFullyKitted
 global function SURVIVAL_Weapon_GetFullyKittedMods
@@ -4006,6 +4010,47 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 	return pickedUp
 }
 
+// Loot ref of a held weapon, including the tier it was picked up or bought with.
+string function GetWeaponClassNameWithLockedSet( entity weapon )
+{
+	string ref = weapon.GetWeaponClassName()
+
+	if ( weapon.HasMod( WEAPON_LOCKEDSET_MOD_GOLD ) )
+		return ref + WEAPON_LOCKEDSET_SUFFIX_GOLD
+
+	switch ( GetWeaponLockedSet( weapon ) )
+	{
+		case eWeaponLockedSet.WHITESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_WHITESET
+		case eWeaponLockedSet.BLUESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_BLUESET
+		case eWeaponLockedSet.PURPLESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+	}
+
+	return ref
+}
+
+int function GetWeaponLockedSet( entity weapon )
+{
+	// Anything else, such as offhand proxies, has no tier
+	if ( weapon.GetNetworkedClassName() != "weaponx" )
+		return eWeaponLockedSet.INVALID
+
+	EnsureEntityVars( weapon )
+
+	return expect int( GetEntityVar( weapon, "weaponLockedSet" ) )
+}
+
+#if SERVER
+void function SetWeaponLockedSet( entity weapon, int lockedSet )
+{
+	EnsureEntityVars( weapon )
+
+	SetEntityVar( weapon, "weaponLockedSet", lockedSet )
+}
+#endif
+
 LootData function SURVIVAL_GetLootDataFromWeapon( entity weapon )
 {
 	LootData data
@@ -4013,13 +4058,7 @@ LootData function SURVIVAL_GetLootDataFromWeapon( entity weapon )
 
 	if ( IsValid( weapon ) )
 	{
-		ref = weapon.GetWeaponClassName()
-
-		if ( weapon.HasMod( "gold" ) )
-		{
-			ref = ref + "_gold"
-		}
-
+		ref = GetWeaponClassNameWithLockedSet( weapon )
 	}
 
 	if ( SURVIVAL_Loot_IsRefValid( ref ) )
@@ -4033,7 +4072,7 @@ bool function SURVIVAL_Weapon_IsAttachmentLocked( string weaponName )
 	if ( !SURVIVAL_Loot_IsRefValid( weaponName ) )
 		return false
 	array<string> baseMods = SURVIVAL_Loot_GetLootDataByRef( weaponName ).baseMods
-	return baseMods.contains( "gold" ) || baseMods.contains( "crate" )
+	return baseMods.contains( "gold" ) || baseMods.contains( "crate" ) || WeaponLootRefIsLockedSet( weaponName )
 }
 
 bool function SURVIVAL_Weapon_IsFullyKitted( string weaponName )

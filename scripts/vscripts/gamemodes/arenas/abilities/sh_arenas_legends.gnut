@@ -1,0 +1,72 @@
+global function Arenas_RegisterLegendWeaponIds
+global function Arenas_InitLegendAbilities
+
+#if SERVER
+global function Arenas_GetLegendAbilityWeapon
+global function Arenas_GetLegendAbilityMods
+#endif
+
+const table<string, string> ARENAS_LEGEND_WEAPONS = {
+	["mp_ability_silence"] = "mp_ability_arenas_silence",
+	["mp_ability_revenant_death_totem"] = "mp_ability_arenas_death_totem",
+	["mp_ability_translocation"] = "mp_ability_arenas_translocation",
+	["mp_ability_black_market"] = "mp_ability_arenas_black_market",
+	["mp_weapon_cover_wall"] = "mp_weapon_arenas_cover_wall",
+	["mp_weapon_mounted_turret_placeable"] = "mp_weapon_arenas_mobile_hmg",
+	["mp_weapon_mounted_turret_weapon"] = "mp_weapon_arenas_turret"
+}
+
+void function Arenas_RegisterLegendWeaponIds()
+{
+	array<string> weapons
+	foreach ( string original, string weapon in ARENAS_LEGEND_WEAPONS )
+		weapons.append( weapon )
+	weapons.append( "mp_weapon_arenas_turret_placeable" )
+	weapons.append( "mp_ability_arenas_shadow_pounce" )
+	weapons.sort()
+	foreach ( string weapon in weapons )
+		RegisterDamageSourceId( weapon )
+}
+
+struct
+{
+	bool initialized = false
+} arenasLegendFile
+
+void function Arenas_InitLegendAbilities()
+{
+	if ( arenasLegendFile.initialized )
+		return
+	arenasLegendFile.initialized = true
+	#if SERVER
+		Arenas_InitLegendPassives()
+	#endif
+	foreach ( string original, string weapon in ARENAS_LEGEND_WEAPONS )
+		PrecacheWeapon( weapon )
+
+	Arenas_MpAbilitySharedSilence_Init()
+	Arenas_MpAbilitySilence_Init()
+	Arenas_MpAbilityRevenantDeathTotem_Init()
+	Arenas_ShadowPounce_Init()
+	Arenas_LobaTacticalTranslocation_LevelInit()
+	Arenas_LobaUltimateBlackMarket_LevelInit()
+	Arenas_MpWeaponCoverWall_Init()
+	PrecacheWeapon( "mp_weapon_arenas_turret_placeable" )
+	Arenas_MpWeaponMountedTurretPlaceable_Init()
+	Arenas_MobileHMG_Init()
+	Arenas_MpWeaponMountedTurretWeapon_Init()
+}
+
+#if SERVER
+string function Arenas_GetLegendAbilityWeapon( string weapon )
+{
+	return weapon in ARENAS_LEGEND_WEAPONS ? ARENAS_LEGEND_WEAPONS[weapon] : weapon
+}
+
+array<string> function Arenas_GetLegendAbilityMods( string weapon )
+{
+	if ( weapon == "mp_ability_arenas_silence" && GetCurrentPlaylistVarBool( "arenas_silence_self_test", false ) )
+		return ["self_silence"]
+	return []
+}
+#endif

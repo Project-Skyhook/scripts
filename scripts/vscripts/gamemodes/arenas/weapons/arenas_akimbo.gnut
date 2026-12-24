@@ -1,0 +1,882 @@
+global function Arenas_IsAkimboRef
+global function Arenas_IsAkimboUpgradeRef
+global function Arenas_GetCanonicalWeaponRef
+global function Arenas_GetCarLightWeaponRef
+global function Arenas_GetWeaponFamily
+global function Arenas_GetWeaponUpgradeLevel
+global function Arenas_AkimboUpgradeRef
+
+#if SERVER || CLIENT
+global function Arenas_AkimboInit
+global function Arenas_AkimboGetSharedClip
+global function OnWeaponActivate_weapon_arenas_akimbo
+global function OnWeaponDeactivate_weapon_arenas_akimbo
+global function OnWeaponPrimaryAttack_weapon_arenas_semipistol_akimbo
+global function OnWeaponPrimaryAttack_weapon_arenas_shotgun_pistol_akimbo
+global function OnWeaponReload_weapon_arenas_akimbo
+
+struct
+{
+	bool initialized = false
+    #if SERVER
+        table<entity, float> nextModeToggle
+        table<entity, string> singleOptics
+        table<entity, entity> adoptionOwners
+    #endif
+} akimboFile
+#endif
+
+#if CLIENT
+global function ArenasAkimbo_IsWeapon
+global function ArenasAkimbo_GetHudClip
+global function ArenasAkimbo_GetHudCapacity
+global function ArenasAkimbo_GetHudIcon
+#endif
+
+#if SERVER
+global function Arenas_AkimboGivePair
+global function Arenas_AkimboClearSlot
+global function Arenas_AkimboClearPlayer
+global function Arenas_AkimboRejectPurchase
+global function Arenas_AkimboSetOptic
+#endif
+
+const string ARENAS_AKIMBO_TOGGLE_COMMAND = "ArenasAkimbo_ToggleMode"
+const string ARENAS_AKIMBO_SINGLE_MOD = "arenas_akimbo_single"
+
+global const string ARENAS_AKIMBO_P2020 = "mp_weapon_arenas_semipistol_akimbo"
+global const string ARENAS_AKIMBO_MOZAMBIQUE = "mp_weapon_arenas_shotgun_pistol_akimbo"
+
+bool function Arenas_IsAkimboRef( string ref )
+{
+	return ref == ARENAS_AKIMBO_P2020 || ref == ARENAS_AKIMBO_MOZAMBIQUE || ref == ARENAS_RETAIL_WINGMAN
+}
+
+string function Arenas_GetCanonicalWeaponRef( string ref )
+{
+	// Internal light-ammo entities share one purchase/catalog identity. Only
+	// these four exact loot refs are aliases; native class data stays untouched.
+	foreach ( string suffix in ["", "_whiteset", "_blueset", "_purpleset"] )
+		if ( ref == "mp_weapon_arenas_car_light" + suffix )
+			return "mp_weapon_arenas_car" + suffix
+	return ref
+}
+
+string function Arenas_GetCarLightWeaponRef( string ref )
+{
+	foreach ( string suffix in ["", "_whiteset", "_blueset", "_purpleset"] )
+		if ( ref == "mp_weapon_arenas_car" + suffix )
+			return "mp_weapon_arenas_car_light" + suffix
+	return ref
+}
+
+string function Arenas_GetWeaponFamily( string ref )
+{
+	ref = Arenas_GetCanonicalWeaponRef( ref )
+	if ( ref == ARENAS_RETAIL_WINGMAN )
+		return "mp_weapon_wingman"
+	if ( ref == ARENAS_AKIMBO_P2020 )
+		return "mp_weapon_semipistol"
+	if ( ref == ARENAS_AKIMBO_MOZAMBIQUE )
+		return "mp_weapon_shotgun_pistol"
+	return GetBaseWeaponRef( ref )
+}
+
+int function Arenas_GetWeaponUpgradeLevel( string ref )
+{
+	if ( Arenas_IsAkimboRef( ref ) )
+		return 4 // Upgrade order only. The actual loot rarity remains purple3.
+	return SURVIVAL_Loot_IsRefValid( ref ) ? SURVIVAL_Loot_GetLootDataByRef( ref ).tier : 0
+}
+
+string function Arenas_AkimboUpgradeRef( string purpleRef )
+{
+	if ( purpleRef == "mp_weapon_semipistol_purpleset" )
+		return ARENAS_AKIMBO_P2020
+	if ( purpleRef == "mp_weapon_shotgun_pistol_purpleset" )
+		return ARENAS_AKIMBO_MOZAMBIQUE
+	if ( purpleRef == "mp_weapon_wingman_purpleset" )
+		return ARENAS_RETAIL_WINGMAN
+	return purpleRef
+}
+
+
+#if SERVER || CLIENT
+void function Arenas_AkimboInit()
+{
+	if ( akimboFile.initialized )
+		return
+	akimboFile.initialized = true
+	#if DEVELOPER
+		printt( "[Arenas Akimbo] Native backend available:", Arenas_AkimboNativeAvailable() )
+	#endif
+	PrecacheModel( $"mdl/weapons/arms/arenas_revenant_pair.rmdl" )
+	PrecacheWeapon( ARENAS_AKIMBO_P2020 )
+	PrecacheWeapon( ARENAS_AKIMBO_MOZAMBIQUE )
+	RegisterSignal( "Arenas_AkimboThink" )
+	RegisterSignal( "Arenas_AkimboReloadBalance" )
+	RegisterSignal( "Arenas_AkimboModePresentation" )
+    PrecacheWeapon( "mp_weapon_semipistol" )
+    PrecacheWeapon( "mp_weapon_shotgun_pistol" )
+    #if CLIENT
+        AddCallback_OnToggleFireSelect( Arenas_AkimboTogglePressed )
+    #endif
+	#if SERVER
+		AddClientCommandCallback( ARENAS_AKIMBO_TOGGLE_COMMAND, Arenas_AkimboToggleCommand )
+        AddCallback_OnClientConnected( Arenas_AkimboOnPlayerReady )
+		AddCallback_OnClientDisconnected( Arenas_AkimboClearPlayer )
+		AddCallback_OnPlayerKilled( Arenas_AkimboOnPlayerKilled )
+	#else
+		AddCallback_OnClientScriptInit( Arenas_AkimboOnPlayerReady )
+	#endif
+}
+
+bool function Arenas_AkimboModeReady( entity main )
+{
+    int mode = main.GetScriptInt0()
+    bool dual = main.HasMod( "arenas_akimbo_active" )
+    bool single = main.HasMod( ARENAS_AKIMBO_SINGLE_MOD )
+    return (mode == 0 && dual && !single) || (mode == 1 && single && !dual)
+}
+
+bool function Arenas_AkimboBind( entity main, entity other )
+{
+	if ( !Arenas_AkimboNativeAvailable() || !IsValid( main ) || !IsValid( other ) )
+		return false
+    if ( main.GetWeaponClassName() == ARENAS_RETAIL_WINGMAN )
+    {
+        if ( !Arenas_AkimboNativeRetailWingmanAvailable() || other.GetWeaponBurstFireCount() != 1 )
+            return false
+        int expectedBurst = main.GetScriptInt0() == 0 ? 2 : 1
+        if ( main.GetWeaponBurstFireCount() != expectedBurst )
+            return false
+    }
+	return Arenas_AkimboNativeBind( main.GetEntIndex(), main.GetEncodedEHandle(), other.GetEntIndex(), other.GetEncodedEHandle() )
+}
+
+void function Arenas_AkimboOnPlayerReady( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+	player.Signal( "Arenas_AkimboThink" )
+	thread Arenas_AkimboPlayerThink( player )
+}
+
+void function Arenas_AkimboPlayerThink( entity player )
+{
+	player.EndSignal( "OnDestroy", "Arenas_AkimboThink" )
+	#if SERVER
+		array<bool> pairArms = [ false ]
+		OnThreadEnd( void function() : ( player, pairArms )
+		{
+			if ( pairArms[0] && IsValid( player ) )
+				player.SetArmsModelOverride( $"" )
+		} )
+	#endif
+	for ( ;; )
+	{
+		if ( Arenas_AkimboNativeAvailable() )
+		{
+			#if SERVER
+				// The paired clips drive the normal knuckles but have no Revenant
+				// extension channels. Share those joints only while the pair is up.
+				entity held = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+				bool needsPairArms = IsAlive( player ) && IsValid( held ) && held.GetScriptInt0() == 0
+					&& (held.GetWeaponClassName() == ARENAS_AKIMBO_P2020 || held.GetWeaponClassName() == ARENAS_AKIMBO_MOZAMBIQUE)
+					&& player.GetPlayerSettings() == $"settings/player/mp/pilot_survival_stealthy.rpak"
+				if ( needsPairArms != pairArms[0] )
+				{
+					player.SetArmsModelOverride( needsPairArms ? $"mdl/weapons/arms/arenas_revenant_pair.rmdl" : $"" )
+					pairArms[0] = needsPairArms
+				}
+				if ( !IsAlive( player ) )
+				{
+					Arenas_AkimboClearPlayer( player )
+					WaitFrame()
+					continue
+				}
+			#endif
+			for ( int slot = 0; slot < 2; ++slot )
+			{
+				entity main = player.GetNormalWeapon( slot )
+				entity other = player.GetNormalWeapon( slot + 5 )
+				if ( !IsValid( main ) || !Arenas_IsAkimboRef( main.GetWeaponClassName() ) )
+				{
+					#if SERVER
+						Arenas_AkimboClearSlot( player, slot )
+					#endif
+					continue
+				}
+                #if SERVER
+                    if ( !IsValid( other ) )
+                    {
+                        Arenas_AkimboAdoptRawGive( player, main, slot )
+                        other = player.GetNormalWeapon( slot + 5 )
+                    }
+                #endif
+				if ( !IsValid( other ) || main.GetWeaponClassName() != other.GetWeaponClassName()
+					|| !Arenas_AkimboModeReady( main ) || !other.HasMod( "arenas_akimbo_offhand" ) )
+					continue
+				if ( !Arenas_AkimboBind( main, other ) )
+					continue // Client retries after both replicated native slots arrive.
+				#if SERVER
+					Arenas_AkimboNativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), main.GetScriptInt0() == 0 )
+				#endif
+			}
+		}
+        #if SERVER
+            Arenas_AkimboPruneState()
+        #endif
+		WaitFrame()
+	}
+}
+
+int function Arenas_AkimboGetSharedClip( entity weapon )
+{
+	if ( !IsValid( weapon ) || !Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) || !Arenas_AkimboNativeAvailable() )
+		return -1
+	// HUD creation can precede the owner's first controller frame. Bind only
+	// after both actual replicated slots, classes and private tags arrive.
+	entity owner = weapon.GetWeaponOwner()
+	int slot = weapon.GetInventoryIndex()
+	if ( slot >= 5 && slot <= 6 )
+		slot -= 5
+	if ( !IsValid( owner ) || slot < 0 || slot > 1 )
+		return -1
+	entity main = owner.GetNormalWeapon( slot )
+	entity other = owner.GetNormalWeapon( slot + 5 )
+	if ( !IsValid( main ) || !IsValid( other ) || main.GetWeaponClassName() != weapon.GetWeaponClassName()
+		|| other.GetWeaponClassName() != weapon.GetWeaponClassName() || !Arenas_AkimboModeReady( main )
+		|| !other.HasMod( "arenas_akimbo_offhand" ) || !Arenas_AkimboBind( main, other ) )
+		return -1
+	return Arenas_AkimboNativeSharedClip( weapon.GetEntIndex(), weapon.GetEncodedEHandle() )
+}
+
+void function OnWeaponActivate_weapon_arenas_akimbo( entity weapon )
+{
+	#if SERVER
+		// Native activation assigns the main identity before this callback,
+		// then selects DRAW/FIRST. Prepare only an already-owned matching pair.
+		if ( IsValid( weapon ) && Arenas_IsAkimboRef( weapon.GetWeaponClassName() )
+			&& Arenas_AkimboModeReady( weapon ) && weapon.GetScriptInt0() == 0 )
+		{
+			entity owner = weapon.GetWeaponOwner()
+			int slot = weapon.GetInventoryIndex()
+			if ( IsValid( owner ) && slot >= 0 && slot <= 1 && owner.GetNormalWeapon( slot ) == weapon )
+			{
+				entity other = owner.GetNormalWeapon( slot + 5 )
+				if ( IsValid( other ) && other.GetWeaponClassName() == weapon.GetWeaponClassName()
+					&& other.HasMod( "arenas_akimbo_offhand" ) && Arenas_AkimboBind( weapon, other ) )
+					Arenas_AkimboNativePrepareActivation( weapon.GetEntIndex(), weapon.GetEncodedEHandle() )
+			}
+		}
+	#endif
+	// No old GiveMatchingAkimboWeapon helper: the atomic shop owns grants.
+	OnWeaponActivate_weapon_basic_bolt( weapon )
+}
+
+void function OnWeaponDeactivate_weapon_arenas_akimbo( entity weapon )
+{
+	// Swapping, healing and abilities retain the bought pair's ammunition.
+	// The owner controller stows its mate; sale, death and reset own removal.
+}
+
+var function OnWeaponPrimaryAttack_weapon_arenas_semipistol_akimbo( entity weapon, WeaponPrimaryAttackParams attackParams )
+{
+	return OnWeaponPrimaryAttack_weapon_basic_bolt( weapon, attackParams )
+}
+
+var function OnWeaponPrimaryAttack_weapon_arenas_shotgun_pistol_akimbo( entity weapon, WeaponPrimaryAttackParams attackParams )
+{
+	return OnWeaponPrimaryAttack_weapon_shotgun_pistol( weapon, attackParams )
+}
+
+void function OnWeaponReload_weapon_arenas_akimbo( entity weapon, int milestoneIndex )
+{
+	#if SERVER
+		if ( !IsValid( weapon ) || !Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) )
+			return
+		entity owner = weapon.GetWeaponOwner()
+		int slot = weapon.GetInventoryIndex()
+		if ( slot >= 5 && slot <= 6 )
+			slot -= 5
+		if ( !IsValid( owner ) || slot < 0 || slot > 1 )
+			return
+		entity main = owner.GetNormalWeapon( slot )
+		if ( !IsValid( main ) || main.GetWeaponClassName() != weapon.GetWeaponClassName() || main.GetScriptInt0() != 0 )
+			return
+		main.Signal( "Arenas_AkimboReloadBalance" )
+		thread Arenas_AkimboBalanceAfterReload( main )
+	#endif
+}
+#endif
+
+#if CLIENT
+bool function Arenas_AkimboTogglePressed( entity player, entity weapon )
+{
+    if ( !IsValid( weapon ) || !Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) )
+        return false
+    // Consume the normal fire-select action only for our two private classes.
+    // The server owns all validation and the replicated choice.
+    if ( IsValid( player ) && Arenas_AkimboNativeModeAvailable() )
+        player.ClientCommand( ARENAS_AKIMBO_TOGGLE_COMMAND )
+    return true
+}
+
+bool function ArenasAkimbo_IsWeapon( entity weapon )
+{
+	return IsValid( weapon ) && Arenas_IsAkimboRef( weapon.GetWeaponClassName() )
+}
+
+asset function ArenasAkimbo_GetHudIcon( entity weapon )
+{
+    if ( !IsValid( weapon ) )
+        return $""
+    if ( ArenasAkimbo_IsWeapon( weapon ) && weapon.GetScriptInt0() == 1 )
+        return weapon.GetWeaponClassName() == ARENAS_RETAIL_WINGMAN ?
+            $"rui/arenas/retail_pistols/weapon_icons/r5/weapon_wingman_akimbo_single" : weapon.GetWeaponClassName() == ARENAS_AKIMBO_P2020 ?
+            $"rui/weapon_icons/r5/weapon_p2020" : $"rui/weapon_icons/r5/weapon_mozambique"
+    return weapon.GetWeaponSettingAsset( eWeaponVar.hud_icon )
+}
+
+int function ArenasAkimbo_GetHudClip( entity weapon )
+{
+	return Arenas_AkimboGetSharedClip( weapon )
+}
+
+int function ArenasAkimbo_GetHudCapacity( entity weapon )
+{
+	if ( !ArenasAkimbo_IsWeapon( weapon ) || Arenas_AkimboGetSharedClip( weapon ) < 0 )
+		return -1
+	entity owner = weapon.GetWeaponOwner()
+	int slot = weapon.GetInventoryIndex()
+	if ( slot >= 5 && slot <= 6 )
+		slot -= 5
+	if ( !IsValid( owner ) || slot < 0 || slot > 1 )
+		return -1
+	entity main = owner.GetNormalWeapon( slot )
+	entity other = owner.GetNormalWeapon( slot + 5 )
+	if ( !IsValid( main ) || !IsValid( other ) || main.GetWeaponOwner() != owner || other.GetWeaponOwner() != owner
+		|| main.GetWeaponClassName() != weapon.GetWeaponClassName() || other.GetWeaponClassName() != weapon.GetWeaponClassName() )
+		return -1
+	return main.GetScriptInt0() == 1 ? main.GetWeaponPrimaryClipCountMax() :
+        main.GetWeaponPrimaryClipCountMax() + other.GetWeaponPrimaryClipCountMax()
+}
+#endif
+
+#if SERVER
+
+bool function Arenas_AkimboIsOptic( string mod )
+{
+    return SURVIVAL_Loot_IsRefValid( mod ) && CanAttachmentEquipToAttachPoint( mod, "sight" )
+}
+
+string function Arenas_AkimboActualOptic( entity weapon )
+{
+    foreach ( string mod in weapon.GetMods() )
+        if ( Arenas_AkimboIsOptic( mod ) )
+            return mod
+    return ""
+}
+
+array<string> function Arenas_AkimboWithoutOptic( array<string> mods )
+{
+    array<string> result
+    foreach ( string mod in mods )
+        if ( !Arenas_AkimboIsOptic( mod ) )
+            result.append( mod )
+    return result
+}
+
+bool function Arenas_AkimboOpticCompatible( entity main, string optic )
+{
+    return optic == "" || (Arenas_AkimboIsOptic( optic )
+        && GetWeaponMods_Global( main.GetWeaponClassName() ).contains( optic )
+        && CanAttachToWeapon( optic, main.GetWeaponClassName() ))
+}
+
+string function Arenas_AkimboSingleOptic( entity main )
+{
+    // In single mode the installed attachment is authoritative, including an
+    // explicit removal. In dual mode the actual weapon remains sightless.
+    string optic = ""
+    if ( main.GetScriptInt0() == 1 || !(main in akimboFile.singleOptics) )
+        optic = Arenas_AkimboActualOptic( main )
+    else
+        optic = akimboFile.singleOptics[main]
+    return Arenas_AkimboOpticCompatible( main, optic ) ? optic : ""
+}
+
+bool function Arenas_AkimboSetOptic( entity main, string opticRef )
+{
+    if ( !IsValid( main ) || !Arenas_IsAkimboRef( main.GetWeaponClassName() )
+        || !Arenas_AkimboModeReady( main ) || !Arenas_AkimboOpticCompatible( main, opticRef ) )
+        return false
+    entity player = main.GetWeaponOwner()
+    int slot = main.GetInventoryIndex()
+    if ( !IsValid( player ) || !IsAlive( player ) || slot < 0 || slot > 1
+        || player.GetNormalWeapon( slot ) != main )
+        return false
+    entity other = player.GetNormalWeapon( slot + 5 )
+    if ( !IsValid( other ) || other.GetWeaponOwner() != player
+        || other.GetWeaponClassName() != main.GetWeaponClassName()
+        || !other.HasMod( "arenas_akimbo_offhand" ) || !Arenas_AkimboBind( main, other )
+        || main.IsReloading() || other.IsReloading() || main.IsDiscarding() || other.IsDiscarding()
+        || player.GetZoomFrac() > 0.0 || main.IsWeaponInAds() )
+        return false
+    array<string> previousMain = main.GetMods()
+    array<string> previousOther = other.GetMods()
+    array<string> nextMain = Arenas_AkimboWithoutOptic( previousMain )
+    array<string> nextOther = Arenas_AkimboWithoutOptic( previousOther )
+    if ( main.GetScriptInt0() == 1 && opticRef != "" )
+        nextMain.append( opticRef )
+    int mainClip = main.GetWeaponPrimaryClipCount()
+    int otherClip = other.GetWeaponPrimaryClipCount()
+    int mainCapacity = main.GetWeaponPrimaryClipCountMax()
+    int otherCapacity = other.GetWeaponPrimaryClipCountMax()
+    bool changed = false
+    try
+    {
+        if ( nextMain.join( " " ) != previousMain.join( " " ) )
+            main.SetMods( nextMain )
+        if ( nextOther.join( " " ) != previousOther.join( " " ) )
+            other.SetMods( nextOther )
+        changed = IsValid( main ) && IsValid( other ) && main.GetWeaponOwner() == player
+            && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main
+            && player.GetNormalWeapon( slot + 5 ) == other
+            && main.GetWeaponPrimaryClipCount() == mainClip && other.GetWeaponPrimaryClipCount() == otherClip
+            && main.GetWeaponPrimaryClipCountMax() == mainCapacity && other.GetWeaponPrimaryClipCountMax() == otherCapacity
+            && Arenas_AkimboActualOptic( main ) == (main.GetScriptInt0() == 1 ? opticRef : "")
+            && Arenas_AkimboActualOptic( other ) == ""
+    }
+    catch ( error )
+    {
+        Warning( "[Arenas Akimbo] Optic change failed: %s", string( error ) )
+    }
+    if ( !changed )
+    {
+        if ( IsValid( main ) && main.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main )
+            main.SetMods( previousMain )
+        if ( IsValid( other ) && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot + 5 ) == other )
+            other.SetMods( previousOther )
+        if ( IsValid( main ) && main.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main
+            && mainClip >= 0 && mainClip <= main.GetWeaponPrimaryClipCountMax() )
+            main.SetWeaponPrimaryClipCount( mainClip )
+        if ( IsValid( other ) && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot + 5 ) == other
+            && otherClip >= 0 && otherClip <= other.GetWeaponPrimaryClipCountMax() )
+            other.SetWeaponPrimaryClipCount( otherClip )
+        return false
+    }
+    akimboFile.singleOptics[main] <- opticRef
+    return true
+}
+
+void function Arenas_AkimboPruneState()
+{
+    array<entity> expired
+    foreach ( entity weapon, entity owner in akimboFile.adoptionOwners )
+        if ( !IsValid( weapon ) )
+            expired.append( weapon )
+    foreach ( entity weapon in expired )
+    {
+        delete akimboFile.adoptionOwners[weapon]
+        if ( weapon in akimboFile.singleOptics )
+            delete akimboFile.singleOptics[weapon]
+    }
+}
+
+bool function Arenas_AkimboAdoptRawGive( entity player, entity main, int slot )
+{
+    // The engine's give command already owns its cheat/access check. This
+    // merely completes one exact private item into its defined native pair.
+    // It accepts no client class, slot, count or ammunition arguments.
+    if ( !IsValid( player ) || !IsAlive( player ) || !IsValid( main )
+        || !Arenas_IsAkimboRef( main.GetWeaponClassName() ) || main.GetWeaponOwner() != player
+        || slot < 0 || slot > 1 || player.GetNormalWeapon( slot ) != main
+        || IsValid( player.GetNormalWeapon( slot + 5 ) ) || (main in akimboFile.adoptionOwners)
+        || !Arenas_AkimboNativeModeAvailable() || main.IsReloading() || main.IsDiscarding() )
+        return false
+    // Record the attempt before allocating. A later missing/deleted mate,
+    // failed bind, mode switch or frame retry must never grant more ammo.
+    akimboFile.adoptionOwners[main] <- player
+    string ref = main.GetWeaponClassName()
+    array<string> available = GetWeaponMods_Global( ref )
+    if ( !available.contains( "arenas_akimbo_active" ) || !available.contains( "arenas_akimbo_offhand" ) )
+        return false
+    array<string> previousMods = main.GetMods()
+    array<string> mainMods
+    foreach ( string mod in previousMods )
+        if ( mod != "arenas_akimbo_active" && mod != "arenas_akimbo_offhand" && mod != ARENAS_AKIMBO_SINGLE_MOD
+            && !Arenas_AkimboIsOptic( mod ) )
+            mainMods.append( mod )
+    array<string> otherMods = clone mainMods
+    mainMods.append( "arenas_akimbo_active" )
+    otherMods.append( "arenas_akimbo_offhand" )
+    string optic = Arenas_AkimboActualOptic( main )
+    int previousMode = main.GetScriptInt0()
+    int mainClip = main.GetWeaponPrimaryClipCount()
+    int mainCapacity = main.GetWeaponPrimaryClipCountMax()
+    entity other
+    bool committed = false
+    try
+    {
+        main.SetScriptInt0( 2 )
+        main.SetMods( mainMods )
+        other = player.GiveWeapon( ref, slot + 5, otherMods )
+        if ( IsValid( other ) && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot + 5 ) == other
+            && main.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main
+            && main.GetWeaponPrimaryClipCount() == mainClip && main.GetWeaponPrimaryClipCountMax() == mainCapacity
+            && Arenas_AkimboBind( main, other ) )
+        {
+            InitEntityVars( other )
+            SetEntityVar( other, "weaponLockedSet", eWeaponLockedSet.INVALID )
+            // This is the initial second magazine of the one given paired
+            // item. The engine-given primary magazine is never refilled.
+            other.SetWeaponPrimaryClipCount( other.GetWeaponPrimaryClipCountMax() )
+            main.SetScriptInt0( 0 )
+            committed = Arenas_AkimboBind( main, other )
+        }
+    }
+    catch ( error )
+    {
+        Warning( "[Arenas Akimbo] Given pair adoption failed: %s", string( error ) )
+    }
+    if ( !committed )
+    {
+        if ( IsValid( other ) && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot + 5 ) == other )
+            player.TakeWeaponByEntNow( other )
+        if ( IsValid( main ) && main.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main )
+        {
+            Arenas_AkimboNativeUnbind( main.GetEntIndex(), main.GetEncodedEHandle() )
+            main.SetMods( previousMods )
+            main.SetScriptInt0( previousMode )
+            if ( mainClip >= 0 && mainClip <= main.GetWeaponPrimaryClipCountMax() )
+                main.SetWeaponPrimaryClipCount( mainClip )
+        }
+        return false
+    }
+    akimboFile.singleOptics[main] <- optic
+    if ( mainClip == 0 && other.GetWeaponPrimaryClipCount() > 0 )
+        Arenas_AkimboNativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
+    // Selection is deferred to the existing guarded owner controller; it
+    // never steals an unrelated active ability/heal/legacy offhand.
+    if ( Dev_CommandLineHasParm( "-arenasweaponverify" ) )
+        printt( "AKIMBO_ADOPT", ref, slot, main, other, main.GetWeaponPrimaryClipCount(), other.GetWeaponPrimaryClipCount() )
+    return true
+}
+
+bool function Arenas_AkimboToggleCommand( entity player, array<string> args )
+{
+    if ( args.len() != 0 || !IsValid( player ) || !IsAlive( player )
+        || !Arenas_AkimboNativeModeAvailable() )
+        return false
+    entity main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+    if ( !IsValid( main ) || !Arenas_IsAkimboRef( main.GetWeaponClassName() )
+        || main.GetWeaponOwner() != player || !Arenas_AkimboModeReady( main ) )
+        return false
+    int slot = main.GetInventoryIndex()
+    if ( slot < 0 || slot > 1 || player.GetNormalWeapon( slot ) != main )
+        return false
+    entity other = player.GetNormalWeapon( slot + 5 )
+    if ( !IsValid( other ) || other.GetWeaponOwner() != player
+        || other.GetWeaponClassName() != main.GetWeaponClassName()
+        || !other.HasMod( "arenas_akimbo_offhand" ) || !Arenas_AkimboBind( main, other ) )
+        return false
+    if ( main.GetWeaponClassName() == ARENAS_RETAIL_WINGMAN && main.IsBurstFireInProgress() )
+        return false // Finish the main-owned two-shot transaction before changing mode.
+    entity activeOther = player.GetActiveWeapon( eActiveInventorySlot.altHand )
+    if ( (IsValid( activeOther ) && activeOther != other)
+        || main.IsDiscarding() || other.IsDiscarding()
+        || player.IsPhaseShifted() || IsBitFlagSet( player.GetWeaponDisableFlags(), WEAPON_DISABLE_FLAGS_MAIN )
+        || player.GetZoomFrac() > 0.0 || main.IsWeaponInAds()
+        || player.IsInputCommandHeld( IN_ATTACK ) || player.IsInputCommandHeld( IN_ZOOM )
+        || player.IsInputCommandHeld( IN_ZOOM_TOGGLE ) )
+        return false
+    if ( player in akimboFile.nextModeToggle && akimboFile.nextModeToggle[player] > Time() )
+        return false
+    akimboFile.nextModeToggle[player] <- Time() + 0.3
+    bool toSingle = main.GetScriptInt0() == 0
+    string oldRole = toSingle ? "arenas_akimbo_active" : ARENAS_AKIMBO_SINGLE_MOD
+    string newRole = toSingle ? ARENAS_AKIMBO_SINGLE_MOD : "arenas_akimbo_active"
+    if ( !GetWeaponMods_Global( main.GetWeaponClassName() ).contains( newRole ) )
+        return false
+    array<string> previousMods = main.GetMods()
+    string singleOptic = Arenas_AkimboSingleOptic( main )
+    array<string> nextMods
+    foreach ( string mod in previousMods )
+        if ( mod != oldRole && !Arenas_AkimboIsOptic( mod ) )
+            nextMods.append( mod )
+    nextMods.append( newRole )
+    if ( toSingle && singleOptic != "" )
+        nextMods.append( singleOptic )
+    int mainClip = main.GetWeaponPrimaryClipCount()
+    int otherClip = other.GetWeaponPrimaryClipCount()
+    int mainCapacity = main.GetWeaponPrimaryClipCountMax()
+    int otherCapacity = other.GetWeaponPrimaryClipCountMax()
+    int previousMode = main.GetScriptInt0()
+    if ( mainClip < 0 || mainClip > mainCapacity || otherClip < 0 || otherClip > otherCapacity )
+        return false
+    if ( !Arenas_AkimboNativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), false ) )
+        return false // Never take an unrelated ability/heal hand.
+    main.Signal( "Arenas_AkimboReloadBalance" )
+    main.Signal( "Arenas_AkimboModePresentation" )
+    main.SetScriptInt0( 2 ) // Synchronous transition: no intermediate fire route.
+    bool changed = false
+    try
+    {
+        main.SetMods( nextMods )
+        changed = IsValid( main ) && IsValid( other ) && main.GetWeaponOwner() == player
+            && player.GetNormalWeapon( slot ) == main && player.GetNormalWeapon( slot + 5 ) == other
+            && main.HasMod( newRole ) && !main.HasMod( oldRole )
+            && main.GetWeaponPrimaryClipCount() == mainClip && other.GetWeaponPrimaryClipCount() == otherClip
+            && main.GetWeaponPrimaryClipCountMax() == mainCapacity && other.GetWeaponPrimaryClipCountMax() == otherCapacity
+        if ( changed )
+            main.SetScriptInt0( toSingle ? 1 : 0 )
+    }
+    catch ( error )
+    {
+        Warning( "[Arenas Akimbo] Mode change failed: %s", string( error ) )
+    }
+    if ( !changed )
+    {
+        if ( IsValid( main ) && main.GetWeaponOwner() == player && player.GetNormalWeapon( slot ) == main )
+        {
+            main.SetMods( previousMods )
+            if ( IsValid( other ) && other.GetWeaponOwner() == player && player.GetNormalWeapon( slot + 5 ) == other
+                && mainClip <= main.GetWeaponPrimaryClipCountMax() && otherClip <= other.GetWeaponPrimaryClipCountMax() )
+            {
+                // No yield and mode2 blocks both attack paths throughout.
+                // Restore only the exact captured entities if a derived-cache
+                // change unexpectedly clamped either actual magazine.
+                main.SetWeaponPrimaryClipCount( mainClip )
+                other.SetWeaponPrimaryClipCount( otherClip )
+            }
+            main.SetScriptInt0( previousMode )
+        }
+        return false
+    }
+    akimboFile.singleOptics[main] <- singleOptic
+    bool balanced = false
+    if ( !toSingle && mainClip == 0 && otherClip > 0 )
+    {
+        // The native upstream main-clip gate otherwise strands a loaded mate.
+        // This existing setter conserves the two real clips; no reserve/ammo
+        // pool or grant/fill path is involved, including with infinite ammo.
+        balanced = Arenas_AkimboNativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
+    }
+    if ( !toSingle )
+        Arenas_AkimboNativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), true )
+    // Native StartCustomActivity interrupts reload through the normal native
+    // milestone-aware path and replaces inspect/draw. Changing mods alone
+    // does neither. Wait only for the exact native owned-hand selection;
+    // never request a dual pose while another hand/weapon is still selected.
+    thread Arenas_AkimboPresentMode( player, main, other, slot, toSingle )
+    if ( Dev_CommandLineHasParm( "-arenasweaponverify" ) && IsValid( main ) && IsValid( other ) )
+        printt( "AKIMBO_MODE", toSingle ? "single" : "dual", slot, "before", mainClip, otherClip,
+            "after", main.GetWeaponPrimaryClipCount(), other.GetWeaponPrimaryClipCount(), "balanced", balanced )
+    return true
+}
+
+// Presentation is subordinate to the authoritative mode/selection transaction.
+// A new toggle, switch, death or unrelated active hand cancels this work.
+void function Arenas_AkimboPresentMode( entity player, entity main, entity other, int slot, bool single )
+{
+    player.EndSignal( "OnDestroy" )
+    main.EndSignal( "OnDestroy", "Arenas_AkimboModePresentation" )
+    other.EndSignal( "OnDestroy" )
+    int mode = single ? 1 : 0
+    float expires = Time() + 3.0
+    for ( ;; )
+    {
+        if ( !IsAlive( player ) || main.GetWeaponOwner() != player || other.GetWeaponOwner() != player
+            || player.GetNormalWeapon( slot ) != main || player.GetNormalWeapon( slot + 5 ) != other
+            || player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != main
+            || main.GetScriptInt0() != mode || !Arenas_AkimboModeReady( main )
+            || player.IsPhaseShifted() || IsBitFlagSet( player.GetWeaponDisableFlags(), WEAPON_DISABLE_FLAGS_MAIN ) )
+            return
+        entity activeOther = player.GetActiveWeapon( eActiveInventorySlot.altHand )
+        if ( IsValid( activeOther ) && activeOther != other )
+            return
+        if ( single || activeOther == other )
+            break
+        if ( Time() >= expires )
+            return // Native admission owns deferred selection; never force it.
+        WaitFrame()
+    }
+    // The genuine authored raise has no graph entry/exit node, which clears
+    // the outgoing mode's node transition history through the engine. Both
+    // owned dual hands are requested in this same authoritative frame.
+    main.StartCustomActivity( "ACT_VM_RAISE", 0 )
+    if ( !single )
+        other.StartCustomActivity( "ACT_VM_RAISE", 0 )
+}
+
+void function Arenas_AkimboRejectPurchase( entity player, string ref, bool selected )
+{
+	if ( !Arenas_IsAkimboRef( ref ) || !SURVIVAL_Loot_IsRefValid( ref ) )
+		return
+	Remote_CallFunction_NonReplay( player, "Arenas_ShopState", 0,
+		SURVIVAL_Loot_GetLootDataByRef( ref ).index, selected ? 1 : 0 )
+	Remote_CallFunction_NonReplay( player, "ServerCallback_FinishedProcessingClickEvent" )
+}
+
+entity function Arenas_AkimboGivePair( entity player, string ref, int slot, bool activate = true )
+{
+	bool trace = Dev_CommandLineHasParm( "-arenasweaponverify" )
+	if ( trace && IsValid( player ) && slot >= 0 && slot <= 1 )
+		printt( "AKIMBO_GRANT gate", ref, slot, IsAlive( player ), Arenas_AkimboNativeAvailable(), player.GetNormalWeapon( slot ), player.GetNormalWeapon( slot + 5 ) )
+	if ( !IsValid( player ) || !IsAlive( player ) || !Arenas_IsAkimboRef( ref )
+		|| slot < 0 || slot > 1 || !Arenas_AkimboNativeAvailable()
+		|| IsValid( player.GetNormalWeapon( slot ) ) || IsValid( player.GetNormalWeapon( slot + 5 ) ) )
+		return null
+	array<string> common
+    string singleOptic = ""
+	array<string> available = GetWeaponMods_Global( ref )
+	foreach ( string mod in Arenas_GetResolvedWeaponSetMods( ref ) )
+        if ( Arenas_AkimboIsOptic( mod ) )
+        {
+            if ( available.contains( mod ) )
+                singleOptic = mod
+        }
+		else if ( available.contains( mod ) && mod != "arenas_akimbo_offhand" && mod != ARENAS_AKIMBO_SINGLE_MOD
+			&& mod != WEAPON_LOCKEDSET_MOD_PURPLESET && mod != WEAPON_LOCKEDSET_MOD_GOLD && mod != WEAPON_LOCKEDSET_MOD_CRATE )
+			common.append( mod )
+	if ( !common.contains( "arenas_akimbo_active" ) )
+		common.append( "arenas_akimbo_active" )
+	if ( !available.contains( "arenas_akimbo_active" ) || !available.contains( "arenas_akimbo_offhand" ) )
+		return null
+	if ( trace )
+		printt( "AKIMBO_GRANT tags", common.len(), available.contains( "arenas_akimbo_active" ), available.contains( "arenas_akimbo_offhand" ) )
+	entity main
+	entity other
+	bool committed = false
+	try
+	{
+		main = player.GiveWeapon_NoDeploy( ref, slot, common )
+        if ( IsValid( main ) )
+            akimboFile.adoptionOwners[main] <- player
+		if ( trace )
+			printt( "AKIMBO_GRANT main", main, player.GetNormalWeapon( slot ) )
+		// These roles contain different absolute overrides. S3 rejects a weapon
+		// carrying both and leaves its derived stats/projectile cache invalid.
+		array<string> altMods
+		foreach ( string mod in common )
+			if ( mod != "arenas_akimbo_active" )
+				altMods.append( mod )
+		altMods.append( "arenas_akimbo_offhand" )
+		other = player.GiveWeapon_NoDeploy( ref, slot + 5, altMods )
+		if ( trace )
+			printt( "AKIMBO_GRANT other", other, player.GetNormalWeapon( slot + 5 ) )
+		if ( trace && IsValid( main ) && IsValid( other ) )
+			printt( "AKIMBO_GRANT before_bind", main.GetWeaponPrimaryClipCountMax(), other.GetWeaponPrimaryClipCountMax(), main.GetMods().join( " " ), other.GetMods().join( " " ) )
+		if ( trace && IsValid( main ) && IsValid( other ) )
+			printt( "AKIMBO_GRANT refreshed", main.GetWeaponPrimaryClipCountMax(), other.GetWeaponPrimaryClipCountMax(), main.GetWeaponInfoFileKeyField( "projectilemodel" ), other.GetWeaponInfoFileKeyField( "projectilemodel" ) )
+		if ( IsValid( main ) && IsValid( other ) && Arenas_AkimboBind( main, other ) )
+		{
+			InitEntityVars( main )
+			InitEntityVars( other )
+			SetEntityVar( main, "weaponLockedSet", eWeaponLockedSet.INVALID )
+			SetEntityVar( other, "weaponLockedSet", eWeaponLockedSet.INVALID )
+			main.SetWeaponPrimaryClipCount( main.GetWeaponPrimaryClipCountMax() )
+			other.SetWeaponPrimaryClipCount( other.GetWeaponPrimaryClipCountMax() )
+            // Queue incoming main and raise only its owned mate first. The
+            // native preflight preserves unrelated current/pending alt hands.
+            bool preparedBeforeMain = false
+            bool selectedOrQueued = false
+            if ( activate )
+            {
+                // An outgoing main still owns its holster. Let OnWeaponActivate
+                // queue the mate when the incoming main actually takes over.
+                entity outgoing = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+                if ( !IsValid( outgoing ) || outgoing == main )
+                    preparedBeforeMain = Arenas_AkimboNativePrepareActivation( main.GetEntIndex(), main.GetEncodedEHandle() )
+                player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, slot )
+                if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == main )
+                    selectedOrQueued = Arenas_AkimboNativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), true )
+            }
+			// A different active/queued mate, heal or ability can defer selection.
+			// Purchase ownership depends on the still-valid pair, not activation
+			// in this frame. The owner controller raises it after the normal switch.
+			committed = Arenas_AkimboBind( main, other )
+			if ( trace )
+				printt( "AKIMBO_GRANT committed", committed, "preparedBeforeMain", preparedBeforeMain, "selectedOrQueued", selectedOrQueued, main.GetWeaponPrimaryClipCountMax(), other.GetWeaponPrimaryClipCountMax(), main.GetMods().join( " " ), other.GetMods().join( " " ) )
+		}
+	}
+	catch ( error )
+	{
+		Warning( "[Arenas Akimbo] Pair grant failed: %s", string( error ) )
+	}
+	if ( committed )
+    {
+        akimboFile.singleOptics[main] <- singleOptic
+		return main
+    }
+	Arenas_AkimboClearSlot( player, slot )
+	if ( IsValid( main ) && main.GetWeaponOwner() == player )
+		player.TakeWeaponByEntNow( main )
+	return null
+}
+
+void function Arenas_AkimboClearSlot( entity player, int slot )
+{
+	if ( !IsValid( player ) || slot < 0 || slot > 1 )
+		return
+	entity main = player.GetNormalWeapon( slot )
+	if ( IsValid( main ) && Arenas_IsAkimboRef( main.GetWeaponClassName() ) && Arenas_AkimboNativeAvailable() )
+	{
+        // A released mate is never a fresh console give on this same entity.
+        akimboFile.adoptionOwners[main] <- player
+		Arenas_AkimboNativeUnbind( main.GetEntIndex(), main.GetEncodedEHandle() )
+	}
+	entity other = player.GetNormalWeapon( slot + 5 )
+	// Never destroy somebody else's legacy or developer dual-slot weapon.
+	if ( IsValid( other ) && other.GetWeaponOwner() == player && Arenas_IsAkimboRef( other.GetWeaponClassName() ) )
+		player.TakeWeaponByEntNow( other )
+}
+
+void function Arenas_AkimboClearPlayer( entity player )
+{
+    if ( player in akimboFile.nextModeToggle )
+        delete akimboFile.nextModeToggle[player]
+	Arenas_AkimboClearSlot( player, 0 )
+	Arenas_AkimboClearSlot( player, 1 )
+    Arenas_AkimboPruneState()
+}
+
+void function Arenas_AkimboOnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	Arenas_AkimboClearPlayer( victim )
+}
+
+void function Arenas_AkimboBalanceAfterReload( entity weapon )
+{
+	weapon.EndSignal( "OnDestroy", "Arenas_AkimboReloadBalance" )
+	entity owner = weapon.GetWeaponOwner()
+	if ( !IsValid( owner ) )
+		return
+	owner.EndSignal( "OnDestroy" )
+	int slot = weapon.GetInventoryIndex()
+	if ( slot >= 5 && slot <= 6 )
+		slot -= 5
+	if ( slot < 0 || slot > 1 )
+		return
+	entity main = owner.GetNormalWeapon( slot )
+	entity other = owner.GetNormalWeapon( slot + 5 )
+	if ( !IsValid( main ) || !IsValid( other ) )
+		return
+	float expires = Time() + 15.0
+	WaitFrame()
+	while ( IsValid( main ) && IsValid( other ) && (main.IsReloading() || other.IsReloading()) && Time() < expires )
+		WaitFrame()
+	if ( !IsAlive( owner ) || !IsValid( main ) || !IsValid( other )
+		|| owner.GetNormalWeapon( slot ) != main || owner.GetNormalWeapon( slot + 5 ) != other
+		|| main.GetScriptInt0() != 0 || main.IsReloading() || other.IsReloading() || !Arenas_AkimboNativeAvailable() )
+		return
+	Arenas_AkimboNativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
+}
+#endif
+
+bool function Arenas_IsAkimboUpgradeRef( string ref )
+{
+	return Arenas_IsAkimboRef( ref )
+}

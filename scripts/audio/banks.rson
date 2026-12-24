@@ -7,6 +7,10 @@
 	name: "general",
 }
 
+{
+	name: "arenas",
+}
+
 //{
 //	name: "weapons"
 //}

@@ -381,6 +381,8 @@ void function UICodeCallback_UIInit()
 		}
 	#endif
 
+	ArenasUI_Init()
+
 	ModSystem_RunCallbacks()//MOD SYSTEM CALLBACK
 }
 

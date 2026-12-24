@@ -936,3 +936,102 @@ Scripts:
 [
 	freelance/_freelance.gnut
 ]
+
+
+// Arenas
+When: "SERVER"
+Scripts:
+[
+	gamemodes/arenas/sh_arenas_utility.gnut
+	gamemodes/arenas/sh_arenas_helpers.gnut
+	gamemodes/arenas/weapons/arenas_akimbo_native.gnut
+	gamemodes/arenas/abilities/arenas_ability_native.gnut
+	weapons/mp_ability_phase_door.nut
+	weapons/mp_ability_transport_portal.nut
+	pilot/sh_pilot_passive_remote_deathbox_interact.gnut
+	gamemodes/arenas/weapons/arenas_akimbo.gnut
+	gamemodes/arenas/weapons/arenas_retail_pistols.nut
+	gamemodes/arenas/weapons/arenas_car.nut
+	gamemodes/arenas/weapons/arenas_nemesis.nut
+	gamemodes/arenas/weapons/arenas_3030.nut
+	gamemodes/arenas/abilities/revenant_silence_shared.gnut
+	gamemodes/arenas/abilities/revenant_silence.nut
+	gamemodes/arenas/abilities/revenant_death_totem.nut
+	gamemodes/arenas/abilities/revenant_shadow_pounce.nut
+	gamemodes/arenas/abilities/loba_translocation.nut
+	gamemodes/arenas/abilities/loba_black_market.nut
+	gamemodes/arenas/abilities/rampart_cover_wall.nut
+	gamemodes/arenas/abilities/rampart_turret_placeable.nut
+	gamemodes/arenas/abilities/rampart_turret_weapon.nut
+	gamemodes/arenas/abilities/rampart_mobile_hmg.nut
+	gamemodes/arenas/abilities/arenas_passives.gnut
+	gamemodes/arenas/abilities/sh_arenas_legends.gnut
+	gamemodes/arenas/abilities/sh_arenas_alter.gnut
+	gamemodes/arenas/sh_gamemode_arenas.gnut
+	gamemodes/arenas/sh_arenas_buy_system.nut
+	gamemodes/arenas/sh_arenas_common.nut
+	gamemodes/arenas/sh_arenas_post_round_summary.nut
+	gamemodes/arenas/sh_cash_station.gnut
+	gamemodes/arenas/arenas_care_package_ammo.nut
+	gamemodes/arenas/arenas_doors.nut
+	gamemodes/arenas/_gamemode_arenas.nut
+	gamemodes/arenas/sh_arena_duels_locations.gnut
+	gamemodes/arenas/sh_arena_duels.gnut
+	gamemodes/arenas/_arena_duels.nut
+	gamemodes/arenas/sh_arenas_init.gnut
+]
+
+When: "CLIENT"
+Scripts:
+[
+	gamemodes/arenas/sh_arenas_utility.gnut
+	gamemodes/arenas/sh_arenas_helpers.gnut
+	gamemodes/arenas/weapons/arenas_akimbo_native.gnut
+	gamemodes/arenas/abilities/arenas_ability_native.gnut
+	weapons/mp_ability_phase_door.nut
+	weapons/mp_ability_transport_portal.nut
+	pilot/sh_pilot_passive_remote_deathbox_interact.gnut
+	gamemodes/arenas/weapons/arenas_akimbo.gnut
+	gamemodes/arenas/weapons/arenas_retail_pistols.nut
+	gamemodes/arenas/weapons/arenas_car.nut
+	gamemodes/arenas/weapons/arenas_nemesis.nut
+	gamemodes/arenas/weapons/arenas_3030.nut
+	gamemodes/arenas/abilities/revenant_silence_shared.gnut
+	gamemodes/arenas/abilities/revenant_silence.nut
+	gamemodes/arenas/abilities/revenant_death_totem.nut
+	gamemodes/arenas/abilities/revenant_shadow_pounce.nut
+	gamemodes/arenas/abilities/loba_translocation.nut
+	gamemodes/arenas/abilities/loba_black_market.nut
+	gamemodes/arenas/abilities/rampart_cover_wall.nut
+	gamemodes/arenas/abilities/rampart_turret_placeable.nut
+	gamemodes/arenas/abilities/rampart_turret_weapon.nut
+	gamemodes/arenas/abilities/rampart_mobile_hmg.nut
+	gamemodes/arenas/abilities/sh_arenas_legends.gnut
+	gamemodes/arenas/abilities/sh_arenas_alter.gnut
+	gamemodes/arenas/sh_gamemode_arenas.gnut
+	gamemodes/arenas/sh_arenas_buy_system.nut
+	gamemodes/arenas/sh_arenas_common.nut
+	gamemodes/arenas/sh_arenas_post_round_summary.nut
+	gamemodes/arenas/sh_cash_station.gnut
+	gamemodes/arenas/cl_gamemode_arenas.nut
+	gamemodes/arenas/cl_arenas_weapon_hud.nut
+	gamemodes/arenas/cl_arenas_player_hud.gnut
+	gamemodes/arenas/cl_arenas_laser_sight.nut
+	gamemodes/arenas/sh_arena_duels_locations.gnut
+	gamemodes/arenas/sh_arena_duels.gnut
+	gamemodes/arenas/cl_arenas_damage_healthbar.gnut
+	gamemodes/arenas/sh_arenas_init.gnut
+]
+
+When: "UI"
+Scripts:
+[
+	gamemodes/arenas/sh_arenas_utility.gnut
+	ui/dialogs/arenas_select_optic.nut
+	ui/dialogs/arenas_black_market.nut
+	ui/dialogs/dev_weapon_mod_picker.nut
+	ui/menu_arenas_buy.nut
+	ui/menu_arenas_post_round_summary.nut
+	ui/menu_arenas_inventory.nut
+	gamemodes/arenas/sh_arenas_init.gnut
+]

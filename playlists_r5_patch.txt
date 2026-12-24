@@ -1296,6 +1296,325 @@ playlists
 				mp_rr_arena_composite                          1
 			} } }
 		}
+
+		survival_arenas
+		{
+			inherit defaults
+			vars
+			{
+				loot_vaults_enabled                            0
+				starter_kit_enabled                            0
+				should_give_character_loadout_on_spawn_and_respawn 0
+				survival_unequip_attachment                    0
+				survival_transfer_attachment                   0
+				survival_equip_attachment                      0
+				deathfield_play_sound_in_prematch              0
+				force_custom_musicpack                         "settings/itemflav/musicpack/arenas_default.rpak"
+				champion_screen_smokeModel_skin_override       20
+				champion_screen_bgModel_skin_override          20
+				arenas_default_passives                        ""
+				character_passives_enabled                     1
+				// Tactical, ultimate and legend passives; set 0 to disable.
+				arenas_abilities_enabled                       1
+				arenas_s21_inventory                           1
+				character_select_menu_override                 1
+				character_select_name_plate_rui                "ui/arenas/select/character_select_name_plate_new.rpak"
+				character_select_timer_rui                     "ui/arenas/select/character_select_timer_new.rpak"
+				character_select_compact_grid                  1
+				arenas_ground_attachments                      1
+				loot_show_installed_attachments                1
+				weapon_pickup_hint_rui                         "ui/arenas_loot_weapon.rpak"
+				arenas_default_equipment                       "armor_pickup_lv3 incapshield_pickup_lv1 helmet_pickup_lv3 backpack_pickup_lv3"
+				arenas_default_items                           "health_pickup_health_small:2 health_pickup_combo_small:2"
+				arenas_round_0_equipment                       "armor_pickup_lv2 incapshield_pickup_lv1 helmet_pickup_lv2 backpack_pickup_lv3"
+				arenas_round_1_equipment                       "armor_pickup_lv2 incapshield_pickup_lv1 helmet_pickup_lv2 backpack_pickup_lv3"
+				arenas_round_8_equipment                       "armor_pickup_lv4_all_fast incapshield_pickup_lv1 helmet_pickup_lv3 backpack_pickup_lv3"
+				arenas_drop_loot_on_death                      1
+				arenas_max_ordnance                            3
+				survival_reset_ultimate_on_first_land          0
+				character_loadout_equipment_0                  ""
+				survival_respawn_style                         "none"
+				arenas_round_1_currency                        800
+				arenas_round_2_currency                        1150
+				arenas_round_3_currency                        1500
+				arenas_round_4_currency                        1750
+				arenas_round_5_currency                        2000
+				arenas_round_6_currency                        2150
+				arenas_round_7_currency                        2300
+				arenas_round_8_currency                        2500
+				arenas_max_currency                            3500
+				arenas_canister_reward                         200
+				bullet_dt_override_inventorySlotCount          240
+				bullet_dt_override_countPerDrop                30
+				highcal_dt_override_inventorySlotCount         240
+				highcal_dt_override_countPerDrop               30
+				special_dt_override_inventorySlotCount         240
+				special_dt_override_countPerDrop               30
+				shotgun_dt_override_inventorySlotCount         64
+				sniper_dt_override_inventorySlotCount          64
+				mp_weapon_grenade_emp_dt_override_inventorySlotCount 3
+				mp_weapon_thermite_grenade_dt_override_inventorySlotCount 3
+				mp_weapon_frag_grenade_dt_override_inventorySlotCount 3
+				round_end_fade_time                            6.0
+				enable_champion                                0
+				has_default_winner                             0
+				survival_rounds_enabled                        1
+				pick_loadout_interval                          999
+				show_waypoint_in_prematch                      1
+				show_hud_in_prematch                           1
+				show_teamunitframes_in_prematch                1
+				allow_inventory_in_prematch                    1
+				hide_inventory_counter_in_prematch             1
+				enable_map_in_prematch                         1
+				compass_flat_enabled                           0
+				survey_beacons_enabled                         0
+				enable_static_loot_ticks                       0
+				enableFlyers                                   0
+				treasurebox_drop_chance_high                   -1.0
+				treasurebox_drop_chance_low                    -1.0
+				arenas_airdrop_enabled                         1
+				arenas_airdrop_delay                           20.0
+				arenas_airdrop_rotation_rounds                 3
+				arenas_airdrop_default_contents                "mp_weapon_r97_blueset mp_weapon_vinson_blueset mp_weapon_shotgun_purpleset"
+				arenas_round_0_airdrop_contents                "mp_weapon_r97_blueset mp_weapon_vinson_blueset mp_weapon_shotgun_purpleset"
+				arenas_round_1_airdrop_contents                "mp_weapon_rspn101_purpleset mp_weapon_hemlok_purpleset mp_weapon_wingman_purpleset"
+				arenas_round_2_airdrop_contents                "mp_weapon_lmg_purpleset mp_weapon_g2_purpleset mp_weapon_mastiff"
+				airdrop_data_round_0                           -1
+				airdrop_data_round_1                           -1
+				airdrop_data_round_2                           -1
+				deathfield_starts_in_prematch                  1
+				deathfield_starts_after_ship_flyout            0
+				survival_death_field_start_stage               0
+				deathfield_circleDeviation_0                   0
+				deathfield_circleDeviation_1                   0
+				deathfield_circleDeviation_2                   0
+				deathfield_circleDeviation_3                   0
+				deathfield_circleDeviation_4                   0
+				deathfield_circleDeviation_5                   0
+				deathfield_circleDeviation_6                   0
+				deathfield_circleDeviation_7                   0
+				deathfield_start_enabled                       1
+				deathfield_damagePercent_0                     0.1
+				deathfield_damagePercent_1                     0.15
+				deathfield_damagePercent_2                     0.2
+				deathfield_damagePercent_3                     0.25
+				deathfield_damagePercent_4                     0.25
+				deathfield_preShrinkDuration_0                 45
+				deathfield_preShrinkDuration_1                 35
+				deathfield_preShrinkDuration_2                 30
+				deathfield_preShrinkDuration_3                 15
+				deathfield_preShrinkDuration_4                 1
+				survival_death_field_start_radius              6000
+				deathfield_radius_0                            3400
+				deathfield_radius_1                            1500
+				deathfield_radius_2                            250
+				deathfield_radius_3                            1
+				deathfield_radius_4                            -1
+				deathfield_shrinkSpeed_0                       120
+				deathfield_shrinkSpeed_1                       80
+				deathfield_shrinkSpeed_2                       80
+				deathfield_shrinkSpeed_3                       80
+				deathfield_shrinkSpeed_4                       80
+				deathfield_verify_circle_center                1
+				sur_loot_spawn_only_in_start_deathfield_stage  1
+				sur_circle_end_on_designer_placed_node         0
+				maps_use_preprocessed_data                     0
+				out_of_bounds_time_limit                       5.0
+				custom_intro_length                            15.0
+				charselect_outro_scene_change_duration         4.0
+				charselect_outro_squad_present_duration        6.0
+				charselect_outro_champion_present_duration     8.0
+				charselect_outro_transition_duration           2.0
+				hovertanks_count_intro                         0
+				hovertanks_count_mid                           0
+				hover_vehicles_enabled                         0
+				loot_hotzone_enabled                           0
+				loot_standard_survival_enabled                 0
+				drop_loot_on_death                             0
+				desertlands_script_train_enable                0
+				spectator_enabled                              1
+				loot_drones_spawn_count                        0
+				recruit_a_squad_enabled                        0
+				xp_first_game_amount                           0
+				xp_champion_amount                             0
+				xp_damage_dealt_amount                         0
+				xp_kill_amount                                 15
+				xp_kill_champion_amount                        0
+				xp_loot_master_amount                          0
+				xp_respawn_ally_amount                         0
+				xp_revive_ally_amount                          0
+				xp_survival_duration_amount                    3.0
+				xp_top_five_amount                             0
+				xp_win_match_amount                            500
+				xp_round_won_amount                            300
+				reserve_spectator_slots                        0
+				max_tempents                                   80
+				navmesh_disable                                "med_short, extra_large"
+
+				visible                                        1
+				survival_commentary_kill_leader_enabled        0
+				survival_commentary_first_blood_enabled        0
+				ui_slot                                        arenas
+				image                                          arenas_party_crasher
+				video                                          worlds_edge_mu1
+				pin_match_type                                 "arenas"
+				stats_match_type                               "arenas"
+				name                                           "#GAMEMODE_ARENAS"
+				description                                    "#GAMEMODE_ARENAS_DESC"
+
+				max_teams                                      2
+				max_team_size                                  3
+				max_players                                    6
+				min_players                                    6
+				match_teamNoFill                               1
+
+				waiting_for_players_spawning_enabled           1
+				waiting_for_players_countdown_seconds          5
+				waiting_for_players_timeout_seconds            60
+				custom_onboarding                              1
+				charselect_enabled                             1
+				character_dummie                               lock
+				character_random                               lock
+				r5reloaded_AnimatedCharacterSelect             0
+				charselect_intro_countdown_duration            3.0
+				character_select_time_max                      6.0
+				character_select_time_min                      4.0
+				charselect_picking_delay_on_first              0.5
+				charselect_picking_delay_after_each_lock       0.25
+				charselect_picking_delay_after_all             0.5
+				survival_enable_squad_intro                    0
+				survival_enable_squad_intro_music              0
+				survival_enable_gladiator_intros               0
+				jump_from_plane_enabled                        0
+
+				sur_circle_start_paused                        1
+				airdrop_enabled                                0
+				ground_loot_enable                             0
+				num_static_loot_ticks_to_spawn                 0
+				loot_preprocessing_should_be_skipped           1
+				crafting_enabled                               0
+				custom_loot                                    0
+				match_ending_enabled                           1
+				bleedout_enabled                               1
+
+				arenas_shop_duration                           30.0
+				arenas_deathcam_duration                       1.5
+				arenas_rotate_maps                             1
+				arenas_post_match_duration                     13.0
+				arenas_round_0_currency                        550
+				arenas_kill_reward                             75
+				arenas_cash_station_small_reward               200
+				max_props                                      300000
+				max_prop_data_dwords                           400000
+				fullmap_enabled                                1
+			}
+			gamemodes
+			{
+				menufall
+				{
+					maps
+					{
+						mp_rr_arena_phase_runner                       1
+						mp_rr_party_crasher                            1
+						mp_rr_arena_composite                          1
+						mp_rr_arena_habitat                            1
+						mp_rr_aqueduct                                 1
+						mp_rr_arena_skygarden                          1
+					}
+				}
+			}
+		}
+
+		survival_arenas_solo
+		{
+			inherit survival_arenas
+			vars
+			{
+				ui_slot                                        ""
+				name                                           "Arenas 1v1"
+				max_team_size                                  1
+				max_players                                    2
+				min_players                                    2
+			}
+		}
+
+		survival_arenas_duels
+		{
+			inherit defaults
+			vars
+			{
+				visible                                        1
+				name                                           "Arena Duels"
+				lobbytitle                                     "Arena Duels"
+				description                                    "Face rotating opponents in timed duels with matching loadouts."
+				image                                          arenas_party_crasher
+				max_team_size                                  1
+				max_teams                                      12
+				max_players                                    12
+				min_players                                    2
+				match_teamNoFill                               1
+				custom_onboarding                              1
+				charselect_enabled                             0
+				arena_duels_match_duration                     300.0
+				arena_duels_round_duration                     30.0
+				// Space-separated weapon loot refs; both opponents get the same roll.
+				arena_duels_primary                            "mp_weapon_rspn101_purpleset mp_weapon_vinson_purpleset mp_weapon_r97_purpleset mp_weapon_arenas_car_purpleset"
+				arena_duels_secondary                          "mp_weapon_wingman_purpleset mp_weapon_autopistol_purpleset mp_weapon_arenas_wingman"
+				arenas_s21_inventory                           1
+				character_select_menu_override                 1
+				character_select_name_plate_rui                "ui/arenas/select/character_select_name_plate_new.rpak"
+				character_select_timer_rui                     "ui/arenas/select/character_select_timer_new.rpak"
+				character_select_compact_grid                  1
+				arenas_ground_attachments                      1
+				loot_show_installed_attachments                1
+				weapon_pickup_hint_rui                         "ui/arenas_loot_weapon.rpak"
+				arenas_default_equipment                       "armor_pickup_lv3 helmet_pickup_lv3 backpack_pickup_lv3"
+				arenas_default_items                           ""
+				arenas_drop_loot_on_death                      0
+				survival_drop_loot_on_death                    0
+				survival_commentary_kill_leader_enabled        0
+				survival_commentary_first_blood_enabled        0
+				character_passives_enabled                     1
+				// Tactical, ultimate and legend passives; set 0 to disable.
+				arenas_abilities_enabled                       1
+				should_give_character_loadout_on_spawn_and_respawn 0
+				survival_reset_ultimate_on_first_land          0
+				survival_respawn_style                         "none"
+				survival_enable_squad_intro                    0
+				survival_enable_gladiator_intros               0
+				jump_from_plane_enabled                        0
+				match_ending_enabled                           0
+				has_default_winner                             0
+				enable_champion                                0
+				bleedout_enabled                               0
+				sur_circle_start_paused                        1
+				deathfield_starts_in_prematch                  0
+				ground_loot_enable                             0
+				lootbin_loot_enable                            0
+				survival_shields                               1
+				survival_infinite_ammo                         1
+				survival_custom_deploy                         1
+				survival_unequip_attachment                    1
+				survival_transfer_attachment                   0
+				survival_equip_attachment                      0
+				compass_flat_enabled                           0
+				fullmap_enabled                                1
+				max_props                                      300000
+				max_prop_data_dwords                           400000
+			}
+			gamemodes
+			{
+				menufall
+				{
+					maps
+					{
+						mp_rr_party_crasher                            1
+						mp_rr_arena_skygarden                          1
+						mp_rr_arena_habitat                            1
+					}
+				}
+			}
+		}
 	}
 	"LocalizedStrings"
 	{

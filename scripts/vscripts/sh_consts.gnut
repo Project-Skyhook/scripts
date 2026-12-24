@@ -2104,6 +2104,7 @@ global enum eTooltipStyle
 	BUTTON_PROMPT,
 	ACCESSIBLE,
 	CURRENCY,
+	ARENAS_SHOP_WEAPON,
 }
 
 global struct LootTooltipData

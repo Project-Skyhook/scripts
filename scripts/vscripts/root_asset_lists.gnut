@@ -137,6 +137,9 @@ global function GetCustomCharacterAssets
 array<asset> function GetCustomCharacterAssets()
 {
 	array<asset> result = []
+	if ( Arenas_IsContentEnabled() )
+		result.append( $"settings/itemflav/character/alter.rpak" )
+
 	foreach ( string assetPath in ModSystem_GetCustomCharacterAssets() )
 	{
 		asset characterAsset = GetAssetFromString( assetPath )

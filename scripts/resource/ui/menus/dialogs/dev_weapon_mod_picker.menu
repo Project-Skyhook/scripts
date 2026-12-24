@@ -1,0 +1,286 @@
+scripts/resource/ui/menus/dialogs/dev_weapon_mod_picker.menu
+{
+	menu
+	{
+		ControlName                         Frame
+		zpos                               3
+		wide                               f0
+		tall                               f0
+		autoResize                         0
+		pinCorner                          0
+		visible                            1
+		enabled                            1
+		tabPosition                        1
+		PaintBackgroundType                 0
+		infocus_bgcolor_override            "0 0 0 0"
+		outoffocus_bgcolor_override         "0 0 0 0"
+		modal                              1
+
+		Vignette
+		{
+			ControlName                     ImagePanel
+			InheritProperties               MenuVignette
+		}
+
+		ScreenBlur
+		{
+			ControlName                     Label
+			wide                            %100
+			tall                            %100
+			rui                             "ui/screen_blur.rpak"
+			labelText                       ""
+			visible                         1
+			ruiArgs
+			{
+				alpha                       0.55
+			}
+		}
+
+		DarkenBackground
+		{
+			ControlName                     RuiButton
+			wide                            %100
+			tall                            %100
+			rui                             "ui/basic_image.rpak"
+			visible                         1
+			ruiArgs
+			{
+				basicImageColor             "0 0 0"
+				basicImageAlpha             0.58
+			}
+			navDown                         ModButton0
+		}
+
+		DialogFrame
+		{
+			ControlName                     ImagePanel
+			xpos                            %10
+			ypos                            %28
+			wide                            %80
+			tall                            %31
+			zpos                            20
+			visible                         1
+			scaleImage                      1
+			image                           "vgui/HUD/white"
+			drawColor                       "8 13 19 225"
+		}
+
+		HeaderAccent
+		{
+			ControlName                     RuiPanel
+			xpos                            0
+			ypos                            0
+			wide                            %100
+			tall                            6
+			zpos                            21
+			rui                             "ui/basic_image.rpak"
+			visible                         0
+			ruiArgs
+			{
+				basicImageColor             "235 67 39"
+				basicImageAlpha             1.0
+			}
+			pin_to_sibling                  DialogFrame
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_LEFT
+		}
+
+		Title
+		{
+			ControlName                     Label
+			xpos                            -36
+			ypos                            -28
+			wide                            900
+			tall                            42
+			zpos                            22
+			font                            TitleBoldFont
+			fontHeight                      38
+			labelText                       "SELECT WEAPON MOD"
+			allcaps                         1
+			fgcolor_override                "245 166 35 255"
+			pin_to_sibling                  DialogFrame
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_LEFT
+		}
+
+		WeaponName
+		{
+			ControlName                     Label
+			xpos                            -38
+			ypos                            -72
+			wide                            1300
+			tall                            38
+			zpos                            22
+			font                            DefaultBold_41
+			fontHeight                      30
+			labelText                       ""
+			allcaps                         1
+			fgcolor_override                "235 239 244 255"
+			pin_to_sibling                  DialogFrame
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_LEFT
+		}
+
+		ModButton0
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            -38
+			ypos                            -132
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  DialogFrame
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_LEFT
+			navRight                        ModButton1
+			navDown                         ModButton5
+		}
+
+		ModButton1
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton0
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navLeft                         ModButton0
+			navRight                        ModButton2
+			navDown                         ModButton6
+		}
+
+		ModButton2
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton1
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navLeft                         ModButton1
+			navRight                        ModButton3
+			navDown                         ModButton7
+		}
+
+		ModButton3
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton2
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navLeft                         ModButton2
+			navRight                        ModButton4
+		}
+
+		ModButton4
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton3
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navLeft                         ModButton3
+		}
+
+		ModButton5
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            0
+			ypos                            18
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton0
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           BOTTOM_LEFT
+			navUp                           ModButton0
+			navRight                        ModButton6
+		}
+
+		ModButton6
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton5
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navUp                           ModButton1
+			navLeft                         ModButton5
+			navRight                        ModButton7
+		}
+
+		ModButton7
+		{
+			ControlName                     RuiButton
+			InheritProperties               SurvivalInventoryGridButton
+			classname                       "DEVWeaponModButton"
+			xpos                            18
+			ypos                            0
+			wide                            270
+			tall                            150
+			zpos                            30
+			visible                         1
+			rui                             "ui/arenas_weapon_button.rpak"
+			sound_focus                     "ui_arenas_ingame_inventory_hover"
+			pin_to_sibling                  ModButton6
+			pin_corner_to_sibling           TOP_LEFT
+			pin_to_sibling_corner           TOP_RIGHT
+			navUp                           ModButton2
+			navLeft                         ModButton6
+		}
+	}
+}

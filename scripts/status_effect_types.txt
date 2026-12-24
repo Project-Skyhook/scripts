@@ -157,5 +157,14 @@
 
 	bubble_bunker
 
+	// Arenas legends
+	death_totem_recall
+	silenced
+	silenced_rev_visuals
+	interrupted
+	disable_wall_run
+	disable_double_jump
+	disable_automantle_hang
+
 /////////////////////////////
 //}

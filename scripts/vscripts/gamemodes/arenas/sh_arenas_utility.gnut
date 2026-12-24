@@ -1,0 +1,158 @@
+untyped
+
+global function Arenas_IsIntegerArgument
+global function IsArenaMode
+global function Arenas_IsContentEnabled
+global function IsArenaDuelsMode
+global function Arenas_AreAbilitiesEnabled
+global function GameMode_Rounds_IsWinBy2
+global function GameMode_GetWinBy2MinScore
+global function GameMode_GetWinBy2MaxTies
+
+#if CLIENT
+global function Arenas_GetNativeHudElement
+#endif
+
+#if SERVER || CLIENT
+global function RegisterNetworkedVariableSafe
+global function SetGlobalNetBoolSafe
+global function SetGlobalNetIntSafe
+global function SetGlobalNetFloatSafe
+global function SetGlobalNetTimeSafe
+global function SetGlobalNetEntSafe
+global function GetGlobalNetBoolSafe
+global function GetGlobalNetIntSafe
+global function GetGlobalNetFloatSafe
+global function GetGlobalNetTimeSafe
+global function GetGlobalNetEntSafe
+global function GetNetworkedVariableIndexSafe
+#endif
+
+global const asset ARENAS_MUSICPACK = $"settings/itemflav/musicpack/arenas_default.rpak"
+
+global const array<asset> ARENAS_LOOT_DATATABLES = [
+	$"datatable/arenas/weapon_sets.rpak",
+	$"datatable/arenas/extra_weapons.rpak",
+	$"datatable/arenas/nemesis_weapons.rpak",
+	$"datatable/arenas/modern_weapons.rpak",
+	$"datatable/arenas/retail_pistols/loot.rpak"
+]
+
+const string ARENAS_PLAYLIST_NAME = "survival_arenas"
+const int ARENAS_COMPAT_WIN_BY_2_MIN_SCORE = 3
+const int ARENAS_COMPAT_WIN_BY_2_MAX_TIES = 2
+
+// Client command arguments are untrusted. Reject decimal, overflow and empty
+// input before conversion; the shared game's IsStringNumber also accepts dots.
+bool function Arenas_IsIntegerArgument( string value, bool signed = false )
+{
+	if ( value.len() == 0 || value.len() > 11 )
+		return false
+	int start = signed && value[0] == '-' ? 1 : 0
+	if ( start == value.len() )
+		return false
+	for ( int i = start; i < value.len(); ++i )
+		if ( value[i] < '0' || value[i] > '9' )
+			return false
+	string digits = value.slice( start )
+	if ( digits.len() > 10 )
+		return false
+	return digits.len() < 10 || digits <= (start == 1 ? "2147483648" : "2147483647")
+}
+
+bool function IsArenaMode()
+{
+	string playlist = GetCurrentPlaylistName()
+	return playlist == ARENAS_PLAYLIST_NAME || playlist == "survival_arenas_solo" || IsArenaDuelsMode()
+}
+
+// Arenas weapons and abilities need the Arenas packs. Other playlists can use them
+// by setting arenas_content_enabled.
+bool function Arenas_IsContentEnabled()
+{
+	return IsArenaMode() || GetCurrentPlaylistVarBool( "arenas_content_enabled", false )
+}
+
+bool function IsArenaDuelsMode()
+{
+	return GetCurrentPlaylistName() == "survival_arenas_duels"
+}
+
+bool function Arenas_AreAbilitiesEnabled()
+{
+	return GetCurrentPlaylistVarBool( "arenas_abilities_enabled", true )
+}
+
+#if CLIENT
+var function Arenas_GetNativeHudElement( string name )
+{
+	return Hud.HudElement( name )
+}
+#endif
+
+bool function GameMode_Rounds_IsWinBy2( string gameModeName )
+{
+	return gameModeName == MENUFALL && IsArenaMode()
+}
+
+int function GameMode_GetWinBy2MinScore( string gameModeName )
+{
+	if ( gameModeName == MENUFALL && IsArenaMode() )
+		return ARENAS_COMPAT_WIN_BY_2_MIN_SCORE
+
+	return 0
+}
+
+int function GameMode_GetWinBy2MaxTies( string gameModeName )
+{
+	if ( gameModeName == MENUFALL && IsArenaMode() )
+		return ARENAS_COMPAT_WIN_BY_2_MAX_TIES
+
+	return 0
+}
+
+#if SERVER || CLIENT
+void function RegisterNetworkedVariableSafe( name, category, type, ... )
+{
+	switch ( vargc )
+	{
+		case 0:
+			RegisterNetworkedVariable( name, category, type )
+			break
+		case 1:
+			RegisterNetworkedVariable( name, category, type, vargv[0] )
+			break
+		case 2:
+			RegisterNetworkedVariable( name, category, type, vargv[0], vargv[1] )
+			break
+		case 3:
+			RegisterNetworkedVariable( name, category, type, vargv[0], vargv[1], vargv[2] )
+			break
+	}
+}
+
+int function GetNetworkedVariableIndexSafe( string name )
+{
+	return GetNetworkedVariableIndex( name )
+}
+
+#if SERVER
+void function SetGlobalNetBoolSafe( string name, bool value ) { SetGlobalNetBool( name, value ) }
+void function SetGlobalNetIntSafe( string name, int value ) { SetGlobalNetInt( name, value ) }
+void function SetGlobalNetFloatSafe( string name, value ) { SetGlobalNetFloat( name, expect float( value ) ) }
+void function SetGlobalNetTimeSafe( string name, value ) { SetGlobalNetTime( name, expect float( value ) ) }
+void function SetGlobalNetEntSafe( string name, entity value ) { SetGlobalNetEnt( name, value ) }
+#else
+void function SetGlobalNetBoolSafe( string name, bool value ) {}
+void function SetGlobalNetIntSafe( string name, int value ) {}
+void function SetGlobalNetFloatSafe( string name, value ) {}
+void function SetGlobalNetTimeSafe( string name, value ) {}
+void function SetGlobalNetEntSafe( string name, entity value ) {}
+#endif
+
+bool function GetGlobalNetBoolSafe( string name ) { return GetGlobalNetBool( name ) }
+int function GetGlobalNetIntSafe( string name ) { return GetGlobalNetInt( name ) }
+float function GetGlobalNetFloatSafe( string name ) { return GetGlobalNetFloat( name ) }
+float function GetGlobalNetTimeSafe( string name ) { return GetGlobalNetTime( name ) }
+entity function GetGlobalNetEntSafe( string name ) { return GetGlobalNetEnt( name ) }
+#endif

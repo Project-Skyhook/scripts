@@ -1554,6 +1554,8 @@ bool function Consumable_CanUseConsumable( entity player, int consumableType, bo
 	if ( IsFallLTM() && IsPlayerShadowSquad( player ) )
 		return false
 
+	if ( InterruptedStopsHeals() && StatusEffect_GetSeverity( player, eStatusEffect.interrupted ) > 0.0 )
+		return false
 
 	int canUseResult = TryUseConsumable( player, consumableType )
 

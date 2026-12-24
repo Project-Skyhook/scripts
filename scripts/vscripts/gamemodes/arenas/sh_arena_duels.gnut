@@ -1,0 +1,479 @@
+global function ArenaDuels_Init
+
+global const string DUELS_END_TIME = "arenaDuelsEndTime"
+global const string DUELS_DAMAGE = "arenaDuelsDamage"
+global const string DUELS_OPPONENT_DAMAGE = "arenaDuelsOpponentDamage"
+global const string DUELS_WINS = "arenaDuelsWins"
+global const string DUELS_RESULT = "arenaDuelsResult"
+global const string DUELS_RESULT_END = "arenaDuelsResultEnd"
+global const string DUELS_READY_TIME = "arenaDuelsReadyTime"
+global const string DUELS_STATE = "arenaDuelsState"
+global const string DUELS_OPPONENT = "arenaDuelsOpponent"
+global const string DUELS_MATCH_END = "arenaDuelsMatchEnd"
+global const string DUELS_LOCATION = "arenaDuelsLocation"
+global const asset DUELS_BOUNDARY_FX = $"P_survival_radius_CP_1x100"
+
+global enum eArenaDuelState
+{
+	WAITING,
+	READY,
+	FIGHT,
+	RESULT,
+}
+
+global enum eArenaDuelResult
+{
+	NONE,
+	WIN,
+	LOSS,
+	DRAW,
+}
+
+#if CLIENT
+struct
+{
+	bool leaderboardOpen = false
+	bool standingsHidden = false
+} file
+#endif
+
+void function ArenaDuels_Init()
+{
+	// Declare the same schema in both VMs before networking is finalized.
+	// The selected playlist can change after ModInit during a map transition.
+	RegisterNetworkedVariableSafe( DUELS_END_TIME, SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, -1.0 )
+	RegisterNetworkedVariableSafe( DUELS_DAMAGE, SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, 0 )
+	RegisterNetworkedVariableSafe( DUELS_OPPONENT_DAMAGE, SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, 0 )
+	RegisterNetworkedVariableSafe( DUELS_WINS, SNDC_PLAYER_GLOBAL, SNVT_INT, 0 )
+	RegisterNetworkedVariableSafe( DUELS_RESULT, SNDC_PLAYER_EXCLUSIVE, SNVT_INT, eArenaDuelResult.NONE )
+	RegisterNetworkedVariableSafe( DUELS_RESULT_END, SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, -1.0 )
+	RegisterNetworkedVariableSafe( DUELS_READY_TIME, SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, -1.0 )
+	RegisterNetworkedVariableSafe( DUELS_STATE, SNDC_PLAYER_EXCLUSIVE, SNVT_INT, eArenaDuelState.WAITING )
+	RegisterNetworkedVariableSafe( DUELS_OPPONENT, SNDC_PLAYER_EXCLUSIVE, SNVT_ENTITY )
+	RegisterNetworkedVariableSafe( DUELS_MATCH_END, SNDC_GLOBAL, SNVT_TIME, -1.0 )
+	RegisterNetworkedVariableSafe( DUELS_LOCATION, SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
+
+	if ( GetCurrentPlaylistName() != "survival_arenas_duels" )
+		return
+
+	PrecacheParticleSystem( DUELS_BOUNDARY_FX )
+
+	#if CLIENT
+		RegisterSignal( "Arenas_RebuildWaitingCredit" )
+		AddCallback_ShouldRunCharacterSelection( ArenaDuels_ShouldSelectLegend )
+		AddCallback_OnClientScriptInit( ArenaDuels_OnClientReady )
+		AddCallback_GameStateEnter( eGameState.WinnerDetermined, ArenaDuels_OnWinnerDetermined )
+	#endif
+}
+
+#if CLIENT
+void function ArenaDuels_OnWinnerDetermined()
+{
+	entity player = GetLocalClientPlayer()
+	if ( !IsArenaDuelsMode() || !IsValid( player ) )
+		return
+	int winningTeam = GetWinningTeam()
+	if ( player.GetTeam() == winningTeam )
+	{
+		RunUIScript( "ArenasDuels_PlayUICue", eArenaDuelsUICue.MATCH_WIN )
+		thread ArenaDuels_WatchMatchWinCue( player )
+	}
+	ShowChampionVictoryScreen( winningTeam )
+}
+
+void function ArenaDuels_WatchMatchWinCue( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	clGlobal.levelEnt.EndSignal( "OnDestroy" )
+	OnThreadEnd( function() {
+		RunUIScript( "ArenasDuels_StopUICue", eArenaDuelsUICue.MATCH_WIN )
+	} )
+	WaitForever()
+}
+
+bool function ArenaDuels_ShouldSelectLegend()
+{
+	return false
+}
+
+void function ArenaDuels_OnClientReady( entity player )
+{
+	SetSurvivalMapEnabled( false )
+	clGlobal.showScoreboardFunc = ArenaDuels_ShowLeaderboard
+	clGlobal.hideScoreboardFunc = ArenaDuels_HideLeaderboard
+	AddScoreboardShowCallback( ArenaDuels_OnLeaderboardVisibilityChanged )
+	AddScoreboardHideCallback( ArenaDuels_OnLeaderboardVisibilityChanged )
+	Arenas_WeaponHudInit( player )
+	thread Arenas_SetWaitingBannerImages()
+	thread ArenaDuels_DrawHud( player )
+	thread ArenaDuels_DrawBoundary( player )
+}
+
+void function ArenaDuels_DrawBoundary( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	array<ArenaDuelsLocation> locations = ArenaDuels_GetLocations()
+	array<int> effect = [-1]
+	array<entity> marker = [null]
+	OnThreadEnd( function() : (effect, marker) {
+		if ( effect[0] != -1 )
+			EffectStop( effect[0], true, true )
+		if ( IsValid( marker[0] ) )
+			marker[0].Destroy()
+	} )
+	int previousLocation = -1
+	for ( ;; )
+	{
+		int state = player.GetPlayerNetInt( DUELS_STATE )
+		int index = player.GetPlayerNetInt( DUELS_LOCATION )
+		bool show = (state == eArenaDuelState.READY || state == eArenaDuelState.FIGHT)
+			&& index >= 0 && index < locations.len()
+		if ( effect[0] != -1 && (!show || previousLocation != index) )
+		{
+			EffectStop( effect[0], true, true )
+			effect[0] = -1
+			if ( IsValid( marker[0] ) )
+				marker[0].Destroy()
+		}
+		if ( show && effect[0] == -1 )
+		{
+			ArenaDuelsLocation location = locations[index]
+			marker[0] = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", ArenaDuels_BoundaryCenter( location ), <0,0,0> )
+			effect[0] = StartParticleEffectOnEntity( marker[0], GetParticleSystemIndex( DUELS_BOUNDARY_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+			previousLocation = index
+		}
+		if ( show && effect[0] != -1 )
+			EffectSetControlPointVector( effect[0], 1, <ArenaDuels_BoundaryRadius( locations[index] ),0,0> )
+		WaitFrame()
+	}
+}
+
+void function ArenaDuels_DestroyRui( var rui )
+{
+	if ( rui != null )
+		RuiDestroyIfAlive( rui )
+}
+
+void function ArenaDuels_ShowLeaderboard()
+{
+	file.leaderboardOpen = IsScoreboardShown()
+}
+
+void function ArenaDuels_HideLeaderboard()
+{
+	// Resolution reinitialization calls this without a user visibility change.
+	file.leaderboardOpen = IsScoreboardShown()
+}
+
+void function ArenaDuels_OnLeaderboardVisibilityChanged()
+{
+	entity player = GetLocalClientPlayer()
+	if ( IsValid( player ) && player.GetPlayerNetInt( DUELS_STATE ) != eArenaDuelState.FIGHT )
+		file.standingsHidden = !file.standingsHidden
+}
+
+void function ArenaDuels_DrawHud( entity player )
+{
+	EndSignal( player, "OnDestroy" )
+	WaitFrame()
+	var header = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/gamestate_info_arenaduels.rpak", MINIMAP_Z_BASE - 1 )
+	var standings = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_leaderboard.rpak", MINIMAP_Z_BASE + 10 )
+	array<var> countdown = [null]
+	array<var> score = [null]
+	array<var> intro = [null]
+	array<var> resultRui = [null]
+	array<entity> waitingCamera = [null]
+	array<bool> minimapBlocked = [false]
+	OnThreadEnd( function() : (header, standings, countdown, score, intro, resultRui, waitingCamera, minimapBlocked) {
+		if ( minimapBlocked[0] )
+			Minimap_EnableDraw()
+		ArenaDuels_DestroyRui( header )
+		ArenaDuels_DestroyRui( standings )
+		ArenaDuels_DestroyRui( countdown[0] )
+		ArenaDuels_DestroyRui( score[0] )
+		ArenaDuels_DestroyRui( intro[0] )
+		ArenaDuels_DestroyRui( resultRui[0] )
+		if ( IsValid( waitingCamera[0] ) )
+			waitingCamera[0].Destroy()
+	} )
+	RuiSetString( header, "gameModeString", "ARENA DUELS" )
+	RuiSetImage( header, "gameModeIcon", $"rui/gamemodes/arenas/scoreboard/ash_head" )
+	RuiSetBool( header, "shouldDisplayLivingPlayerCount", false )
+	RuiSetBool( header, "hideSquadsRemaining", true )
+	RuiSetBool( header, "hideWaitingForPlayers", true )
+	RuiSetInt( header, "maxPlayerCount", GetCurrentPlaylistVarInt( "max_players", 12 ) )
+	RuiSetBool( standings, "isVisible", false )
+	entity previousOpponent
+	float previousEnd = -1.0
+	float previousResultEnd = -1.0
+	float previousReadyEnd = -1.0
+	bool playerPortraitReady = false
+	bool opponentPortraitReady = false
+	bool introPlayed = false
+	float introEnd = -1.0
+	int previousState = -1
+
+	for ( ;; )
+	{
+		// Keep the engine's common tracker alive for its callers. This private
+		// S25 layout has a different damage field and owns the visible header.
+		var stockHeader = ClGameState_GetRui()
+		if ( stockHeader != null )
+			RuiSetVisible( stockHeader, false )
+		entity opponent = player.GetPlayerNetEnt( DUELS_OPPONENT )
+		float endTime = player.GetPlayerNetTime( DUELS_END_TIME )
+		bool viewingSelf = player == GetLocalViewPlayer()
+		int duelState = player.GetPlayerNetInt( DUELS_STATE )
+		bool gettingReady = viewingSelf && IsValid( opponent ) && duelState == eArenaDuelState.READY
+		bool inDuel = viewingSelf && IsValid( opponent ) && duelState == eArenaDuelState.FIGHT
+		bool hasResult = viewingSelf && player.GetPlayerNetTime( DUELS_RESULT_END ) > Time()
+		bool show = GetHudDefaultVisibility() && !IsViewingDeathScreen() && GetGameState() <= eGameState.WinnerDetermined
+		bool queued = GetGameState() == eGameState.Playing && duelState == eArenaDuelState.WAITING
+		bool hideMinimap = queued || GetGameState() < eGameState.Playing
+		if ( hideMinimap != minimapBlocked[0] )
+		{
+			if ( hideMinimap )
+				Minimap_DisableDraw()
+			else
+				Minimap_EnableDraw()
+			minimapBlocked[0] = hideMinimap
+		}
+		if ( queued && !IsValid( waitingCamera[0] ) )
+		{
+			waitingCamera[0] = CreateClientSidePointCamera( player.EyePosition(), <0, player.EyeAngles().y + 180.0, 0>, 70 )
+			player.SetMenuCameraEntity( waitingCamera[0] )
+		}
+		else if ( !queued && IsValid( waitingCamera[0] ) )
+		{
+			player.ClearMenuCameraEntity()
+			waitingCamera[0].Destroy()
+		}
+		if ( duelState != previousState )
+		{
+			if ( duelState == eArenaDuelState.FIGHT )
+				EmitSoundOnEntity( player, "Arenas_Duels_Ash_Fight" )
+			previousState = duelState
+		}
+		if ( !introPlayed && GetGameState() == eGameState.Prematch )
+		{
+			intro[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/waiting_arena_duels.rpak", RUI_SORT_SCREENFADE + 1 )
+			RuiSetGameTime( intro[0], "startTime", Time() )
+			introEnd = Time() + 3.0
+			introPlayed = true
+			EmitSoundOnEntity( player, "UI_Arenas_Duels_Title" )
+		}
+		if ( intro[0] != null && Time() >= introEnd )
+		{
+			ArenaDuels_DestroyRui( intro[0] )
+			intro[0] = null
+		}
+		RuiSetBool( header, "isVisible", show )
+		RuiSetInt( header, "gamestate", GetGameState() )
+		RuiSetBool( header, "gamestateIsPlaying", GetGameState() == eGameState.Playing )
+		bool waiting = GetGameState() == eGameState.WaitingForPlayers
+		RuiSetBool( header, "gamestateWaitingForPlayers", waiting )
+		RuiSetBool( header, "hideWaitingForPlayers", !waiting )
+		RuiSetString( header, "mapName", Localize( GetMapDisplayName( GetMapName() ) ).toupper() )
+		float startingAt = GetNV_PreGameStartTime()
+		RuiSetGameTime( header, "endTime", waiting && startingAt > Time() ? startingAt : RUI_BADGAMETIME )
+		foreach ( string name in ["WaitingForPlayers_GamemodeFrame", "WaitingForPlayers_GamemodeName", "WaitingForPlayers_MapFrame", "WaitingForPlayers_MapName"] )
+			Hud_SetVisible( Arenas_GetNativeHudElement( name ), false )
+		RuiSetBool( header, "isWaitingForNextDuel", GetGameState() == eGameState.Playing && duelState == eArenaDuelState.WAITING )
+		RuiSetBool( header, "isWaitingForMatchCompletion", queued && GetGlobalNetTime( DUELS_MATCH_END ) <= Time() )
+		RuiSetInt( header, "connectedPlayerCount", GetPlayerArray().len() )
+		RuiSetInt( header, "killCount", player.GetPlayerNetInt( "kills" ) )
+		RuiSetInt( header, "damageDealt", player.GetPlayerNetInt( "damage" ) )
+		float matchEnd = GetGlobalNetTime( DUELS_MATCH_END )
+		RuiSetGameTime( header, "matchEndTime", matchEnd > 0.0 ? matchEnd : RUI_BADGAMETIME )
+		RuiSetGameTime( header, "matchStartTime", matchEnd > 0.0 ? matchEnd - GetCurrentPlaylistVarFloat( "arena_duels_match_duration", 300.0 ) : RUI_BADGAMETIME )
+
+		if ( inDuel )
+		{
+			if ( score[0] == null || opponent != previousOpponent || endTime != previousEnd )
+			{
+				ArenaDuels_DestroyRui( score[0] )
+				score[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_score_tracker.rpak", MINIMAP_Z_BASE + 10 )
+				ArenaDuels_BindPlayer( score[0], player, 1 )
+				ArenaDuels_BindPlayer( score[0], opponent, 2 )
+				playerPortraitReady = false
+				opponentPortraitReady = false
+				previousOpponent = opponent
+				previousEnd = endTime
+			}
+			// Remote character loadouts may arrive after the score was created.
+			if ( !playerPortraitReady )
+				playerPortraitReady = ArenaDuels_UpdatePortrait( score[0], player, 1 )
+			if ( !opponentPortraitReady )
+				opponentPortraitReady = ArenaDuels_UpdatePortrait( score[0], opponent, 2 )
+			RuiSetFloat( score[0], "playerDamage", float( player.GetPlayerNetInt( DUELS_DAMAGE ) ) )
+			RuiSetFloat( score[0], "enemyDamage", float( player.GetPlayerNetInt( DUELS_OPPONENT_DAMAGE ) ) )
+			RuiSetFloat( score[0], "duelTimeRemaining", max( 0.0, endTime - Time() ) )
+		}
+		if ( score[0] != null )
+			RuiSetVisible( score[0], show && inDuel )
+
+		float resultEnd = player.GetPlayerNetTime( DUELS_RESULT_END )
+		float readyEnd = player.GetPlayerNetTime( DUELS_READY_TIME )
+		if ( gettingReady && readyEnd != previousReadyEnd )
+		{
+			ArenaDuels_DestroyRui( countdown[0] )
+			countdown[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_countdown_timer.rpak", MINIMAP_Z_BASE + 11 )
+			var timer = countdown[0]
+			RuiSetString( timer, "timerTitle", "Get Ready..." )
+			RuiSetGameTime( timer, "timerStartTime", readyEnd - 3.0 )
+			RuiSetGameTime( timer, "timerEndTime", endTime + 1.0 )
+			RuiSetGameTime( timer, "shrinkEndTime", readyEnd )
+			RuiSetString( timer, "playerNameTxt", player.GetPlayerName() )
+			RuiSetString( timer, "opponentNameTxt", opponent.GetPlayerName() )
+			RuiSetString( timer, "rematchTxt", "" )
+			RuiSetColorAlpha( timer, "playerColor", SrgbToLinear( GetPlayerInfoColor( player ) / 255.0 ), 1.0 )
+			previousReadyEnd = readyEnd
+			thread ArenaDuels_PlayCountdown( player, readyEnd )
+		}
+		if ( hasResult && resultEnd != previousResultEnd )
+		{
+			ArenaDuels_DestroyRui( countdown[0] )
+			countdown[0] = null
+			ArenaDuels_DestroyRui( resultRui[0] )
+			int result = player.GetPlayerNetInt( DUELS_RESULT )
+			bool won = result == eArenaDuelResult.WIN
+			var banner = RuiCreate( won ? $"ui/arenas/s25/generic_freedm_round_won.rpak" : $"ui/arenas/s25/announcement_center_sweep.rpak",
+				clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, RUI_SORT_SCREENFADE + 1 )
+			resultRui[0] = banner
+			RuiSetString( banner, "messageText", won ? "VICTORY" : (result == eArenaDuelResult.DRAW ? "DRAW" : "DEFEAT") )
+			if ( won )
+			{
+				RuiSetFloat( banner, "startTime", Time() )
+				RuiSetString( banner, "subText", "" )
+				RuiSetBool( banner, "useSubText", false )
+				RuiSetImage( banner, "iconImage", $"rui/arenas/s25_duels/d4f2548fdd2bf45b" )
+			}
+			else
+			{
+				RuiSetGameTime( banner, "startTime", Time() )
+				RuiSetFloat( banner, "duration", 3.0 )
+				RuiSetFloat3( banner, "eventColor", SrgbToLinear( result == eArenaDuelResult.DRAW ? <0.8,0.8,0.8> : <1,0.3,0.3> ) )
+			}
+			thread ArenaDuels_PlayResultSound( player, result, resultEnd )
+			previousResultEnd = resultEnd
+		}
+		if ( !hasResult && resultRui[0] != null )
+		{
+			ArenaDuels_DestroyRui( resultRui[0] )
+			resultRui[0] = null
+		}
+		if ( countdown[0] != null && !hasResult && !gettingReady && !inDuel )
+		{
+			ArenaDuels_DestroyRui( countdown[0] )
+			countdown[0] = null
+		}
+		// Retail countdowns destroy themselves after their animation. Never
+		// write to a retained countdown handle; cleanup uses DestroyIfAlive.
+		bool betweenFights = !inDuel && !gettingReady
+		bool showStandings = show && GetGameState() >= eGameState.Playing
+			&& (betweenFights ? !file.standingsHidden : file.leaderboardOpen)
+		RuiSetBool( standings, "isVisible", showStandings )
+		if ( showStandings )
+			ArenaDuels_UpdateStandings( standings, player )
+		wait 0.10
+	}
+}
+
+void function ArenaDuels_PlayCountdown( entity player, float readyEnd )
+{
+	player.EndSignal( "OnDestroy" )
+	int previous = -1
+	while ( Time() < readyEnd && player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.READY )
+	{
+		int remaining = int( ceil( readyEnd - Time() ) )
+		if ( remaining != previous )
+		{
+			EmitSoundOnEntity( player, "UI_Arenas_Duels_Timer" )
+			previous = remaining
+		}
+		wait 0.05
+	}
+}
+
+void function ArenaDuels_PlayResultSound( entity player, int result, float endTime )
+{
+	if ( GetGameState() != eGameState.Playing || endTime <= Time() )
+		return
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	clGlobal.levelEnt.EndSignal( "OnDestroy" )
+	int cue = result == eArenaDuelResult.WIN ? eArenaDuelsUICue.ROUND_WIN
+		: (result == eArenaDuelResult.DRAW ? eArenaDuelsUICue.ROUND_DRAW : eArenaDuelsUICue.ROUND_LOSS)
+	OnThreadEnd( function() : ( cue ) {
+		RunUIScript( "ArenasDuels_StopUICue", cue )
+	} )
+	RunUIScript( "ArenasDuels_PlayUICue", cue )
+	wait max( 0.0, endTime - Time() )
+}
+
+void function ArenaDuels_BindPlayer( var rui, entity player, int index )
+{
+	RuiSetString( rui, "name" + index, player.GetPlayerName() )
+	RuiTrackInt( rui, "micStatus" + index, player, RUI_TRACK_MIC_STATUS )
+	RuiSetInt( rui, "playerBaseHealth" + index, player.GetMaxHealth() )
+	RuiSetInt( rui, "playerBaseShield" + index, player.GetShieldHealthMax() )
+	RuiTrackFloat( rui, "playerHealthFrac" + index, player, RUI_TRACK_HEALTH )
+	RuiTrackFloat( rui, "playerShieldFrac" + index, player, RUI_TRACK_SHIELD_FRACTION )
+	RuiTrackFloat( rui, "cameraViewFrac" + index, player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.camera_view )
+	RuiSetBool( rui, "disconnected" + index, false )
+	RuiTrackFloat( rui, "targetHealthFrac" + index, player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.target_health )
+	RuiTrackFloat( rui, "targetShieldFrac" + index, player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.target_shields )
+	RuiTrackFloat( rui, "targetHealthFracTemp" + index, player, RUI_TRACK_HEAL_TARGET )
+	RuiSetGameTime( rui, "trackedPlayerChangeTime" + index, Time() )
+	RuiSetInt( rui, "overshield" + index, 0 )
+	RuiSetInt( rui, "playerExtraShield" + index, 0 )
+	RuiSetInt( rui, "playerExtraShieldTier" + index, 0 )
+	RuiSetInt( rui, "armorShieldCapacity" + index, player.GetShieldHealthMax() )
+	RuiSetInt( rui, "armorTier" + index, EquipmentSlot_GetEquipmentTier( player, "armor" ) )
+	RuiSetBool( rui, "hasReducedShieldValues" + index, false )
+	RuiSetBool( rui, "isLocalPlayer" + index, player == GetLocalViewPlayer() )
+	RuiSetColorAlpha( rui, "playerColor" + index, SrgbToLinear( GetPlayerInfoColor( player ) / 255.0 ), 1.0 )
+	RuiSetString( rui, "platformString" + index, "" )
+}
+
+bool function ArenaDuels_UpdatePortrait( var rui, entity player, int index )
+{
+	if ( !IsValid( player ) || !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return false
+	RuiSetImage( rui, "playerIcon" + index, CharacterClass_GetGalleryPortrait( LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) ) )
+	return true
+}
+
+int function ArenaDuels_SortPlayers( entity a, entity b )
+{
+	int wins = b.GetPlayerNetInt( DUELS_WINS ) - a.GetPlayerNetInt( DUELS_WINS )
+	if ( wins != 0 )
+		return wins
+	int damage = b.GetPlayerNetInt( "damage" ) - a.GetPlayerNetInt( "damage" )
+	return damage != 0 ? damage : a.GetEntIndex() - b.GetEntIndex()
+}
+
+void function ArenaDuels_UpdateStandings( var rui, entity player )
+{
+	array<entity> players = GetPlayerArray()
+	players.sort( ArenaDuels_SortPlayers )
+	int rank = players.find( player )
+	int lowerStart = maxint( 3, minint( rank - 1, players.len() - 3 ) )
+	for ( int row = 1; row <= 6; ++row )
+	{
+		int position = row <= 3 ? row - 1 : lowerStart + row - 4
+		entity entry = position < players.len() ? players[position] : null
+		RuiSetString( rui, "playerName" + row, IsValid( entry ) ? entry.GetPlayerName() : "" )
+		RuiSetInt( rui, "winsPlayer" + row, IsValid( entry ) ? entry.GetPlayerNetInt( DUELS_WINS ) : 0 )
+		RuiSetInt( rui, "killsPlayer" + row, IsValid( entry ) ? entry.GetPlayerNetInt( "kills" ) : 0 )
+		RuiSetInt( rui, "damagePlayer" + row, IsValid( entry ) ? entry.GetPlayerNetInt( "damage" ) : 0 )
+		if ( row > 3 )
+			RuiSetInt( rui, "rankingPlayer" + row, position + 1 )
+	}
+	RuiSetInt( rui, "maxPlayers", players.len() )
+	RuiSetInt( rui, "playerRank", rank + 1 )
+	RuiSetBool( rui, "showPlayerKills", false )
+	RuiSetBool( rui, "showPlayerDamage", false )
+}
+#endif

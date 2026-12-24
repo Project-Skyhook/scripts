@@ -1,0 +1,216 @@
+"scripts/resource/ui/menus/dialogs/arenas_black_market.menu"
+{
+ menu
+ {
+  ControlName Frame
+  wide f0
+  tall f0
+  visible 1
+  enabled 1
+  PaintBackgroundType 0
+  infocus_bgcolor_override "0 0 0 0"
+  outoffocus_bgcolor_override "0 0 0 0"
+  Vignette { ControlName ImagePanel InheritProperties MenuVignette visible 0 }
+  ToolTip { ControlName RuiPanel InheritProperties ToolTip zpos 999 }
+  // Authored S9 ground-list frame; the RUI draws its own refracted backdrop.
+  MarketPanel
+  {
+   ControlName RuiPanel
+   rui "ui/arenas_market_backer.rpak"
+   pin_corner_to_sibling RIGHT
+   pin_to_sibling Vignette
+   pin_to_sibling_corner CENTER
+   xpos -286
+   ypos 0
+   wide 598
+   tall 918
+   zpos 1
+   visible 1
+  }
+  ListPanel
+  {
+   ControlName CNestedPanel
+   controlSettingsFile "scripts/resource/ui/menus/panels/arenas_black_market_list.res"
+   pin_corner_to_sibling TOP_LEFT
+   pin_to_sibling MarketPanel
+   pin_to_sibling_corner TOP_LEFT
+   // Native sibling offsets are signed toward the pin. Include the
+   // authored17px top inset before this grid's first category, whose y is0.
+   xpos -7
+   ypos -65
+   wide 516
+   tall 760
+   zpos 2
+   visible 1
+  }
+  ScrollBar
+  {
+   ControlName RuiButton
+   rui "ui/arenas_market_scroll_bar.rpak"
+   pin_corner_to_sibling TOP_LEFT
+   pin_to_sibling MarketPanel
+   pin_to_sibling_corner TOP_LEFT
+   xpos 0
+   ypos -72
+   wide 23
+   tall 798
+   zpos 3
+   visible 0
+   enabled 1
+  }
+  Quota
+  {
+   ControlName RuiPanel
+   xpos c+50
+   ypos c-430
+   wide 520
+   tall 860
+   rui "ui/loba_black_market_use_limit_widget.rpak"
+   visible 1
+  }
+  Taken0_0
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+165
+   ypos c-150
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken0_1
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+253
+   ypos c-150
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken0_2
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+341
+   ypos c-150
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken1_0
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+165
+   ypos c+5
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken1_1
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+253
+   ypos c+5
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken1_2
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+341
+   ypos c+5
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken2_0
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+165
+   ypos c+160
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken2_1
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+253
+   ypos c+160
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Taken2_2
+  {
+   ControlName RuiPanel
+   rui "ui/loba_black_market_item_square.rpak"
+   xpos c+341
+   ypos c+160
+   wide 80
+   tall 80
+   zpos 3
+   visible 0
+  }
+  Empty
+  {
+   ControlName Label
+   xpos 110
+   ypos 180
+   wide 500
+   tall 40
+   labelText "#ARENAS_BLACK_MARKET_EMPTY"
+   visible 0
+  }
+  PreviousPage
+  {
+   ControlName RuiButton
+   scriptId -1
+   rui "ui/generic_popup_button.rpak"
+   xpos 90
+   ypos 940
+   wide 160
+   tall 38
+   visible 0
+   enabled 1
+  }
+  NextPage
+  {
+   ControlName RuiButton
+   scriptId 1
+   rui "ui/generic_popup_button.rpak"
+   xpos 270
+   ypos 940
+   wide 160
+   tall 38
+   visible 0
+   enabled 1
+  }
+  FooterButtons
+  {
+   ControlName CNestedPanel
+   controlSettingsFile "scripts/resource/ui/menus/panels/footer_buttons.res"
+   xpos 90
+   ypos 1000
+   wide f0
+   tall 36
+   zpos 20
+   visible 1
+  }
+ }
+}

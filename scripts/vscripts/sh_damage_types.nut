@@ -59,6 +59,8 @@ global enum eDamageSourceId
 	damagedef_bangalore_smoke_explosion
 	damagedef_creeping_bombardment_detcord_explosion
 	damagedef_defensive_bombardment
+	damagedef_loot_drone_explosion
+	damagedef_ability_silence
 
 	//---------------------------
 

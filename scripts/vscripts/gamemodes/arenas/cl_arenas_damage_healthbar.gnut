@@ -1,0 +1,92 @@
+global function ArenasDamageHealthbar_Init
+
+const string ARENAS_DAMAGE_HEALTHBAR_SIGNAL = "ArenasDamageHealthbar_Reveal"
+const float ARENAS_DAMAGE_HEALTHBAR_DURATION = 3.0
+const float ARENAS_DAMAGE_HEALTHBAR_LOS_DELAY = 0.05
+
+struct
+{
+	bool initialized = false
+} damageHealthbarFile
+
+void function ArenasDamageHealthbar_Init()
+{
+	if ( damageHealthbarFile.initialized )
+		return
+	if ( !IsArenaMode() && GetCurrentPlaylistName() != "survival_arenas_duels" )
+		return
+	damageHealthbarFile.initialized = true
+	RegisterSignal( ARENAS_DAMAGE_HEALTHBAR_SIGNAL )
+	// S3 supplies four arguments; the later donor's damageAmount is absent.
+	AddLocalPlayerDidDamageCallback( ArenasDamageHealthbar_OnDamage )
+}
+
+void function ArenasDamageHealthbar_OnDamage( entity attacker, entity victim, vector damagePosition, int damageType )
+{
+	if ( !IsValid( attacker ) || attacker != GetLocalViewPlayer() || !IsAlive( attacker ) )
+		return
+	if ( !IsValid( victim ) || !victim.IsPlayer() || !IsAlive( victim ) || victim == attacker )
+		return
+	if ( IsFriendlyTeam( victim.GetTeam(), attacker.GetTeam() ) )
+		return
+	thread ArenasDamageHealthbar_Show( attacker, victim )
+}
+
+bool function ArenasDamageHealthbar_HasLineOfSight( entity viewer, entity victim )
+{
+	if ( !viewer.DoesShareRealms( victim ) || victim.IsPhaseShifted() )
+		return false
+	foreach ( vector point in [ victim.EyePosition(), victim.GetWorldSpaceCenter() ] )
+	{
+		TraceResults trace = TraceLine( viewer.EyePosition(), point, [ viewer ], TRACE_MASK_VISIBLE, TRACE_COLLISION_GROUP_NONE )
+		if ( trace.fraction >= 0.99 || trace.hitEnt == victim )
+			return true
+	}
+	return false
+}
+
+void function ArenasDamageHealthbar_Show( entity viewer, entity victim )
+{
+	// Repeat hits extend one target's window instead of stacking panels.
+	victim.Signal( ARENAS_DAMAGE_HEALTHBAR_SIGNAL )
+	victim.EndSignal( ARENAS_DAMAGE_HEALTHBAR_SIGNAL, "OnDestroy", "OnDeath" )
+	viewer.EndSignal( "OnDestroy", "OnDeath" )
+	var rui = CreateFullscreenRui( $"ui/arenas/recon_scan_target.rpak", 200 )
+	OnThreadEnd( function() : ( rui ) { RuiDestroy( rui ) } )
+	RuiSetBool( rui, "isVisible", false )
+	RuiSetBool( rui, "pinToEdge", false )
+	RuiSetBool( rui, "showClampArrow", false )
+	RuiSetString( rui, "hint", "" )
+	RuiSetBool( rui, "isEvolvingShield", false )
+	RuiSetBool( rui, "useShadowFormFrame", false )
+	RuiSetBool( rui, "isChampion", false )
+	RuiSetBool( rui, "isKillLeader", false )
+	RuiTrackFloat( rui, "healthFrac", victim, RUI_TRACK_HEALTH )
+	RuiTrackFloat( rui, "shieldFrac", victim, RUI_TRACK_SHIELD_FRACTION )
+	RuiTrackFloat3( rui, "pos", victim, RUI_TRACK_OVERHEAD_FOLLOW )
+	RuiKeepSortKeyUpdated( rui, true, "pos" )
+	float until = Time() + ARENAS_DAMAGE_HEALTHBAR_DURATION
+	float occludedSince = -1.0
+	while ( Time() < until )
+	{
+		if ( !IsValid( victim ) || !IsAlive( victim ) || !IsValid( viewer ) || !IsAlive( viewer )
+			|| GetLocalViewPlayer() != viewer || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
+			return
+		LootData armor = EquipmentSlot_GetEquippedLootDataForSlot( victim, "armor" )
+		RuiSetInt( rui, "armorTier", armor.tier )
+		RuiSetInt( rui, "shieldHealthMax", victim.GetShieldHealthMax() )
+		if ( ArenasDamageHealthbar_HasLineOfSight( viewer, victim ) )
+		{
+			occludedSince = -1.0
+			RuiSetBool( rui, "isVisible", true )
+		}
+		else
+		{
+			if ( occludedSince < 0.0 )
+				occludedSince = Time()
+			if ( Time() - occludedSince >= ARENAS_DAMAGE_HEALTHBAR_LOS_DELAY )
+				RuiSetBool( rui, "isVisible", false )
+		}
+		WaitFrame()
+	}
+}

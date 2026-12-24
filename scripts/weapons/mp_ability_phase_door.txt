@@ -1,0 +1,115 @@
+#base "_base_ability.txt"
+#base "_base_character_mods.txt"
+
+WeaponData
+{
+	"printname"                                    "ALTER VOID PASSAGE"
+	"shortprintname"                               "VOID PASSAGE"
+	"description"                                  "Create a phase passage through a surface."
+	"longdesc"                                     "Creates a temporary bidirectional portal through solid geometry."
+
+	// The S21 depth meter and icon use the private Alter depth-meter callback.
+	// Base-skin S21 tail and toss activities supplied by the Alter asset component.
+	"menu_icon"                                    "rui/alter/ee20d0ae9b760b64"
+	"hud_icon"                                     "rui/alter/ee20d0ae9b760b64"
+	"sound_deploy_1p" "Alter_Tac_Tail_Draw_1p"
+	"sound_deploy_3p" "Alter_Tac_Tail_Draw_3p"
+	"idle_sound_player_1p" "Alter_Tac_Tail_Draw_Idle_1p"
+	"sound_throw_1p" "Alter_Tac_Tail_Shot_1p"
+	"sound_throw_3p" "Alter_Tac_Tail_Shot_3p"
+	// Models
+	"viewmodel"                                    "mdl/weapons/alter_tail/alter_tail_base_v.rmdl"
+	"playermodel"                                  ""
+	"projectilemodel"                              "mdl/dev/empty_model.rmdl"
+
+	"weapon_type_flags"                            "WPT_TACTICAL"
+	"weaponClass"                                  "human"
+	"fire_mode"                                    "offhand"
+	"dev_menu_type"                                "offhand"
+	"is_toss_weapon"                               "1"
+	"toss_pullout_time"                            "0.2"
+	"toss_has_post_loop"                           "0"
+	"grenade_fuse_time"                            "0"
+	"start_fuse_on_launch"                         "0"
+	"offhand_default_inventory_slot"               "1"
+	"offhand_switch_force_draw"                    "0"
+	"offhand_holster_primary"                      "1"
+	"offhand_interupts_weapon_anims"               "1"
+	"offhand_hybrid_switch_on_attack"              "0"
+	"offhand_hybrid_switch_on_lower"               "1"
+
+	"OnWeaponAttemptOffhandSwitch"                 "OnWeaponAttemptOffhandSwitch_ability_phase_door"
+	"OnWeaponActivate"                             "OnWeaponActivate_ability_phase_door"
+	"OnWeaponReadyToFire"                          "OnWeaponReadyToFire_ability_phase_door"
+	"OnWeaponDeactivate"                           "OnWeaponDeactivate_ability_phase_door"
+	"OnWeaponTossReleaseAnimEvent"                  "OnWeaponPrimaryAttack_ability_phase_door"
+	"OnWeaponTossPrep"                              "Grenade_OnWeaponTossPrep"
+	"OnProjectileCollision"                         "OnProjectileCollision_ability_phase_door"
+	"OnClientAnimEvent"                             "OnClientAnimEvent_ability_phase_door"
+	"OnWeaponRegenEnd"                             "OnWeaponRegenEndGeneric"
+
+	"fire_rate"                                    "10.0"
+	"deploy_time"                                  "0.05"
+	"holster_time"                                 "0.0"
+	"lower_time"                                   "0.15"
+	"raise_time"                                   "0.05"
+	"allow_empty_fire"                             "0"
+	"allow_empty_click"                            "1"
+	"reload_enabled"                               "0"
+	"no_ammo_used_on_primary_attack"               "0"
+	"primary_fire_does_not_block_sprint"           "1"
+	"aimassist_disable_hipfire"                    "1"
+	"aimassist_disable_ads"                        "1"
+	"update_player_last_fire_time"                 "0"
+
+	"cooldown_type"                                "ammo_instant"
+	"ammo_display"                                 "count"
+	"ammo_clip_size"                               "30"
+	"ammo_default_total"                           "30"
+	"ammo_min_to_fire"                             "30"
+	"ammo_per_shot"                                "30"
+	"ammo_stockpile_max"                           "30"
+	"ammo_drains_to_empty_on_fire"                 "0"
+	"ammo_no_remove_from_clip"                     "0"
+	"regen_ammo_refill_rate"                       "1.0"
+	"regen_ammo_refill_start_delay"                "0.0"
+	"ammo_suck_behavior"                           "offhand_weapons"
+
+	"damage_type"                                  "none"
+	"damage_near_distance"                         "0"
+	"damage_far_distance"                          "0"
+	"damage_near_value"                            "0"
+	"damage_far_value"                             "0"
+	"damage_near_value_titanarmor"                 "0"
+	"damage_far_value_titanarmor"                  "0"
+	"explosion_damage"                             "0"
+	"explosion_damage_heavy_armor"                 "0"
+	"projectile_launch_speed"                      "3000"
+	"projectile_predict_move_to_impact"             "0"
+	"projectile_launch_pitch_offset"               "0"
+	"projectile_gravity_scale"                     "0"
+	"projectile_lifetime"                          "5"
+	"projectile_adjust_to_gun_barrel"               "1"
+	"projectile_adjust_to_hand"                    "0"
+	"grenade_orient_to_velocity"                   "1"
+	"impact_effect_table"                          "none"
+	"bounce_effect_table"                          "none"
+	"projectile_trail_effect_0"                  "P_alter_tac_projectile"
+	"fx_muzzle_flash_view"                         "P_alter_tac_muzzleflash"
+	"fx_muzzle_flash_world"                        "P_alter_tac_muzzleflash_3P"
+	"fx_muzzle_flash_attach"                       "muzzle_flash"
+
+	Mods
+	{
+		arenas_tac_max_cooldown
+		{
+			"regen_ammo_refill_rate" "0.0"
+			"ammo_stockpile_max" "10000"
+		}
+
+		survival_armor_cooldown_mod
+		{
+			"regen_ammo_refill_rate"                  "*1.25"
+		}
+	}
+}

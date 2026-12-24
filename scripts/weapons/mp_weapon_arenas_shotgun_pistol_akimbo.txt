@@ -1,0 +1,104 @@
+// Private akimbo class. Ordinary S3 weapons and their purple balance stay unchanged.
+// Current retail active/offhand timing is combined alternating cadence.
+#base "mp_weapon_shotgun_pistol.txt"
+WeaponData
+{
+	// The ADS shield would take the occupied alternate hand.
+	"allow_gibraltar_shield" "0"
+	"viewmodel" "mdl/weapons/arenas_akimbo/mozambique/ptpov_mozambique.rmdl"
+	"hud_icon" "rui/arenas/s25_duels/65bbd199863eb59b"
+	"menu_icon" "rui/arenas/s25_duels/65bbd199863eb59b"
+	"printname" "#ARENAS_AKIMBO_MOZAMBIQUE"
+	"shortprintname" "#ARENAS_AKIMBO_MOZAMBIQUE"
+	"description" "#ARENAS_AKIMBO_MOZAMBIQUE_DESC"
+	"longdesc" "#ARENAS_AKIMBO_MOZAMBIQUE_DESC"
+	"fire_mode" "automatic"
+	"is_semi_auto" "0"
+	"activitymodifier1p" "dualwield"
+	"OnWeaponActivate" "OnWeaponActivate_weapon_arenas_akimbo"
+	"OnWeaponDeactivate" "OnWeaponDeactivate_weapon_arenas_akimbo"
+	"OnWeaponPrimaryAttack" "OnWeaponPrimaryAttack_weapon_arenas_shotgun_pistol_akimbo"
+	"OnWeaponReload" "OnWeaponReload_weapon_arenas_akimbo"
+	Mods
+	{
+        // Single and dual modes share this private S25 model and rig.
+        // Genuine single sequences are supplied by the paired asset closure.
+        arenas_akimbo_single
+        {
+            "is_semi_auto" "0"
+        }
+		arenas_akimbo_active
+		{
+			"deploy_time" "1.000000"
+			"deployfirst_time" "1.090000"
+			"holster_time" "0.300000"
+			"reload_time" "2.300000"
+			"reloadempty_time" "2.700000"
+			"fire_rate" "3.100000"
+			"zoom_time_in" "*1.15"
+			"zoom_time_out" "*1.15"
+			"viewkick_scale_min_ads" "2.000000"
+			"viewkick_scale_max_ads" "2.500000"
+			"bolt_hitsize" "0.600000"
+			"bolt_hitsize_grow1_time" "0.025000"
+			"bolt_hitsize_grow1_size" "0.600000"
+			"bolt_hitsize_grow2_time" "0.100000"
+			"bolt_hitsize_grow2_size" "1.000000"
+			"bolt_hitsize_growfinal_lerptime" "0.100000"
+			"bolt_hitsize_growfinal_size" "1.000000"
+			"viewkick_pitch_base" "-0.800000"
+			"viewkick_pitch_random" "0.300000"
+			"viewkick_pitch_softScale" "1.400000"
+			"viewkick_pitch_hardScale" "0.500000"
+			"viewkick_yaw_base" "-0.300000"
+			"viewkick_yaw_random" "0.125000"
+			"viewkick_yaw_softScale" "1.500000"
+			"viewkick_yaw_hardScale" "0.500000"
+			"viewkick_roll_base" "0"
+			"viewkick_roll_randomMin" "-0.300000"
+			"viewkick_roll_randomMax" "0.400000"
+			"viewkick_roll_softScale" "0.200000"
+			"viewkick_roll_hardScale" "2.750000"
+			"viewkick_perm_pitch_base" "0.000000"
+			"viewkick_perm_pitch_random" "-0.250000"
+			"is_semi_auto" "0"
+		}
+		arenas_akimbo_offhand
+		{
+			"zoom_time_in" "*1.15"
+			"zoom_time_out" "*1.15"
+			"is_semi_auto" "0"
+			"fire_rate" "2.800000"
+			"deploy_time" "1.000000"
+			"deployfirst_time" "1.090000"
+			"holster_time" "0.300000"
+			"reload_time" "2.300000"
+			"reloadempty_time" "2.700000"
+			"viewkick_scale_min_ads" "2.000000"
+			"viewkick_scale_max_ads" "2.500000"
+			"bolt_hitsize" "0.400000"
+			"bolt_hitsize_grow1_time" "0.025000"
+			"bolt_hitsize_grow1_size" "0.600000"
+			"bolt_hitsize_grow2_time" "0.100000"
+			"bolt_hitsize_grow2_size" "1.000000"
+			"bolt_hitsize_growfinal_lerptime" "0.100000"
+			"bolt_hitsize_growfinal_size" "1.000000"
+			"viewkick_pitch_base" "-0.800000"
+			"viewkick_pitch_random" "0.300000"
+			"viewkick_pitch_softScale" "1.400000"
+			"viewkick_pitch_hardScale" "0.500000"
+			"viewkick_yaw_base" "-0.300000"
+			"viewkick_yaw_random" "0.125000"
+			"viewkick_yaw_softScale" "1.500000"
+			"viewkick_yaw_hardScale" "0.500000"
+			"viewkick_roll_base" "0"
+			"viewkick_roll_randomMin" "-0.300000"
+			"viewkick_roll_randomMax" "0.400000"
+			"viewkick_roll_softScale" "0.200000"
+			"viewkick_roll_hardScale" "2.750000"
+			"viewkick_perm_pitch_base" "0.000000"
+			"viewkick_perm_pitch_random" "-0.250000"
+		}
+		legendary1 { "viewmodel" "mdl/weapons/arenas_akimbo/mozambique/ptpov_mozambique.rmdl" }
+	}
+}

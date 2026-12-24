@@ -1,0 +1,253 @@
+global function PassiveRemoteDeathboxInteract_Init
+#if CLIENT
+global function ServerToClient_RemoteDeathbox_ConsumeUse
+#endif
+
+
+
+const string REMOTE_DEATHBOX_ACCESS_POLICY = "alter_remote_deathbox"
+const string REMOTE_DEATHBOX_TAKE_PLAYER_SOUND_3P = "Alter_Passive_ItemWarp_Player_3p"
+const string REMOTE_DEATHBOX_TAKE_DEATHBOX_SOUND_3P = "Alter_Passive_ItemWarp_Box_3p"
+
+struct
+{
+    bool initialized = false
+    #if CLIENT
+    bool clientTracking = false
+    table<entity, var> markerRuis
+    #endif
+    // Complete encoded handles include the serial; recycled entity indexes cannot
+    // inherit a prior player's/box's usage. Each script VM owns its own table.
+    table<int, array<int> > consumedBoxesByPlayer
+} file
+
+void function PassiveRemoteDeathboxInteract_Init()
+{
+    if ( file.initialized )
+        return
+    file.initialized = true
+    if ( !IsLobby() )
+        Remote_RegisterClientFunction( "ServerToClient_RemoteDeathbox_ConsumeUse", "entity" )
+    Survival_RegisterDeathBoxLootAccessPolicy( REMOTE_DEATHBOX_ACCESS_POLICY, RemoteDeathbox_GetGrantedDistance, RemoteDeathbox_CanTakeItem )
+    PrecacheParticleSystem( $"P_alter_pas_item_warp" )
+    #if SERVER
+        Loot_AddCallback_OnPolicyDeathBoxPickup( RemoteDeathbox_OnSuccessfulPickup )
+    #endif
+    #if CLIENT
+        if ( !IsLobby() )
+            AddCallback_OnClientScriptInit( RemoteDeathbox_ClientBegin )
+    #endif
+}
+
+bool function RemoteDeathbox_HasAbility( entity player )
+{
+    if ( !IsValid( player ) || !player.IsPlayer() || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+        return false
+    if ( player.IsPhaseShiftedOrPending() || StatusEffect_GetSeverity( player, eStatusEffect.silenced ) > 0.0 )
+        return false
+    if ( (IsArenaMode() && !Arenas_AreAbilitiesEnabled()) || !GetCurrentPlaylistVarBool( "alter_remote_deathbox_interact_enabled", true ) )
+        return false
+    if ( !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+        return false
+    // Use the actual registered character, not a fabricated ePassives value.
+    ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
+    return ItemFlavor_GetAsset( character ) == $"settings/itemflav/character/alter.rpak"
+}
+
+void function RemoteDeathbox_PruneUsage()
+{
+    array<int> stalePlayers
+    foreach ( int playerHandle, array<int> boxHandles in file.consumedBoxesByPlayer )
+    {
+        if ( !IsValid( GetEntityFromEncodedEHandle( playerHandle ) ) )
+        {
+            stalePlayers.append( playerHandle )
+            continue
+        }
+        for ( int i = boxHandles.len() - 1; i >= 0; i-- )
+            if ( !IsValid( GetEntityFromEncodedEHandle( boxHandles[i] ) ) )
+                boxHandles.remove( i )
+    }
+    foreach ( int playerHandle in stalePlayers )
+        delete file.consumedBoxesByPlayer[playerHandle]
+}
+
+bool function RemoteDeathbox_HasConsumedUsage( entity player, entity deathBox )
+{
+    if ( !GetCurrentPlaylistVarBool( "alter_remote_deathbox_limitUses", true ) )
+        return false
+    RemoteDeathbox_PruneUsage()
+    int playerHandle = player.GetEncodedEHandle()
+    return playerHandle in file.consumedBoxesByPlayer && file.consumedBoxesByPlayer[playerHandle].contains( deathBox.GetEncodedEHandle() )
+}
+
+float function RemoteDeathbox_GetGrantedDistance( entity player, entity deathBox )
+{
+    if ( !RemoteDeathbox_HasAbility( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return 0.0
+    if ( RemoteDeathbox_HasConsumedUsage( player, deathBox ) )
+        return 0.0
+    return GetCurrentPlaylistVarFloat( "alter_remote_deathbox_maxUseDist", 75.0 ) * METERS_TO_INCHES
+}
+
+bool function RemoteDeathbox_CanTakeItem( entity player, entity deathBox, entity lootEnt )
+{
+    // Core has already validated the box, linked item, realms, alive state and
+    // distance. Repeat character/usage here so this callback also fails closed.
+    if ( !RemoteDeathbox_HasAbility( player ) || RemoteDeathbox_HasConsumedUsage( player, deathBox ) )
+        return false
+    LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( lootEnt.GetSurvivalInt() )
+    if ( lootData.lootType == eLootType.ARMOR && !GetCurrentPlaylistVarBool( "alter_remote_deathbox_allowTakingArmor", false ) )
+        return false
+    if ( lootData.lootType == eLootType.MAINWEAPON && !GetCurrentPlaylistVarBool( "alter_remote_deathbox_allowTakingGuns", true ) )
+        return false
+    return true
+}
+
+void function RemoteDeathbox_RecordConsumedUsage( entity player, entity deathBox )
+{
+    if ( !GetCurrentPlaylistVarBool( "alter_remote_deathbox_limitUses", true ) )
+        return
+    int playerHandle = player.GetEncodedEHandle()
+    if ( !(playerHandle in file.consumedBoxesByPlayer) )
+        file.consumedBoxesByPlayer[playerHandle] <- []
+    int boxHandle = deathBox.GetEncodedEHandle()
+    if ( !file.consumedBoxesByPlayer[playerHandle].contains( boxHandle ) )
+        file.consumedBoxesByPlayer[playerHandle].append( boxHandle )
+}
+
+#if SERVER
+void function RemoteDeathbox_OnSuccessfulPickup( entity player, entity lootEnt, string ref, int unitsPickedUp, bool willDestroy, entity deathBox, int pickupFlags )
+{
+    if ( unitsPickedUp <= 0 || !IsValid( lootEnt ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return
+    if ( !RemoteDeathbox_HasAbility( player ) || IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox ) )
+        return
+    // S21 consumes one successful pickup/stack for this player and this box.
+    // It has no recharge timer, and failed/full-inventory requests consume nothing.
+    RemoteDeathbox_RecordConsumedUsage( player, deathBox )
+    Remote_CallFunction_Replay( player, "ServerToClient_RemoteDeathbox_ConsumeUse", deathBox )
+    EmitSoundOnEntity( player, REMOTE_DEATHBOX_TAKE_PLAYER_SOUND_3P )
+    EmitSoundOnEntity( deathBox, REMOTE_DEATHBOX_TAKE_DEATHBOX_SOUND_3P )
+}
+#endif
+
+#if CLIENT
+void function ServerToClient_RemoteDeathbox_ConsumeUse( entity deathBox )
+{
+    entity player = GetLocalClientPlayer()
+    if ( !IsValid( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return
+    RemoteDeathbox_RecordConsumedUsage( player, deathBox )
+    thread RemoteDeathbox_ItemWarpCue( player, deathBox )
+    // The shared policy now returns native range; TrackDistanceFromDeathBox closes
+    // this remote list on its next frame. No independent fake cooldown is shown.
+}
+#endif
+
+#if CLIENT
+void function RemoteDeathbox_ClientBegin( entity player )
+{
+    if ( file.clientTracking || !IsValid( player ) )
+        return
+    file.clientTracking = true
+    thread RemoteDeathbox_ClientThink( player )
+}
+
+bool function RemoteDeathbox_CanSeeRemote( entity player, entity deathBox )
+{
+    if ( !RemoteDeathbox_HasAbility( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return false
+    if ( !player.DoesShareRealms( deathBox ) )
+        return false
+    float range = RemoteDeathbox_GetGrantedDistance( player, deathBox )
+    return range > DEATH_BOX_MAX_DIST && DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() ) <= range * range
+}
+
+void function RemoteDeathbox_ClientThink( entity owner )
+{
+    owner.EndSignal( "OnDestroy" )
+    OnThreadEnd( void function() : () { file.clientTracking = false } )
+    bool held = true
+    while ( IsValid( owner ) )
+    {
+        entity player = GetLocalClientPlayer()
+        bool canUse = player == owner && GetLocalViewPlayer() == owner && RemoteDeathbox_HasAbility( owner )
+        entity target = null
+        float bestDot = 0.995
+        if ( canUse )
+        {
+            vector forward = AnglesToForward( owner.EyeAngles() )
+            foreach ( entity box in GetAllDeathBoxes() )
+            {
+                if ( !(box in file.markerRuis) )
+                    RemoteDeathbox_CreateMarker( owner, box )
+                if ( !RemoteDeathbox_CanSeeRemote( owner, box ) || IsPlayerWithinStandardDeathBoxUseDistance( owner, box ) )
+                    continue
+                float aim = DotProduct( forward, Normalize( box.GetOrigin() + <0,0,15> - owner.EyePosition() ) )
+                if ( aim > bestDot )
+                {
+                    bestDot = aim
+                    target = box
+                }
+            }
+        }
+        bool pressed = owner.IsInputCommandPressed( IN_USE )
+        // The ordinary native use route owns nearby boxes. A remote menu is
+        // only a CLIENT view; every item action is checked again on SERVER.
+        if ( pressed && !held && IsValid( target ) && !Survival_IsGroundlistOpen() &&
+            RemoteDeathbox_CanSeeRemote( owner, target ) )
+            OpenSurvivalGroundList( owner, target )
+        held = pressed
+        WaitFrame()
+    }
+}
+
+void function RemoteDeathbox_CreateMarker( entity owner, entity box )
+{
+    if ( !IsValidAndUsableDeathBoxEnt( box ) || box in file.markerRuis )
+        return
+    var rui = CreateFullscreenRui( $"ui/death_box_alter_passive_icon.rpak", 1 )
+    file.markerRuis[box] <- rui
+    RuiSetFloat( rui, "minAlphaDist", 2500.0 )
+    RuiSetFloat( rui, "maxAlphaDist", 3000.0 )
+    RuiSetFloat( rui, "upOffset", 15.0 )
+    RuiSetGameTime( rui, "startTime", Time() )
+    thread RemoteDeathbox_MarkerThink( owner, box, rui )
+}
+
+void function RemoteDeathbox_MarkerThink( entity owner, entity box, var rui )
+{
+    owner.EndSignal( "OnDestroy" )
+    box.EndSignal( "OnDestroy" )
+    OnThreadEnd( void function() : ( box, rui ) {
+        RuiDestroyIfAlive( rui )
+        if ( box in file.markerRuis && file.markerRuis[box] == rui )
+            delete file.markerRuis[box]
+    } )
+    while ( IsValid( owner ) && IsValid( box ) )
+    {
+        bool visible = GetLocalClientPlayer() == owner && GetLocalViewPlayer() == owner && RemoteDeathbox_CanSeeRemote( owner, box )
+        RuiSetBool( rui, "isVisible", visible )
+        RuiSetFloat3( rui, "pos", box.GetOrigin() )
+        WaitFrame()
+    }
+}
+
+void function RemoteDeathbox_ItemWarpCue( entity player, entity deathBox )
+{
+    if ( !IsValid( player ) || !IsValid( deathBox ) || !player.DoesShareRealms( deathBox ) )
+        return
+    player.EndSignal( "OnDestroy" )
+    player.EndSignal( "OnDeath" )
+    deathBox.EndSignal( "OnDestroy" )
+    int fx = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( $"P_alter_pas_item_warp" ), deathBox.GetOrigin(), <0,0,0> )
+    OnThreadEnd( void function() : ( fx ) { EffectStop( fx, true, false ) } )
+    float endTime = Time() + 1.0
+    while ( Time() < endTime )
+    {
+        EffectSetControlPointVector( fx, 1, player.EyePosition() )
+        WaitFrame()
+    }
+}
+#endif

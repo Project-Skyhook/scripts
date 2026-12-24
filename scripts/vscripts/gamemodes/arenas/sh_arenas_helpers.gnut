@@ -1,0 +1,198 @@
+// Small helpers shared by the Arenas scripts.
+
+global function IsBitFlagSet
+global function CleanupFXHandle
+global function CanAttachmentEquipToAttachPoint
+
+#if SERVER
+global function CopyRealmsFromTo
+global function GetChildren
+global function CreateArenasMover
+global function PreparePlayerForPositionReset
+global function PlayBattleChatterLineWithDebounce
+global function Arenas_AssignUniqueCharacter
+global function Arenas_SetupReserveAmmo
+#endif
+
+#if CLIENT
+global function PROTO_FadeModelIntensityOverTime
+#endif
+
+global const float METERS_TO_INCHES = 39.3701
+global const float FLT_LOWEST = -3.40282e+38
+global const int ATTACHMENTID_INVALID = -1
+global const int PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA = 0x00100
+global const string GIBRALTAR_GUN_SHIELD_NAME = "gibraltar_gun_shield"
+global const string SIGNAL_TELEPORTED = "Teleported"
+
+global struct DeployableCollisionParams
+{
+	vector pos
+	vector normal
+	entity hitEnt
+	int    hitBox
+	bool   isCritical
+}
+
+#if SERVER
+struct
+{
+	table<entity, table<string, float> > battleChatterDebounceTimes
+} file
+#endif
+
+bool function IsBitFlagSet( int bitMask, int flag )
+{
+	return (bitMask & flag) != 0
+}
+
+#if SERVER
+void function CleanupFXHandle( entity fx )
+{
+	if ( IsValid( fx ) )
+	{
+		fx.SetStopType( "destroyImmediately" )
+		fx.Destroy()
+	}
+}
+#else
+void function CleanupFXHandle( int fxHandle )
+{
+	if ( EffectDoesExist( fxHandle ) )
+		EffectStop( fxHandle, true, false )
+}
+#endif
+
+bool function CanAttachmentEquipToAttachPoint( string attachment, string attachPoint )
+{
+	return GetAttachPointForAttachment( attachment ) == attachPoint
+}
+
+#if SERVER
+void function CopyRealmsFromTo( entity source, entity target )
+{
+	target.RemoveFromAllRealms()
+	target.AddToOtherEntitysRealms( source )
+}
+
+array<entity> function GetChildren( entity parentEnt )
+{
+	array<entity> children
+	entity child = parentEnt.FirstMoveChild()
+	while ( child != null )
+	{
+		children.append( child )
+		child = child.NextMovePeer()
+	}
+	return children
+}
+
+entity function CreateArenasMover( string scriptName, vector origin, vector angles, asset model = $"mdl/dev/empty_model.rmdl" )
+{
+	entity mover = CreateEntity( "script_mover_lightweight" )
+	mover.kv.solid = 0
+	mover.SetValueForModelKey( model )
+	mover.kv.SpawnAsPhysicsMover = 0
+	mover.SetOrigin( origin )
+	mover.SetAngles( angles )
+	mover.SetScriptName( scriptName )
+	DispatchSpawn( mover )
+	return mover
+}
+
+// Ends whatever the player is doing so they can be moved somewhere else.
+void function PreparePlayerForPositionReset( entity player )
+{
+	player.Signal( "ScriptAnimStop" )
+	player.Signal( "OnContinousUseStopped" )
+
+	if ( player.IsPhaseShiftedOrPending() )
+		player.PhaseShiftCancel()
+}
+
+void function PlayBattleChatterLineWithDebounce( entity speaker, string chatterLine, float debounceMin, float debounceMax )
+{
+	if ( !IsValid( speaker ) )
+		return
+
+	if ( !(speaker in file.battleChatterDebounceTimes) )
+		file.battleChatterDebounceTimes[ speaker ] <- {}
+
+	table<string, float> debounceTimes = file.battleChatterDebounceTimes[ speaker ]
+	if ( chatterLine in debounceTimes && Time() < debounceTimes[ chatterLine ] )
+		return
+
+	debounceTimes[ chatterLine ] <- Time() + RandomFloatRange( debounceMin, debounceMax )
+	PlayBattleChatterLineToSpeakerAndTeam( speaker, chatterLine )
+}
+
+// Gives the player a random unlocked legend that nobody else on the team has.
+void function Arenas_AssignUniqueCharacter( entity player, bool lock )
+{
+	array<ItemFlavor> unlocked
+	foreach ( ItemFlavor character in GetAllCharacters() )
+	{
+		if ( GetItemFlavorPlaylistOpinion( ItemFlavor_GetHumanReadableRef( character ) ) != eItemFlavorPlaylistOpinion.LOCKED )
+			unlocked.append( character )
+	}
+
+	array<ItemFlavor> available = clone unlocked
+	foreach ( entity teammate in GetPlayerArrayOfTeam( player.GetTeam() ) )
+	{
+		if ( teammate == player || !LoadoutSlot_IsReady( ToEHI( teammate ), Loadout_CharacterClass() ) )
+			continue
+
+		available.fastremovebyvalue( LoadoutSlot_GetItemFlavor( ToEHI( teammate ), Loadout_CharacterClass() ) )
+	}
+
+	if ( available.len() == 0 )
+		available = unlocked.len() > 0 ? unlocked : GetAllCharacters()
+
+	ItemFlavor character = available.getrandom()
+	player.SetPlayerNetInt( "characterSelectFocusIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( Loadout_CharacterClass(), character ) )
+	CharacterSelect_AssignCharacter( player, character )
+
+	if ( !lock )
+		player.SetPlayerNetBool( "hasLockedInCharacter", false )
+}
+
+// Dev weapon grants: refill the pool this weapon uses and drop pools no weapon uses.
+void function Arenas_SetupReserveAmmo( entity player, entity weapon )
+{
+	array<int> usedPools
+	foreach ( entity primary in SURVIVAL_GetPrimaryWeapons( player ) )
+		usedPools.append( primary.GetWeaponAmmoPoolType() )
+
+	foreach ( string ref, int ammoType in eAmmoPoolType )
+	{
+		if ( SURVIVAL_Loot_IsRefValid( ref ) && !usedPools.contains( ammoType ) )
+			player.AmmoPool_SetCount( ammoType, 0 )
+	}
+
+	int pool = weapon.GetWeaponAmmoPoolType()
+	string ammoRef = AmmoType_GetRefFromIndex( pool )
+	if ( !SURVIVAL_Loot_IsRefValid( ammoRef ) )
+		return
+
+	const int STACKS = 3
+	player.AmmoPool_SetCount( pool, STACKS * SURVIVAL_Loot_GetLootDataByRef( ammoRef ).inventorySlotCount )
+}
+#endif
+
+#if CLIENT
+void function PROTO_FadeModelIntensityOverTime( entity model, float duration, float startIntensity, float endIntensity )
+{
+	model.EndSignal( "OnDestroy" )
+	model.Signal( "FadeModelIntensityOverTime" )
+	model.EndSignal( "FadeModelIntensityOverTime" )
+
+	float startTime = Time()
+	float endTime = startTime + duration
+	while ( Time() < endTime )
+	{
+		model.kv.intensity = GraphCapped( Time(), startTime, endTime, startIntensity, endIntensity )
+		WaitFrame()
+	}
+	model.kv.intensity = endIntensity
+}
+#endif

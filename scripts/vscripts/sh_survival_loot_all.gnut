@@ -1,6 +1,9 @@
 global function SURVIVAL_Loot_All_InitShared
 global function RegisterCustomLootDataTable
 global function RegisterScriptedAttachment
+global function GetLockedSetFromName
+global function GetBaseWeaponRef
+global function WeaponLootRefIsLockedSet
 
 global function SURVIVAL_Loot_GetLootDataTable
 global function SURVIVAL_Loot_GetLootDataByIndex
@@ -40,6 +43,27 @@ global enum eLootTier
 
 	_count
 }
+
+// Weapon tier sets. The set is part of the loot ref, for example mp_weapon_r97_blueset.
+global enum eWeaponLockedSet
+{
+	INVALID,
+	WHITESET,
+	BLUESET,
+	PURPLESET,
+	GOLD
+}
+
+global const string WEAPON_LOCKEDSET_MOD_WHITESET = "whiteset"
+global const string WEAPON_LOCKEDSET_MOD_BLUESET = "blueset"
+global const string WEAPON_LOCKEDSET_MOD_PURPLESET = "purpleset"
+global const string WEAPON_LOCKEDSET_MOD_GOLD = "gold"
+global const string WEAPON_LOCKEDSET_MOD_CRATE = "crate"
+
+global const string WEAPON_LOCKEDSET_SUFFIX_WHITESET = "_whiteset"
+global const string WEAPON_LOCKEDSET_SUFFIX_BLUESET = "_blueset"
+global const string WEAPON_LOCKEDSET_SUFFIX_PURPLESET = "_purpleset"
+global const string WEAPON_LOCKEDSET_SUFFIX_GOLD = "_gold"
 
 global struct CustomHopupData
 {
@@ -232,6 +256,43 @@ float function GetLootTableFloat( string ref, var datatable, int rowIndex, strin
 
 	// Need these here so they get included in bulids
 
+int function GetLockedSetFromName( string ref )
+{
+	array<string> parts = split( ref, "_" )
+	if ( parts.len() == 0 )
+		return eWeaponLockedSet.INVALID
+
+	switch ( parts[ parts.len() - 1 ] )
+	{
+		case WEAPON_LOCKEDSET_MOD_WHITESET:
+			return eWeaponLockedSet.WHITESET
+		case WEAPON_LOCKEDSET_MOD_BLUESET:
+			return eWeaponLockedSet.BLUESET
+		case WEAPON_LOCKEDSET_MOD_PURPLESET:
+			return eWeaponLockedSet.PURPLESET
+	}
+
+	return eWeaponLockedSet.INVALID
+}
+
+string function GetBaseWeaponRef( string weaponRef )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( weaponRef ) )
+		return weaponRef
+
+	string baseWeapon = SURVIVAL_Loot_GetLootDataByRef( weaponRef ).baseWeapon
+	return baseWeapon != "" ? baseWeapon : weaponRef
+}
+
+bool function WeaponLootRefIsLockedSet( string ref )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+		return false
+
+	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
+	return data.lootType == eLootType.MAINWEAPON && data.baseWeapon != "" && data.baseWeapon != ref
+}
+
 void function SURVIVAL_Loot_All_InitShared()
 {
 	file.initialized = false
@@ -243,6 +304,12 @@ void function SURVIVAL_Loot_All_InitShared()
 	file.disabledRefs = split( disabledRefs, " " )
 
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( $"datatable/survival_loot.rpak" ), false )
+
+	if ( Arenas_IsContentEnabled() )
+	{
+		foreach ( asset datatable in ARENAS_LOOT_DATATABLES )
+			SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
+	}
 
 	// Datatables registered by mods in ModPreInit
 	foreach ( asset datatable in file.registeredLootDataTables )

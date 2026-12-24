@@ -1,0 +1,66 @@
+global function Arenas_PlayerHudInit
+
+void function Arenas_PlayerHudInit( entity player )
+{
+	thread Arenas_TrackPlayerHud()
+}
+
+void function Arenas_TrackPlayerHud()
+{
+	clGlobal.levelEnt.EndSignal( "OnDestroy" )
+	int previousDuelState = -1
+	for ( ;; )
+	{
+		var rui = GetSurvivalPlayerHudRui()
+		entity player = GetLocalViewPlayer()
+		bool combatHud = !IsArenaDuelsMode() || (GetGameState() == eGameState.Playing
+			&& IsValid( player ) && (player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.READY
+				|| player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.FIGHT
+				|| player.GetPlayerNetInt( DUELS_STATE ) == eArenaDuelState.RESULT))
+		foreach ( var hud in [rui, GetSurvivalDpadHudRui()] )
+			if ( hud != null )
+				RuiSetVisible( hud, combatHud )
+		foreach ( var abilityHud in [GetTacticalRui(), GetUltimateRui()] )
+			if ( abilityHud != null )
+				RuiSetVisible( abilityHud, combatHud && Arenas_AreAbilitiesEnabled() )
+		if ( IsValid( player ) && PlayerHasPassive( player, ePassives.PAS_CRYPTO ) )
+		{
+			// Character changes and the Duels loadout reset can arrive before
+			// the native passive-HUD callback. Crypto hides the ordinary slot.
+			if ( GetCryptoAnimatedTacticalRui() == null )
+				CreateCryptoAnimatedTacticalRui()
+			var crypto = GetCryptoAnimatedTacticalRui()
+			if ( crypto != null )
+			{
+				entity tactical = player.GetOffhandWeapon( OFFHAND_LEFT )
+				bool exhausted = !IsArenaDuelsMode()
+					&& StatusEffect_GetSeverity( player, eStatusEffect.crypto_has_camera ) <= 0.0
+					&& (!IsValid( tactical ) || (tactical.GetWeaponPrimaryClipCount() <= 0
+						&& tactical.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE ) <= 0))
+				RuiSetVisible( crypto, combatHud && Arenas_AreAbilitiesEnabled() && !exhausted )
+				RuiSetString( crypto, "hintText", "%offhand1%" )
+			}
+		}
+		if ( rui != null && IsValid( player ) && player.IsPlayer() )
+		{
+			RuiSetBool( rui, "isVisible", combatHud && GetHudDefaultVisibility() )
+			RuiSetBool( rui, "gamestateIsPlaying", GetGameState() == eGameState.Playing )
+			RuiSetImage( rui, "armorIcon", $"" )
+			RuiSetImage( rui, "helmetIcon", $"" )
+			if ( IsArenaDuelsMode() && previousDuelState != player.GetPlayerNetInt( DUELS_STATE ) )
+			{
+				previousDuelState = player.GetPlayerNetInt( DUELS_STATE )
+				PlayerHudSetWeaponInspect( false )
+			}
+			// Core owns health, healing, portrait, colour and visibility. Supply
+			// the later shield fields absent from the older shared HUD writer.
+			RuiSetInt( rui, "playerBaseHealth", player.GetMaxHealth() )
+			RuiSetInt( rui, "playerBaseShield", player.GetShieldHealthMax() )
+			RuiSetInt( rui, "armorShieldCapacity", player.GetShieldHealthMax() )
+			RuiSetInt( rui, "playerExtraShield", 0 )
+			RuiSetInt( rui, "playerExtraShieldTier", 0 )
+			RuiSetBool( rui, "showProgressMeter", false )
+		}
+		wait 0.1
+	}
+}

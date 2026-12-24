@@ -58,6 +58,7 @@ void function RemoteFunctions_Init_Begin()
 	// -------------
 	RegisterEntityVar( "player", "nextRespawnTime", 0 )
 	RegisterEntityVar( "player", "musicPackAssigned", 0 )
+	RegisterEntityVar( "weaponx", "weaponLockedSet", 0, true )
 	// -------------
 	// end
 

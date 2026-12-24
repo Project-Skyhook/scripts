@@ -1,0 +1,736 @@
+#if SERVER || CLIENT
+global function Arenas_RegisterDamageSources
+global function Arenas_Init
+global function Arenas_GetResolvedWeaponSetMods
+global function Arenas_GetWeaponAttachmentPoints
+global function Arenas_GetAttachmentPoint
+
+#endif
+
+#if UI
+global function ArenasUI_Init
+global function ArenasUI_EnsureMenusInitialized
+global function ArenasDuels_PlayUICue
+global function ArenasDuels_StopUICue
+#endif
+
+#if SERVER
+global function Arenas_GetAvailablePlaylistMaps
+#endif
+
+#if CLIENT
+global function Arenas_RefreshInventory
+#endif
+
+// Client/UI only exchange these fixed indices, never arbitrary event names.
+global enum eArenaDuelsUICue
+{
+	ROUND_WIN,
+	ROUND_LOSS,
+	ROUND_DRAW,
+	MATCH_WIN,
+	COUNT,
+}
+
+#if SERVER || CLIENT
+// Runs before networking. Damage ids are part of the client/server schema, so
+// they are always registered, in this order, whatever the playlist.
+void function Arenas_RegisterDamageSources()
+{
+	foreach ( string weapon in ["mp_weapon_arenas_car", "mp_weapon_arenas_car_light", "mp_weapon_arenas_semipistol_akimbo", "mp_weapon_arenas_shotgun_pistol_akimbo", "mp_weapon_arenas_wingman", "mp_weapon_arenas_nemesis", "mp_weapon_arenas_3030", "mp_weapon_arenas_autopistol_fusion"] )
+		RegisterDamageSourceId( weapon )
+	Arenas_RegisterLegendWeaponIds()
+	foreach ( string weapon in ["mp_ability_phase_door", "mp_ability_transport_portal", "mp_ability_transport_portal_datapad", "mp_ability_transport_portal_datapad_knocked"] )
+		RegisterDamageSourceId( weapon )
+}
+
+void function Arenas_EnableAddedWeaponAttachments()
+{
+	// Keep ordinary weapons' permissions unchanged. Only copy the donor family
+	// compatibility when the new native class actually exposes that mod.
+	table<string, string> families = {
+		["mp_weapon_arenas_car"] = "mp_weapon_r97",
+		["mp_weapon_arenas_car_light"] = "mp_weapon_r97",
+		["mp_weapon_arenas_semipistol_akimbo"] = "mp_weapon_semipistol",
+		["mp_weapon_arenas_shotgun_pistol_akimbo"] = "mp_weapon_shotgun_pistol",
+        ["mp_weapon_arenas_wingman"] = "mp_weapon_wingman",
+        ["mp_weapon_arenas_nemesis"] = "mp_weapon_hemlok",
+        ["mp_weapon_arenas_3030"] = "mp_weapon_g2",
+        ["mp_weapon_arenas_autopistol_fusion"] = "mp_weapon_autopistol"
+	}
+	foreach ( string weapon, string donor in families )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( weapon ) )
+			continue
+		array<string> nativeMods = GetWeaponMods_Global( weapon )
+		if ( weapon == ARENAS_RETAIL_FUSION )
+		{
+			LootData burst = SURVIVAL_Loot_GetLootDataByRef( weapon )
+			// Also handle older mounted loot tables which inherit pistol slots.
+			burst.supportedAttachments.clear()
+			burst.supportedAttachments.extend( ["barrel", "mag", "sight"] )
+		}
+		bool isCar = weapon == "mp_weapon_arenas_car" || weapon == "mp_weapon_arenas_car_light"
+		if ( isCar )
+		{
+			foreach ( string suffix in ["", "_whiteset", "_blueset", "_purpleset"] )
+			{
+				string ref = weapon + suffix
+				if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+					continue
+				LootData car = SURVIVAL_Loot_GetLootDataByRef( ref )
+				if ( !car.supportedAttachments.contains( "barrel" ) )
+					car.supportedAttachments.append( "barrel" )
+			}
+		}
+		foreach ( string mod, LootData loot in SURVIVAL_Loot_GetLootDataTable() )
+		{
+			if ( !IsValidAttachment( mod ) )
+				continue
+			AttachmentData attachment = GetAttachmentData( mod )
+			bool allowed = nativeMods.contains( mod ) && attachment.compatibleWeapons.contains( donor )
+			// The S3 loot matrix has no modern Nemesis/30-30 donor classes.
+			// Use their native Mods for the actual ammo and stock families.
+			if ( weapon == "mp_weapon_arenas_nemesis" )
+			{
+				if ( CanAttachmentEquipToAttachPoint( mod, "mag" ) )
+					allowed = nativeMods.contains( mod ) && mod.find( "energy_mag_" ) == 0
+				if ( CanAttachmentEquipToAttachPoint( mod, "grip" ) )
+					allowed = nativeMods.contains( mod ) && mod.find( "stock_tactical_" ) == 0
+			}
+			if ( weapon == "mp_weapon_arenas_3030" )
+			{
+				if ( CanAttachmentEquipToAttachPoint( mod, "mag" ) )
+					allowed = nativeMods.contains( mod ) && mod.find( "highcal_mag_" ) == 0
+				if ( CanAttachmentEquipToAttachPoint( mod, "grip" ) )
+					allowed = nativeMods.contains( mod ) && mod.find( "stock_sniper_" ) == 0
+			}
+			// The burst RE-45 has no stock or hopup. Its inherited S3 pistol
+			// definitions must not add those attachment permissions back.
+			if ( weapon == "mp_weapon_arenas_autopistol_fusion"
+				&& (CanAttachmentEquipToAttachPoint( mod, "grip" ) || mod.find( "hopup_" ) == 0) )
+				allowed = false
+			if ( isCar && CanAttachmentEquipToAttachPoint( mod, "mag" ) )
+				allowed = nativeMods.contains( mod ) && (attachment.compatibleWeapons.contains( "mp_weapon_r97" ) || attachment.compatibleWeapons.contains( "mp_weapon_hemlok" ))
+			if ( isCar && CanAttachmentEquipToAttachPoint( mod, "barrel" ) )
+				allowed = nativeMods.contains( mod ) && mod.find( "laser_sight_" ) == 0
+			if ( allowed && !attachment.compatibleWeapons.contains( weapon ) )
+				attachment.compatibleWeapons.append( weapon )
+			else if ( !allowed && attachment.compatibleWeapons.contains( weapon ) )
+				attachment.compatibleWeapons.removebyvalue( weapon )
+		}
+	}
+}
+
+void function Arenas_EnableWingmanLaserSlot()
+{
+	// The installed weapon supports lasers, but its older loot matrix omits
+	// them. Update only this map's Arenas loot records so native inventory,
+	// attachment tooltips and the actual weapon preset agree.
+	foreach ( string ref in ["mp_weapon_wingman", "mp_weapon_wingman_whiteset", "mp_weapon_wingman_blueset", "mp_weapon_wingman_purpleset", "mp_weapon_wingman_gold"] )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+			continue
+		LootData weapon = SURVIVAL_Loot_GetLootDataByRef( ref )
+		if ( !weapon.supportedAttachments.contains( "barrel" ) )
+			weapon.supportedAttachments.append( "barrel" )
+	}
+	foreach ( string ref in ["laser_sight_l1", "laser_sight_l2", "laser_sight_l3"] )
+	{
+		if ( !IsValidAttachment( ref ) || !GetWeaponMods_Global( "mp_weapon_wingman" ).contains( ref ) )
+			continue
+		AttachmentData attachment = GetAttachmentData( ref )
+		if ( !attachment.compatibleWeapons.contains( "mp_weapon_wingman" ) )
+			attachment.compatibleWeapons.append( "mp_weapon_wingman" )
+	}
+}
+
+void function Arenas_ApplyGroundWeaponPresets()
+{
+	// Native ground pickups use LootData.baseMods too. Keep their real mods
+	// identical to purchased sets, instead of displaying a tier-only shell.
+	foreach ( string ref, LootData data in SURVIVAL_Loot_GetLootDataTable() )
+	{
+		if ( data.lootType != eLootType.MAINWEAPON || !SURVIVAL_Weapon_IsAttachmentLocked( ref ) )
+			continue
+		array<string> resolved = Arenas_GetResolvedWeaponSetMods( ref )
+		data.baseMods.clear()
+		data.baseMods.extend( resolved )
+		foreach ( string mod in resolved )
+		{
+			if ( !IsValidAttachment( mod ) )
+				continue
+			string point = Arenas_GetAttachmentPoint( ref, mod )
+			if ( point != "" && !data.supportedAttachments.contains( point ) )
+				data.supportedAttachments.append( point )
+		}
+	}
+}
+
+array<string> function Arenas_GetResolvedWeaponSetMods( string ref )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+		return []
+	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
+	if ( !IsArenaMode() )
+		return clone data.baseMods
+	string weaponClass = data.baseWeapon != "" ? data.baseWeapon : ref
+	array<string> nativeMods = GetWeaponMods_Global( weaponClass )
+	array<string> mods
+	// Loot presets can retain attachments removed from the installed weapon.
+	// Validate the inherited set too, before passing a native mod bitfield.
+	foreach ( string mod in data.baseMods )
+	{
+		if ( weaponClass == ARENAS_RETAIL_FUSION && (mod.find( "hopup_" ) == 0 || mod.find( "stock_" ) == 0) )
+			continue
+		if ( nativeMods.contains( mod ) && !mods.contains( mod ) )
+			mods.append( mod )
+	}
+	if ( IsArenaMode() && data.baseWeapon != "" )
+	{
+		var presets = GetDataTable( $"datatable/arenas/arenas_weapon_data.rpak" )
+		// The extra akimbo tier retains the ordinary purple attachment preset.
+		string presetRef = Arenas_IsAkimboRef( ref ) ? Arenas_GetWeaponFamily( ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET : Arenas_GetCanonicalWeaponRef( ref )
+		int row = GetDataTableRowMatchingStringValue( presets, GetDataTableColumnByName( presets, "weaponRef" ), presetRef )
+		if ( row >= 0 )
+		{
+			int presetColumn = GetDataTableColumnByName( presets, "attachments" )
+			// Use the Arenas preset for slots the installed weapon supports. Keep
+			// the native set's slot when the authored attachment is unavailable.
+			foreach ( string attachment in split( GetDataTableString( presets, row, presetColumn ), " " ) )
+			{
+				if ( !nativeMods.contains( attachment ) || !IsValidAttachment( attachment ) )
+					continue
+
+				string point = Arenas_GetAttachmentPoint( weaponClass, attachment )
+				if ( point == "" )
+					continue
+
+				for ( int i = mods.len() - 1; i >= 0; --i )
+				{
+					if ( IsValidAttachment( mods[i] ) && Arenas_GetAttachmentPoint( weaponClass, mods[i] ) == point )
+						mods.remove( i )
+				}
+				mods.append( attachment )
+			}
+		}
+	}
+	// Both Wingman hand roles already set damage_headshot_scale. The purple
+	// single's Skullpiercer would add a second absolute override and block the pair.
+	if ( ref == ARENAS_RETAIL_WINGMAN && mods.contains( "hopup_headshot_dmg" ) )
+		mods.removebyvalue( "hopup_headshot_dmg" )
+	if ( Arenas_IsAkimboRef( ref ) && nativeMods.contains( "hopup_unshielded_dmg" )
+		&& IsValidAttachment( "hopup_unshielded_dmg" ) && !mods.contains( "hopup_unshielded_dmg" ) )
+		mods.append( "hopup_unshielded_dmg" )
+	// The target names its built-in charge behavior hopup_energy_choke. It is
+	// a weapon setting, absent from the loot attachment matrix, and must stay
+	// installed on every Arena Peacekeeper without exposing a hop-up slot.
+	if ( IsArenaMode() && weaponClass == "mp_weapon_energy_shotgun"
+		&& GetWeaponMods_Global( weaponClass ).contains( "hopup_energy_choke" )
+		&& !mods.contains( "hopup_energy_choke" ) )
+		mods.append( "hopup_energy_choke" )
+	if ( !data.lootTags.contains( "pistol" ) && !data.lootTags.contains( "smg" ) )
+		return mods
+	array<string> parts = split( ref, "_" )
+	string suffix = parts[parts.len() - 1]
+	int laserTier = 0
+	if ( suffix == "whiteset" )
+		laserTier = 1
+	else if ( suffix == "blueset" )
+		laserTier = 2
+	else if ( suffix == "purpleset" || suffix == "gold" || ref == ARENAS_RETAIL_WINGMAN )
+		laserTier = 3 // No gold laser exists in the target attachment/native tables.
+	if ( laserTier == 0 )
+		return mods
+	string laserMod = "laser_sight_l" + string( laserTier )
+	if ( !nativeMods.contains( laserMod ) || !CanAttachToWeapon( laserMod, weaponClass ) )
+		return mods
+	foreach ( string mod in mods )
+		if ( mod.find( "laser_sight_" ) == 0 )
+			return mods // Preserve any authored laser tier.
+	for ( int i = mods.len() - 1; i >= 0; --i )
+		if ( mods[i].find( "barrel_stabilizer_" ) == 0 )
+			mods.remove( i )
+	mods.append( laserMod )
+	return mods
+}
+
+array<string> function Arenas_GetWeaponAttachmentPoints( string ref, array<string> mods )
+{
+	// Ability weapons can have HUDs without an entry in the loot table.
+	if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+		return []
+	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
+	string baseRef = data.baseWeapon != "" ? data.baseWeapon : ref
+	if ( baseRef == ARENAS_RETAIL_FUSION )
+		return ["barrel", "mag", "sight"]
+	LootData baseData = SURVIVAL_Loot_GetLootDataByRef( baseRef )
+	array<string> points = clone baseData.supportedAttachments
+	foreach ( string mod in mods )
+	{
+		if ( !IsValidAttachment( mod ) || !SURVIVAL_Loot_IsRefValid( mod ) )
+			continue
+		string point = Arenas_GetAttachmentPoint( baseRef, mod )
+		if ( point != "" && !points.contains( point ) )
+			points.append( point )
+	}
+	if ( baseRef == "mp_weapon_arenas_car" || baseRef == "mp_weapon_arenas_car_light" )
+	{
+		array<string> ordered
+		foreach ( string point in ["barrel", "mag", "sight", "grip"] )
+			if ( points.contains( point ) )
+				ordered.append( point )
+		foreach ( string point in points )
+			if ( !ordered.contains( point ) )
+				ordered.append( point )
+		return ordered
+	}
+	return points
+}
+
+string function Arenas_GetAttachmentPoint( string ref, string attachment )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( ref ) || !IsValidAttachment( attachment ) )
+		return ""
+	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
+	string baseRef = data.baseWeapon != "" ? data.baseWeapon : ref
+	if ( baseRef == ARENAS_RETAIL_FUSION && (attachment.find( "hopup_" ) == 0 || attachment.find( "stock_" ) == 0) )
+		return ""
+	return GetAttachPointForAttachment( attachment )
+}
+#endif
+
+#if UI
+struct
+{
+	bool menusInitialized = false
+	bool duelsAudioCallbacksRegistered = false
+	bool duelsMatchCueStarted = false
+} arenasUIFile
+
+
+void function ArenasUI_Init()
+{
+	CharacterSelect_RegisterMenuOverride( $"scripts/resource/ui/menus/arenas_character_select.menu" )
+	if ( !arenasUIFile.duelsAudioCallbacksRegistered )
+	{
+		AddUICallback_LevelShutdown( ArenasDuels_StopAllUICues )
+		AddUICallback_UIShutdown( ArenasDuels_OnUIShutdown )
+		arenasUIFile.duelsAudioCallbacksRegistered = true
+	}
+	ArenasInventory_Init()
+	// The menus are created by the first Arenas UI event, see ArenasUI_EnsureMenusInitialized
+}
+
+string function ArenasDuels_GetUICueName( int cue )
+{
+	switch ( cue )
+	{
+		case eArenaDuelsUICue.ROUND_WIN: return "UI_Arenas_Duels_RoundWin"
+		case eArenaDuelsUICue.ROUND_LOSS: return "UI_Arenas_Duels_RoundLoss"
+		case eArenaDuelsUICue.ROUND_DRAW: return "UI_Arenas_Duels_RoundDraw"
+		case eArenaDuelsUICue.MATCH_WIN: return "UI_Arenas_Duels_MatchWin"
+	}
+	return ""
+}
+
+void function ArenasDuels_PlayUICue( int cue )
+{
+	if ( GetCurrentPlaylistName() != "survival_arenas_duels" )
+		return
+	string sound = ArenasDuels_GetUICueName( cue )
+	if ( sound == "" )
+		return
+	if ( cue == eArenaDuelsUICue.MATCH_WIN )
+	{
+		// A result thread can end after the champion screen has started.
+		// Its indexed stop must not stop the new match-win event.
+		arenasUIFile.duelsMatchCueStarted = true
+		for ( int index = 0; index < eArenaDuelsUICue.MATCH_WIN; index++ )
+			ArenasDuels_StopUICue( index )
+	}
+	else if ( arenasUIFile.duelsMatchCueStarted )
+		return
+	StopUISoundByName( sound )
+	EmitUISound( sound )
+}
+
+void function ArenasDuels_StopUICue( int cue )
+{
+	string sound = ArenasDuels_GetUICueName( cue )
+	if ( sound != "" )
+		StopUISoundByName( sound )
+}
+
+void function ArenasDuels_StopAllUICues()
+{
+	for ( int cue = 0; cue < eArenaDuelsUICue.COUNT; cue++ )
+		ArenasDuels_StopUICue( cue )
+	arenasUIFile.duelsMatchCueStarted = false
+}
+
+void function ArenasDuels_OnUIShutdown()
+{
+	// Final UI shutdown runs after the native sound dictionary has gone away.
+	// LevelShutdown stops live cues while audio still exists. Only discard our
+	// own state here; even StopUISoundByName would enqueue a native sound lookup.
+	arenasUIFile.duelsMatchCueStarted = false
+}
+
+void function ArenasUI_EnsureMenusInitialized()
+{
+	if ( arenasUIFile.menusInitialized )
+		return
+
+	// These are added after the normal menu init pass, so each one also needs its
+	// init function called here.
+	var buyMenu = AddMenu( "ArenasBuyMenu", $"scripts/resource/ui/menus/arenas_buy.menu", null, "Arenas Buy Menu" )
+	InitArenasS9BuyMenu( buyMenu )
+
+	var opticMenu = AddMenu( "ArenasSelectOptic", $"scripts/resource/ui/menus/dialogs/arenas_select_optic.menu" )
+	InitArenasSelectOpticDialog( opticMenu )
+
+	var marketMenu = AddMenu( "ArenasBlackMarket", $"scripts/resource/ui/menus/dialogs/arenas_black_market.menu" )
+	InitArenasBlackMarket( marketMenu )
+
+	var devWeaponModMenu = AddMenu( "DEVWeaponModPicker", $"scripts/resource/ui/menus/dialogs/dev_weapon_mod_picker.menu" )
+	InitDEVWeaponModPicker( devWeaponModMenu )
+
+	var postRoundMenu = AddMenu( "ArenasPostRoundSummary", $"scripts/resource/ui/menus/arenas_post_round_summary.menu" )
+	InitArenasPostRoundSummary( postRoundMenu )
+
+	arenasUIFile.menusInitialized = true
+}
+#endif
+
+#if SERVER
+
+// Keep configured playlist order, filtering only unavailable providers.
+array<string> function Arenas_GetAvailablePlaylistMaps( string playlist )
+{
+ array<string> available = GetAvailableMaps()
+ array<string> maps
+ foreach ( string configured in GetPlaylistMaps( playlist ) )
+ {
+  string name = configured.tolower()
+  if ( available.contains( name ) && !maps.contains( name ) )
+   maps.append( name )
+ }
+ return maps
+}
+
+
+void function Arenas_Init()
+{
+	if ( !Arenas_IsContentEnabled() )
+		return
+
+	ArenaDuels_Init()
+	Arenas_AkimboInit()
+    ArenasRetailPistols_Init()
+	ArenasCar_Init()
+    ArenasNemesis_Init()
+    Arenas3030_Init()
+	Arenas_InitLegendAbilities()
+	ArenasAlter_Init()
+	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
+    AddCallback_EntitiesDidLoad( ArenasRetailPistols_EnableLaserAttachments )
+	AddClientCommandCallback( "DEV_Arenas_GiveWeapon", ClientCommand_DEV_Arenas_GiveWeapon )
+	AddClientCommandCallback( "DEV_Arenas_SetOptic", ClientCommand_DEV_Arenas_SetOptic )
+	Arenas_CarePackageAmmo_Init()
+
+	if ( !IsArenaMode() )
+		return
+
+	Arenas_SharedInit()
+	AddCallback_EntitiesDidLoad( Arenas_EnableWingmanLaserSlot )
+	AddCallback_EntitiesDidLoad( Arenas_ApplyGroundWeaponPresets )
+	GameMode_AddServerInit( MENUFALL, IsArenaDuelsMode() ? ArenaDuels_ServerInit : Arenas_ServerInit )
+	GameMode_SetEvacEnabled( MENUFALL, false )
+	ShArenas_RegisterNetworking()
+	ShCashStation_RegisterNetworking()
+}
+
+bool function ClientCommand_DEV_Arenas_GiveWeapon( entity player, array<string> args )
+{
+	if ( !GetConVarBool( "sv_cheats" ) )
+		return false
+
+	if ( !IsValid( player ) || !IsAlive( player ) || args.len() < 1 )
+		return false
+
+	string weaponClass = args[0]
+	array<string> weaponMods
+	int lockedSet = eWeaponLockedSet.INVALID
+	bool hasStructuredPreset = args.len() >= 4 && args[1] == "__devpreset__"
+	string presetArg = hasStructuredPreset ? args[2] : (args.len() == 2 ? args[1] : "")
+	string opticArg = hasStructuredPreset ? args[3] : "__keep__"
+
+	// Tier buttons send the locked-set name. Resolve that to the registered
+	// S9 loot row so the weapon receives the complete optic/mag/barrel/stock/
+	// hop-up combination instead of trying to add "whiteset" as a weapon mod.
+	bool requestedLockedSet = presetArg != "" && [
+		WEAPON_LOCKEDSET_MOD_WHITESET,
+		WEAPON_LOCKEDSET_MOD_BLUESET,
+		WEAPON_LOCKEDSET_MOD_PURPLESET,
+		WEAPON_LOCKEDSET_MOD_GOLD
+	].contains( presetArg )
+
+	if ( requestedLockedSet )
+	{
+		string lockedSetRef = weaponClass + "_" + presetArg
+		if ( !SURVIVAL_Loot_IsRefValid( lockedSetRef ) )
+		{
+			Warning( "DEV_Arenas_GiveWeapon missing locked-set loot ref: %s", lockedSetRef )
+			return true
+		}
+
+		LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( lockedSetRef )
+		weaponClass = weaponData.baseWeapon
+		weaponMods = Arenas_GetResolvedWeaponSetMods( lockedSetRef )
+		lockedSet = GetLockedSetFromName( lockedSetRef )
+	}
+	else
+	{
+		// Custom entries such as the TF1 P2011 intentionally pass one raw
+		// weapon-script mod.  Keep the original unstructured command form for
+		// compatibility with console callers.
+		if ( hasStructuredPreset )
+		{
+			if ( presetArg != "__default__" )
+				weaponMods.append( presetArg )
+		}
+		else
+		{
+			for ( int i = 1; i < args.len(); ++i )
+				weaponMods.append( args[i] )
+		}
+	}
+
+	if ( hasStructuredPreset && opticArg != "__keep__" )
+	{
+		string preferredOptic = opticArg == "__none__" ? "" : opticArg
+		if ( preferredOptic != "" )
+		{
+			if ( !SURVIVAL_Loot_IsRefValid( preferredOptic ) )
+			{
+				Warning( "DEV_Arenas_GiveWeapon invalid optic ref: %s", preferredOptic )
+				return true
+			}
+
+			LootData opticData = SURVIVAL_Loot_GetLootDataByRef( preferredOptic )
+			if ( !CanAttachmentEquipToAttachPoint( opticData.ref, "sight" ) || !CanAttachToWeapon( preferredOptic, weaponClass ) )
+			{
+				Warning( "DEV_Arenas_GiveWeapon incompatible optic %s for %s", preferredOptic, weaponClass )
+				return true
+			}
+		}
+
+		DEV_Arenas_ReplaceOpticInMods( weaponMods, preferredOptic )
+	}
+
+	const int weaponSlot = WEAPON_INVENTORY_SLOT_PRIMARY_0
+	if ( Arenas_IsAkimboRef( weaponClass ) )
+	{
+		// Bind the two roles before the first draw, including dev browser grants.
+		if ( !Arenas_ReplaceWeaponAtSlot( player, weaponSlot, weaponClass ) )
+			Warning( "DEV_Arenas_GiveWeapon could not bind pair: %s", weaponClass )
+		else
+		{
+			player.AmmoPool_SetCapacity( 999 )
+			Arenas_SetupReserveAmmo( player, player.GetNormalWeapon( weaponSlot ) )
+		}
+		return true
+	}
+	entity currentWeapon = player.GetNormalWeapon( weaponSlot )
+	Arenas_AkimboClearSlot( player, weaponSlot )
+	if ( IsValid( currentWeapon ) )
+		player.TakeWeaponByEntNow( currentWeapon )
+
+	entity newWeapon
+	try
+	{
+		newWeapon = player.GiveWeapon_NoDeploy( weaponClass, weaponSlot, weaponMods, false )
+	}
+	catch ( error )
+	{
+		Warning( "DEV_Arenas_GiveWeapon failed for weapon: %s (%s)", weaponClass, string( error ) )
+		return true
+	}
+
+	if ( IsValid( newWeapon ) )
+	{
+		if ( lockedSet != eWeaponLockedSet.INVALID )
+			SetWeaponLockedSet( newWeapon, lockedSet )
+
+		if ( newWeapon.UsesClipsForAmmo() )
+			newWeapon.SetWeaponPrimaryClipCount( newWeapon.GetWeaponPrimaryClipCountMax() )
+		player.AmmoPool_SetCapacity( 999 )
+		Arenas_SetupReserveAmmo( player, newWeapon )
+		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, weaponSlot )
+	}
+
+	return true
+}
+
+void function DEV_Arenas_ReplaceOpticInMods( array<string> mods, string opticRef )
+{
+	// Laser sights occupy barrel; changing an optic must preserve them.
+	for ( int i = mods.len() - 1; i >= 0; --i )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( mods[i] ) )
+			continue
+
+		LootData modData = SURVIVAL_Loot_GetLootDataByRef( mods[i] )
+		if ( CanAttachmentEquipToAttachPoint( modData.ref, "sight" ) )
+			mods.remove( i )
+	}
+
+	if ( opticRef != "" )
+		mods.append( opticRef )
+}
+
+bool function ClientCommand_DEV_Arenas_SetOptic( entity player, array<string> args )
+{
+	if ( !GetConVarBool( "sv_cheats" ) )
+		return false
+
+	if ( !IsValid( player ) || !IsAlive( player ) || args.len() < 2 )
+		return false
+
+	string weaponClass = args[0]
+	string opticRef = args[1] == "__none__" ? "" : args[1]
+	entity weapon = null
+
+	for ( int slot = 0; slot < 2; ++slot )
+	{
+		entity candidate = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + slot )
+		if ( IsValid( candidate ) && candidate.GetWeaponClassName() == weaponClass )
+		{
+			weapon = candidate
+			break
+		}
+	}
+
+	if ( !IsValid( weapon ) )
+	{
+		Warning( "DEV_Arenas_SetOptic could not find held weapon: %s", weaponClass )
+		return true
+	}
+
+	if ( opticRef != "" )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( opticRef ) )
+		{
+			Warning( "DEV_Arenas_SetOptic invalid optic ref: %s", opticRef )
+			return true
+		}
+
+		LootData opticData = SURVIVAL_Loot_GetLootDataByRef( opticRef )
+		if ( !CanAttachmentEquipToAttachPoint( opticData.ref, "sight" ) || !CanAttachToWeapon( opticRef, weaponClass ) )
+		{
+			Warning( "DEV_Arenas_SetOptic incompatible optic %s for %s", opticRef, weaponClass )
+			return true
+		}
+	}
+
+	if ( Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) )
+		return Arenas_AkimboSetOptic( weapon, opticRef )
+
+	string previousOptic = ""
+	foreach ( string mod in weapon.GetMods() )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( mod ) )
+			continue
+
+		LootData modData = SURVIVAL_Loot_GetLootDataByRef( mod )
+		if ( CanAttachmentEquipToAttachPoint( modData.ref, "sight" ) )
+		{
+			previousOptic = mod
+			break
+		}
+	}
+
+	if ( previousOptic == opticRef )
+		return true
+
+	if ( previousOptic != "" )
+		weapon.RemoveMod( previousOptic )
+
+	if ( opticRef != "" )
+	{
+		try
+		{
+			weapon.AddMod( opticRef )
+		}
+		catch ( error )
+		{
+			Warning( "DEV_Arenas_SetOptic failed to add %s to %s (%s)", opticRef, weaponClass, string( error ) )
+			if ( previousOptic != "" )
+				weapon.AddMod( previousOptic )
+		}
+	}
+
+	return true
+}
+#endif
+
+#if CLIENT
+
+void function Arenas_Init()
+{
+	if ( !Arenas_IsContentEnabled() )
+		return
+
+	ArenasDamageHealthbar_Init()
+	ArenaDuels_Init()
+	Arenas_AkimboInit()
+    ArenasRetailPistols_Init()
+	ArenasCar_Init()
+    ArenasNemesis_Init()
+    Arenas3030_Init()
+	Arenas_InitLegendAbilities()
+	ArenasAlter_Init()
+	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
+    AddCallback_EntitiesDidLoad( ArenasRetailPistols_EnableLaserAttachments )
+	Arenas_LaserSightInit()
+	if ( !IsArenaMode() )
+		AddCallback_OnClientScriptInit( Arenas_WeaponHudInit )
+	if ( IsArenaMode() || GetCurrentPlaylistName() == "survival_arenas_duels" )
+		SetCustomScreenFadeAsset( $"ui/screen_fade_arenas.rpak" )
+	if ( !IsArenaMode() )
+		return
+
+	AddCallback_OnToggleFireSelect( Arenas_ToggleBuiltInChoke )
+	SetSurvivalPlayerHudAsset( $"ui/arenas/s25/survival_player_hud_v2.rpak" )
+	AddCallback_OnClientScriptInit( Arenas_PlayerHudInit )
+	GameMode_AddClientInit( MENUFALL, Arenas_ClientInit )
+	Arenas_SharedInit()
+	AddCallback_EntitiesDidLoad( Arenas_EnableWingmanLaserSlot )
+	AddCallback_EntitiesDidLoad( Arenas_ApplyGroundWeaponPresets )
+	ShArenas_RegisterNetworking()
+	ShCashStation_RegisterNetworking()
+}
+
+void function Arenas_RefreshInventory()
+{
+	if ( !IsArenaMode() )
+		return
+
+	entity player = GetLocalClientPlayer()
+	if ( IsValid( player ) )
+		ResetInventoryMenu( player )
+}
+
+bool function Arenas_ToggleBuiltInChoke( entity player, entity weapon )
+{
+	if ( !IsArenaMode() || weapon.GetWeaponClassName() != "mp_weapon_energy_shotgun" )
+		return false
+
+	// This target's charge settings live in this native mod. The later loot
+	// table points at a separate "choke" toggle which this weapon does not have.
+	if ( DoesModExist( weapon, "hopup_energy_choke" ) )
+		WeaponModCommand_Toggle( "hopup_energy_choke" )
+	return true
+}
+#endif

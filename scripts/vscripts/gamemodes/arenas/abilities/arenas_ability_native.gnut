@@ -1,0 +1,39 @@
+untyped
+
+// Optional native facade lookup is the established old-engine compatibility
+// boundary. Player/placement/realm/inventory policy remains in typed scripts.
+// Resolve per call: do not retain facade, player or VM objects across teardown.
+global function Arenas_AbilityNativeAvailable
+#if SERVER
+global function Arenas_AbilityNativeMarkTeleport
+#endif
+
+bool function Arenas_AbilityNativeAvailable()
+{
+    try
+    {
+        var api = getroottable().ArenasAbility_NativeApi
+        return (expect int( api.GetCapabilities() ) & 1) != 0
+    }
+    catch ( error )
+    {
+        return false
+    }
+}
+
+#if SERVER
+int function Arenas_AbilityNativeMarkTeleport( int index, int handle )
+{
+    try
+    {
+        var api = getroottable().ArenasAbility_NativeApi
+        if ( (expect int( api.GetCapabilities() ) & 1) == 0 )
+            return -1
+        return expect int( api.MarkTeleportNoInterp( index, handle ) )
+    }
+    catch ( error )
+    {
+        return -1
+    }
+}
+#endif
