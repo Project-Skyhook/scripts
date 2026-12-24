@@ -50,7 +50,7 @@ const string DRONE_SCANNING_3P = "Char_11_TacticalA_E2_3p"
 const string DRONE_ALERT_1P = "Char_11_TacticalA_Ping"
 const string DRONE_ALERT_3P = "Char_11_TacticalA_Ping"
 
-const int DRONE_HEALTH = 1
+const int DRONE_HEALTH = 30
 const float CAMERA_SCAN_RANGE = 1024
 const float CAMERA_SCAN_FOV = 90
 
@@ -114,6 +114,7 @@ void function MpAbilityCryptoDrone_Init()
 
 	#if SERVER
 		RegisterSignal( "ExitCameraView" )
+		RegisterSignal( "FinishDroneRecall" )
 		AddClientCommandCallback( "AttemptDroneRecall", ClientCommand_AttemptDroneRecall )
 	#else
 	RegisterSignal( "StopUpdatingCameraRui" )
@@ -311,7 +312,7 @@ void function Drone_RecallDrone( entity player )
 	camera = GetPlayerCamera( player )
 	if ( IsValid( camera ) )
 	{
-		DecrementSonarPerTeamGrenade( camera.GetTeam() )
+		camera.Signal( "FinishDroneRecall" )
 		foreach ( entity e in camera.e.attachedEnts )
 		{
 			if ( IsValid( e ) )
@@ -440,7 +441,7 @@ var function OnWeaponTossReleaseAnimEvent_ability_crypto_drone( entity weapon, W
 
         DispatchSpawn( vehicle )
 
-		vehicle.e.attachedEnts.append( CreateScanTrigger( vehicle ) )
+		thread NeurolinkThink( vehicle )
 
 		vehicle.Anim_Play( "drone_active_twitch" )
 
@@ -452,13 +453,7 @@ var function OnWeaponTossReleaseAnimEvent_ability_crypto_drone( entity weapon, W
 		EmitSoundOnEntity( vehicle, DRONE_PROPULSION_3P )
 
 		AddEntityCallback_OnKilled( vehicle, OnDroneKilled )
-		AddEntityCallback_OnDamaged( vehicle, OnDroneDamaged) 
-
-		// TODO: 
-		//		- Make +scriptcommand5 recall the drone when deployed
-		//  	- Implement scan feature
-		// 		- Fix hacked map banners randomly showing
-		//		- Find why it starts looking at 0 0 0, setting vehicle angles initially doesn't do anything
+		AddEntityCallback_OnDamaged( vehicle, OnDroneDamaged)
 
 		
 		/* TEMP */ vector camAng = player.CameraAngles()
@@ -756,14 +751,14 @@ void function DroneCheck_Thread( entity vehicle )
 
 	entity worldSpawn = GetEnt( "worldspawn" )
 	if ( IsValid( vehicle ) )
-		vehicle.TakeDamage( DRONE_HEALTH, worldSpawn, worldSpawn, {} )
+		vehicle.TakeDamage( vehicle.GetMaxHealth(), worldSpawn, worldSpawn, {} )
 }
 
 void function OnDroneKilled( entity vehicle, var damageInfo )
 {
 	entity owner = vehicle.GetOwner()
 
-	DecrementSonarPerTeamGrenade( vehicle.GetTeam() )
+	vehicle.Signal( "FinishDroneRecall" )
 
 	foreach( entity e in vehicle.e.attachedEnts )
 		if( IsValid( e ) )
@@ -813,56 +808,188 @@ void function OnDroneDamaged(entity drone, var damageInfo)
 	)
 }
 
-entity function CreateScanTrigger( entity drone )
+bool function Neurolink_CanDroneSeeTarget( entity camera, entity cameraOwner, entity target, vector camOrigin, vector camForward, float minDot, float maxRangeSqr )
 {
-	entity trigger = CreateEntity( "trigger_cylinder" )
-	trigger.SetRadius( CAMERA_SCAN_RANGE )
-	trigger.SetAboveHeight( CAMERA_SCAN_RANGE/2 ) //Still not quite a sphere, will see if close enough
-	trigger.SetBelowHeight( CAMERA_SCAN_RANGE/2 )
-	SetTeam( trigger, drone.GetTeam() )
-	trigger.SetOwner( drone.GetOwner() )
-	trigger.RemoveFromAllRealms()
-	trigger.AddToOtherEntitysRealms( drone )
-	trigger.SetOrigin( drone.GetOrigin() )
+	if ( !IsValid( target ) || !IsAlive( target ) )
+		return false
 
-	DispatchSpawn( trigger )
-	
-	trigger.SetEnterCallback( OnScanTriggerEnter )
-	trigger.SetLeaveCallback( OnScanTriggerLeave )
+	if ( target == cameraOwner || !IsEnemyTeam( camera.GetTeam(), target.GetTeam() ) )
+		return false
 
-	trigger.SetParent( drone )
-	trigger.SearchForNewTouchingEntity()
+	if ( target.IsPlayer() && target.IsPhaseShifted() )
+		return false
 
-	IncrementSonarPerTeamGrenade( drone.GetTeam() )
+	vector targetCenter = target.GetWorldSpaceCenter()
+	if ( DistanceSqr( camOrigin, targetCenter ) > maxRangeSqr )
+		return false
 
-	return trigger
+	vector toTarget = Normalize( targetCenter - camOrigin )
+	if ( DotProduct( camForward, toTarget ) < minDot )
+		return false
+
+	array<entity> ignoreEnts = [ camera, cameraOwner, target ]
+	TraceResults tr = TraceLine( camOrigin, targetCenter, ignoreEnts, TRACE_MASK_BLOCKLOS, TRACE_COLLISION_GROUP_NONE )
+	if ( tr.fraction >= 0.99 )
+		return true
+
+	if ( target.IsPlayer() )
+	{
+		TraceResults eyeTr = TraceLine( camOrigin, target.EyePosition(), ignoreEnts, TRACE_MASK_BLOCKLOS, TRACE_COLLISION_GROUP_NONE )
+		if ( eyeTr.fraction >= 0.99 )
+			return true
+	}
+
+	return false
 }
 
-void function OnScanTriggerEnter( entity trigger, entity ent )
+void function Neurolink_EmitAlertSoundForTeam( entity scannedEnt, entity cameraOwner )
 {
-	if ( !IsEnemyTeam( trigger.GetTeam(), ent.GetTeam() ) )
+	if ( !IsValid( cameraOwner ) )
 		return
 
-	if ( ent.e.sonarTriggers.contains( trigger ) )
-		return
-		
-	if ( !IsValid( trigger ) )
-		return
-		
-	if ( !IsValid( ent ) )
-		return
-
-	ent.e.sonarTriggers.append( trigger )
-	SonarStartGrenade( ent, trigger.GetOrigin(), trigger.GetTeam(), trigger.GetOwner() )
+	int team = cameraOwner.GetTeam()
+	foreach ( entity teammate in GetPlayerArrayOfTeam_Alive( team ) )
+	{
+		if ( IsValid( teammate ) )
+			EmitSoundOnEntityOnlyToPlayer( teammate, teammate, DRONE_ALERT_1P )
+	}
 }
 
-void function OnScanTriggerLeave( entity trigger, entity ent )
+void function NeurolinkThink( entity camera )
 {
-	int triggerTeam = trigger.GetTeam()
-	if ( !IsEnemyTeam( triggerTeam, ent.GetTeam() ) )
+	Assert( IsNewThread(), "Must be threaded off." )
+	EndSignal( camera, "OnDestroy", "FinishDroneRecall" )
+
+	entity cameraOwner = camera.GetOwner()
+	if ( !IsValid( cameraOwner ) )
 		return
 
-	OnSonarTriggerLeaveInternalGrenade( trigger, ent )
+	cameraOwner.EndSignal( "OnDestroy" )
+
+	int sonarTeam = camera.GetTeam()
+	IncrementSonarPerTeam( sonarTeam )
+
+	array<entity> sonarEnts
+	table< entity, int > detectedHandles
+	table< entity, float > lastSeenTime
+	table< entity, float > lastAlertTime
+	bool scanSoundPlaying = false
+
+	const float SCAN_LINGER_TIME = 0.5
+	const float ALERT_DEBOUNCE   = 10.0
+	float minDot                 = deg_cos( CAMERA_SCAN_FOV * 0.5 )
+	float maxRangeSqr            = NEUROLINK_RANGE * NEUROLINK_RANGE
+
+	OnThreadEnd(
+		function() : ( camera, sonarTeam, sonarEnts, detectedHandles )
+		{
+			if ( IsValid( camera ) )
+				StopSoundOnEntity( camera, DRONE_SCANNING_3P )
+
+			foreach ( entity sonarEnt in sonarEnts )
+			{
+				if ( IsValid( sonarEnt ) )
+				{
+					SonarEnd( sonarEnt, sonarTeam )
+					if ( sonarEnt in detectedHandles )
+						StatusEffect_Stop( sonarEnt, detectedHandles[ sonarEnt ] )
+				}
+			}
+
+			DecrementSonarPerTeam( sonarTeam )
+		}
+	)
+
+	while ( true )
+	{
+		vector camOrigin  = camera.GetOrigin()
+		vector camForward = AnglesToForward( camera.GetAngles() )
+		float now         = Time()
+
+		array<entity> visibleTargets
+		foreach ( entity p in GetPlayerArray_Alive() )
+		{
+			if ( Neurolink_CanDroneSeeTarget( camera, cameraOwner, p, camOrigin, camForward, minDot, maxRangeSqr ) )
+				visibleTargets.append( p )
+		}
+
+		foreach ( entity npc in GetNPCArrayOfEnemies( sonarTeam ) )
+		{
+			if ( Neurolink_CanDroneSeeTarget( camera, cameraOwner, npc, camOrigin, camForward, minDot, maxRangeSqr ) )
+				visibleTargets.append( npc )
+		}
+
+		if ( scanSoundPlaying && visibleTargets.len() == 0 )
+		{
+			scanSoundPlaying = false
+			StopSoundOnEntity( camera, DRONE_SCANNING_3P )
+		}
+		else if ( !scanSoundPlaying && visibleTargets.len() > 0 )
+		{
+			scanSoundPlaying = true
+			if ( StatusEffect_GetSeverity( cameraOwner, eStatusEffect.camera_view ) > 0.0 )
+				EmitSoundOnEntityExceptToPlayer( camera, cameraOwner, DRONE_SCANNING_3P )
+			else
+				EmitSoundOnEntity( camera, DRONE_SCANNING_3P )
+		}
+
+		foreach ( entity target in visibleTargets )
+		{
+			lastSeenTime[ target ] <- now
+
+			if ( !sonarEnts.contains( target ) )
+			{
+				SonarStart( target, target.GetOrigin(), sonarTeam, cameraOwner )
+				sonarEnts.append( target )
+
+				if ( target.IsPlayer() )
+					detectedHandles[ target ] <- StatusEffect_AddEndless( target, eStatusEffect.camera_detected, 1.0 )
+
+				float prevAlert = (target in lastAlertTime) ? lastAlertTime[ target ] : -100.0
+				if ( prevAlert + ALERT_DEBOUNCE < now )
+				{
+					lastAlertTime[ target ] <- now
+					Neurolink_EmitAlertSoundForTeam( target, cameraOwner )
+				}
+			}
+		}
+
+		for ( int i = sonarEnts.len() - 1; i >= 0; i-- )
+		{
+			entity sonarEnt = sonarEnts[ i ]
+			if ( !IsValid( sonarEnt ) || !IsAlive( sonarEnt ) )
+			{
+				if ( IsValid( sonarEnt ) )
+				{
+					SonarEnd( sonarEnt, sonarTeam )
+					if ( sonarEnt in detectedHandles )
+					{
+						StatusEffect_Stop( sonarEnt, detectedHandles[ sonarEnt ] )
+						delete detectedHandles[ sonarEnt ]
+					}
+				}
+				sonarEnts.remove( i )
+				continue
+			}
+
+			if ( !visibleTargets.contains( sonarEnt ) )
+			{
+				float seen = (sonarEnt in lastSeenTime) ? lastSeenTime[ sonarEnt ] : 0.0
+				if ( now - seen >= SCAN_LINGER_TIME )
+				{
+					SonarEnd( sonarEnt, sonarTeam )
+					if ( sonarEnt in detectedHandles )
+					{
+						StatusEffect_Stop( sonarEnt, detectedHandles[ sonarEnt ] )
+						delete detectedHandles[ sonarEnt ]
+					}
+					sonarEnts.remove( i )
+				}
+			}
+		}
+
+		wait 0.1
+	}
 }
 
 

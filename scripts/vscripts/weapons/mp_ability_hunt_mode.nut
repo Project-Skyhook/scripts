@@ -102,6 +102,10 @@ void function BurnMeter_HuntMode( entity player )
 void function HuntMode_Start( entity player )
 {
 	Assert( IsNewThread(), "Must be threaded off." )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "HuntMode_ForceAbilityStop" )
+	player.EndSignal( "BleedOut_OnStartDying" )
 
 	//EmitSoundOnEntityOnlyToPlayer( player, player, "beastofthehunt_activate_1P" )
 	EmitSoundOnEntityExceptToPlayer( player, player, "beastofthehunt_activate_3P" )

@@ -95,28 +95,26 @@ const asset TACTICAL_CHARGE_FX = $"P_player_boost_screen"//
 
 // Max
 const int TROPHY_MAX_COUNT = 1
+const float TROPHY_INTERCEPT_PROJECTILE_RANGE_SQR = TROPHY_INTERCEPT_PROJECTILE_RANGE * TROPHY_INTERCEPT_PROJECTILE_RANGE
+const float TROPHY_AR_EFFECT_SIZE = 512.0
+const float TROPHY_REMINDER_DURATION = 5.0
+const vector TROPHY_RING_COLOR = <0, 140, 255>
 
 // Trigger
 const float TROPHY_REMINDER_TRIGGER_RADIUS = 300.0
 const float TROPHY_REMINDER_TRIGGER_DBOUNCE = 30.0
 
-// Animations, thanks @r-ex!
+// Animations
 const string CLOSE = "prop_trophy_close"
-const string EXPAND = "prop_trophy_expand"				// for placing
+const string EXPAND = "prop_trophy_expand"
 const string IDLE_CLOSED = "prop_trophy_idle_closed"
-const string IDLE_OPEN = "prop_trophy_idle_open"		// actually makes it spin like in retail
-const string SPIN = "prop_trophy_idle_open_spin"		// slow spin
+const string IDLE_OPEN = "prop_trophy_idle_open"
+const string SPIN = "prop_trophy_idle_open_spin"
 
 // Debug
 const bool TROPHY_DEBUG_DRAW = false
 const bool TROPHY_DEBUG_DRAW_PLACEMENT = false
 const bool TROPHY_DEBUG_DRAW_INTERSECTION = false
-
-//Custom Stuff
-const bool TROPHY_DESTROY_FRIENDLY_PROJECTILES = true
-const bool SUPER_BUFF_THREATVISION = false
-const bool SUPER_BUFF_SPEEDBOOST = false
-const bool SUPER_BUFF_FASTHEAL = false
 
 
 #if CLIENT
@@ -131,14 +129,42 @@ struct TrophyPlacementInfo
 	bool success = false
 }
 
+#if SERVER
+struct TrophyVortexData
+{
+	entity trophy
+}
+
+struct TrophyProjTrackData
+{
+	vector firstContactPos
+	vector savedDir
+}
+
+struct TrophyRepairState
+{
+	int shieldEffectHandle = -1
+	entity shieldFX
+	bool tacticalBoosted = false
+	bool repairingShields = false
+}
+#endif // SERVER
 
 struct
 {
 	#if SERVER
-	array<entity>	trophyDefenseSystems
-	int				numActiveTrophyDefenseSystems
+		table< entity, entity >                         trophyZapTag
+		table< entity, float >                          lastDamageFxTime
+		table< entity, TrophyVortexData >               vortexData
+		table< entity, table< entity, TrophyProjTrackData > > projTrackData
+		table< entity, array< entity > >                trophyTriggerEntArray
+		table< entity, int >                            playerBoostCount
+		table< entity, int >                            playerBoostEffectHandle
+		table< entity, float >                          playerLastRechargeHintTime
+		table< entity, table< entity, float > >         playerReminderDBounces
+		table< entity, entity >                         reminderTriggerTrophyPairing
 	#else
-	int tacticalChargeFXHandle
+		int tacticalChargeFXHandle
 	#endif
 } file
 
@@ -162,6 +188,12 @@ function MpWeaponTrophy_Init()
 	//Needs to be registered on the server and client
 	RegisterSignal( "EndTacticalShieldRepair" )
 	RegisterSignal( "Trophy_StopPlacementProxy" )
+
+	#if SERVER
+		RegisterSignal( "Trophy_ZappedProjectile" )
+		RegisterSignal( "Trophy_StopPlayerTacticalChargeFX" )
+		AddCallback_OnClientDisconnected( Trophy_OnPlayerDisconnected )
+	#endif // SERVER
 
 	#if CLIENT
 		PrecacheParticleSystem( TACTICAL_CHARGE_FX )
@@ -247,11 +279,9 @@ var function OnWeaponPrimaryAttack_weapon_trophy_defense_system( entity weapon, 
 		return 0
 
 	#if SERVER
-		printl("[pylon] server thing")
-		thread WeaponMakesDefenseSystem(weapon, model, placementInfo)
-		PlayBattleChatterLineToSpeakerAndTeam( ownerPlayer, "bc_super" )
+		thread Trophy_Deploy( ownerPlayer, placementInfo )
 	#endif
-	printl("[pylon] after placement")
+
 	StatusEffect_StopAllOfType( ownerPlayer, eStatusEffect.placing_trophy_system )
 	PlayerUsedOffhand( ownerPlayer, weapon, true, null, {pos = placementInfo.origin} )
 
@@ -442,7 +472,7 @@ void function Trophy_OnBeginPlacement( entity player, int statusEffect, bool act
 {
 	if ( player != GetLocalViewPlayer() )
 		return
-	printl("[pylon] beginning proxy")
+
 	EmitSoundOnEntity( player, TROPHY_PLACEMENT_ACTIVATE_SOUND )
 
 	asset model = TROPHY_MODEL
@@ -463,7 +493,6 @@ void function Trophy_OnEndPlacement( entity player, int statusEffect, bool actua
 void function Trophy_PlacementProxy( entity player, asset model )
 {
 	player.EndSignal( "Trophy_StopPlacementProxy" )
-	printl("[pylon] placing proxy")
 
 	entity proxy = Trophy_CreateTrapPlacementProxy( model )
 	proxy.EnableRenderAlways()
@@ -471,7 +500,6 @@ void function Trophy_PlacementProxy( entity player, asset model )
 	DeployableModelHighlight( proxy )
 
 	int fxHandle = StartParticleEffectOnEntity( proxy, GetParticleSystemIndex( TROPHY_PLACEMENT_RADIUS_FX ), FX_PATTACH_POINT_FOLLOW, proxy.LookupAttachment( "REF" ) )
-	printl("particle " + fxHandle)
 
 	var placementRui        = CreateCockpitPostFXRui( $"ui/trophy_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), proxy.GetOrigin() ) )
 
@@ -552,414 +580,925 @@ void function SCB_WattsonRechargeHint()
 */
 
 #if SERVER
-// Primary function to place Wattson's ult
-void function WeaponMakesDefenseSystem( entity weapon, asset model, TrophyPlacementInfo placementInfo  ) {
-	printf("[pylon] Placing the pylon!")
-
-	entity owner = weapon.GetOwner()
-	owner.EndSignal( "OnDestroy" )
-
-	// realms cause it to crash on loading the map
-	//	trophy.RemoveFromAllRealms()
-	//	trophy.AddToOtherEntitysRealms( weapon )
-
-	// sets up the pylon and its information
-	entity pylon = CreatePropDynamic(model, placementInfo.origin, placementInfo.angles, 6)
-
-	pylon.SetMaxHealth( TROPHY_HEALTH_AMOUNT )
-	pylon.SetHealth( TROPHY_HEALTH_AMOUNT )
-	pylon.SetTakeDamageType( DAMAGE_EVENTS_ONLY )
-	pylon.SetDamageNotifications( true )
-	pylon.SetCanBeMeleed( true )
-	pylon.SetOwner(owner)
-	pylon.e.pylonhealth = TROPHY_HEALTH_AMOUNT
-	pylon.EndSignal( "OnDestroy" )
-	pylon.SetScriptName("pylon")
-
-	// can be detected by sonar
-	pylon.Highlight_Enable()
-	AddSonarDetectionForPropScript( pylon )
-
-	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_TROPHY_SYSTEM, owner, pylon.GetOrigin(), owner.GetTeam(), owner )
-
-	TrophyDeathSetup( pylon )
-
-	thread Trophy_Anims( pylon )
-	thread RadiusReminderFX( pylon )
-	waitthread Trophy_CreateTriggerArea( owner, pylon )
-
+void function Trophy_OnPlayerDisconnected( entity player )
+{
+	if ( player in file.playerBoostCount )
+		delete file.playerBoostCount[ player ]
+	if ( player in file.playerBoostEffectHandle )
+		delete file.playerBoostEffectHandle[ player ]
+	if ( player in file.playerLastRechargeHintTime )
+		delete file.playerLastRechargeHintTime[ player ]
 }
 
+void function Trophy_Deploy( entity owner, TrophyPlacementInfo placementInfo )
+{
+	const float RUI_RADIUS_SCALE = 16384.0
 
-// spins and makes particles
-void function Trophy_Anims( entity pylon ) {
-	EndSignal( pylon, "OnDestroy" )
+	PlayBattleChatterLineToSpeakerAndTeam( owner, "bc_super" )
 
-	//Pylon Start FX and sound
-	EmitSoundOnEntity(pylon, TROPHY_EXPAND_SOUND)
-	StartParticleEffectOnEntity( pylon, GetParticleSystemIndex( TROPHY_START_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, 0 )
-	thread PlayAnim( pylon, EXPAND )
+	vector origin = placementInfo.origin
+	vector angles = placementInfo.angles
 
-	wait 0.88
+	entity trophy = CreatePropScript( TROPHY_MODEL, origin, angles, SOLID_OBB, 320000 )
+	trophy.kv.collisionGroup = TRACE_COLLISION_GROUP_NONE
+	trophy.AllowMantle()
+	trophy.SetOwner( owner )
+	trophy.SetBossPlayer( owner )
+	SetTeam( trophy, owner.GetTeam() )
+	trophy.DisableHibernation()
+	trophy.SetMaxHealth( TROPHY_HEALTH_AMOUNT )
+	trophy.SetHealth( TROPHY_HEALTH_AMOUNT )
+	trophy.SetTakeDamageType( DAMAGE_YES )
+	trophy.SetDamageNotifications( true )
+	trophy.SetDeathNotifications( false )
+	trophy.SetArmorType( ARMOR_TYPE_HEAVY )
+	trophy.SetScriptName( TROPHY_SYSTEM_NAME )
+	SetTargetName( trophy, TROPHY_SYSTEM_NAME )
+	trophy.SetBlocksRadiusDamage( false )
+	trophy.SetTouchTriggers( true )
+	trophy.SetPhysics( MOVETYPE_FLY )
+	trophy.SetIgnorePredictedTriggerTypes( TT_JUMP_PAD )
 
-	//Pylon Idle FX and sound
-	StartParticleEffectOnEntityWithPos( pylon, GetParticleSystemIndex( TROPHY_ELECTRICITY_FX ), FX_PATTACH_CUSTOMORIGIN_FOLLOW, -1, <0, 0, 60>, <0, 0, 0> )
-	EmitSoundOnEntity( pylon, TROPHY_ELECTRIC_IDLE_SOUND )
-	thread PlayAnim( pylon, IDLE_OPEN )
-}
+	trophy.SetCanBeMeleed( true )
+	SetVisibleEntitiesInConeQueriableEnabled( trophy, false )
+	thread TrapDestroyOnRoundEnd( owner, trophy )
+	AddToUltimateRealm( owner, trophy )
 
-// Creates the active area
-// based on the code i'm copying (deployable_medic.nut), this is team agnostic
-// Intercepts projectiles, charges shields
-void function Trophy_CreateTriggerArea( entity owner, entity pylon ) {
-	printl("[pylon] Trigger area created")
-	Assert ( IsNewThread(), "Must be threaded" )
-	pylon.EndSignal( "OnDestroy" )
+	AddSonarDetectionForPropScript( trophy )
+	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_TROPHY_SYSTEM, owner, trophy.GetOrigin(), owner.GetTeam(), owner )
 
-	vector origin = pylon.GetOrigin()
+	trophy.EnableAttackableByAI( AI_PRIORITY_NO_THREAT, 0, 0 )
 
-	// Creates a trigger for shields
-	entity trigger = CreateEntity( "trigger_cylinder" )
-	trigger.SetOwner( pylon )
-	trigger.SetRadius( TROPHY_REMINDER_TRIGGER_RADIUS )
-	trigger.SetAboveHeight( TROPHY_REMINDER_TRIGGER_RADIUS )
-	trigger.SetBelowHeight( 48 )
-	trigger.SetOrigin( origin )
-	trigger.SetPhaseShiftCanTouch( false )
-	//	trigger.kv.triggerFilterPhaseShift = "nonphaseshift"
-	//	trigger.kv.triggerFilterNonCharacter = "0"
-	DispatchSpawn( trigger )
+	trophy.Minimap_SetCustomState( eMinimapObject_prop_script.TROPHY_SYSTEM )
+	trophy.Minimap_AlwaysShow( trophy.GetTeam(), null )
+	trophy.Minimap_SetObjectScale( TROPHY_INTERCEPT_PROJECTILE_RANGE / RUI_RADIUS_SCALE )
+	trophy.Minimap_SetAlignUpright( true )
 
-	trigger.RemoveFromAllRealms()
-	trigger.AddToOtherEntitysRealms( pylon )
+	trophy.Anim_PlayOnly( IDLE_CLOSED )
+	trophy.EndSignal( "OnDestroy" )
 
-	trigger.SetEnterCallback( OnTrophyShieldAreaEnter )
-	trigger.SetLeaveCallback( OnTrophyShieldAreaLeave )
+	AddEntityCallback_OnDamaged( trophy, Trophy_OnTrophyDamaged )
+	AddEntityCallback_OnPostDamaged( trophy, Trophy_OnTrophyPostDamaged )
 
-	trigger.SetOrigin( origin )
+	int attachID    = trophy.LookupAttachment( "handle" )
+	vector trOrigin = trophy.GetAttachmentOrigin( attachID )
+	vector trAngles = trophy.GetAttachmentAngles( attachID )
+
+	entity fakeTag = CreateExpensiveScriptMover( trOrigin, trAngles )
+	fakeTag.SetParent( trophy, "fx_center" )
+	SetTargetName( fakeTag, UniqueString( "trophyTag" ) )
+
+	file.trophyZapTag[ trophy ] <- fakeTag
+	file.lastDamageFxTime[ trophy ] <- Time()
+	table< entity, TrophyProjTrackData > emptyProjTrack
+	file.projTrackData[ trophy ] <- emptyProjTrack
+
+	entity mover
+	if ( IsValid( placementInfo.parentTo ) )
+	{
+		mover = CreateScriptMover( origin, angles )
+		mover.SetParent( placementInfo.parentTo )
+		trophy.SetParent( mover )
+	}
+	else
+	{
+		mover = trophy
+	}
 
 	OnThreadEnd(
-		function() : ( trigger )
+		function() : ( owner, trophy, mover )
+		{
+			if ( IsValid( owner ) )
+			{
+				for ( int i = owner.e.activeUltimateTraps.len() - 1; i >= 0; i-- )
+				{
+					if ( owner.e.activeUltimateTraps[ i ] == trophy )
+						owner.e.activeUltimateTraps.remove( i )
+				}
+			}
+
+			if ( trophy in file.trophyZapTag )
+			{
+				if ( IsValid( file.trophyZapTag[ trophy ] ) )
+					file.trophyZapTag[ trophy ].Destroy()
+				delete file.trophyZapTag[ trophy ]
+			}
+
+			if ( trophy in file.lastDamageFxTime )
+				delete file.lastDamageFxTime[ trophy ]
+
+			if ( trophy in file.projTrackData )
+				delete file.projTrackData[ trophy ]
+
+			if ( IsValid( trophy ) )
+			{
+				RemoveSonarDetectionForPropScript( trophy )
+				Trophy_DestroyExplosion( trophy )
+				trophy.Destroy()
+			}
+
+			if ( IsValid( mover ) && mover != trophy )
+				mover.Destroy()
+		}
+	)
+
+	thread Trophy_CheckForGeoIntersection( trophy )
+
+	EmitSoundOnEntity( trophy, "Wattson_Ultimate_C" )
+
+	thread PlayAnim( trophy, EXPAND, mover )
+
+	wait 0.66
+
+	if ( !IsValid( owner ) )
+		return
+
+	EmitSoundOnEntityToTeam( trophy, TROPHY_EXPAND_SOUND, owner.GetTeam() )
+	EmitSoundOnEntityToEnemies( trophy, TROPHY_EXPAND_ENEMY_SOUND, owner.GetTeam() )
+
+	wait TROPHY_DEPLOY_DELAY - 0.66
+
+	if ( !IsValid( owner ) )
+		return
+
+	thread PlayAnim( trophy, IDLE_OPEN, mover )
+
+	entity trigger = CreateEntity( "trigger_cylinder" )
+	trigger.SetOrigin( trophy.GetOrigin() )
+	trigger.SetParent( trophy )
+	trigger.SetOwner( trophy )
+	trigger.SetRadius( TROPHY_INTERCEPT_PROJECTILE_RANGE )
+	trigger.SetAboveHeight( 256 )
+	trigger.SetBelowHeight( 256 )
+	trigger.kv.triggerFilterPlayer = "all"
+	DispatchSpawn( trigger )
+
+	trigger.SetEnterCallback( Trophy_OnChargeTriggerEnter )
+	trigger.SetPhaseShiftCanTouch( false )
+	AddToUltimateRealm( owner, trigger )
+	trigger.SearchForNewTouchingEntity()
+
+	EmitSoundOnEntity( trophy, TROPHY_EXPAND_SOUND )
+
+	int idleAttachID  = trophy.LookupAttachment( "fx_center_spin" )
+	int idleFXID      = GetParticleSystemIndex( TROPHY_ELECTRICITY_FX )
+	entity idleFX     = StartParticleEffectOnEntity_ReturnEntity( trophy, idleFXID, FX_PATTACH_POINT_FOLLOW, idleAttachID )
+
+	int leftAttachID  = trophy.LookupAttachment( "L_POINT" )
+	int rightAttachID = trophy.LookupAttachment( "R_POINT" )
+	int coilFXID      = GetParticleSystemIndex( TROPHY_COIL_ON_FX )
+
+	entity leftFX  = StartParticleEffectOnEntity_ReturnEntity( trophy, coilFXID, FX_PATTACH_POINT_FOLLOW, leftAttachID )
+	entity rightFX = StartParticleEffectOnEntity_ReturnEntity( trophy, coilFXID, FX_PATTACH_POINT_FOLLOW, rightAttachID )
+
+	entity loopAG = CreateEntity( "ambient_generic" )
+	SetTeam( loopAG, trophy.GetTeam() )
+	loopAG.SetOrigin( trophy.GetAttachmentOrigin( idleAttachID ) )
+	loopAG.SetParent( trophy, "fx_center_spin" )
+	loopAG.SetSoundName( TROPHY_ELECTRIC_IDLE_SOUND )
+	loopAG.SetEnabled( true )
+
+	entity reminderTrigger = CreateEntity( "trigger_cylinder" )
+	SetTeam( reminderTrigger, owner.GetTeam() )
+	reminderTrigger.SetOrigin( trophy.GetOrigin() )
+	reminderTrigger.SetParent( trophy )
+	reminderTrigger.SetOwner( trophy )
+	reminderTrigger.SetRadius( TROPHY_REMINDER_TRIGGER_RADIUS )
+	reminderTrigger.SetAboveHeight( TROPHY_REMINDER_TRIGGER_RADIUS )
+	reminderTrigger.SetBelowHeight( TROPHY_REMINDER_TRIGGER_RADIUS )
+	reminderTrigger.kv.triggerFilterPlayer = "all"
+	reminderTrigger.SetPhaseShiftCanTouch( false )
+	DispatchSpawn( reminderTrigger )
+
+	table< entity, float > dbounceTable
+	file.playerReminderDBounces[ reminderTrigger ] <- dbounceTable
+	file.reminderTriggerTrophyPairing[ reminderTrigger ] <- trophy
+	reminderTrigger.SetEnterCallback( Trophy_OnReminderTriggerEnter )
+	reminderTrigger.SearchForNewTouchingEntity()
+	AddToUltimateRealm( owner, reminderTrigger )
+
+	OnThreadEnd(
+		function() : ( trigger, reminderTrigger, idleFX, leftFX, rightFX, loopAG )
 		{
 			if ( IsValid( trigger ) )
 			{
+				if ( trigger in file.trophyTriggerEntArray )
+					delete file.trophyTriggerEntArray[ trigger ]
 				trigger.Destroy()
 			}
+
+			if ( IsValid( reminderTrigger ) )
+			{
+				if ( reminderTrigger in file.playerReminderDBounces )
+					delete file.playerReminderDBounces[ reminderTrigger ]
+				if ( reminderTrigger in file.reminderTriggerTrophyPairing )
+					delete file.reminderTriggerTrophyPairing[ reminderTrigger ]
+				reminderTrigger.Destroy()
+			}
+
+			if ( IsValid( idleFX ) )
+				EffectStop( idleFX )
+
+			if ( IsValid( leftFX ) )
+				EffectStop( leftFX )
+
+			if ( IsValid( rightFX ) )
+				EffectStop( rightFX )
+
+			if ( IsValid( loopAG ) )
+				loopAG.Destroy()
 		}
 	)
 
-	thread ProjectileTrigger(pylon, trigger)
+	owner.e.activeUltimateTraps.insert( 0, trophy )
+	while ( owner.e.activeUltimateTraps.len() > TROPHY_MAX_COUNT )
+	{
+		entity entToDelete = owner.e.activeUltimateTraps.pop()
+		if ( IsValid( entToDelete ) && entToDelete != trophy )
+			entToDelete.Destroy()
+	}
 
-	waitthread Trophy_ShieldUpdate( trigger, pylon )
+	int startAttachID = trophy.LookupAttachment( "fx_center" )
+	int startFxId     = GetParticleSystemIndex( TROPHY_START_FX )
+	StartParticleEffectOnEntity( trophy, startFxId, FX_PATTACH_POINT_FOLLOW, startAttachID )
+
+	thread Trophy_InterceptProjectiles( trophy )
+
+	WaitForever()
 }
 
-void function OnTrophyShieldAreaEnter( entity trigger, entity ent )
+void function Trophy_OnReminderTriggerEnter( entity trigger, entity ent )
 {
-	printl("[pylon] entered")
-	// this could be removed once the trigger no longer gets triggered by ents in different realms. bug R5DEV-46753
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
 	if ( !trigger.DoesShareRealms( ent ) )
 		return
 
-	if ( ent.IsPlayer() )
-	{
-		thread NewTacticalShieldRepairFXStart(ent)
-
-		EmitSoundOnEntity( ent, TROPHY_SHIELD_REPAIR_START )
-	}
+	thread Trophy_OnReminderTriggerEnter_Internal( trigger, ent )
 }
 
-void function OnTrophyShieldAreaLeave( entity trigger, entity ent )
+void function Trophy_OnReminderTriggerEnter_Internal( entity trigger, entity ent )
 {
-	printl("[pylon] leaving")
-
-	EmitSoundOnEntity( ent, TROPHY_SHIELD_REPAIR_END)
-
-	//Kill Particals and FX from player once they leave the trigger
-	ent.Signal( "EndTacticalShieldRepair" )
-}
-
-//Regen shields function
-void function Trophy_ShieldUpdate( entity trigger, entity pylon )
-{
-	Assert ( IsNewThread(), "Must be threaded off." )
 	trigger.EndSignal( "OnDestroy" )
-	pylon.EndSignal( "OnDestroy" )
+	EndSignal( ent, "OnDeath", "OnDestroy" )
 
-	OnThreadEnd(
-		function() : ( pylon )
-		{
-			if ( IsValid( pylon ) )
-			{
-				StopSoundOnEntity( pylon, TROPHY_SHIELD_REPAIR_START )
-			}
-		}
-	)
+	if ( !(trigger in file.reminderTriggerTrophyPairing) )
+		return
 
-	while(IsValid(trigger))
-    {
+	entity trophy = file.reminderTriggerTrophyPairing[ trigger ]
+	if ( !IsValid( trophy ) )
+		return
 
-        foreach(player in GetPlayerArray_Alive())
-        {
-            if(!IsValid(player)) continue
-            if(Distance(player.GetOrigin(), pylon.GetOrigin()) < TROPHY_REMINDER_TRIGGER_RADIUS)
-            {
-				if (player.GetShieldHealth() < player.GetShieldHealthMax())
-				{
-					int currentplayersheilds = player.GetShieldHealth()
-					int newplayersheilds = currentplayersheilds + TROPHY_SHIELD_REPAIR_AMOUNT
-					player.SetShieldHealth( newplayersheilds )
-				}
-            }
-        }
-		wait TROPHY_SHIELD_REPAIR_INTERVAL
-    }
-}
+	trophy.EndSignal( "OnDestroy" )
 
-//FX, sounds, and status effects function
-void function NewTacticalShieldRepairFXStart( entity player )
-{
-	player.Signal( "EndTacticalShieldRepair" )
-	player.EndSignal( "EndTacticalShieldRepair" )
-	player.EndSignal( "OnDeath" )
-	player.EndSignal( "OnDestroy" )
-
-	//Armor 3P Repair FX
-	int oldArmorTier = -1
-	int AttachID = player.LookupAttachment( "CHESTFOCUS" )
-	entity fxID = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( TROPHY_PLAYER_SHIELD_CHARGE_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, AttachID )
-
-	//Status Effects
-	StatusEffect_AddEndless( player, eStatusEffect.trophy_shield_repair, 1 )
-	if (SUPER_BUFF_THREATVISION) {	StatusEffect_AddEndless( player, eStatusEffect.threat_vision, 1 ) }
-	if (SUPER_BUFF_SPEEDBOOST) {	StatusEffect_AddEndless( player, eStatusEffect.speed_boost, 0.2 ) }
-	if (SUPER_BUFF_FASTHEAL) {	GiveExtraWeaponMod( player, "fast_heal" ) }
-
-	OnThreadEnd(
-		function() : ( fxID, player )
-		{
-			//Remove Status Effects
-			StatusEffect_Stop( player, eStatusEffect.trophy_shield_repair )
-			if (SUPER_BUFF_THREATVISION) { StatusEffect_StopAllOfType( player, eStatusEffect.threat_vision ) }
-			if (SUPER_BUFF_SPEEDBOOST) { StatusEffect_StopAllOfType( player, eStatusEffect.speed_boost ) }
-			if (SUPER_BUFF_FASTHEAL) { TakeExtraWeaponMod( player, "fast_heal" ) }
-
-			//Remove 3P Repair Effects
-			if (fxID != null)
-				fxID.Destroy()
-		}
-	)
-
-	//Dectect if player has changed armor levels
-	while( true )
+	while ( trigger.IsTouching( ent ) )
 	{
-		int armorTier = EquipmentSlot_GetEquipmentTier( player, "armor" )
-		if ( armorTier != oldArmorTier )
+		if ( Trophy_HasLOSToPlayer( trophy, ent ) )
 		{
-			vector shieldColor = GetFXRarityColorForTier( armorTier )
-			EffectSetControlPointVector( fxID, 2, shieldColor )
+			bool shouldShow = !(ent in file.playerReminderDBounces[ trigger ]) || (file.playerReminderDBounces[ trigger ][ ent ] + TROPHY_REMINDER_TRIGGER_DBOUNCE <= Time())
+			if ( shouldShow )
+			{
+				int startFxId = GetParticleSystemIndex( TROPHY_RANGE_RADIUS_REMINDER_FX )
+				entity fx     = StartParticleEffectOnEntity_ReturnEntity( trophy, startFxId, FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+				EffectSetControlPointVector( fx, 1, <10.0, TROPHY_INTERCEPT_PROJECTILE_RANGE / TROPHY_AR_EFFECT_SIZE, 0> )
+				EffectSetControlPointVector( fx, 2, TROPHY_RING_COLOR )
+				fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_OWNER
+				fx.SetOwner( ent )
+				thread Trophy_DestroyFXAfterDelay( fx, TROPHY_REMINDER_DURATION )
+			}
+
+			file.playerReminderDBounces[ trigger ][ ent ] <- Time()
+			return
 		}
-		wait 1
+
+		wait 0.25
 	}
 }
 
-//Radius reminder fx
-void function RadiusReminderFX( entity pylon )
+void function Trophy_DestroyFXAfterDelay( entity fx, float delay )
 {
-	pylon.EndSignal( "OnDestroy" )
-
-	entity RadiusReminderEnt
-
-	OnThreadEnd(
-		function() : ( pylon, RadiusReminderEnt )
-		{
-			if ( IsValid( pylon ) )
-			{
-				if(RadiusReminderEnt != null)
-				{
-					RadiusReminderEnt.Destroy()
-				}
-			}
-		}
-	)
-
-	while(IsValid(pylon))
-    {
-        RadiusReminderEnt = StartParticleEffectOnEntity_ReturnEntity( pylon, GetParticleSystemIndex(TROPHY_RANGE_RADIUS_REMINDER_FX), FX_PATTACH_ABSORIGIN_FOLLOW, 0 )
-
-		wait 2
-    }
+	if ( !IsValid( fx ) )
+		return
+	fx.EndSignal( "OnDestroy" )
+	wait delay
+	fx.Destroy()
 }
 
-//Detects Projectiles
-void function ProjectileTrigger(entity pylon, entity trigger)
+void function Trophy_OnChargeTriggerEnter( entity trigger, entity ent )
 {
-	//todo: work on this a bit more
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
 
-	pylon.EndSignal( "OnDestroy" )
+	if ( !trigger.DoesShareRealms( ent ) )
+		return
+
+	if ( !(trigger in file.trophyTriggerEntArray) )
+		file.trophyTriggerEntArray[ trigger ] <- []
+
+	if ( file.trophyTriggerEntArray[ trigger ].contains( ent ) )
+		return
+
+	file.trophyTriggerEntArray[ trigger ].append( ent )
+	thread Trophy_ChargeAndRepairThink( trigger, ent )
+}
+
+void function Trophy_AddTacticalSuperCharge( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	if ( !(player in file.playerBoostCount) )
+		file.playerBoostCount[ player ] <- 0
+
+	file.playerBoostCount[ player ]++
+
+	if ( file.playerBoostCount[ player ] == 1 )
+	{
+		entity tacticalWeapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+		if ( IsValid( tacticalWeapon ) && tacticalWeapon.GetWeaponClassName() == "mp_weapon_tesla_trap" )
+		{
+			if ( !tacticalWeapon.HasMod( "interception_pylon_super_charge" ) )
+				tacticalWeapon.AddMod( "interception_pylon_super_charge" )
+
+			file.playerBoostEffectHandle[ player ] <- StatusEffect_AddEndless( player, eStatusEffect.trophy_tactical_charge, 1.0 )
+			thread Trophy_PlayTacticalChargeFXOnPlayer( player )
+
+			float lastHint = (player in file.playerLastRechargeHintTime) ? file.playerLastRechargeHintTime[ player ] : -100.0
+			if ( lastHint + WATTSON_TROPHY_CHARGE_POPUP_COOLDOWN <= Time() )
+			{
+				file.playerLastRechargeHintTime[ player ] <- Time()
+				Remote_CallFunction_NonReplay( player, "SCB_WattsonRechargeHint" )
+			}
+		}
+	}
+}
+
+void function Trophy_RemoveTacticalSuperCharge( entity player )
+{
+	if ( !IsValid( player ) || !(player in file.playerBoostCount) )
+		return
+
+	file.playerBoostCount[ player ] = maxint( file.playerBoostCount[ player ] - 1, 0 )
+
+	if ( file.playerBoostCount[ player ] == 0 )
+	{
+		entity tacticalWeapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+		if ( IsValid( tacticalWeapon ) && tacticalWeapon.GetWeaponClassName() == "mp_weapon_tesla_trap" )
+		{
+			if ( tacticalWeapon.HasMod( "interception_pylon_super_charge" ) )
+				tacticalWeapon.RemoveMod( "interception_pylon_super_charge" )
+		}
+
+		if ( (player in file.playerBoostEffectHandle) && file.playerBoostEffectHandle[ player ] != -1 )
+		{
+			StatusEffect_Stop( player, file.playerBoostEffectHandle[ player ] )
+			file.playerBoostEffectHandle[ player ] = -1
+		}
+
+		player.Signal( "Trophy_StopPlayerTacticalChargeFX" )
+	}
+}
+
+void function Trophy_PlayTacticalChargeFXOnPlayer( entity player )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	EndSignal( player, "Trophy_StopPlayerTacticalChargeFX", "OnDeath", "OnDestroy" )
+
+	int leftAttachID  = player.LookupAttachment( "fx_coil_left" )
+	int rightAttachID = player.LookupAttachment( "fx_coil_right" )
+	if ( leftAttachID == 0 || rightAttachID == 0 )
+		return
+
+	int coilFXID   = GetParticleSystemIndex( TROPHY_PLAYER_TACTICAL_CHARGE_FX )
+	entity leftFX  = StartParticleEffectOnEntity_ReturnEntity( player, coilFXID, FX_PATTACH_POINT_FOLLOW, leftAttachID )
+	leftFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	leftFX.SetOwner( player )
+
+	entity rightFX = StartParticleEffectOnEntity_ReturnEntity( player, coilFXID, FX_PATTACH_POINT_FOLLOW, rightAttachID )
+	rightFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	rightFX.SetOwner( player )
 
 	OnThreadEnd(
-		function() : ( pylon )
+		function() : ( leftFX, rightFX )
 		{
-			if ( IsValid( pylon ) )
-			{
-				//Might need to do somthing here in the future
-			}
+			if ( IsValid( leftFX ) )
+				leftFX.Destroy()
+			if ( IsValid( rightFX ) )
+				rightFX.Destroy()
 		}
 	)
 
-	while(IsValid(pylon))
-    {
-		//get all projectiles that enter the radius
-		array<entity> projectilegrenades
-		projectilegrenades.extend( GetProjectileArrayEx( "grenade", TEAM_ANY, TEAM_ANY, pylon.GetOrigin(), TROPHY_INTERCEPT_PROJECTILE_RANGE ) )
+	WaitForever()
+}
 
-		//Get pylon owner
-		entity pylonowner = pylon.GetOwner()
+void function Trophy_ChargeAndRepairThink( entity trigger, entity player )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	EndSignal( player, "OnDestroy", "OnDeath", "StartPhaseShift" )
+	EndSignal( trigger, "OnDestroy" )
 
-		foreach( entity ent in projectilegrenades )
+	entity trophy = trigger.GetOwner()
+	if ( !IsValid( trophy ) )
+		return
+
+	trophy.EndSignal( "OnDestroy" )
+
+	TrophyRepairState state
+
+	OnThreadEnd(
+		function() : ( trigger, player, state )
 		{
-			if( !IsValid( ent ) )
-				continue
+			if ( trigger in file.trophyTriggerEntArray )
+				file.trophyTriggerEntArray[ trigger ].fastremovebyvalue( player )
 
-			//If TROPHY_DESTROY_FRIENDLY_PROJECTILES is set to false dont destroy teammates projectiles
-			if(!TROPHY_DESTROY_FRIENDLY_PROJECTILES)
+			if ( IsValid( player ) )
 			{
-				if( ent.GetTeam() == pylonowner.GetTeam() )
-					continue
+				if ( state.tacticalBoosted )
+					Trophy_RemoveTacticalSuperCharge( player )
+
+				if ( state.shieldEffectHandle != -1 )
+					StatusEffect_Stop( player, state.shieldEffectHandle )
+
+				if ( state.repairingShields )
+					EmitSoundOnEntityOnlyToPlayer( player, player, TROPHY_SHIELD_REPAIR_END )
 			}
 
-			//Check if the player threw the projectile in the trigger range
-			//If so dont zap this entity
-			entity player = ent.GetOwner()
-			if(trigger.IsTouching(player))
+			if ( IsValid( state.shieldFX ) )
+				state.shieldFX.Destroy()
+		}
+	)
+
+	float losLastTime    = -100.0
+	float nextRepairTime = 0.0
+	int oldArmorTier     = -1
+
+	while ( true )
+	{
+		if ( !trigger.IsTouching( player ) )
+			return
+
+		if ( Trophy_HasLOSToPlayer( trophy, player ) )
+			losLastTime = Time()
+
+		bool hasActiveLOS = (losLastTime + TROPHY_LOS_CHARGE_TIMEOUT > Time())
+
+		// Wattson tactical super-charge boost
+		if ( hasActiveLOS && !state.tacticalBoosted )
+		{
+			state.tacticalBoosted = true
+			Trophy_AddTacticalSuperCharge( player )
+		}
+		else if ( !hasActiveLOS && state.tacticalBoosted )
+		{
+			state.tacticalBoosted = false
+			Trophy_RemoveTacticalSuperCharge( player )
+		}
+
+		// Shield repair (team-agnostic, clamped to max shields)
+		int curShield    = player.GetShieldHealth()
+		int maxShield    = player.GetShieldHealthMax()
+		bool needsRepair = hasActiveLOS && (maxShield > 0) && (curShield < maxShield)
+
+		if ( needsRepair )
+		{
+			if ( !state.repairingShields )
 			{
-				if (ent.GetOwner() == player)
+				state.repairingShields = true
+				EmitSoundOnEntityOnlyToPlayer( player, player, TROPHY_SHIELD_REPAIR_START )
+				state.shieldEffectHandle = StatusEffect_AddEndless( player, eStatusEffect.trophy_shield_repair, 1.0 )
+
+				int attachID   = player.LookupAttachment( "CHESTFOCUS" )
+				state.shieldFX = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( TROPHY_PLAYER_SHIELD_CHARGE_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, attachID )
+				oldArmorTier   = -1
+			}
+
+			if ( IsValid( state.shieldFX ) )
+			{
+				int armorTier = EquipmentSlot_GetEquipmentTier( player, "armor" )
+				if ( armorTier != oldArmorTier )
 				{
-					continue
+					oldArmorTier = armorTier
+					EffectSetControlPointVector( state.shieldFX, 2, GetFXRarityColorForTier( armorTier ) )
 				}
 			}
 
-			//Get weaponclassname from ent
-			string pclassname = ent.ProjectileGetWeaponClassName()
-
-			switch ( pclassname )
+			if ( Time() >= nextRepairTime )
 			{
-				case "mp_weapon_grenade_gas":
-					//Reset ult to no charge if used
-					player.GetOffhandWeapon( OFFHAND_INVENTORY ).SetWeaponPrimaryClipCount( 0 )
-				case "mp_weapon_grenade_defensive_bombardment":
-					//Reset ult to no charge if used
-					player.GetOffhandWeapon( OFFHAND_INVENTORY ).SetWeaponPrimaryClipCount( 0 )
-				case "mp_weapon_grenade_creeping_bombardment":
-					//Reset ult to no charge if used
-					player.GetOffhandWeapon( OFFHAND_INVENTORY ).SetWeaponPrimaryClipCount( 0 )
-				case "mp_weapon_grenade_emp":
-				case "mp_weapon_frag_grenade":
-				case "mp_weapon_thermite_grenade":
-				case "mp_weapon_dirty_bomb":
-				case "mp_weapon_grenade_bangalore":
-				case "mp_weapon_bubble_bunker":
-					//Sound for zap
-					EmitSoundOnEntity( pylon, TROPHY_INTERCEPT_SMALL )
-
-					//Effects for zap
-					entity zap = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX ), ent.GetOrigin(), ent.GetAngles() )
-					vector pyloncenter = pylon.GetOrigin() + <0, 0, 60>
-					EffectSetControlPointVector( zap, 1, pyloncenter )
-
-					//Destroy ent
-					ent.Destroy()
-					break
-				default:
-					break
+				nextRepairTime = Time() + TROPHY_SHIELD_REPAIR_INTERVAL
+				player.SetShieldHealth( minint( curShield + TROPHY_SHIELD_REPAIR_AMOUNT, maxShield ) )
 			}
 		}
+		else if ( state.repairingShields )
+		{
+			state.repairingShields = false
+			EmitSoundOnEntityOnlyToPlayer( player, player, TROPHY_SHIELD_REPAIR_END )
+
+			if ( state.shieldEffectHandle != -1 )
+			{
+				StatusEffect_Stop( player, state.shieldEffectHandle )
+				state.shieldEffectHandle = -1
+			}
+
+			if ( IsValid( state.shieldFX ) )
+			{
+				state.shieldFX.Destroy()
+				state.shieldFX = null
+			}
+		}
+
 		wait 0.1
-    }
+	}
 }
 
-#endif //SERVER
-
-
-#if SERVER
-// Copied from sh_loot_creeps.gnut, sets this up to take damage and die
-void function TrophyDeathSetup( entity pylon )
+bool function Trophy_HasLOSToPlayer( entity trophy, entity player )
 {
-	// todo: maybe find a better health system for the pylon
+	int attachID       = trophy.LookupAttachment( "fx_center" )
+	vector startOrigin = trophy.GetAttachmentOrigin( attachID )
 
-	asset deathFx = TROPHY_DESTROY_FX
+	int traceMask            = TRACE_MASK_SOLID | CONTENTS_WINDOW_NOCOLLIDE
+	array<entity> ignoreEnts = GetPlayerArray_AliveConnected()
+	ignoreEnts.append( trophy )
 
-	AddEntityCallback_OnDamaged( pylon,
-		void function ( entity pylon, var damageInfo ) : ( deathFx )
+	vector midPoint = (player.EyePosition() + player.GetWorldSpaceCenter()) * 0.5
+	array<vector> testEndVectors = [
+		player.EyePosition(),
+		midPoint,
+		player.GetWorldSpaceCenter()
+	]
+
+	foreach ( vector testVector in testEndVectors )
+	{
+		TraceResults traceResults = TraceLineHighDetail( startOrigin, testVector, ignoreEnts, traceMask, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
+		if ( traceResults.fraction == 1.0 )
+			return true
+	}
+
+	return false
+}
+
+void function Trophy_CheckForGeoIntersection( entity trophy )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	trophy.EndSignal( "OnDestroy" )
+
+	while ( true )
+	{
+		array<entity> ignoreEnts = GetPlayerArray_Alive()
+		ignoreEnts.append( trophy )
+
+		vector startPos      = trophy.GetOrigin() + (trophy.GetUpVector() * 32)
+		vector endPos        = startPos + trophy.GetUpVector()
+		TraceResults results = TraceHull( startPos, endPos, TROPHY_INTERSECTION_BOUND_MINS, TROPHY_INTERSECTION_BOUND_MAXS, ignoreEnts, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+
+		if ( results.startSolid && IsValid( results.hitEnt ) )
 		{
-			if ( !IsValid( pylon ) )
+			string hitEntClassname = results.hitEnt.GetClassName()
+			if ( hitEntClassname == "phys_bone_follower" || hitEntClassname == "func_brush" || hitEntClassname == "script_mover" || hitEntClassname == "func_brush_lightweight" || hitEntClassname == "prop_dynamic" )
+			{
+				Trophy_DestroyExplosion( trophy )
+				trophy.Destroy()
 				return
-
-			if ( pylon.e.isDisabled ) //already in the process of being killed
-				return
-
-			float damage = DamageInfo_GetDamage( damageInfo )
-			int damageSourceId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
-			if ( !IsValid( damageSourceId ) )
-				return
-
-			switch( damageSourceId )
-			{
-				case eDamageSourceId.mp_weapon_frag_grenade:
-				case eDamageSourceId.mp_weapon_grenade_emp:
-					if ( damage < 40 )
-						return
-				break
-			}
-
-			entity attacker = DamageInfo_GetAttacker( damageInfo )
-
-			//printl("Damaged Pylon For " + damage + " Damage")
-
-			//subtract damage from current pylon health
-			pylon.e.pylonhealth = pylon.e.pylonhealth - damage
-
-			// makes damage numbers appear
-			if ( attacker.IsPlayer() )
-			{
-				attacker.NotifyDidDamage
-				(
-					pylon,
-					DamageInfo_GetHitBox( damageInfo ),
-					DamageInfo_GetDamagePosition( damageInfo ),
-					0,
-					DamageInfo_GetDamage( damageInfo ),
-					DamageInfo_GetDamageFlags( damageInfo ),
-					DamageInfo_GetHitGroup( damageInfo ),
-					DamageInfo_GetWeapon( damageInfo ),
-					DamageInfo_GetDistFromAttackOrigin( damageInfo )
-				)
-			}
-
-			if (pylon.e.pylonhealth > 0)
-			{
-				StartParticleEffectOnEntityWithPos( pylon, GetParticleSystemIndex( TROPHY_DAMAGE_SPARK_FX ), FX_PATTACH_CUSTOMORIGIN_FOLLOW, -1, <0, 0, 60>, <0, 0, 0> )
-			}
-			else if ( pylon.e.pylonhealth <= 0 )
-			{
-				StartParticleEffectInWorld( GetParticleSystemIndex( TROPHY_DESTROY_FX ), pylon.GetOrigin(), VectorToAngles( pylon.GetForwardVector() ) )
-
-				pylon.e.isDisabled = true
-
-				EmitSoundAtPosition( TEAM_ANY, pylon.GetOrigin(), TROPHY_DESTROY_SOUND )
-
-				thread CreateAirShake( pylon.GetOrigin(), 2, 50, 1 )
-				int attach_id = pylon.LookupAttachment( "REF" )
-				vector effectOrigin = pylon.GetAttachmentOrigin( attach_id )
-				vector effectAngles = pylon.GetAttachmentAngles( attach_id )
-
-				pylon.Destroy()
 			}
 		}
-	)
+
+		wait 0.25
+	}
 }
 
-#endif
+void function Trophy_InterceptProjectiles( entity trophy )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	trophy.EndSignal( "OnDestroy" )
+
+	int attachmentID        = trophy.LookupAttachment( "handle" )
+	vector attachmentOrigin = trophy.GetAttachmentOrigin( attachmentID )
+
+	entity vortexSphere = CreateEntity( "vortex_sphere" )
+	vortexSphere.kv.spawnflags = SF_BLOCK_OWNER_WEAPON
+	vortexSphere.kv.enabled = 0
+	vortexSphere.kv.radius = TROPHY_INTERCEPT_PROJECTILE_RANGE
+	vortexSphere.kv.height = TROPHY_INTERCEPT_PROJECTILE_RANGE
+	vortexSphere.kv.bullet_fov = 360
+	vortexSphere.kv.physics_pull_strength = 0
+	vortexSphere.kv.physics_side_dampening = 0
+	vortexSphere.kv.physics_fov = 360
+	vortexSphere.kv.physics_max_mass = 0
+	vortexSphere.kv.physics_max_size = 0
+
+	vortexSphere.SetAngles( <0, 0, 0> )
+	vortexSphere.SetOrigin( attachmentOrigin )
+	vortexSphere.SetMaxHealth( 100 )
+	vortexSphere.SetHealth( 100 )
+
+	DispatchSpawn( vortexSphere )
+	if ( IsValid( trophy.GetOwner() ) )
+		AddToUltimateRealm( trophy.GetOwner(), vortexSphere )
+
+	vortexSphere.SetParent( trophy )
+
+	TrophyVortexData data
+	data.trophy = trophy
+	file.vortexData[ vortexSphere ] <- data
+
+	Vortex_ConvertToVortexTriggerArea( vortexSphere )
+	SetCallback_VortexSphereTriggerOnBulletHit( vortexSphere, Trophy_OnBulletHitVortexTrigger )
+	SetCallback_VortexSphereTriggerOnProjectileHit( vortexSphere, Trophy_OnProjectileHitVortexTrigger )
+
+	vortexSphere.Fire( "Enable" )
+	vortexSphere.SetInvulnerable()
+
+	OnThreadEnd(
+		function() : ( vortexSphere )
+		{
+			if ( vortexSphere in file.vortexData )
+				delete file.vortexData[ vortexSphere ]
+			if ( IsValid( vortexSphere ) )
+				vortexSphere.Destroy()
+		}
+	)
+
+	WaitForever()
+}
+
+void function Trophy_OnBulletHitVortexTrigger( entity weapon, entity vortexSphere, var damageInfo )
+{
+	return
+}
+
+void function Trophy_OnProjectileHitVortexTrigger( entity weapon, entity vortexSphere, entity attacker, entity projectile, vector contactPos )
+{
+	if ( !(vortexSphere in file.vortexData) )
+		return
+
+	TrophyVortexData data = file.vortexData[ vortexSphere ]
+	entity trophy         = data.trophy
+
+	if ( !IsValid( trophy ) || !IsValid( projectile ) )
+		return
+
+	if ( !projectile.DoesShareRealms( trophy ) )
+		return
+
+	if ( projectile.proj.isPlanted )
+		return
+
+	if ( !Trophy_ShouldTargetProjectile( trophy, projectile, contactPos ) )
+		return
+
+	if ( Trophy_HasLOSToTarget( trophy, projectile, contactPos ) )
+	{
+		projectile.RoundOriginAndAnglesToNearestNetworkValue()
+		thread Trophy_ZapProjectile( trophy, projectile )
+		projectile.Destroy()
+		vortexSphere.Signal( "Trophy_ZappedProjectile" )
+	}
+}
+
+bool function Trophy_ProjectileIsValidIgnoreType( entity projectile, entity trophy )
+{
+	var ignoreLegacy = projectile.ProjectileGetWeaponInfoFileKeyField( "trophy_system_ignore" )
+	if ( ignoreLegacy == 1 || ignoreLegacy == "1" )
+		return true
+
+	var ignore = projectile.ProjectileGetWeaponInfoFileKeyField( "trophy_system_ignores" )
+	if ( ignore == "always" )
+		return true
+	if ( ignore == "friendlyOnly" && IsFriendlyTeam( projectile.GetTeam(), trophy.GetTeam() ) )
+		return true
+	if ( ignore == "enemyOnly" && !IsFriendlyTeam( projectile.GetTeam(), trophy.GetTeam() ) )
+		return true
+
+	return false
+}
+
+bool function Trophy_ShouldTargetProjectile( entity trophy, entity projectile, vector contactPos )
+{
+	if ( Trophy_ProjectileIsValidIgnoreType( projectile, trophy ) )
+		return false
+
+	var large = projectile.ProjectileGetWeaponInfoFileKeyField( "trophy_system_intercept_large" )
+	if ( large == 1 || large == "1" )
+		return true
+
+	vector trophyOrigin = trophy.GetOrigin()
+	if ( Distance( trophyOrigin, contactPos ) >= TROPHY_INTERCEPT_PROJECTILE_RANGE )
+		return false
+
+	if ( !(trophy in file.projTrackData) )
+	{
+		table< entity, TrophyProjTrackData > emptyTrack
+		file.projTrackData[ trophy ] <- emptyTrack
+	}
+
+	table< entity, TrophyProjTrackData > trackTable = file.projTrackData[ trophy ]
+	if ( !(projectile in trackTable) )
+	{
+		TrophyProjTrackData track
+		track.firstContactPos = contactPos
+		track.savedDir        = projectile.GetVelocity()
+		trackTable[ projectile ] <- track
+	}
+
+	TrophyProjTrackData track = trackTable[ projectile ]
+	vector projectileOrigin   = projectile.GetOrigin()
+	vector velDirSaved        = Normalize( track.savedDir )
+	vector velDir             = Normalize( projectile.GetVelocity() )
+	float newOldDot           = DotProduct( velDir, velDirSaved )
+
+	// Allow outgoing throws originating inside the pylon zone unless they will land inside the zone.
+	float firstDistSqr = DistanceSqr( track.firstContactPos, trophyOrigin )
+	if ( firstDistSqr <= TROPHY_INTERCEPT_PROJECTILE_RANGE_SQR && newOldDot > 0.0 )
+	{
+		float predictionTime      = 0.2
+		TraceResults traceResults = TraceLineHighDetail( projectileOrigin, projectileOrigin + (projectile.GetVelocity() * predictionTime), [ projectile ], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_PROJECTILE )
+		if ( traceResults.fraction < 1.0 )
+		{
+			float landDistanceSqr = DistanceSqr( traceResults.endPos, trophyOrigin )
+			if ( landDistanceSqr >= TROPHY_INTERCEPT_PROJECTILE_RANGE_SQR )
+				return false
+		}
+		else
+		{
+			return false
+		}
+	}
+
+	return true
+}
+
+bool function Trophy_HasLOSToTarget( entity trophy, entity target, vector contactPos )
+{
+	if ( !(trophy in file.trophyZapTag) || !IsValid( file.trophyZapTag[ trophy ] ) )
+		return false
+
+	vector startOrigin   = file.trophyZapTag[ trophy ].GetOrigin()
+	TraceResults results = TraceLineHighDetail( startOrigin, contactPos, [ trophy, target ], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
+	return results.fraction == 1.0
+}
+
+asset function Trophy_GetZapFX( vector trophyOrigin, entity projectile )
+{
+	float distSqr = DistanceSqr( trophyOrigin, projectile.GetOrigin() )
+	if ( distSqr < TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN_SQR )
+		return TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX
+
+	if ( projectile.IsProjectile() )
+	{
+		var large = projectile.ProjectileGetWeaponInfoFileKeyField( "trophy_system_intercept_large" )
+		return (large == 1 || large == "1") ? TROPHY_INTERCEPT_PROJECTILE_LARGE_FX : TROPHY_INTERCEPT_PROJECTILE_SMALL_FX
+	}
+
+	return TROPHY_INTERCEPT_PROJECTILE_LARGE_FX
+}
+
+string function Trophy_GetZapSound( entity projectile )
+{
+	if ( projectile.IsProjectile() )
+	{
+		var large = projectile.ProjectileGetWeaponInfoFileKeyField( "trophy_system_intercept_large" )
+		if ( large != 1 && large != "1" )
+			return TROPHY_INTERCEPT_SMALL
+	}
+
+	return TROPHY_INTERCEPT_LARGE
+}
+
+void function Trophy_ZapProjectile( entity trophy, entity projectile )
+{
+	vector projectileOrigin = projectile.GetOrigin()
+
+	EmitSoundOnEntity( trophy, TROPHY_INTERCEPT_BEAM_SOUND )
+
+	if ( !(trophy in file.trophyZapTag) || !IsValid( file.trophyZapTag[ trophy ] ) )
+		return
+
+	entity fakeTag  = file.trophyZapTag[ trophy ]
+	asset zapFX     = Trophy_GetZapFX( fakeTag.GetOrigin(), projectile )
+	string zapSound = Trophy_GetZapSound( projectile )
+	EmitSoundAtPosition( TEAM_UNASSIGNED, projectileOrigin, zapSound, trophy )
+
+	entity beamFX = CreateEntity( "info_particle_system" )
+	beamFX.kv.cpoint1 = fakeTag.GetTargetName()
+	beamFX.SetValueForEffectNameKey( zapFX )
+	beamFX.kv.start_active = 1
+	beamFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_EVERYONE
+	beamFX.SetOrigin( projectileOrigin )
+	DispatchSpawn( beamFX )
+
+	entity trophyOwner = trophy.GetOwner()
+	if ( IsValid( trophyOwner ) )
+		AddToUltimateRealm( trophyOwner, beamFX )
+
+	OnThreadEnd(
+		function() : ( beamFX )
+		{
+			if ( IsValid( beamFX ) )
+				beamFX.Destroy()
+		}
+	)
+
+	wait 0.3
+}
+
+void function Trophy_DestroyExplosion( entity trophy )
+{
+	int idleAttachID   = trophy.LookupAttachment( "fx_center_spin" )
+	vector soundOrigin = trophy.GetAttachmentOrigin( idleAttachID )
+	EmitSoundAtPosition( TEAM_ANY, soundOrigin, TROPHY_DESTROY_SOUND, trophy )
+
+	int damageFXID       = GetParticleSystemIndex( TROPHY_DESTROY_FX )
+	int damageFXAttachID = trophy.LookupAttachment( "fx_center" )
+	entity fx            = StartParticleEffectInWorld_ReturnEntity( damageFXID, trophy.GetAttachmentOrigin( damageFXAttachID ), trophy.GetAttachmentAngles( damageFXAttachID ) )
+	if ( IsValid( trophy ) )
+	{
+		fx.RemoveFromAllRealms()
+		fx.AddToOtherEntitysRealms( trophy )
+	}
+}
+
+void function Trophy_PlayDamagedFX( entity trophy )
+{
+	if ( trophy.IsMarkedForDeletion() )
+		return
+
+	int damageFXID       = GetParticleSystemIndex( TROPHY_DAMAGE_SPARK_FX )
+	int damageFXAttachID = trophy.LookupAttachment( "fx_center" )
+	StartParticleEffectOnEntity_ReturnEntity( trophy, damageFXID, FX_PATTACH_POINT_FOLLOW, damageFXAttachID )
+}
+
+void function Trophy_OnTrophyDamaged( entity trophy, var damageInfo )
+{
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) )
+		return
+
+	entity inflictor = DamageInfo_GetInflictor( damageInfo )
+	if ( !IsValid( inflictor ) )
+		return
+
+	int trapTeam       = trophy.GetTeam()
+	int damageSourceID = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+	int inflictorTeam  = inflictor.GetTeam()
+	bool isGasDamage   = (damageSourceID == eDamageSourceId.damagedef_grenade_gas || damageSourceID == eDamageSourceId.damagedef_gas_exposure)
+	bool isFriendlyGas = isGasDamage && IsFriendlyTeam( inflictorTeam, trapTeam ) && (inflictorTeam != TEAM_UNASSIGNED)
+
+	if ( (damageSourceID == eDamageSourceId.mp_weapon_tesla_trap) || isFriendlyGas )
+	{
+		DamageInfo_ScaleDamage( damageInfo, 0 )
+		return
+	}
+}
+
+void function Trophy_OnTrophyPostDamaged( entity trophy, var damageInfo )
+{
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) )
+		return
+
+	entity inflictor = DamageInfo_GetInflictor( damageInfo )
+	if ( !IsValid( inflictor ) )
+		return
+
+	if ( !IsValid( trophy ) )
+		return
+
+	float damage = DamageInfo_GetDamage( damageInfo )
+	if ( damage <= 0 )
+		return
+
+	DamageInfo_ScaleDamage( damageInfo, 0 )
+
+	int maxHealth   = trophy.GetMaxHealth()
+	int health      = trophy.GetHealth()
+	float newHealth = max( health - damage, 0.0 )
+
+	if ( newHealth <= 0.0 )
+	{
+		DamageInfo_AddCustomDamageType( damageInfo, DF_CRITICAL )
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_TROPHY_SYSTEM, trophy, trophy.GetOrigin(), attacker.GetTeam(), attacker )
+	}
+
+	float healthFrac = newHealth / maxHealth
+	float currTime   = Time()
+	float lastTime   = (trophy in file.lastDamageFxTime) ? file.lastDamageFxTime[ trophy ] : 0.0
+	if ( (healthFrac <= 0.99) && ((currTime - lastTime) >= TROPHY_DAMAGE_FX_INTERVAL) )
+	{
+		Trophy_PlayDamagedFX( trophy )
+		file.lastDamageFxTime[ trophy ] <- currTime
+	}
+
+	int damageFlags = DamageInfo_GetCustomDamageType( damageInfo )
+	if ( attacker.IsPlayer() && ((damageFlags & DF_MELEE) == 0) )
+	{
+		attacker.NotifyDidDamage( trophy, 0, DamageInfo_GetDamagePosition( damageInfo ), DamageInfo_GetCustomDamageType( damageInfo ),
+			damage, DamageInfo_GetDamageFlags( damageInfo ) | DF_NO_HITBEEP,
+			DamageInfo_GetHitGroup( damageInfo ), DamageInfo_GetWeapon( damageInfo ), DamageInfo_GetDistFromAttackOrigin( damageInfo ) )
+	}
+
+	trophy.SetHealth( newHealth )
+}
+#endif // SERVER
 
 #if CLIENT
 void function Trophy_OnWeaponStatusUpdate( entity player, var rui, int slot )
@@ -983,10 +1522,10 @@ void function Trophy_OnWeaponStatusUpdate( entity player, var rui, int slot )
 #if CLIENT
 void function Trophy_OnPropScriptCreated( entity ent )
 {
-	// not sure how to actually run / implement this
-	// printl("placing on map")
-	thread Trophy_CreateHUDMarker( ent )
+	if ( ent.GetScriptName() != TROPHY_SYSTEM_NAME )
+		return
 
+	thread Trophy_CreateHUDMarker( ent )
 }
 
 void function Trophy_CreateHUDMarker( entity trophy )
@@ -1031,7 +1570,6 @@ bool function Trophy_ShouldShowIcon( entity localViewPlayer, entity trapProxy )
 	if ( !GamePlayingOrSuddenDeath() )
 		return false
 
-	printl("valid")
 	return true
 }
 
