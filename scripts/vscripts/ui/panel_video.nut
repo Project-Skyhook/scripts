@@ -86,6 +86,9 @@ void function InitVideoPanel( var panel )
 		AddButtonEventHandler( button, UIE_CHANGE, SprintViewShake_Changed )
 
 		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchVSync" ), "#VSYNC", "#ADVANCED_VIDEO_MENU_VSYNC_DESC", $"rui/menu/settings/settings_video" )
+		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchReflex" ), "#REFLEX", "#ADVANCED_VIDEO_MENU_REFLEX_DESC", $"rui/menu/settings/settings_video" )
+		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchAntiLag" ), "#ANTILAG", "#ADVANCED_VIDEO_MENU_ANTILAG_DESC", $"rui/menu/settings/settings_video" )
+		SetupSettingsSlider( Hud_GetChild( file.videoPanel, "SldFpsMax" ), "#MENU_FPS_MAX", "#ADVANCED_VIDEO_MENU_FPS_MAX_DESC", $"rui/menu/settings/settings_video" )
 		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchAntialiasing" ), "#ANTIALIASING", "#ADVANCED_VIDEO_MENU_ANTIALIASING_DESC", $"rui/menu/settings/settings_video" )
 		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchFilteringMode" ), "#MENU_TEXTURE_FILTERING", "#ADVANCED_VIDEO_MENU_FILTERING_MODE_DESC", $"rui/menu/settings/settings_video" )
 		SetupSettingsButton( Hud_GetChild( file.videoPanel, "SwchSunShadowCoverage" ), "#MENU_SUN_SHADOW_COVERAGE", "#ADVANCED_VIDEO_MENU_SUN_SHADOW_COVERAGE_DESC", $"rui/menu/settings/settings_video" )
@@ -123,6 +126,11 @@ void function InitVideoPanel( var panel )
 	//AddEventHandlerToButtonClass( parentMenu, "LeftRuiFooterButtonClass", UIE_GET_FOCUS, FooterButton_Focused )
 
 	file.conVarDataList.append( CreateSettingsConVarData( "colorblind_mode", eConVarType.INT ) )
+	#if PC_PROG
+		file.conVarDataList.append( CreateSettingsConVarData( "gfx_nvnUseLowLatency", eConVarType.INT ) )
+		file.conVarDataList.append( CreateSettingsConVarData( "gfx_ffxUseLowLatency", eConVarType.INT ) )
+		file.conVarDataList.append( CreateSettingsConVarData( "fps_max", eConVarType.INT ) )
+	#endif
 
 	AddPanelFooterOption( panel, LEFT, BUTTON_B, true, "#B_BUTTON_BACK", "#B_BUTTON_BACK" )
 	AddPanelFooterOption( panel, LEFT, BUTTON_BACK, true, "#BACKBUTTON_RESTORE_DEFAULTS", "#RESTORE_DEFAULTS", OpenConfirmRestoreVideoDefaultsDialog ) // ShouldEnableRestoreRecommended

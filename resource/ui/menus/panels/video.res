@@ -191,12 +191,11 @@
 		InheritProperties		SwitchButton
 		style					DialogListButton
 
-		ConVar "settings_reflex"				
+		ConVar "gfx_nvnUseLowLatency"
 		list
 		{
-			"Off"      		0
-			"On"      		1
-			"On + Boost"  	2
+			"#SETTING_OFF"      0
+			"#SETTING_ON"       1
 		}
 
         navUp					SwchVSync
@@ -205,7 +204,7 @@
         pin_to_sibling			SwchVSync
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
-		childGroupAlways        MultiChoiceButtonAlways
+		childGroupAlways        ChoiceButtonAlways
 	}
 
     SwchAntiLag
@@ -214,11 +213,11 @@
 		InheritProperties		SwitchButton
 		style					DialogListButton
 
-		ConVar "settings_antilag"				
+		ConVar "gfx_ffxUseLowLatency"
 		list
 		{
-			"Off"      		0
-			"On"      		1
+			"#SETTING_OFF"      0
+			"#SETTING_ON"       1
 		}
 
         navUp					SwchReflex
@@ -227,7 +226,7 @@
         pin_to_sibling			SwchReflex
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
-		childGroupAlways        MultiChoiceButtonAlways
+		childGroupAlways        ChoiceButtonAlways
 	}
 	
 	SldFpsMax
