@@ -130,7 +130,7 @@ resource/ui/menus/lobby.menu
 		    classname				"TabPanelClass"
 		    xpos					0
 		    ypos					0
-			wide					1824
+			wide					1920
 			tall					904
 		    visible					0
 		    tabPosition             1

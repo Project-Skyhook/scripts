@@ -3951,22 +3951,21 @@ Scheme
 		LobbyCharacterButton
 		{
             classname               CharacterButtonClass
-			wide					194
-			tall					126
+			wide					77
+			tall					88
 			visible					0
 			enabled					1
-            rui						"ui/lobby_character_button.rpak"
+            rui						"ui/arenas/select/character_select_class_button.rpak"
 			labelText				""
 			style					RuiButton
-			polyShape               "0.375 0.0 1.0 0.0 0.625 1.0 0.0 1.0"
 			rightClickEvents		1
 			middleClickEvents       1
 			sound_focus             "UI_Menu_Focus"
 			sound_accept			""
             cursorVelocityModifier  0.7
 
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_LEFT
+            pin_corner_to_sibling	CENTER
+            pin_to_sibling_corner	CENTER
 		}
 		
 		LobbyCreditButton

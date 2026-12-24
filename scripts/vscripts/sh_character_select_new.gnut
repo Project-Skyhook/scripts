@@ -28,6 +28,15 @@ global function CharacterSelect_RegisterMenuOverride
 global function ClientToUI_UpdateSquadMute
 #endif
 
+#if CLIENT || UI
+global function CharacterSelect_GetModernPortrait
+global function CharacterSelect_GetModernDisplayRole
+global function CharacterSelect_GetModernRoleIcon
+global function CharacterSelect_SetupClassShelf
+
+global const int CHARACTER_SELECT_DISPLAY_ROLE_COUNT = 5
+#endif
+
 #if CLIENT
 global function OpenCharacterSelectNewMenu
 global function DoSquadCardsPresentation
@@ -578,6 +587,91 @@ bool function ShouldPlayIntroQuip()
 }
 #endif
 
+#if CLIENT || UI
+asset function CharacterSelect_GetModernPortrait( ItemFlavor character )
+{
+	// This screen owns the genuine S25 portrait image providers, including the
+	// four post-S3 legends whose gallery images are absent from the base atlas.
+	asset portrait = CharacterClass_GetGalleryPortrait( character )
+	switch ( portrait )
+	{
+		case $"rui/menu/buttons/lobby_character_select/bloodhound": return $"rui/arenas/select/4638c90d336c32a2"
+		case $"rui/menu/buttons/lobby_character_select/gibraltar": return $"rui/arenas/select/996f5e7d4ef76549"
+		case $"rui/menu/buttons/lobby_character_select/lifeline": return portrait // Use the original S3 gallery art.
+		case $"rui/menu/buttons/lobby_character_select/pathfinder": return $"rui/arenas/select/d886a10fc565299c"
+		case $"rui/menu/buttons/lobby_character_select/wraith": return $"rui/arenas/select/29ad1c902140f77d"
+		case $"rui/menu/buttons/lobby_character_select/bangalore": return $"rui/arenas/select/a0249c4d16d0f616"
+		case $"rui/menu/buttons/lobby_character_select/caustic": return $"rui/arenas/select/8cde8e9bcaff7b87"
+		case $"rui/menu/buttons/lobby_character_select/mirage": return $"rui/arenas/select/6fbb1a503c513803"
+		case $"rui/menu/buttons/lobby_character_select/octane": return $"rui/arenas/select/e2f630593163a629"
+		case $"rui/menu/buttons/lobby_character_select/wattson": return $"rui/arenas/select/014dc29862724e8e"
+		case $"rui/menu/buttons/lobby_character_select/crypto": return $"rui/arenas/select/597b07d110ce0939"
+		case $"rui/menu/buttons/lobby_character_select/revenant": return $"rui/arenas/select/a824e9b81e05488f"
+		case $"rui/menu/buttons/lobby_character_select/loba": return $"rui/arenas/select/a6b4bf0b9354b3cd"
+		case $"rui/menu/buttons/lobby_character_select/rampart": return $"rui/arenas/select/1b7dc7fe98ff9cae"
+		case $"rui/menu/buttons/lobby_character_select/alter": return $"rui/arenas/select/b8bc47c9eb32a4d4"
+	}
+	return portrait
+}
+
+int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
+{
+	// S25 display groups for the ported roster. S3 gameplay role/passive data
+	// remains owned by its character settings; this only arranges this menu.
+	switch ( ItemFlavor_GetAsset( character ) )
+	{
+		case $"settings/itemflav/character/pathfinder.rpak":
+		case $"settings/itemflav/character/wraith.rpak":
+		case $"settings/itemflav/character/octane.rpak":
+		case $"settings/itemflav/character/revenant.rpak":
+		case $"settings/itemflav/character/alter.rpak":
+			return 1
+		case $"settings/itemflav/character/bloodhound.rpak":
+		case $"settings/itemflav/character/crypto.rpak":
+			return 2
+		case $"settings/itemflav/character/gibraltar.rpak":
+		case $"settings/itemflav/character/lifeline.rpak":
+		case $"settings/itemflav/character/mirage.rpak":
+		case $"settings/itemflav/character/loba.rpak":
+			return 3
+		case $"settings/itemflav/character/caustic.rpak":
+		case $"settings/itemflav/character/wattson.rpak":
+		case $"settings/itemflav/character/rampart.rpak":
+			return 4
+	}
+
+	// Legends added by mods go with the closest S25 class.
+	switch ( CharacterClass_GetRole( character ) )
+	{
+		case eCharacterClassRole.RECON:
+			return 2
+		case eCharacterClassRole.SUPPORT:
+			return 3
+		case eCharacterClassRole.DEFENSE:
+			return 4
+	}
+	return 0
+}
+
+asset function CharacterSelect_GetModernRoleIcon( int displayRole )
+{
+	array<asset> icons = [$"rui/arenas/select/45cd3cf1f03d1f17", $"rui/arenas/select/3fbaf7ff8943939a", $"rui/arenas/select/dd126d1d275eeacb", $"rui/arenas/select/1bb3320f5e0af90f", $"rui/arenas/select/03f3eb40e116e303"]
+	return icons[displayRole]
+}
+
+void function CharacterSelect_SetupClassShelf( var shelfRui, int displayRole, int width )
+{
+	array<string> titles = ["#ROLE_ASSAULT", "#ROLE_SKIRMISHER", "#ROLE_RECON", "#ROLE_SUPPORT", "#ROLE_CONTROLLER"]
+	array<vector> colors = [<0.95, 0.52, 0.007>, <0.7, 0.68, 0.21>, <0.82, 0.4, 0.95>, <0.36, 0.68, 0.28>, <0.27, 0.54, 0.73>]
+
+	RuiSetBool( shelfRui, "classPerksEnabled", true )
+	RuiSetFloat( shelfRui, "shelfWidth", float( width ) )
+	RuiSetColorAlpha( shelfRui, "shelfColor", SrgbToLinear( colors[displayRole] ), 1.0 )
+	RuiSetString( shelfRui, "roleString", titles[displayRole] )
+	RuiSetImage( shelfRui, "roleIcon", CharacterSelect_GetModernRoleIcon( displayRole ) )
+}
+#endif // CLIENT || UI
+
 #if UI
 void function UI_RunCharacterSelect( bool isBrowseMode, bool menuEntsExist )
 {
@@ -817,73 +911,16 @@ void function UpdateMenuButtons()
 	UpdateButtonStates()
 }
 
-asset function CharacterSelect_GetModernPortrait( ItemFlavor character )
-{
-	// This screen owns the genuine S25 portrait image providers, including the
-	// four post-S3 legends whose gallery images are absent from the base atlas.
-	asset portrait = CharacterClass_GetGalleryPortrait( character )
-	switch ( portrait )
-	{
-		case $"rui/menu/buttons/lobby_character_select/bloodhound": return $"rui/arenas/select/4638c90d336c32a2"
-		case $"rui/menu/buttons/lobby_character_select/gibraltar": return $"rui/arenas/select/996f5e7d4ef76549"
-		case $"rui/menu/buttons/lobby_character_select/lifeline": return portrait // Use the original S3 gallery art.
-		case $"rui/menu/buttons/lobby_character_select/pathfinder": return $"rui/arenas/select/d886a10fc565299c"
-		case $"rui/menu/buttons/lobby_character_select/wraith": return $"rui/arenas/select/29ad1c902140f77d"
-		case $"rui/menu/buttons/lobby_character_select/bangalore": return $"rui/arenas/select/a0249c4d16d0f616"
-		case $"rui/menu/buttons/lobby_character_select/caustic": return $"rui/arenas/select/8cde8e9bcaff7b87"
-		case $"rui/menu/buttons/lobby_character_select/mirage": return $"rui/arenas/select/6fbb1a503c513803"
-		case $"rui/menu/buttons/lobby_character_select/octane": return $"rui/arenas/select/e2f630593163a629"
-		case $"rui/menu/buttons/lobby_character_select/wattson": return $"rui/arenas/select/014dc29862724e8e"
-		case $"rui/menu/buttons/lobby_character_select/crypto": return $"rui/arenas/select/597b07d110ce0939"
-		case $"rui/menu/buttons/lobby_character_select/revenant": return $"rui/arenas/select/a824e9b81e05488f"
-		case $"rui/menu/buttons/lobby_character_select/loba": return $"rui/arenas/select/a6b4bf0b9354b3cd"
-		case $"rui/menu/buttons/lobby_character_select/rampart": return $"rui/arenas/select/1b7dc7fe98ff9cae"
-		case $"rui/menu/buttons/lobby_character_select/alter": return $"rui/arenas/select/b8bc47c9eb32a4d4"
-	}
-	return portrait
-}
-
-int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
-{
-	// S25 display groups for the ported roster. S3 gameplay role/passive data
-	// remains owned by its character settings; this only arranges this menu.
-	switch ( ItemFlavor_GetAsset( character ) )
-	{
-		case $"settings/itemflav/character/pathfinder.rpak":
-		case $"settings/itemflav/character/wraith.rpak":
-		case $"settings/itemflav/character/octane.rpak":
-		case $"settings/itemflav/character/revenant.rpak":
-		case $"settings/itemflav/character/alter.rpak":
-			return 1
-		case $"settings/itemflav/character/bloodhound.rpak":
-		case $"settings/itemflav/character/crypto.rpak":
-			return 2
-		case $"settings/itemflav/character/gibraltar.rpak":
-		case $"settings/itemflav/character/lifeline.rpak":
-		case $"settings/itemflav/character/mirage.rpak":
-		case $"settings/itemflav/character/loba.rpak":
-			return 3
-		case $"settings/itemflav/character/caustic.rpak":
-		case $"settings/itemflav/character/wattson.rpak":
-		case $"settings/itemflav/character/rampart.rpak":
-			return 4
-	}
-	return 0
-}
-
 void function LayoutCompactCharacterButtons()
 {
 	array<array<int> > groups
-	for ( int role = 0; role < 5; role++ )
+	for ( int role = 0; role < CHARACTER_SELECT_DISPLAY_ROLE_COUNT; role++ )
 	{
 		array<int> members
 		groups.append( members )
 	}
 	foreach ( int index in fileLevel.buttonIndexUsed )
 		groups[CharacterSelect_GetModernDisplayRole( fileLevel.buttonIndexCharacterMap[index] )].append( index )
-	array<asset> icons = [$"rui/arenas/select/45cd3cf1f03d1f17", $"rui/arenas/select/3fbaf7ff8943939a", $"rui/arenas/select/dd126d1d275eeacb", $"rui/arenas/select/1bb3320f5e0af90f", $"rui/arenas/select/03f3eb40e116e303"]
-	array<string> titles = ["#ROLE_ASSAULT", "#ROLE_SKIRMISHER", "#ROLE_RECON", "#ROLE_SUPPORT", "#ROLE_CONTROLLER"]
-	array<vector> colors = [<0.95, 0.52, 0.007>, <0.7, 0.68, 0.21>, <0.82, 0.4, 0.95>, <0.36, 0.68, 0.28>, <0.27, 0.54, 0.73>]
 	// The label artwork has a minimum footprint even for a one-legend class.
 	// Center each run of portraits inside that space and keep both rows centered.
 	int portraitWidth = 77
@@ -922,19 +959,14 @@ void function LayoutCompactCharacterButtons()
 			Hud_SetPinSibling( shelf, "Anchor" )
 			Hud_SetX( shelf, int( left * scale ) )
 			Hud_SetY( shelf, int( (rowY + portraitHeight + 5 - 720) * scale ) )
-			var shelfRui = Hud_GetRui( shelf )
-			RuiSetBool( shelfRui, "classPerksEnabled", true )
-			RuiSetFloat( shelfRui, "shelfWidth", float( groupWidth ) )
-			RuiSetColorAlpha( shelfRui, "shelfColor", SrgbToLinear( colors[group] ), 1.0 )
-			RuiSetString( shelfRui, "roleString", titles[group] )
-			RuiSetImage( shelfRui, "roleIcon", icons[group] )
+			CharacterSelect_SetupClassShelf( Hud_GetRui( shelf ), group, groupWidth )
 			foreach ( int column, int index in groups[group] )
 			{
 				var button = fileLevel.characterButtons[index]
 				Hud_SetPinSibling( button, "PortraitAnchor" )
 				Hud_SetX( button, int( (960 - left - column * pitch) * scale ) )
 				Hud_SetY( button, int( (1080 - rowY) * scale ) )
-				RuiSetImage( fileLevel.characterButtonRuis[index], "roleImage", icons[group] )
+				RuiSetImage( fileLevel.characterButtonRuis[index], "roleImage", CharacterSelect_GetModernRoleIcon( group ) )
 				rows[row].append( button )
 			}
 			offset += slotWidth + groupGap

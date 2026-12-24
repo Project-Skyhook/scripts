@@ -105,7 +105,7 @@ void function InitArenasS9BuyMenu( var newMenuArg ) //
 	AddMenuFooterOption( menu, LEFT, BUTTON_SHOULDER_RIGHT, true, "", "", OnNextTab )
 
 	#if(PC_PROG)
-		// Arena menus are registered lazily after arenas_ui.rpak mounts, after
+		// Arena menus are registered lazily after ui_sdk.rpak mounts, after
 		// InitFooterOptions has attached mouse handlers to the startup menus.
 		// Bind this menu's visible footer explicitly so clicking CLOSE invokes
 		// the same path as BUTTON_B/Tab instead of only focusing the footer RUI.

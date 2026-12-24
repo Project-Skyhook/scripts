@@ -1,13 +1,20 @@
 global function InitCharactersPanel
 
-const int MAX_ROWS = 4
-const int MAX_COLUMNS = 5
+// Legends are grouped by class like in S25: assault and skirmisher on the top row,
+// recon, support and controller below. Sizes are for a 1080p screen.
+const int LEGEND_BUTTON_WIDTH = 77
+const int LEGEND_BUTTON_HEIGHT = 88
+const int LEGEND_BUTTON_GAP = 6
+const int LEGEND_CLASS_GAP = 90
+const int LEGEND_CLASS_MIN_WIDTH = 268 // room for the class name
+const float LEGEND_FOCUS_SCALE = 1.15
 
 struct
 {
 	var                    panel
-	var                    characterSelectInfoRui
+	var                    legendInfoRui
 	array<var>             buttons
+	array<var>             classShelves
 	table<var, ItemFlavor> buttonToCharacter
 	ItemFlavor ornull	   presentedCharacter
 	//var                    actionButton
@@ -17,8 +24,10 @@ struct
 void function InitCharactersPanel( var panel )
 {
 	file.panel = panel
-	file.characterSelectInfoRui = Hud_GetRui( Hud_GetChild( file.panel, "CharacterSelectInfo" ) )
+	file.legendInfoRui = Hud_GetRui( Hud_GetChild( file.panel, "LegendInfo" ) )
 	file.buttons = GetPanelElementsByClassname( panel, "CharacterButtonClass" )
+	for ( int role = 0; role < CHARACTER_SELECT_DISPLAY_ROLE_COUNT; role++ )
+		file.classShelves.append( Hud_GetChild( file.panel, "ClassShelf" + role ) )
 
 	SetPanelTabTitle( panel, "#LEGENDS" )
 	AddPanelEventHandler( panel, eUIEvent.PANEL_SHOW, CharactersPanel_OnShow )
@@ -169,33 +178,106 @@ void function InitCharacterButtons()
 	}
 
 	foreach ( button in file.buttons )
+	{
 		Hud_SetVisible( button, false )
+		Hud_ReturnToBaseScaleOverTime( button, 0.0, INTERPOLATOR_DEACCEL )
+	}
+
+	array< array<var> > classButtons
+	for ( int role = 0; role < CHARACTER_SELECT_DISPLAY_ROLE_COUNT; role++ )
+	{
+		array<var> members
+		classButtons.append( members )
+	}
 
 	table<int,ItemFlavor> mappingTable = GetCharacterButtonMapping( allCharacters, file.buttons.len() )
-	foreach ( int buttonIndex, ItemFlavor itemFlav in mappingTable )
+	for ( int index = 0; index < file.buttons.len(); index++ )
 	{
-		CharacterButton_Init( file.buttons[ buttonIndex ], itemFlav )
-		Hud_SetVisible( file.buttons[ buttonIndex ], true )
+		if ( !( index in mappingTable ) )
+			continue
+
+		ItemFlavor character = mappingTable[index]
+		CharacterButton_Init( file.buttons[index], character )
+		classButtons[CharacterSelect_GetModernDisplayRole( character )].append( file.buttons[index] )
 	}
 
-	array<int> rowSizes = GetCharacterButtonRowSizes( allCharacters.len() )
-	array< array<var> > buttonRows
+	array<var> topRow = LayoutLegendRow( "TopRowAnchor", classButtons, 0, 2 )
+	array<var> bottomRow = LayoutLegendRow( "BottomRowAnchor", classButtons, 2, CHARACTER_SELECT_DISPLAY_ROLE_COUNT )
+	SetLegendRowNav( topRow, bottomRow )
+}
 
-	int buttonIndex = 0
-	foreach ( rowSize in rowSizes )
+
+int function GetLegendGroupWidth( int count )
+{
+	return count * LEGEND_BUTTON_WIDTH + (count - 1) * LEGEND_BUTTON_GAP
+}
+
+
+array<var> function LayoutLegendRow( string anchorName, array< array<var> > classButtons, int firstRole, int endRole )
+{
+	int rowWidth = 0
+	for ( int role = firstRole; role < endRole; role++ )
 	{
-		array<var> buttons
-		int last = buttonIndex + rowSize
+		Hud_SetVisible( file.classShelves[role], classButtons[role].len() > 0 )
+		if ( classButtons[role].len() == 0 )
+			continue
+		if ( rowWidth > 0 )
+			rowWidth += LEGEND_CLASS_GAP
+		rowWidth += maxint( LEGEND_CLASS_MIN_WIDTH, GetLegendGroupWidth( classButtons[role].len() ) )
+	}
 
-		while ( buttonIndex < last )
+	float scale = float( GetScreenSize().height ) / 1080.0
+	int slotLeft = -rowWidth / 2
+	array<var> row
+
+	for ( int role = firstRole; role < endRole; role++ )
+	{
+		int count = classButtons[role].len()
+		if ( count == 0 )
+			continue
+
+		int groupWidth = GetLegendGroupWidth( count )
+		int slotWidth = maxint( LEGEND_CLASS_MIN_WIDTH, groupWidth )
+		int left = slotLeft + (slotWidth - groupWidth) / 2
+
+		// The shelf artwork starts at the centre of its element.
+		Hud_SetX( file.classShelves[role], int( left * scale ) )
+		CharacterSelect_SetupClassShelf( Hud_GetRui( file.classShelves[role] ), role, groupWidth )
+
+		foreach ( int column, var button in classButtons[role] )
 		{
-			buttons.append( file.buttons[buttonIndex] )
-			buttonIndex++
+			int center = left + column * (LEGEND_BUTTON_WIDTH + LEGEND_BUTTON_GAP) + LEGEND_BUTTON_WIDTH / 2
+			Hud_SetPinSibling( button, anchorName )
+			Hud_SetX( button, int( center * scale ) )
+			Hud_SetY( button, int( -LEGEND_BUTTON_HEIGHT / 2 * scale ) )
+			RuiSetImage( Hud_GetRui( button ), "roleImage", CharacterSelect_GetModernRoleIcon( role ) )
+			row.append( button )
 		}
 
-		buttonRows.append( buttons )
+		slotLeft += slotWidth + LEGEND_CLASS_GAP
 	}
-	LayoutCharacterButtons( buttonRows )
+
+	return row
+}
+
+
+// The rows differ in length, so up and down go to the button at the same
+// relative position in the other row.
+void function SetLegendRowNav( array<var> topRow, array<var> bottomRow )
+{
+	foreach ( array<var> row in [ topRow, bottomRow ] )
+	{
+		if ( row.len() > 1 )
+			SetNavLeftRight( row )
+	}
+
+	if ( topRow.len() == 0 || bottomRow.len() == 0 )
+		return
+
+	foreach ( int index, var button in topRow )
+		Hud_SetNavDown( button, bottomRow[index * bottomRow.len() / topRow.len()] )
+	foreach ( int index, var button in bottomRow )
+		Hud_SetNavUp( button, topRow[index * topRow.len() / bottomRow.len()] )
 }
 
 
@@ -213,10 +295,9 @@ void function CharacterButton_Init( var button, ItemFlavor character )
 	Hud_SetLocked( button, !IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), Loadout_CharacterClass(), character ) )
 	Hud_SetSelected( button, isSelected )
 
-	RuiSetString( Hud_GetRui( button ), "buttonText", Localize( ItemFlavor_GetLongName( character ) ).toupper() )
-	RuiSetImage( Hud_GetRui( button ), "buttonImage", CharacterClass_GetGalleryPortrait( character ) )
-	RuiSetImage( Hud_GetRui( button ), "bgImage", CharacterClass_GetGalleryPortraitBackground( character ) )
-	RuiSetImage( Hud_GetRui( button ), "roleImage", CharacterClass_GetCharacterRoleImage( character ) )
+	RuiSetString( Hud_GetRui( button ), "portraitName", Localize( ItemFlavor_GetLongName( character ) ) )
+	RuiSetImage( Hud_GetRui( button ), "portraitImage", CharacterSelect_GetModernPortrait( character ) )
+	RuiSetImage( Hud_GetRui( button ), "portraitBackground", CharacterClass_GetGalleryPortraitBackground( character ) )
 	//RuiSetInt( Hud_GetRui( button ), "characterLevel", GetCharacterLevel( character ) )
 
 	Newness_AddCallbackAndCallNow_OnRerverseQueryUpdated( NEWNESS_QUERIES.CharacterButton[character], OnNewnessQueryChangedUpdateButton, button )
@@ -258,6 +339,11 @@ void function CharactersPanel_OnFocusChanged( var panel, var oldFocus, var newFo
 		return
 
 	UpdateFooterOptions()
+
+	if ( oldFocus && file.buttons.contains( oldFocus ) )
+		Hud_ReturnToBaseScaleOverTime( oldFocus, 0.1, INTERPOLATOR_DEACCEL )
+	if ( file.buttons.contains( newFocus ) )
+		Hud_ScaleOverTime( newFocus, LEGEND_FOCUS_SCALE, LEGEND_FOCUS_SCALE, 0.1, INTERPOLATOR_DEACCEL )
 
 	ItemFlavor character
 	if ( file.buttons.contains( newFocus ) )
@@ -307,9 +393,19 @@ void function PresentCharacter( ItemFlavor character )
 	if ( file.presentedCharacter == character )
 		return
 
-	RuiSetString( file.characterSelectInfoRui, "nameText", Localize( ItemFlavor_GetLongName( character ) ).toupper() )
-	RuiSetString( file.characterSelectInfoRui, "subtitleText", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
-	RuiSetGameTime( file.characterSelectInfoRui, "initTime", Time() )
+	ItemFlavor passive = CharacterClass_GetPassiveAbility( character )
+	ItemFlavor tactical = CharacterClass_GetTacticalAbility( character )
+	ItemFlavor ultimate = CharacterClass_GetUltimateAbility( character )
+
+	RuiSetString( file.legendInfoRui, "nameString", Localize( ItemFlavor_GetLongName( character ) ).toupper() )
+	RuiSetString( file.legendInfoRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ).toupper() )
+	RuiSetString( file.legendInfoRui, "passiveNameString", Localize( ItemFlavor_GetLongName( passive ) ) )
+	RuiSetString( file.legendInfoRui, "tacticalNameString", Localize( ItemFlavor_GetLongName( tactical ) ) )
+	RuiSetString( file.legendInfoRui, "ultimateNameString", Localize( ItemFlavor_GetLongName( ultimate ) ) )
+	RuiSetImage( file.legendInfoRui, "passiveIconImage", ItemFlavor_GetIcon( passive ) )
+	RuiSetImage( file.legendInfoRui, "tacticalIconImage", ItemFlavor_GetIcon( tactical ) )
+	RuiSetImage( file.legendInfoRui, "ultimateIconImage", ItemFlavor_GetIcon( ultimate ) )
+	RuiSetFloat( file.legendInfoRui, "startTime", Time() )
 
 	ItemFlavor characterSkin = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterSkin( character ) )
 	RunClientScript( "UIToClient_PreviewCharacterSkin", ItemFlavor_GetNetworkIndex_DEPRECATED( characterSkin ), ItemFlavor_GetNetworkIndex_DEPRECATED( character ) )
