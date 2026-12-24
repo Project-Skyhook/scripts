@@ -14,6 +14,7 @@ global function CodeCallback_OnPlayerGrappled
 global function CodeCallback_OnProjectileGrappled
 global function DamageInfo_ScaleDamage
 global function CodeCallback_CheckPassThroughAddsMods
+global function AddCallback_OnPassThrough
 global function SetTitanMeterGainScale
 
 // r5 stuff
@@ -931,8 +932,20 @@ void function DamageInfo_ScaleDamage( var damageInfo, float scalar )
 	DamageInfo_SetDamage( damageInfo, DamageInfo_GetDamage( damageInfo ) * scalar )
 }
 
+array<void functionref( entity, entity, vector )> s_callbacksOnPassThrough
+
+void function AddCallback_OnPassThrough( void functionref( entity owner, entity hitEnt, vector hitPos ) callback )
+{
+	Assert( !s_callbacksOnPassThrough.contains( callback ), "Pass-through callback registered twice" )
+	s_callbacksOnPassThrough.append( callback )
+}
+
 string function CodeCallback_CheckPassThroughAddsMods( entity player, entity hitEnt, string currWeaponName )
 {
+	// Native S3 supplies the actual crossed entity, but no hit position.
+	foreach ( callback in s_callbacksOnPassThrough )
+		callback( player, hitEnt, <0, 0, 0> )
+
 	if ( !IsValid( player ) )
 		return ""
 

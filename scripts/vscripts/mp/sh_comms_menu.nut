@@ -11,6 +11,7 @@ global function IsCommsMenuActive
 
 global function CommsMenu_ExecuteSelectionIfValid
 global function CommsMenu_CanUseMenu
+global function CommsMenu_SetRuiAssetOverride
 global function CommsMenu_OpenMenuTo
 global function CommsMenu_Shutdown
 global function CommsMenu_OpenMenuForNewPing
@@ -77,6 +78,13 @@ const string WHEEL_SOUND_ON_FOCUS = "menu_focus"
 const string WHEEL_SOUND_ON_EXECUTE = "menu_accept"
 const string WHEEL_SOUND_ON_DENIED = "menu_deny"
 
+struct CommsMenuRuiOverride
+{
+	asset menuAsset
+	asset optionAsset
+	bool functionref() shouldApply
+}
+
 #endif //
 
 global const int WHEEL_HEAL_AUTO = -1
@@ -89,6 +97,8 @@ struct
 		var menuRui
 		var menuRuiLastShutdown
 		int commsMenuStyle    // eCommsMenuStyle
+		asset menuOptionRuiAsset = $""
+		table<int, CommsMenuRuiOverride> menuRuiOverrides
 
 		array< void functionref(bool menuOpen) > onCommsMenuStateChangedCallbacks
 	#endif // CLIENT
@@ -266,6 +276,15 @@ void function CommsMenu_OpenMenuForPingReply( entity player, entity wp )
 	}
 }
 
+void function CommsMenu_SetRuiAssetOverride( int menuStyle, asset menuAsset, asset optionAsset, bool functionref() shouldApply )
+{
+	CommsMenuRuiOverride layout
+	layout.menuAsset = menuAsset
+	layout.optionAsset = optionAsset
+	layout.shouldApply = shouldApply
+	file.menuRuiOverrides[menuStyle] <- layout
+}
+
 void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuStyle, bool debounce = true )
 {
 	// Kill any running instance:
@@ -282,7 +301,18 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 		file.menuRuiLastShutdown = null
 	}
 
-	file.menuRui = CreateFullscreenRui( $"ui/comms_menu.rpak", RUI_SORT_SCREENFADE - 2 )
+	asset menuAsset = $"ui/comms_menu.rpak"
+	file.menuOptionRuiAsset = $""
+	if ( commsMenuStyle in file.menuRuiOverrides )
+	{
+		CommsMenuRuiOverride layout = file.menuRuiOverrides[commsMenuStyle]
+		if ( layout.shouldApply() )
+		{
+			menuAsset = layout.menuAsset
+			file.menuOptionRuiAsset = layout.optionAsset
+		}
+	}
+	file.menuRui = CreateFullscreenRui( menuAsset, RUI_SORT_SCREENFADE - 2 )
 
 	HudInputContext inputContext
 	inputContext.keyInputCallback = CommsMenu_HandleKeyInput
@@ -986,16 +1016,44 @@ void function ShowCommsMenu( int chatPage )
 
 	SetRuiOptionsForChatPage( rui, chatPage )
 
-	int optionCount = options.len()
+	bool usesNestedOptions = file.menuOptionRuiAsset != $""
+	if ( usesNestedOptions )
+	{
+		RuiSetInt( rui, "commMenuType", chatPage )
+		RuiSetBool( rui, "shouldBlurBackground", true )
+	}
+
 	for ( int idx = 0; idx < MAX_COMMS_MENU_OPTIONS; ++idx )
 	{
+		var optionRui = rui
+		string iconArg = "optionIcon" + idx
+		string tierArg = "optionTier" + idx
+		string colorArg = "optionColor" + idx
+		string centerTextArg = "optionCenterText" + idx
+		string textArg = "optionText" + idx
+		string enabledArg = "optionEnabled" + idx
+		if ( usesNestedOptions )
+		{
+			string handleArg = "iconHandle" + idx
+			RuiDestroyNestedIfAlive( rui, handleArg )
+			if ( idx >= options.len() )
+				continue
+			optionRui = RuiCreateNested( rui, handleArg, file.menuOptionRuiAsset )
+			iconArg = "icon"
+			tierArg = "tier"
+			colorArg = "iconColor"
+			centerTextArg = "centerText"
+			textArg = "text"
+			enabledArg = "isEnabled"
+		}
+
 		asset icon       = GetIconForMenuOption( idx )
 		vector iconColor = SrgbToLinear( GetIconColorForMenuOption( idx ) )
-		RuiSetImage( rui, ("optionIcon" + idx), icon )
-		RuiSetInt( rui, ("optionTier" + idx), 0 )
-		RuiSetFloat3( rui, ("optionColor" + idx), iconColor )
+		RuiSetImage( optionRui, iconArg, icon )
+		RuiSetInt( optionRui, tierArg, 0 )
+		RuiSetFloat3( optionRui, colorArg, iconColor )
 
-		RuiSetString( rui, ("optionCenterText" + idx), "" )
+		RuiSetString( optionRui, centerTextArg, "" )
 
 		if ( idx < s_currentMenuOptions.len() )
 		{
@@ -1014,7 +1072,7 @@ void function ShowCommsMenu( int chatPage )
 
 					txt = CondenseText( txt, WORD_MAX_LEN, TEXT_MAX_LEN )
 					print( "setting optionCenterText" + idx + " to " + txt + "\n" )
-					RuiSetString( rui, ("optionCenterText" + idx), txt)
+					RuiSetString( optionRui, centerTextArg, txt)
 				}
 			}
 		}
@@ -1025,7 +1083,7 @@ void function ShowCommsMenu( int chatPage )
 			if ( idx < s_currentMenuOptions.len() )
 			{
 				string countText = GetCountStringForHealthItem( options[idx].healType )
-				RuiSetString( rui, ("optionText" + idx), countText )
+				RuiSetString( optionRui, textArg, countText )
 				int tier      = -1
 				int itemCount = GetCountForHealthItem( GetLocalViewPlayer(), options[idx].healType )
 				if ( itemCount > 0 )
@@ -1036,8 +1094,8 @@ void function ShowCommsMenu( int chatPage )
 					tier = 0
 				}
 
-				RuiSetInt( rui, ("optionTier" + idx), tier )
-				RuiSetBool( rui, ("optionEnabled" + idx), itemCount > 0 )
+				RuiSetInt( optionRui, tierArg, tier )
+				RuiSetBool( optionRui, enabledArg, itemCount > 0 )
 			}
 		}
 		else if ( chatPage == eChatPage.ORDNANCE_LIST )
@@ -1051,13 +1109,13 @@ void function ShowCommsMenu( int chatPage )
 					LootData data    = SURVIVAL_Loot_GetLootDataByIndex( index )
 					int itemCount    = SURVIVAL_CountItemsInInventory( GetLocalViewPlayer(), data.ref )
 					string countText = string( itemCount )
-					RuiSetString( rui, ("optionText" + idx), countText )
+					RuiSetString( optionRui, textArg, countText )
 
 					int tier = -1
 					if ( itemCount > 0 )
 						tier = 0
-					RuiSetInt( rui, ("optionTier" + idx), tier )
-					RuiSetBool( rui, ("optionEnabled" + idx), itemCount > 0 )
+					RuiSetInt( optionRui, tierArg, tier )
+					RuiSetBool( optionRui, enabledArg, itemCount > 0 )
 				}
 			}
 		}

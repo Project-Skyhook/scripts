@@ -20,6 +20,7 @@ global function Bleedout_GetRevivingPlayer
 global function BleedoutState_GetPlayerBleedoutState
 
 #if SERVER
+global function Bleedout_AddSelfResEligibilityCallback
 global function BleedoutState_SetPlayerBleedoutState
 global function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged
 #endif // SERVER
@@ -66,6 +67,7 @@ struct
 	array<BleedoutData> bleedoutTypes
 
 #if SERVER
+	array< bool functionref( entity ) > selfResEligibilityCallbacks
 	array< void functionref( entity ) > Callbacks_OnPlayerBleedoutStateChanged
 #endif // SERVER
 } file
@@ -336,11 +338,26 @@ entity function Bleedout_GetRevivingPlayer( entity player )
 }
 
 
+#if SERVER
+void function Bleedout_AddSelfResEligibilityCallback( bool functionref( entity ) callbackFunc )
+{
+	file.selfResEligibilityCallbacks.append( callbackFunc )
+}
+#endif
+
 bool function Bleedout_GetSelfResEnabled( entity player )
 {
 	//If player has self-res from equipment
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) && !player.GetPlayerNetBool( "usedSelfRevive" ) )
 		return true
+
+	#if SERVER
+		foreach ( bool functionref( entity ) callbackFunc in file.selfResEligibilityCallbacks )
+		{
+			if ( callbackFunc( player ) )
+				return true
+		}
+	#endif
 
 	int type = player.GetPlayerNetInt( "bleedoutType" )
 	return file.bleedoutTypes[ type ].enableSelfRes

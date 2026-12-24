@@ -24,6 +24,7 @@ global function GetAttachmentPointName
 global const table<string, asset> emptyAttachmentSlotImages = {
 	barrel                 = $"rui/pilot_loadout/mods/empty_barrel"
 	barrel_stabilizer      = $"rui/pilot_loadout/mods/empty_barrel_stabilizer"
+	barrel_flash           = $"rui/pilot_loadout/mods/empty_barrel_stabilizer"
 	grip                   = $"rui/pilot_loadout/mods/empty_stock"
 	stock                  = $"rui/pilot_loadout/mods/empty_stock"
 	stock_tactical         = $"rui/pilot_loadout/mods/empty_stock_tactical"
