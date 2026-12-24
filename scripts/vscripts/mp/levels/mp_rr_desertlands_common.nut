@@ -56,6 +56,8 @@ void function Desertlands_MapInit_Common()
 	string mapName = GetMapName()
 	if ( mapName == "mp_rr_desertlands_mu2" )
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu2.rpak" )
+	else if ( mapName == "mp_rr_desertlands_mu1_tt" )
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu1_tt.rpak" )
 	else
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_64k_x_64k.rpak" )
 
@@ -67,7 +69,7 @@ void function Desertlands_MapInit_Common()
 		InitLootDrones()
 		InitLootRollers()
 		//%endif
-		if ( GetMapName() == "mp_rr_desertlands_64k_x_64k_tt" )
+		if ( mapName == "mp_rr_desertlands_64k_x_64k_tt" || mapName == "mp_rr_desertlands_64k_x_64k_mv" || mapName == "mp_rr_desertlands_mu1_tt" )
 			thread MirageVoyageSetup()
 			
 		AddCallback_EntitiesDidLoad( EntitiesDidLoad )
@@ -414,7 +416,7 @@ const string UPDRAFT_TRIGGER_SCRIPT_NAME = "skydive_dust_devil"
 void function Updrafts_Init()
 {
 	string mapName = GetMapName()
-	if ( mapName == "mp_rr_desertlands_mu1" || mapName == "mp_rr_desertlands_mu2" ) // trigger_updraft class does not exist in S3
+	if ( mapName == "mp_rr_desertlands_mu1" || mapName == "mp_rr_desertlands_mu1_tt" || mapName == "mp_rr_desertlands_mu2" ) // trigger_updraft class does not exist in S3
 		return
 	
 	array<entity> triggers = GetEntArrayByScriptName( UPDRAFT_TRIGGER_SCRIPT_NAME )

@@ -77,7 +77,16 @@ string function SURVIVAL_GetWeightedItemFromGroup(string groupRef)
 {
     groupRef = groupRef.tolower()
     if(!IsPackedGroup(groupRef))
-        return groupRef
+    {
+        if ( groupRef == "blank" || SURVIVAL_Loot_IsRefValid( groupRef ) )
+            return groupRef
+
+        // Fallback for S5+ map custom loot zones/groups (e.g. bunker_zone_6, fight night) not in S3 CSV
+        if ( IsPackedGroup( "poi_high" ) )
+            groupRef = "poi_high"
+        else
+            return "blank"
+    }
     array<LootDistro> groupDistro = LootDistribution[ groupRef ]
     
     //Get maximum probability

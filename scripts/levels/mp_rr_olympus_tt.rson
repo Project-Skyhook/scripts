@@ -1,0 +1,16 @@
+When: "SERVER"
+Scripts:
+[
+	mp/levels/mp_rr_olympus_tt.nut
+]
+When: "CLIENT"
+Scripts:
+[
+	mp/levels/cl_mp_rr_olympus_tt.nut
+]
+When: "SERVER || CLIENT"
+Scripts:
+[
+	mp/levels/mp_rr_olympus_common.nut
+	mp/levels/sh_pathfinder_tt_common.nut
+]

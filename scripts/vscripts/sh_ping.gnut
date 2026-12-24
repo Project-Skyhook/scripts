@@ -1789,46 +1789,14 @@ bool function EntIsADynamicProp( entity ent )
 		return false
 
 	#if SERVER
-
-
-#elseif(CLIENT)
+		if ( ent instanceof CDynamicProp )
+			return true
+	#elseif(CLIENT)
 		if ( ent instanceof C_DynamicProp )
 			return true
 	#endif
 	return false
 }
-
-
-#if(false)
-
-
-
-
-
-
-
-
-
-
-#endif //
-
-#if(false)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#endif
 
 PingCommandParams function GetPingParamsForHitEnt( entity hitEnt, entity player, PingTraceResults tr )
 {

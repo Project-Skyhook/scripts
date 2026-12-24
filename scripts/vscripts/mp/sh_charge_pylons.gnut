@@ -1,0 +1,657 @@
+//=========================================================
+//	mp/sh_charge_pylons.gnut
+//	Kings Canyon MU2+ Charge Towers (Capacitor, Artillery, etc.)
+//	Backported from Season 21 Respawn server/client logic for Skyhook
+//=========================================================
+
+global function ShChargePylons_Init
+
+#if SERVER
+const float CHARGE_INTERVAL = 0.2
+const float CHARGE_PYLON_RAISE_TIME = 210.0
+const float CHARGE_PYLON_EXIT_EMPTY_STATE_DELAY = 1.5
+
+const asset FX_CHARGE_PYLON_CHARGE_FROM_EMPTY = $"warning_light_orange_blink"
+const asset FX_CHARGE_PYLON_GIVE_CHARGE_BOTTOM = $"P_reg_pyl_center_bot"
+const asset FX_CHARGE_PYLON_GIVE_CHARGE_TOP = $"P_reg_pyl_center_top"
+const asset FX_CHARGE_PYLON_PRE_FIRE = $"P_reg_pyl_center_chrg"
+const asset FX_CHARGE_PYLON_VERT_POLE = $"P_reg_pyl_pole_vert_chrg"
+const asset FX_CHARGE_PYLON_ROD_ACTIVE_ELEC = $"P_reg_pyl_pole_chrg"
+
+const vector CHARGE_PYLON_VERT_POLE_FX_OFFSET = < 4, 0, -240 >
+
+const string SFX_CHARGE_PYLON_INTERACT_START = "Canyonlands_Scr_Pilon_Initiate"
+const string SFX_CHARGE_PYLON_SEQ_ABORT = "Canyonlands_Scr_Pilon_Energy_Abort"
+const string SFX_CHARGE_PYLON_INTERACT_START_3P = "Canyonlands_Scr_Pilon_Initiate_3P"
+const string SFX_CHARGE_PYLON_ELEC_ARCS_START_3P = "Canyonlands_Scr_Pilon_Energy_Start_3P"
+const string SFX_CHARGE_PYLON_ELEC_ARCS_LOOP_3P = "Canyonlands_Scr_Pilon_Energy_LP_3P"
+const string SFX_CHARGE_PYLON_SEQ_COMPLETE_3P = "Canyonlands_Scr_Pilon_Energy_End_3P"
+const string SFX_CHARGE_PYLON_SEQ_ABORT_3P = "Canyonlands_Scr_Pilon_Energy_Abort_3P"
+const string SFX_CHARGE_PYLON_FULL_3P = "Canyonlands_Scr_Pilon_Energy_Full"
+const string SFX_CHARGE_PYLON_RISE_3P = "Canyonlands_Scr_Pilon_Energy_Rise"
+
+enum eChargePylonStates
+{
+	INVALID,
+	CHARGING,
+	CHARGED,
+	CHANNELING,
+	GIVING_CHARGE,
+	EMPTY,
+
+	_count
+}
+
+struct ChargePylonData
+{
+	entity          trigger
+	entity          mover
+	entity          button
+	entity          batteryProp
+	vector          fullPosition
+	vector          emptyPosition
+	array< entity > playersInTrigger
+
+	int   newState = eChargePylonStates.CHARGED
+	int   curState = eChargePylonStates.INVALID
+	int   prevState = eChargePylonStates.INVALID
+	float stateChangeTime = 0.0
+	bool  stateChanged = false
+	bool  useSucceeded = false
+
+	array< Point >                   giveChargeFXTargets
+	array< vector >                  rechargeFXTargets
+	array< entity >                  fxEntsForCleanup
+	array< entity >                  fxEntsForCleanup_Charging
+	table< string, array< vector > > audioForCleanup
+}
+#endif // SERVER
+
+struct
+{
+	#if SERVER
+		array< ChargePylonData > allChargePylons
+		table< entity, int >     playersInChargeTriggers
+		float                    chargePylonRaiseTime = CHARGE_PYLON_RAISE_TIME
+	#endif
+
+	float chargePylonUseTime = 5.0
+} file
+
+bool function ShouldEnableChargePylons()
+{
+	if ( !GetCurrentPlaylistVarBool( "charge_pylons_enabled", true ) )
+		return false
+
+	string mapName = GetMapName()
+	return mapName.find( "canyonlands_mu2" ) != -1 || mapName.find( "canyonlands_mu3" ) != -1 || mapName.find( "canyonlands_hu" ) != -1
+}
+
+void function ShChargePylons_Init()
+{
+	if ( !ShouldEnableChargePylons() )
+		return
+
+	file.chargePylonUseTime = GetCurrentPlaylistVarFloat( "charge_pylons_use_time_override", 5.0 )
+
+	#if CLIENT
+		AddCreateCallback( "prop_dynamic", ChargePylon_Cl_SetButtonUsable )
+	#endif
+
+	#if SERVER
+		PrecacheParticleSystem( FX_CHARGE_PYLON_CHARGE_FROM_EMPTY )
+		PrecacheParticleSystem( FX_CHARGE_PYLON_GIVE_CHARGE_BOTTOM )
+		PrecacheParticleSystem( FX_CHARGE_PYLON_GIVE_CHARGE_TOP )
+		PrecacheParticleSystem( FX_CHARGE_PYLON_PRE_FIRE )
+		PrecacheParticleSystem( FX_CHARGE_PYLON_ROD_ACTIVE_ELEC )
+		PrecacheParticleSystem( FX_CHARGE_PYLON_VERT_POLE )
+
+		file.chargePylonRaiseTime = GetCurrentPlaylistVarFloat( "charge_pylons_raise_time_override", CHARGE_PYLON_RAISE_TIME )
+		AddCallback_EntitiesDidLoad( ChargePylons_EntitiesDidLoad )
+	#endif
+}
+
+#if SERVER
+void function ChargePylons_EntitiesDidLoad()
+{
+	foreach ( entity button in GetEntArrayByScriptName( "charge_pylon_button" ) )
+		ChargePylon_SetButtonUsable( button )
+
+	foreach ( entity trig in GetEntArrayByScriptName( "capacitor_charge_field" ) )
+		InitChargePylon( trig )
+}
+
+void function InitChargePylon( entity trig )
+{
+	if ( !IsValid( trig ) )
+		return
+
+	ChargePylonData newPylonData
+	newPylonData.trigger = trig
+	trig.SetEnterCallback( OnEntityEnterChargeTrigger )
+	trig.SetLeaveCallback( OnEntityLeaveChargeTrigger )
+
+	foreach ( entity linkedEnt in trig.GetLinkEntArray() )
+	{
+		if ( !IsValid( linkedEnt ) )
+			continue
+
+		string entClass = TryGetEditorClass_ElseGetEntityClass( linkedEnt )
+		if ( entClass == "script_mover" || linkedEnt.GetClassName() == "script_mover" || linkedEnt.GetClassName() == "script_mover_lightweight" )
+		{
+			newPylonData.mover = linkedEnt
+		}
+		else if ( entClass == "prop_dynamic" || linkedEnt.GetClassName() == "prop_dynamic" )
+		{
+			if ( linkedEnt.GetScriptName() == "charge_pylon_battery_geo" )
+				newPylonData.batteryProp = linkedEnt
+			else
+				newPylonData.button = linkedEnt
+		}
+		else
+		{
+			string scriptName = linkedEnt.GetScriptName()
+			if ( scriptName == "full_pos_target" )
+			{
+				newPylonData.fullPosition = linkedEnt.GetOrigin()
+			}
+			else if ( scriptName == "empty_pos_target" )
+			{
+				newPylonData.emptyPosition = linkedEnt.GetOrigin()
+			}
+			else if ( scriptName == "give_charge_fx_target" )
+			{
+				Point pointData
+				pointData.origin = linkedEnt.GetOrigin()
+				pointData.angles = linkedEnt.GetAngles()
+				newPylonData.giveChargeFXTargets.append( pointData )
+			}
+			else if ( scriptName == "recharge_fx_target" )
+			{
+				newPylonData.rechargeFXTargets.append( linkedEnt.GetOrigin() )
+			}
+
+			linkedEnt.Destroy()
+		}
+	}
+
+	if ( !IsValid( newPylonData.mover ) || !IsValid( newPylonData.batteryProp ) )
+		return
+
+	if ( newPylonData.fullPosition == < 0, 0, 0 > )
+		newPylonData.fullPosition = newPylonData.mover.GetOrigin()
+	if ( newPylonData.emptyPosition == < 0, 0, 0 > )
+		newPylonData.emptyPosition = newPylonData.fullPosition - < 0, 0, 220 >
+
+	newPylonData.batteryProp.SetParent( newPylonData.mover )
+	file.allChargePylons.append( newPylonData )
+
+	thread ChargePylonThink_StartDelayed( newPylonData )
+}
+#endif // SERVER
+
+#if CLIENT
+void function ChargePylon_Cl_SetButtonUsable( entity prop )
+{
+	if ( IsValid( prop ) && prop.GetScriptName() == "charge_pylon_button" )
+		ChargePylon_SetButtonUsable( prop )
+}
+#endif // CLIENT
+
+void function ChargePylon_SetButtonUsable( entity button )
+{
+	if ( !IsValid( button ) )
+		return
+
+	#if SERVER
+		ChargePylon_SetCodeUsableState( button )
+	#endif
+
+	AddCallback_OnUseEntity( button, ChargePylon_OnUse )
+	SetCallback_CanUseEntityCallback( button, ChargePylon_CanUse )
+}
+
+#if SERVER
+void function ChargePylon_SetCodeUsableState( entity button )
+{
+	if ( !IsValid( button ) )
+		return
+
+	button.SetUsable()
+	button.SetUsableByGroup( "pilot" )
+	button.SetUsePrompts( "Hold %use_long% to Activate Charge Tower", "Hold %use_long% to Activate Charge Tower" )
+	button.AddUsableValue( USABLE_CUSTOM_HINTS | USABLE_BY_OWNER | USABLE_BY_PILOTS | USABLE_BY_ENEMIES )
+	button.SetUsablePriority( USABLE_PRIORITY_LOW )
+	button.SetSkin( 0 )
+}
+#endif // SERVER
+
+bool function ChargePylon_CanUse( entity user, entity button )
+{
+	if ( !IsValid( user ) || !IsValid( button ) )
+		return false
+
+	if ( Bleedout_IsBleedingOut( user ) )
+		return false
+
+	if ( user.ContextAction_IsActive() )
+		return false
+
+	entity activeWeapon = user.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( IsValid( activeWeapon ) && activeWeapon.IsWeaponOffhand() )
+		return false
+
+	if ( button.e.isBusy )
+		return false
+
+	return true
+}
+
+void function ChargePylon_OnUse( entity panel, entity user, int useInputFlags )
+{
+	if ( ( useInputFlags & USE_INPUT_LONG ) == 0 )
+		return
+
+	ExtendedUseSettings settings
+	settings.duration = file.chargePylonUseTime
+	settings.useInputFlag = IN_USE_LONG
+	settings.successSound = "lootVault_Access"
+
+	#if CLIENT
+		settings.loopSound = "survival_titan_linking_loop"
+		settings.displayRuiFunc = DisplayRUIForChargePylonExtdUse
+		settings.displayRui = $"ui/health_use_progress.rpak"
+		settings.icon = $"rui/hud/gametype_icons/survival/data_knife"
+		settings.hint = "ACTIVATING CHARGE TOWER"
+	#endif
+
+	#if SERVER
+		settings.startFunc = ChargePylon_StartUse
+		settings.successFunc = ChargePylon_UseSuccess
+		settings.endFunc = ChargePylon_EndUse
+		settings.exclusiveUse = true
+		settings.movementDisable = true
+		settings.holsterWeapon = true
+	#endif
+
+	thread ExtendedUse( panel, user, settings )
+}
+
+#if CLIENT
+void function DisplayRUIForChargePylonExtdUse( entity ent, entity player, var rui, ExtendedUseSettings settings )
+{
+	RuiSetBool( rui, "isVisible", true )
+	RuiSetImage( rui, "icon", settings.icon )
+	RuiSetGameTime( rui, "startTime", Time() )
+	RuiSetGameTime( rui, "endTime", Time() + settings.duration )
+	RuiSetString( rui, "hintKeyboardMouse", settings.hint )
+	RuiSetString( rui, "hintController", settings.hint )
+}
+#endif // CLIENT
+
+#if SERVER
+void function ChargePylon_StartUse( entity panel, entity player, ExtendedUseSettings settings )
+{
+	ChargePylonData ornull pylonDataOrNull = TryGetPylonDataFromButton( panel )
+	if ( pylonDataOrNull == null )
+		return
+
+	ChargePylonData pylonData = expect ChargePylonData( pylonDataOrNull )
+	pylonData.useSucceeded = false
+	ChargePylon_SetState( pylonData, eChargePylonStates.CHANNELING )
+
+	EmitSoundAtPositionOnlyToPlayer( TEAM_UNASSIGNED, pylonData.batteryProp.GetCenter(), player, SFX_CHARGE_PYLON_INTERACT_START )
+	EmitSoundAtPositionExceptToPlayer( TEAM_UNASSIGNED, pylonData.batteryProp.GetCenter(), player, SFX_CHARGE_PYLON_INTERACT_START_3P )
+}
+
+void function ChargePylon_UseSuccess( entity panel, entity player, ExtendedUseSettings settings )
+{
+	ChargePylonData ornull pylonDataOrNull = TryGetPylonDataFromButton( panel )
+	if ( pylonDataOrNull == null )
+		return
+
+	ChargePylonData pylonData = expect ChargePylonData( pylonDataOrNull )
+	pylonData.useSucceeded = true
+	ChargePylon_SetState( pylonData, eChargePylonStates.GIVING_CHARGE )
+
+	ChargePylon_ClearCurrentFX( pylonData )
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_LOOP_3P )
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_START_3P )
+
+	panel.SetSkin( 1 )
+	panel.UnsetUsable()
+}
+
+void function ChargePylon_EndUse( entity panel, entity player, ExtendedUseSettings settings )
+{
+	ChargePylonData ornull pylonDataOrNull = TryGetPylonDataFromButton( panel )
+	if ( pylonDataOrNull == null )
+		return
+
+	ChargePylonData pylonData = expect ChargePylonData( pylonDataOrNull )
+	if ( pylonData.useSucceeded )
+	{
+		// ExtendedUse OnThreadEnd re-enables usable when exclusiveUse is true; re-unset it on next frame.
+		thread ChargePylon_KeepUnusableAfterSuccess( panel )
+		return
+	}
+
+	// Aborted before completion -> revert to CHARGED
+	ChargePylon_SetState( pylonData, eChargePylonStates.CHARGED )
+	if ( IsValid( player ) && IsValid( pylonData.batteryProp ) )
+	{
+		EmitSoundAtPositionOnlyToPlayer( TEAM_UNASSIGNED, pylonData.batteryProp.GetCenter(), player, SFX_CHARGE_PYLON_SEQ_ABORT )
+		EmitSoundAtPositionExceptToPlayer( TEAM_UNASSIGNED, pylonData.batteryProp.GetCenter(), player, SFX_CHARGE_PYLON_SEQ_ABORT_3P )
+	}
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_LOOP_3P )
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_START_3P )
+}
+
+void function ChargePylon_KeepUnusableAfterSuccess( entity panel )
+{
+	WaitFrame()
+	if ( IsValid( panel ) )
+	{
+		panel.SetSkin( 1 )
+		panel.UnsetUsable()
+	}
+}
+
+void function ChargePylonThink_StartDelayed( ChargePylonData pylonData )
+{
+	WaitFrame()
+	if ( !IsValid( pylonData.mover ) || !IsValid( pylonData.batteryProp ) )
+		return
+
+	thread ChargePylonThink_Thread( pylonData )
+}
+
+void function ChargePylonThink_Thread( ChargePylonData pylonData )
+{
+	EndSignal( pylonData.batteryProp, "OnDestroy" )
+	WaitEndFrame()
+
+	while ( true )
+	{
+		pylonData.prevState = pylonData.curState
+		if ( pylonData.newState != pylonData.curState )
+		{
+			pylonData.curState = pylonData.newState
+			pylonData.mover.NonPhysicsStop()
+			pylonData.stateChangeTime = Time()
+			pylonData.stateChanged = true
+		}
+
+		switch ( pylonData.curState )
+		{
+			case eChargePylonStates.CHARGING:
+				if ( pylonData.stateChanged )
+				{
+					pylonData.mover.NonPhysicsMoveTo( pylonData.fullPosition, file.chargePylonRaiseTime, 0.0, 0.0 )
+					ChargePylon_StartRechargeFromEmptyFX( pylonData )
+					EmitSoundAtPosition( TEAM_UNASSIGNED, pylonData.fullPosition, SFX_CHARGE_PYLON_RISE_3P, pylonData.batteryProp )
+					ChargePylon_AddSoundToCleanup( pylonData, SFX_CHARGE_PYLON_RISE_3P, pylonData.fullPosition )
+				}
+
+				if ( Time() - pylonData.stateChangeTime > file.chargePylonRaiseTime )
+				{
+					ChargePylon_SetState( pylonData, eChargePylonStates.CHARGED )
+					ChargePylon_ClearCurrentFX( pylonData )
+				}
+				break
+
+			case eChargePylonStates.CHARGED:
+				if ( pylonData.stateChanged )
+					ChargePylon_OnEnterChargedState( pylonData )
+				break
+
+			case eChargePylonStates.CHANNELING:
+				if ( pylonData.stateChanged && pylonData.prevState == eChargePylonStates.CHARGED )
+					ChargePylon_OnEnterChannelingState( pylonData )
+				break
+
+			case eChargePylonStates.GIVING_CHARGE:
+				const float PYLON_FALL_TIME = 0.2
+				if ( pylonData.stateChanged && pylonData.prevState == eChargePylonStates.CHANNELING )
+				{
+					ChargePylon_GiveChargeInstantFX_Top( pylonData )
+					pylonData.mover.NonPhysicsMoveTo( pylonData.emptyPosition, PYLON_FALL_TIME, PYLON_FALL_TIME, 0.0 )
+				}
+
+				if ( Time() - pylonData.stateChangeTime > PYLON_FALL_TIME )
+				{
+					ChargePylon_SetState( pylonData, eChargePylonStates.EMPTY )
+					ChargePylon_BatteryPropFallCompleteFX( pylonData )
+					ChargePylon_ClearCurrentFX( pylonData )
+					ChargePylon_ClearCurrentFX_Charging( pylonData )
+					ChargePylon_GiveChargeInstantFX_Bottom( pylonData )
+					ChargePylon_GiveChargeToPlayersInstant( pylonData )
+				}
+				break
+
+			case eChargePylonStates.EMPTY:
+				if ( pylonData.stateChanged )
+					pylonData.mover.SetOrigin( pylonData.emptyPosition )
+
+				if ( ( Time() - pylonData.stateChangeTime ) > CHARGE_PYLON_EXIT_EMPTY_STATE_DELAY )
+					ChargePylon_SetState( pylonData, eChargePylonStates.CHARGING )
+				break
+		}
+
+		pylonData.stateChanged = false
+		wait CHARGE_INTERVAL
+	}
+}
+
+void function ChargePylon_SetState( ChargePylonData pylonData, int newState )
+{
+	pylonData.newState = newState
+	pylonData.stateChanged = true
+}
+
+void function ChargePylon_GiveChargeToPlayersInstant( ChargePylonData pylonData )
+{
+	for ( int i = pylonData.playersInTrigger.len() - 1; i >= 0; i-- )
+	{
+		entity player = pylonData.playersInTrigger[ i ]
+		if ( !IsValid( player ) )
+		{
+			pylonData.playersInTrigger.fastremove( i )
+			continue
+		}
+
+		if ( !IsAlive( player ) )
+			continue
+
+		entity ultWeapon = player.GetOffhandWeapon( OFFHAND_INVENTORY )
+		if ( !IsValid( ultWeapon ) )
+			continue
+
+		int ammoNow = ultWeapon.GetWeaponPrimaryClipCount()
+		int ammoMax = ultWeapon.GetWeaponPrimaryClipCountMax()
+		if ( ammoNow < ammoMax )
+		{
+			ultWeapon.SetWeaponPrimaryClipCount( ammoMax )
+			Remote_CallFunction_NonReplay( player, "SCB_OnUltimateReady" )
+		}
+
+		StatusEffect_AddTimed( player, eStatusEffect.emp, 0.3, 0.3, 0.3 )
+	}
+}
+
+void function ChargePylon_ClearCurrentFX( ChargePylonData pylonData )
+{
+	foreach ( entity fx in pylonData.fxEntsForCleanup )
+	{
+		if ( IsValid( fx ) )
+			fx.Destroy()
+	}
+	pylonData.fxEntsForCleanup.clear()
+}
+
+void function ChargePylon_ClearCurrentFX_Charging( ChargePylonData pylonData )
+{
+	foreach ( entity fx in pylonData.fxEntsForCleanup_Charging )
+	{
+		if ( IsValid( fx ) )
+			fx.Destroy()
+	}
+	pylonData.fxEntsForCleanup_Charging.clear()
+}
+
+void function ChargePylon_AddSoundToCleanup( ChargePylonData pylonData, string soundName, vector soundOrg )
+{
+	if ( soundName in pylonData.audioForCleanup )
+		pylonData.audioForCleanup[ soundName ].append( soundOrg )
+	else
+		pylonData.audioForCleanup[ soundName ] <- [ soundOrg ]
+}
+
+void function ChargePylon_ClearAudioByName( ChargePylonData pylonData, string soundName )
+{
+	if ( !( soundName in pylonData.audioForCleanup ) )
+		return
+
+	foreach ( vector soundOrg in pylonData.audioForCleanup[ soundName ] )
+		StopSoundAtPosition( soundOrg, soundName )
+
+	delete pylonData.audioForCleanup[ soundName ]
+}
+
+void function ChargePylon_StartRechargeFromEmptyFX( ChargePylonData pylonData )
+{
+	int fxId = GetParticleSystemIndex( FX_CHARGE_PYLON_CHARGE_FROM_EMPTY )
+	foreach ( vector org in pylonData.rechargeFXTargets )
+	{
+		entity fx = StartParticleEffectInWorld_ReturnEntity( fxId, org, < 0, 0, 0 > )
+		if ( IsValid( fx ) )
+			pylonData.fxEntsForCleanup.append( fx )
+	}
+}
+
+void function ChargePylon_OnEnterChargedState( ChargePylonData pylonData )
+{
+	pylonData.mover.SetOrigin( pylonData.fullPosition )
+	ChargePylon_ClearCurrentFX( pylonData )
+	ChargePylon_ClearCurrentFX_Charging( pylonData )
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_RISE_3P )
+
+	EmitSoundAtPosition( TEAM_UNASSIGNED, pylonData.fullPosition, SFX_CHARGE_PYLON_FULL_3P, pylonData.batteryProp )
+	ChargePylon_AddSoundToCleanup( pylonData, SFX_CHARGE_PYLON_FULL_3P, pylonData.fullPosition )
+
+	if ( IsValid( pylonData.button ) )
+		ChargePylon_SetCodeUsableState( pylonData.button )
+}
+
+void function ChargePylon_OnEnterChannelingState( ChargePylonData pylonData )
+{
+	int fxId_rodElec = GetParticleSystemIndex( FX_CHARGE_PYLON_ROD_ACTIVE_ELEC )
+	int fxId_rodElecPassive = GetParticleSystemIndex( FX_CHARGE_PYLON_VERT_POLE )
+	int fxId_preFire = GetParticleSystemIndex( FX_CHARGE_PYLON_PRE_FIRE )
+
+	EmitSoundAtPosition( TEAM_UNASSIGNED, pylonData.fullPosition, SFX_CHARGE_PYLON_ELEC_ARCS_LOOP_3P, pylonData.batteryProp )
+	EmitSoundAtPosition( TEAM_UNASSIGNED, pylonData.fullPosition, SFX_CHARGE_PYLON_ELEC_ARCS_START_3P, pylonData.batteryProp )
+	ChargePylon_AddSoundToCleanup( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_LOOP_3P, pylonData.fullPosition )
+	ChargePylon_AddSoundToCleanup( pylonData, SFX_CHARGE_PYLON_ELEC_ARCS_START_3P, pylonData.fullPosition )
+	ChargePylon_ClearAudioByName( pylonData, SFX_CHARGE_PYLON_FULL_3P )
+
+	entity fx_preFire = StartParticleEffectInWorld_ReturnEntity( fxId_preFire, pylonData.batteryProp.GetCenter(), pylonData.batteryProp.GetAngles() )
+	if ( IsValid( fx_preFire ) )
+		pylonData.fxEntsForCleanup.append( fx_preFire )
+
+	foreach ( Point pointData in pylonData.giveChargeFXTargets )
+	{
+		entity fx_rodElec = StartParticleEffectInWorld_ReturnEntity( fxId_rodElec, pointData.origin - < 0, 0, 20 >, AnglesCompose( pointData.angles, < -90, 0, 0 > ) )
+		if ( IsValid( fx_rodElec ) )
+			pylonData.fxEntsForCleanup.append( fx_rodElec )
+
+		vector offsetOrg = LocalPosToWorldPos_NoEnt( CHARGE_PYLON_VERT_POLE_FX_OFFSET, pointData.origin, pointData.angles )
+		entity fx_rodElecPassive = StartParticleEffectInWorld_ReturnEntity( fxId_rodElecPassive, offsetOrg, < 0, 0, 0 > )
+		if ( IsValid( fx_rodElecPassive ) )
+			pylonData.fxEntsForCleanup_Charging.append( fx_rodElecPassive )
+	}
+}
+
+void function ChargePylon_GiveChargeInstantFX_Top( ChargePylonData pylonData )
+{
+	int fxId = GetParticleSystemIndex( FX_CHARGE_PYLON_GIVE_CHARGE_TOP )
+	entity fx = StartParticleEffectInWorld_ReturnEntity( fxId, pylonData.batteryProp.GetCenter(), pylonData.batteryProp.GetAngles() )
+	if ( IsValid( fx ) )
+		pylonData.fxEntsForCleanup.append( fx )
+	EmitSoundAtPosition( TEAM_UNASSIGNED, pylonData.fullPosition, SFX_CHARGE_PYLON_SEQ_COMPLETE_3P, pylonData.batteryProp )
+}
+
+void function ChargePylon_GiveChargeInstantFX_Bottom( ChargePylonData pylonData )
+{
+	int fxId = GetParticleSystemIndex( FX_CHARGE_PYLON_GIVE_CHARGE_BOTTOM )
+	entity fx = StartParticleEffectInWorld_ReturnEntity( fxId, pylonData.batteryProp.GetCenter(), pylonData.batteryProp.GetAngles() )
+	if ( IsValid( fx ) )
+		pylonData.fxEntsForCleanup.append( fx )
+}
+
+void function ChargePylon_BatteryPropFallCompleteFX( ChargePylonData pylonData )
+{
+	entity shake = CreateShake( pylonData.fullPosition, 8, 100, 0.75, 2048 )
+	if ( IsValid( shake ) )
+		shake.kv.spawnflags = 4
+}
+
+ChargePylonData ornull function TryGetPylonDataFromTrigger( entity trigger )
+{
+	foreach ( ChargePylonData data in file.allChargePylons )
+	{
+		if ( data.trigger == trigger )
+			return data
+	}
+	return null
+}
+
+ChargePylonData ornull function TryGetPylonDataFromButton( entity button )
+{
+	foreach ( ChargePylonData data in file.allChargePylons )
+	{
+		if ( data.button == button )
+			return data
+	}
+	return null
+}
+
+void function OnEntityEnterChargeTrigger( entity trigger, entity ent )
+{
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
+	if ( ent in file.playersInChargeTriggers )
+		file.playersInChargeTriggers[ ent ]++
+	else
+		file.playersInChargeTriggers[ ent ] <- 1
+
+	ChargePylonData ornull dataOrNull = TryGetPylonDataFromTrigger( trigger )
+	if ( dataOrNull == null )
+		return
+
+	ChargePylonData data = expect ChargePylonData( dataOrNull )
+	if ( !data.playersInTrigger.contains( ent ) )
+		data.playersInTrigger.append( ent )
+}
+
+void function OnEntityLeaveChargeTrigger( entity trigger, entity ent )
+{
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
+		return
+
+	if ( ent in file.playersInChargeTriggers )
+	{
+		file.playersInChargeTriggers[ ent ]--
+		if ( file.playersInChargeTriggers[ ent ] <= 0 )
+			delete file.playersInChargeTriggers[ ent ]
+	}
+
+	ChargePylonData ornull dataOrNull = TryGetPylonDataFromTrigger( trigger )
+	if ( dataOrNull == null )
+		return
+
+	ChargePylonData data = expect ChargePylonData( dataOrNull )
+	data.playersInTrigger.fastremovebyvalue( ent )
+}
+#endif // SERVER

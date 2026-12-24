@@ -1,14 +1,231 @@
-// stub script
+//=========================================================
+//	_xp.gnut
+//	Server Match XP & Summary Breakdown (Backported from S21)
+//=========================================================
 
 global function SvXP_Init
 global function AddXP
+global function GetPlayerMatchXP
+global function GetPlayerMatchXPByType
+
+struct PlayerMatchXPData
+{
+	float             matchStartTime = 0.0
+	int               totalXP = 0
+	table< int, int > xpByType
+	table< int, int > countByType
+	bool              awardedSurvivalEndXP = false
+	bool              persistentReady = false
+}
+
+struct
+{
+	table< entity, PlayerMatchXPData > playerXPData
+} file
 
 void function SvXP_Init()
 {
-
+	AddCallback_OnClientConnected( SvXP_OnClientConnected )
+	AddCallback_OnClientDisconnected( SvXP_OnClientDisconnected )
+	AddCallback_OnPersistentDataReady( SvXP_OnPersistentDataReady )
+	AddCallback_OnPlayerKilled( SvXP_OnPlayerKilled )
+	AddDamageFinalCallback( "player", SvXP_OnPlayerDamaged )
+	Bleedout_AddCallback_OnPlayerGotFirstAid( SvXP_OnPlayerRevived )
+	AddCallback_GameStateEnter( eGameState.Playing, SvXP_OnPlayingStarted )
+	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SvXP_OnWinnerDetermined )
 }
 
-void function AddXP( entity player, int xpType, int xpAmount=1)
+PlayerMatchXPData function GetOrCreatePlayerXPData( entity player )
 {
-	// todo: implement this --
+	if ( !( player in file.playerXPData ) )
+	{
+		PlayerMatchXPData data
+		data.matchStartTime = Time()
+		file.playerXPData[ player ] <- data
+	}
+
+	return file.playerXPData[ player ]
+}
+
+void function SvXP_OnClientConnected( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	GetOrCreatePlayerXPData( player )
+}
+
+void function SvXP_OnPersistentDataReady( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	PlayerMatchXPData data = GetOrCreatePlayerXPData( player )
+	data.persistentReady = true
+	InitXP( player )
+}
+
+void function SvXP_OnClientDisconnected( entity player )
+{
+	if ( player in file.playerXPData )
+		delete file.playerXPData[ player ]
+}
+
+void function SvXP_OnPlayingStarted()
+{
+	float now = Time()
+	foreach ( entity player in GetPlayerArray() )
+	{
+		if ( !IsValid( player ) )
+			continue
+
+		PlayerMatchXPData data = GetOrCreatePlayerXPData( player )
+		data.matchStartTime = now
+		data.awardedSurvivalEndXP = false
+	}
+}
+
+void function SvXP_OnPlayerDamaged( entity victim, var damageInfo )
+{
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) || !attacker.IsPlayer() || attacker == victim )
+		return
+
+	if ( !IsEnemyTeam( attacker.GetTeam(), victim.GetTeam() ) )
+		return
+
+	int dmg = int( DamageInfo_GetDamage( damageInfo ) )
+	if ( dmg > 0 )
+		AddXP( attacker, XP_TYPE.DAMAGE_DEALT, dmg )
+}
+
+void function SvXP_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && IsEnemyTeam( attacker.GetTeam(), victim.GetTeam() ) )
+	{
+		AddXP( attacker, XP_TYPE.KILL, 1 )
+	}
+
+	if ( IsValid( victim ) && victim.IsPlayer() )
+	{
+		SvXP_AwardSurvivalDurationIfNeeded( victim )
+	}
+}
+
+void function SvXP_OnPlayerRevived( entity patient, entity medic )
+{
+	if ( IsValid( medic ) && medic.IsPlayer() && medic != patient )
+		AddXP( medic, XP_TYPE.REVIVE_ALLY, 1 )
+}
+
+void function SvXP_OnWinnerDetermined()
+{
+	int winningTeam = GetWinningTeam()
+	foreach ( entity player in GetPlayerArray() )
+	{
+		if ( !IsValid( player ) )
+			continue
+
+		SvXP_AwardSurvivalDurationIfNeeded( player )
+		if ( player.GetTeam() == winningTeam )
+			AddXP( player, XP_TYPE.WIN_MATCH, 1 )
+	}
+}
+
+void function SvXP_AwardSurvivalDurationIfNeeded( entity player )
+{
+	PlayerMatchXPData data = GetOrCreatePlayerXPData( player )
+	if ( data.awardedSurvivalEndXP )
+		return
+
+	data.awardedSurvivalEndXP = true
+	int secondsAlive = maxint( 0, int( Time() - data.matchStartTime ) )
+	if ( secondsAlive > 0 )
+		AddXP( player, XP_TYPE.SURVIVAL_DURATION, secondsAlive )
+}
+
+float function SvXP_GetRateForType( int xpType )
+{
+	float tableRate = XpEventTypeData_GetAmount( xpType )
+	if ( tableRate > 0.0 )
+		return tableRate
+
+	switch ( xpType )
+	{
+		case XP_TYPE.SURVIVAL_DURATION:    return 3.0
+		case XP_TYPE.KILL:                 return 50.0
+		case XP_TYPE.DAMAGE_DEALT:         return 0.25
+		case XP_TYPE.REVIVE_ALLY:          return 25.0
+		case XP_TYPE.RESPAWN_ALLY:         return 200.0
+		case XP_TYPE.DOWN:                 return 15.0
+		case XP_TYPE.KILL_LEADER:          return 50.0
+		case XP_TYPE.KILL_CHAMPION_MEMBER: return 500.0
+		case XP_TYPE.TOP_FIVE:             return 300.0
+		case XP_TYPE.TOP_THREE:            return 300.0
+		case XP_TYPE.WIN_MATCH:            return 900.0
+		case XP_TYPE.BONUS_FIRST_KILL:     return 500.0
+		case XP_TYPE.BONUS_CHAMPION:       return 500.0
+		default:                           return 0.0
+	}
+
+	unreachable
+}
+
+void function AddXP( entity player, int xpType, int xpAmount = 1 )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return
+
+	if ( xpType < 0 || xpType >= XP_TYPE._NUM_TYPES )
+		return
+
+	if ( xpAmount <= 0 )
+		return
+
+	int awardedXP = int( SvXP_GetRateForType( xpType ) * float( xpAmount ) )
+	if ( awardedXP <= 0 )
+		return
+
+	PlayerMatchXPData data = GetOrCreatePlayerXPData( player )
+	data.totalXP += awardedXP
+	if ( xpType in data.xpByType )
+		data.xpByType[ xpType ] += awardedXP
+	else
+		data.xpByType[ xpType ] <- awardedXP
+
+	if ( xpType in data.countByType )
+		data.countByType[ xpType ] += xpAmount
+	else
+		data.countByType[ xpType ] <- xpAmount
+
+	if ( data.persistentReady )
+	{
+		int currentXP = player.GetPersistentVarAsInt( "xp" )
+		player.SetPersistentVar( "xp", maxint( currentXP + awardedXP, 0 ) )
+
+		if ( xpType < 20 )
+		{
+			int catXP = player.GetPersistentVarAsInt( "xp_match[" + xpType + "]" )
+			int catCount = player.GetPersistentVarAsInt( "xp_count[" + xpType + "]" )
+			player.SetPersistentVar( "xp_match[" + xpType + "]", catXP + awardedXP )
+			player.SetPersistentVar( "xp_count[" + xpType + "]", catCount + xpAmount )
+		}
+		player.XPChanged()
+	}
+}
+
+int function GetPlayerMatchXP( entity player )
+{
+	if ( !( player in file.playerXPData ) )
+		return 0
+	return file.playerXPData[ player ].totalXP
+}
+
+int function GetPlayerMatchXPByType( entity player, int xpType )
+{
+	if ( !( player in file.playerXPData ) )
+		return 0
+	if ( !( xpType in file.playerXPData[ player ].xpByType ) )
+		return 0
+	return file.playerXPData[ player ].xpByType[ xpType ]
 }

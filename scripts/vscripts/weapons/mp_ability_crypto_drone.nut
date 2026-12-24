@@ -113,13 +113,9 @@ void function MpAbilityCryptoDrone_Init()
 	PrecacheParticleSystem( CAMERA_HIT_ENEMY_FX )
 
 	#if SERVER
-
-
-
-
-
-
-#else
+		RegisterSignal( "ExitCameraView" )
+		AddClientCommandCallback( "AttemptDroneRecall", ClientCommand_AttemptDroneRecall )
+	#else
 	RegisterSignal( "StopUpdatingCameraRui" )
 	RegisterSignal( "CameraViewEnd" )
 	StatusEffect_RegisterEnabledCallback( eStatusEffect.camera_view, Camera_OnBeginView )
@@ -248,27 +244,125 @@ void function AttemptDroneRecall( entity player )
 #endif
 
 #if SERVER
+bool function ClientCommand_AttemptDroneRecall( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return true
 
+	if ( !PlayerHasPassive( player, ePassives.PAS_CRYPTO ) )
+		return true
 
+	entity camera = GetPlayerCamera( player )
+	if ( !IsValid( camera ) )
+		return true
 
+	if ( StatusEffect_GetSeverity( player, eStatusEffect.crypto_camera_is_emp ) > 0.0 )
+		return true
 
+	if ( StatusEffect_GetSeverity( player, eStatusEffect.crypto_camera_is_recalling ) > 0.0 )
+		return true
 
+	if ( StatusEffect_GetSeverity( player, eStatusEffect.crypto_has_camera ) == 0.0 )
+		return true
 
+	thread Drone_RecallDrone( player )
+	return true
+}
 
+void function Drone_RecallDrone( entity player )
+{
+	if ( !IsValid( player ) )
+		return
 
+	entity camera = GetPlayerCamera( player )
+	if ( !IsValid( camera ) )
+		return
 
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
 
+	if ( StatusEffect_GetSeverity( player, eStatusEffect.camera_view ) > 0.0 )
+		GetPlayerOutOfCamera( player )
 
+	const float RECALL_DURATION = 1.5
+	int recallHandle = StatusEffect_AddTimed( player, eStatusEffect.crypto_camera_is_recalling, 1.0, RECALL_DURATION, 0.0 )
 
+	EmitSoundOnEntityOnlyToPlayer( player, player, DRONE_RECALL_1P )
+	EmitSoundOnEntityExceptToPlayer( player, player, DRONE_RECALL_CRYPTO_3P )
 
+	vector dronePos = camera.GetOrigin()
+	vector droneAng = camera.GetAngles()
+	EmitSoundAtPosition( TEAM_UNASSIGNED, dronePos, DRONE_RECALL_3P )
+	StartParticleEffectInWorld( GetParticleSystemIndex( DRONE_RECALL_START_FX_3P ), dronePos, droneAng )
 
+	OnThreadEnd(
+		function() : ( player, recallHandle )
+		{
+			if ( IsValid( player ) )
+				StatusEffect_Stop( player, recallHandle )
+		}
+	)
 
+	wait RECALL_DURATION
 
+	if ( !IsValid( player ) )
+		return
 
+	camera = GetPlayerCamera( player )
+	if ( IsValid( camera ) )
+	{
+		DecrementSonarPerTeamGrenade( camera.GetTeam() )
+		foreach ( entity e in camera.e.attachedEnts )
+		{
+			if ( IsValid( e ) )
+				e.Destroy()
+		}
+		camera.Destroy()
+	}
 
+	StatusEffect_StopAllOfType( player, eStatusEffect.crypto_has_camera )
+	player.SetPlayerNetInt( "cameraNearbyEnemySquads", 0 )
 
+	int chestAttach = player.LookupAttachment( "CHESTFOCUS" )
+	if ( chestAttach > 0 )
+		StartParticleEffectOnEntity( player, GetParticleSystemIndex( DRONE_RECALL_END_FX_3P ), FX_PATTACH_POINT_FOLLOW, chestAttach )
 
+	entity ability = GetDroneWeapon( player )
+	if ( IsValid( ability ) )
+	{
+		ability.SetMods( [] )
+		ability.SetWeaponPrimaryClipCount( ability.GetWeaponPrimaryClipCountMax() )
+	}
+}
 
+int function GetNumberOfEnemySquadsInDroneRange( entity owner )
+{
+	if ( !IsValid( owner ) )
+		return 0
+
+	int ownerTeam = owner.GetTeam()
+	vector ownerOrigin = owner.GetOrigin()
+	float maxRangeSqr = MAX_FLIGHT_RANGE * MAX_FLIGHT_RANGE
+
+	array<int> nearbyEnemyTeams
+	foreach ( entity otherPlayer in GetPlayerArray_Alive() )
+	{
+		if ( !IsValid( otherPlayer ) || otherPlayer == owner )
+			continue
+
+		int otherTeam = otherPlayer.GetTeam()
+		if ( !IsEnemyTeam( ownerTeam, otherTeam ) )
+			continue
+
+		if ( nearbyEnemyTeams.contains( otherTeam ) )
+			continue
+
+		if ( DistanceSqr( ownerOrigin, otherPlayer.GetOrigin() ) <= maxRangeSqr )
+			nearbyEnemyTeams.append( otherTeam )
+	}
+
+	return nearbyEnemyTeams.len()
+}
 #endif
 
 void function OnPlayerTookDamage( entity damagedEnt, var damageInfo )
@@ -490,6 +584,7 @@ void function GetPlayerOutOfCamera( entity player )
 	RemoveButtonPressedPlayerInputCallback( player, IN_OFFHAND4, FireUltimate )
 	RemoveButtonPressedPlayerInputCallback( player, IN_ATTACK, FireUltimate )
 	RemoveButtonPressedPlayerInputCallback( player, IN_USE, CryptoDrone_OnUsePressed )
+	RemoveEntityCallback_OnDamaged( player, OnPlayerTookDamage )
 
 	// If player was in vehicle
 	try{ vehicle.VehicleRemoveDriver() } 
@@ -524,6 +619,19 @@ void function GetPlayerInCamera( entity player )
 	AddButtonPressedPlayerInputCallback( player, IN_OFFHAND4, FireUltimate )
 	AddButtonPressedPlayerInputCallback( player, IN_ATTACK, FireUltimate )
 	AddButtonPressedPlayerInputCallback( player, IN_USE, CryptoDrone_OnUsePressed )
+	AddEntityCallback_OnDamaged( player, OnPlayerTookDamage )
+	player.SetPlayerNetInt( "cameraNearbyEnemySquads", GetNumberOfEnemySquadsInDroneRange( player ) )
+	thread CryptoDrone_WaitForExitCameraSignal( player )
+}
+
+void function CryptoDrone_WaitForExitCameraSignal( entity player )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	player.WaitSignal( "ExitCameraView" )
+
+	if ( IsValid( player ) && StatusEffect_GetSeverity( player, eStatusEffect.camera_view ) > 0.0 )
+		GetPlayerOutOfCamera( player )
 }
 
 void function CryptoDrone_OnUsePressed( entity player )
@@ -630,23 +738,25 @@ void function DroneCheck_Thread( entity vehicle )
 {
 	while( true )
 	{
-		wait 1
+		wait 1.0
 
-		if(!IsValid( vehicle ))
+		if ( !IsValid( vehicle ) )
 			return
 
 		entity owner = vehicle.GetOwner()
-		
-		if( !IsValid( owner ) )
+		if ( !IsValid( owner ) )
 			break
-		
-		if( owner.GetHealth() < 1 )
+
+		if ( owner.GetHealth() < 1 )
 			break
+
+		// Live update Crypto's nearby-squad banner counter (200m radius around Crypto)
+		owner.SetPlayerNetInt( "cameraNearbyEnemySquads", GetNumberOfEnemySquadsInDroneRange( owner ) )
 	}
 
 	entity worldSpawn = GetEnt( "worldspawn" )
-
-	vehicle.TakeDamage( DRONE_HEALTH, worldSpawn, worldSpawn, {} )
+	if ( IsValid( vehicle ) )
+		vehicle.TakeDamage( DRONE_HEALTH, worldSpawn, worldSpawn, {} )
 }
 
 void function OnDroneKilled( entity vehicle, var damageInfo )
@@ -663,6 +773,7 @@ void function OnDroneKilled( entity vehicle, var damageInfo )
 		return
 
 	StatusEffect_StopAllOfType( owner, eStatusEffect.crypto_has_camera )
+	owner.SetPlayerNetInt( "cameraNearbyEnemySquads", 0 )
 
 	if( owner.GetHealth() > 0 )
 		PlayBattleChatterLineToSpeakerAndTeam( owner, "bc_droneDestroyed" )

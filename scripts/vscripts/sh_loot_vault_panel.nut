@@ -36,7 +36,7 @@ struct LootVaultPanelData
 
 	array<entity> vaultDoors
 	#if SERVER
-
+		entity doorDirector
 	#endif // SERVER
 
 	entity minimapObj
@@ -82,7 +82,9 @@ void function VaultPanelSpawned( entity panel )
 	newPanel.panel = panel
 
 	#if SERVER
-
+		newPanel.doorDirector = CreatePropScript( $"mdl/dev/empty_model.rmdl", panel.GetOrigin() )
+		panel.SetSkin( 1 )
+		GradeFlagsSet( panel, eGradeFlags.IS_LOCKED )
 	#endif // SERVER
 
 	file.vaultControlPanels.append( newPanel )
@@ -240,9 +242,9 @@ void function OnVaultPanelUse( entity panel, entity playerUser, int useInputFlag
 	#endif // CLIENT
 
 	#if SERVER
-
-
-
+		settings.exclusiveUse = true
+		settings.movementDisable = true
+		settings.holsterWeapon = true
 	#endif // SERVER
 
 	thread ExtendedUse( panel, playerUser, settings )
@@ -261,21 +263,10 @@ void function VaultPanelUseSuccess( entity panel, entity player, ExtendedUseSett
 	//printf( "LootVaultPanelDebug: Panel Use Success" )
 
 	#if SERVER
-
-	// TODO: proper anims
-
-	foreach( entity door in GetVaultPanelDataFromEntity( panel ).vaultDoors)
-	{
-		door.Dissolve( ENTITY_DISSOLVE_CORE, <0,0,0>, 1000 )
-	}
-
-	panel.SetSkin(0)
-	panel.Dissolve( ENTITY_DISSOLVE_CORE, <0,0,0>, 1000 )
-
-	PlayBattleChatterLineToSpeakerAndTeam( player, "bc_vaultOpened" )
-
-	SURVIVAL_RemoveFromPlayerInventory( player, "data_knife", 1 )
-
+		SURVIVAL_RemoveFromPlayerInventory( player, "data_knife", 1 )
+		panel.SetSkin( 0 )
+		GradeFlagsClear( panel, eGradeFlags.IS_LOCKED )
+		PlayBattleChatterLineToSpeakerAndTeam( player, "bc_vaultOpened" )
 	#endif
 
 	if ( panelData.panelState != ePanelState.UNLOCKING )
@@ -292,7 +283,8 @@ void function VaultPanelUnlocking( LootVaultPanelData panelData, int panelState 
 	SetVaultPanelUnusable( panelData.panel )
 
 	#if SERVER
-
+		if ( IsValid( panelData.panel ) )
+			panelData.panel.UnsetUsable()
 	#endif // SERVER
 
 	thread HideVaultPanel( panelData )
@@ -308,22 +300,25 @@ void function VaultPanelUnlocked( LootVaultPanelData panelData, int panelState )
 	//printf( "LootVaultPanelDebug: Panel State: Unlocked" )
 
 	#if SERVER
+		entity director = IsValid( panelData.doorDirector ) ? panelData.doorDirector : panelData.panel
+		if ( IsValid( director ) )
+			EmitSoundAtPosition( TEAM_ANY, director.GetOrigin(), LOOT_VAULT_AUDIO_OPEN, director )
 
+		foreach ( entity door in panelData.vaultDoors )
+		{
+			if ( !IsValid( door ) )
+				continue
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+			door.SetSkin( 0 )
+			if ( IsCodeDoor( door ) )
+			{
+				door.OpenDoor( director )
+			}
+			else if ( !door.e.isOpen )
+			{
+				Signal( door, "ScriptCalled", { player = director } )
+			}
+		}
 	#endif // SERVER
 }
 
@@ -462,7 +457,8 @@ void function SetVaultPanelUsable( entity panel )
 void function SetVaultPanelUnusable( entity panel )
 {
 	#if SERVER
-	SetVaultPanelState( panel, ePanelState.LOCKED )
+		if ( IsValid( panel ) )
+			panel.UnsetUsable()
 	#endif // SERVER
 }
 
@@ -548,11 +544,8 @@ entity function GetVaultPanelFromDoor( entity door )
 			return null
 
 		#if SERVER
-
-
-
-
-
+			if ( panelData.vaultDoors.contains( door ) )
+				return panelData.panel
 		#endif
 
 		#if CLIENT
@@ -611,14 +604,10 @@ array< entity > function VaultPanel_GetAllMinimapObjs()
 	return mapObjs
 }
 
-bool function VaultPanel_HasPlayerDataKnife(entity player)
+bool function VaultPanel_HasPlayerDataKnife( entity player )
 {
-	array<ConsumableInventoryItem> playerInventory = SURVIVAL_GetPlayerInventory( player )
+	if ( !IsValid( player ) )
+		return false
 
-	foreach ( invItem in playerInventory )
-	{
-		if(invItem.type == 120) // no clue what its const is called, 120 == dataknife/vaultkey
-			return true
-	}
-	return false
+	return SURVIVAL_CountItemsInInventory( player, "data_knife" ) > 0
 }

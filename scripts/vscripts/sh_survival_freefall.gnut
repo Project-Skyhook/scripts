@@ -1959,31 +1959,11 @@ void function StopFollowExtendedUse( entity player )
 void function CodeCallback_PlayerFreefallBegin( entity player )
 {
 #if SERVER
-//
-
-
-
-
-//
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+	if ( IsValid( player ) )
+	{
+		table< int, ItemFlavor > emotes = GetValidPlayerSkydiveEmotes( player )
+		player.SetPlayerNetBool( "freefallEmoteAvailable", emotes.len() > 0 )
+	}
 #else
 	//
 

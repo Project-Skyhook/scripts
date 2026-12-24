@@ -686,16 +686,29 @@ bool function ClientCommand_SwapSurvivalItem( entity player, array<string> args 
 void function SURVIVAL_PlaceGroundItems()
 {
 	array<entity> itemEnts = GetEntArrayByClass_Expensive( "script_ref" )
+	array<vector> spawnOrigins
 
 	if ( GetCurrentPlaylistVarBool( "ground_loot_enable", true ) )
 	{
 		foreach ( ent in itemEnts )
 		{
-			if ( GetEditorClass( ent ) != "info_survival_weapon_location" )
+			if ( !IsValid( ent ) || GetEditorClass( ent ) != "info_survival_weapon_location" )
 				continue
 
-			OnGroundLootSpawned( ent )
+			spawnOrigins.append( ent.GetOrigin() )
+			ent.Destroy()
 		}
+
+		// Cap ground loot spawns on large S5-S7 maps (e.g. KC MU2 has 4,200+ markers) so we never exhaust S3 MAX_EDICTS
+		const int MAX_GROUND_LOOT_SPAWNS = 2200
+		if ( spawnOrigins.len() > MAX_GROUND_LOOT_SPAWNS )
+		{
+			spawnOrigins.randomize()
+			spawnOrigins.resize( MAX_GROUND_LOOT_SPAWNS )
+		}
+
+		foreach ( vector origin in spawnOrigins )
+			OnGroundLootSpawnedAtOrigin( origin )
 	}
 
 	FlagSet( "Survival_LootSpawned" )
@@ -733,13 +746,18 @@ vector function LootZones_GetParentForOrigin(vector origin)
 
 void function OnGroundLootSpawned( entity ent )
 {
-	string zoneRef = LootZones_GetRefForOrigin( ent.GetOrigin() )
+	OnGroundLootSpawnedAtOrigin( ent.GetOrigin() )
+}
+
+void function OnGroundLootSpawnedAtOrigin( vector origin )
+{
+	string zoneRef = LootZones_GetRefForOrigin( origin )
 	string itemRef
 
 	//
 	if(zoneRef == "data_knife_vault")
 	{
-		vector zoneOrigin = LootZones_GetParentForOrigin(ent.GetOrigin())
+		vector zoneOrigin = LootZones_GetParentForOrigin( origin )
 		array<string> alreadySpawnedLoot
 		if(zoneOrigin in file.vaultLootSpawned)
 			alreadySpawnedLoot = file.vaultLootSpawned[zoneOrigin]
@@ -764,7 +782,7 @@ void function OnGroundLootSpawned( entity ent )
 	LootData itemData = SURVIVAL_Loot_GetLootDataByRef( itemRef )
 	LootTypeData lt = GetLootTypeData( itemData.lootType)
 
-	vector spawnOrigin = OriginToGround( ent.GetOrigin() )
+	vector spawnOrigin = OriginToGround( origin )
 
 	if(lt.specialCaseSpawnFunction != null)
 	{

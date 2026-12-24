@@ -190,7 +190,8 @@ void function InitXP( entity player )
 	// Clear how much XP we earned in the previous match
 	player.SetPersistentVar( "previousXP", player.GetXP() )
 
-	for ( int i = 0; i < XP_TYPE._NUM_TYPES; i++ )
+	int maxSlots = minint( XP_TYPE._NUM_TYPES, 20 )
+	for ( int i = 0; i < maxSlots; i++ )
 	{
 		player.SetPersistentVar( "xp_match[" + i + "]", 0 )
 		player.SetPersistentVar( "xp_count[" + i + "]", 0 )
@@ -349,7 +350,8 @@ void function DEV_PopulatePostGame( entity player, int level = -1 )
 
 	player.SetPersistentVar( "xp", startXP )
 	player.SetPersistentVar( "previousXP", player.GetPersistentVarAsInt( "xp" ) )
-	for ( int i = 0; i < XP_TYPE._NUM_TYPES; i++ )
+	int maxSlots = minint( XP_TYPE._NUM_TYPES, 20 )
+	for ( int i = 0; i < maxSlots; i++ )
 	{
 		player.SetPersistentVar( "xp_match[" + i + "]", 0 )
 		player.SetPersistentVar( "xp_count[" + i + "]", 0 )

@@ -1,0 +1,288 @@
+//=========================================================
+//	mp/_hatch_bunkers.gnut
+//	Kings Canyon MU2 Underground Hatch Bunkers
+//	Backported from Season 21 Respawn server/client logic for Skyhook
+//=========================================================
+
+global function InitHatchBunkers
+global function IsCanyonlandsBunkersEnabled
+
+global const array< string > HATCH_ZONE_IDS = [ "16", "6", "5", "12", "12_treasure" ]
+
+const string HATCH_DOOR_ENTRANCE_SCRIPTNAME = "hatch_bunker_entrance_model_z%s"
+const string HATCH_DOOR_LEAVE_SCRIPTNAME = "hatch_bunker_exit_model_z%s"
+const string HATCH_PANEL_SCRIPTNAME = "bunker_hatch_panel_model"
+const string ZIPLINE_TARGET_SCRIPTNAME = "hatch_special_zipline_start_target"
+
+#if SERVER
+const asset FX_HATCH_STEAM = $"P_env_steam_bunker_128"
+const asset FX_HATCH_STEAM_SMALL = $"P_env_steam_bunker_64"
+
+const string ZIPLINE_ATTACHMENT_ENTRANCE = "ATT_ROPE_02"
+const string ZIPLINE_ATTACHMENT_LEAVE = "ATT_ROPE"
+const string ZIPLINE_DEPLOY_SFX = "Canyonlands_Scr_Bunker_Hatch_Zipline_Drop"
+#endif // SERVER
+
+enum eHatchState
+{
+	LOCKED,
+	UNLOCKED,
+	OPEN
+}
+
+struct HatchData
+{
+	string zoneId
+	bool   isEntranceHatch = false
+	int    hatchState = eHatchState.UNLOCKED
+
+	entity doorModel
+	entity panelModel
+
+	#if SERVER
+		array< vector > specialZiplineStartOrigins
+	#endif
+}
+
+struct
+{
+	table< string, array< HatchData > > hatchIdDataGroups
+	table< entity, HatchData >          hatchModelDataGroups
+} file
+
+bool function ShouldPrecacheHatchBunkers()
+{
+	if ( !GetCurrentPlaylistVarBool( "canyonlands_bunkers_enabled", true ) )
+		return false
+
+	string mapName = GetMapName()
+	return mapName.find( "canyonlands_mu2" ) != -1 || mapName.find( "canyonlands_mu3" ) != -1 || mapName.find( "canyonlands_hu" ) != -1
+}
+
+void function InitHatchBunkers()
+{
+	if ( !ShouldPrecacheHatchBunkers() )
+		return
+
+	#if SERVER
+		PrecacheParticleSystem( FX_HATCH_STEAM )
+		PrecacheParticleSystem( FX_HATCH_STEAM_SMALL )
+	#endif
+
+	AddCallback_EntitiesDidLoad( HatchBunkers_EntitiesDidLoad )
+}
+
+bool function IsCanyonlandsBunkersEnabled()
+{
+	if ( !ShouldPrecacheHatchBunkers() )
+		return false
+
+	foreach ( string zoneId in HATCH_ZONE_IDS )
+	{
+		if ( GetEntArrayByScriptName( format( HATCH_DOOR_LEAVE_SCRIPTNAME, zoneId ) ).len() > 0 )
+			return true
+		if ( zoneId != "12_treasure" && GetEntArrayByScriptName( format( HATCH_DOOR_ENTRANCE_SCRIPTNAME, zoneId ) ).len() > 0 )
+			return true
+	}
+
+	return false
+}
+
+void function HatchBunkers_EntitiesDidLoad()
+{
+	if ( !IsCanyonlandsBunkersEnabled() )
+		return
+
+	array< HatchData > allHatchDatas
+
+	foreach ( string id in HATCH_ZONE_IDS )
+	{
+		bool isQuestHatch = ( id == "12_treasure" )
+
+		array< HatchData > hatchDataArray
+		file.hatchIdDataGroups[ id ] <- hatchDataArray
+
+		if ( !isQuestHatch )
+		{
+			array< entity > entranceEnts = GetEntArrayByScriptName( format( HATCH_DOOR_ENTRANCE_SCRIPTNAME, id ) )
+			if ( entranceEnts.len() > 0 && IsValid( entranceEnts[ 0 ] ) )
+			{
+				HatchData entranceHatchData
+				entranceHatchData.doorModel = entranceEnts[ 0 ]
+				entranceHatchData.zoneId = id
+				entranceHatchData.isEntranceHatch = true
+				allHatchDatas.append( entranceHatchData )
+			}
+		}
+
+		array< entity > leaveEnts = GetEntArrayByScriptName( format( HATCH_DOOR_LEAVE_SCRIPTNAME, id ) )
+		if ( leaveEnts.len() > 0 && IsValid( leaveEnts[ 0 ] ) )
+		{
+			HatchData leaveHatchData
+			leaveHatchData.doorModel = leaveEnts[ 0 ]
+			leaveHatchData.zoneId = id
+			leaveHatchData.isEntranceHatch = false
+			#if SERVER
+				leaveHatchData.doorModel.SetSkin( 1 )
+			#endif
+			allHatchDatas.append( leaveHatchData )
+		}
+
+		#if SERVER
+			if ( !isQuestHatch || id == "16" )
+			{
+				array< entity > lootTargets = GetEntArrayByScriptName( format( "hb_loot_spawn_%s", id ) )
+				if ( lootTargets.len() > 0 && IsValid( lootTargets[ 0 ] ) )
+				{
+					entity lootSpawnTarget = lootTargets[ 0 ]
+					string weaponRef = SURVIVAL_GetWeightedItemFromGroup( "gold_weapons" )
+					if ( weaponRef == "" || weaponRef == "blank" || !SURVIVAL_Loot_IsRefValid( weaponRef ) )
+						weaponRef = SURVIVAL_GetWeightedItemFromGroup( "POI_High" )
+
+					if ( weaponRef != "" && weaponRef != "blank" && SURVIVAL_Loot_IsRefValid( weaponRef ) )
+					{
+						LootData weaponLootData = SURVIVAL_Loot_GetLootDataByRef( weaponRef )
+						vector weaponRefOrigin = OriginToGround( lootSpawnTarget.GetOrigin() + < 0, 0, 16 > )
+						if ( weaponLootData.lootType == eLootType.MAINWEAPON )
+							SpawnWeaponAndAmmo( weaponRef, weaponRefOrigin )
+						else
+							SpawnGenericLoot( weaponRef, weaponRefOrigin, < 0, RandomFloatRange( -180.0, 180.0 ), 0 >, weaponLootData.countPerDrop )
+					}
+
+					array< string > itemRefsToSpawn
+					string hopupRef = SURVIVAL_GetWeightedItemFromGroup( "attachments_hopups_only" )
+					if ( hopupRef != "" && hopupRef != "blank" && SURVIVAL_Loot_IsRefValid( hopupRef ) )
+						itemRefsToSpawn.append( hopupRef )
+					string highTierRef = SURVIVAL_GetWeightedItemFromGroup( "POI_High" )
+					if ( highTierRef != "" && highTierRef != "blank" && SURVIVAL_Loot_IsRefValid( highTierRef ) )
+						itemRefsToSpawn.append( highTierRef )
+
+					foreach ( string ref in itemRefsToSpawn )
+					{
+						vector throwDir = Normalize( < RandomFloatRange( -0.6, 0.6 ), RandomFloatRange( -0.6, 0.6 ), 1.0 > )
+						SURVIVAL_ThrowLootFromPoint( lootSpawnTarget.GetOrigin(), throwDir, ref, 1 )
+					}
+				}
+			}
+		#endif // SERVER
+	}
+
+	foreach ( HatchData data in allHatchDatas )
+	{
+		if ( !IsValid( data.doorModel ) )
+			continue
+
+		#if SERVER
+			data.doorModel.Anim_PlayWithRefPoint( "bunker_hatch_close_idle", data.doorModel.GetOrigin(), data.doorModel.GetAngles(), 0.0 )
+		#endif
+
+		foreach ( entity doorLinkEnt in data.doorModel.GetLinkEntArray() )
+		{
+			if ( !IsValid( doorLinkEnt ) )
+				continue
+
+			string linkEntScriptName = doorLinkEnt.GetScriptName()
+			if ( linkEntScriptName == HATCH_PANEL_SCRIPTNAME )
+			{
+				data.panelModel = doorLinkEnt
+			}
+			else if ( linkEntScriptName == ZIPLINE_TARGET_SCRIPTNAME )
+			{
+				#if SERVER
+					data.specialZiplineStartOrigins.append( doorLinkEnt.GetOrigin() )
+					doorLinkEnt.Destroy()
+				#endif
+			}
+		}
+
+		if ( IsValid( data.panelModel ) )
+		{
+			data.hatchState = eHatchState.UNLOCKED
+
+			#if SERVER
+				data.panelModel.SetSkin( 0 )
+				data.panelModel.AllowMantle()
+				data.panelModel.SetForceVisibleInPhaseShift( true )
+				data.panelModel.SetUsable()
+				data.panelModel.SetUsableByGroup( "pilot" )
+				data.panelModel.AddUsableValue( USABLE_CUSTOM_HINTS | USABLE_BY_OWNER | USABLE_BY_PILOTS | USABLE_BY_ENEMIES )
+				data.panelModel.SetUsablePriority( USABLE_PRIORITY_LOW )
+				data.panelModel.SetUsePrompts( "Press %use% to Open Bunker Hatch", "Press %use% to Open Bunker Hatch" )
+
+				if ( !data.isEntranceHatch )
+					data.panelModel.SetModelScale( 1.25 )
+
+				AddCallback_OnUseEntity( data.panelModel, CreateHatchPanelFunc( data ) )
+			#endif
+		}
+
+		file.hatchIdDataGroups[ data.zoneId ].append( data )
+		file.hatchModelDataGroups[ data.doorModel ] <- data
+	}
+}
+
+#if SERVER
+void functionref( entity, entity, int ) function CreateHatchPanelFunc( HatchData data )
+{
+	return void function( entity panel, entity player, int useInputFlags ) : ( data )
+	{
+		if ( data.hatchState == eHatchState.OPEN )
+			return
+
+		thread OnHatchPanelActivate( data )
+	}
+}
+
+void function OnHatchPanelActivate( HatchData data )
+{
+	data.hatchState = eHatchState.OPEN
+
+	if ( IsValid( data.panelModel ) )
+	{
+		data.panelModel.UnsetUsable()
+		data.panelModel.SetSkin( 1 )
+	}
+
+	foreach ( vector ziplineStartOrigin in data.specialZiplineStartOrigins )
+		thread CreateHatchZipline( ziplineStartOrigin, data.panelModel )
+
+	OpenCanyonlandsBunkerHatch( data, true )
+}
+
+void function OpenCanyonlandsBunkerHatch( HatchData data, bool createZiplines )
+{
+	if ( !IsValid( data.doorModel ) )
+		return
+
+	asset particleAsset = data.isEntranceHatch ? FX_HATCH_STEAM : FX_HATCH_STEAM_SMALL
+	vector fxOffset = data.isEntranceHatch ? < 0, 0, -128 > : < 0, 0, -64 >
+	StartParticleEffectOnEntityWithPos( data.doorModel, GetParticleSystemIndex( particleAsset ), FX_PATTACH_ABSORIGIN_FOLLOW, -1, fxOffset, < 0, 0, 0 > )
+
+	PlayAnim( data.doorModel, "bunker_hatch_open" )
+	if ( IsValid( data.doorModel ) )
+		data.doorModel.Anim_PlayWithRefPoint( "bunker_hatch_open_idle", data.doorModel.GetOrigin(), data.doorModel.GetAngles(), 0.0 )
+
+	if ( createZiplines && IsValid( data.doorModel ) )
+	{
+		string attachment = data.isEntranceHatch ? ZIPLINE_ATTACHMENT_ENTRANCE : ZIPLINE_ATTACHMENT_LEAVE
+		int ropeAttachIndex = data.doorModel.LookupAttachment( attachment )
+		if ( ropeAttachIndex > 0 )
+		{
+			vector attachOrg = data.doorModel.GetAttachmentOrigin( ropeAttachIndex )
+			thread CreateHatchZipline( attachOrg, data.doorModel )
+		}
+	}
+}
+
+void function CreateHatchZipline( vector startPoint, entity sourceEnt )
+{
+	TraceResults tr = TraceLine( startPoint + < 0, 0, -16 >, startPoint + < 0, 0, -10000 >, null, TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+	vector endPos = startPoint + < 0, 0, -16 > + < 0, 0, -10000 * tr.fraction >
+	if ( startPoint.z - endPos.z < 96.0 )
+		return
+
+	CreateZipline( startPoint, endPos + < 0, 0, 64 > )
+	if ( IsValid( sourceEnt ) )
+		EmitSoundAtPosition( TEAM_ANY, startPoint, ZIPLINE_DEPLOY_SFX, sourceEnt )
+}
+#endif // SERVER

@@ -527,6 +527,8 @@ Scripts:
 	pilot/sh_pilot_passive_voices.gnut
 	mp/sh_desertlands_train.nut
 	mp/sh_rising_walls.nut
+	mp/sh_charge_pylons.gnut
+	mp/_hatch_bunkers.gnut
 	sh_scoreboard.gnut
 ]
 
