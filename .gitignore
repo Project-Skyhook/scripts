@@ -1,0 +1,4 @@
+# Runtime output & user-local config
+logs/
+screenshots/
+cfg/user/
