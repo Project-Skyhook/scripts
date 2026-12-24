@@ -6,6 +6,10 @@ global function RegisterCustomMap
 global function GetCustomMapDisplayName
 global function GetCustomMapImage
 
+#if CLIENT
+global function RegisterWaitingForPlayersCamera
+#endif
+
 #if UI
 global function GetLobbyMapList
 #endif
@@ -72,6 +76,14 @@ void function RegisterCustomMap( string mapName, string displayName = "", asset 
 	if ( squareImage != $"" )
 		customMaps.squareImages[name] <- squareImage
 }
+
+#if CLIENT
+// Accepted so map mods written for other script versions compile. This version
+// has no waiting for players camera, so the shot is not used.
+void function RegisterWaitingForPlayersCamera( string mapName, vector origin, vector angles )
+{
+}
+#endif
 
 string function GetCustomMapDisplayName( string mapName )
 {
