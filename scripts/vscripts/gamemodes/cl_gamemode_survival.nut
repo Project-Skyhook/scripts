@@ -3053,13 +3053,16 @@ void function WaitingForPlayersOverlay_Setup( entity player )
 	s_overlayRui = CreatePermanentCockpitRui( $"ui/waiting_for_players_blackscreen.rpak", -1 )
 	RuiSetResolutionToScreenSize( s_overlayRui )
 
-	RuiSetBool( s_overlayRui, "isOpaque", PreGame_GetWaitingForPlayersHasBlackScreen() && !CircularHudEnabled() )
+	bool showingMap = GetGameState() <= eGameState.WaitingForPlayers && PregameCamera_Start( player )
+	RuiSetBool( s_overlayRui, "isOpaque", !showingMap && PreGame_GetWaitingForPlayersHasBlackScreen() && !CircularHudEnabled() )
 
 	UpdateWaitingForPlayersMuteHint()
 }
 
 void function WaitingForPlayersOverlay_Destroy()
 {
+	PregameCamera_Stop()
+
 	if ( s_overlayRui == null )
 		return
 

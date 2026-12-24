@@ -1,0 +1,164 @@
+global function PregameCamera_Start
+global function PregameCamera_Stop
+global function RegisterWaitingForPlayersCamera
+
+const float PREGAME_CAMERA_FOV = 70.0
+const vector PREGAME_CAMERA_OFFSET = <0, 0, 100>
+
+struct
+{
+	entity                              camera
+	table< string, array< array< vector > > > registered
+} file
+
+// Adds a shot for the waiting for players screen. Maps outside the list below can
+// call this from their own scripts.
+void function RegisterWaitingForPlayersCamera( string mapName, vector origin, vector angles )
+{
+	string name = mapName.tolower()
+	if ( !(name in file.registered) )
+		file.registered[name] <- []
+	file.registered[name].append( [origin, angles] )
+}
+
+// Shows a random view of the map. Returns false when the map has no shots.
+bool function PregameCamera_Start( entity player )
+{
+	array< array< vector > > cameras = PregameCamera_GetForMap( GetMapName() )
+	if ( cameras.len() == 0 )
+		return false
+
+	PregameCamera_Stop()
+
+	array< vector > shot = cameras.getrandom()
+	file.camera = CreateClientSidePointCamera( shot[0], shot[1], PREGAME_CAMERA_FOV )
+	player.SetMenuCameraEntityWithAudio( file.camera )
+	return true
+}
+
+void function PregameCamera_Stop()
+{
+	// Only ever clear our own camera. The shop and character select use the same slot.
+	if ( !IsValid( file.camera ) )
+		return
+
+	entity player = GetLocalClientPlayer()
+	if ( IsValid( player ) )
+		player.ClearMenuCameraEntity()
+	file.camera.Destroy()
+	file.camera = null
+}
+
+array< array< vector > > function PregameCamera_GetForMap( string mapName )
+{
+	if ( mapName in file.registered )
+		return file.registered[mapName]
+
+	array< array< vector > > cameras
+	switch ( mapName )
+	{
+		case "mp_rr_desertlands_holiday":
+		case "mp_rr_desertlands_64k_x_64k":
+		case "mp_rr_desertlands_64k_x_64k_nx":
+		case "mp_rr_desertlands_64k_x_64k_mv":
+		case "mp_rr_desertlands_64k_x_64k_tt":
+		case "mp_rr_desertlands_mu1":
+		case "mp_rr_desertlands_mu1_tt":
+		case "mp_rr_desertlands_mu2":
+			cameras = [
+				[<-17572.3, 11646.5, -3777.35>, <0, 155.69, 0>],
+				[<-15497.6, 25198.2, -4041.43>, <0, 9.2, 0>],
+				[<28017.7, 8541.49, -3296.67>, <0, 106.96, 0>],
+				[<10490.2, 6386.28, -4340.88>, <-23, -120.85, 0>],
+				[<-1528.49, -7687.85, -4087.69>, <0, -7.3, 0>],
+				[<4207.4, -21928.8, -3208.28>, <0, -16.87, 0>]
+			]
+			break
+		case "mp_rr_canyonlands_64k_x_64k":
+		case "mp_rr_canyonlands_mu1":
+		case "mp_rr_canyonlands_mu1_night":
+			cameras = [
+				[<-6049.02, 18478.2, 2771.03>, <0, -34.26, 0>],
+				[<-15686.7, 1259.25, 2888.13>, <0, 143.53, 0>],
+				[<-26376.4, -3842.12, 2760.03>, <0, 52.93, 0>],
+				[<28823.9, 4136.58, 4171.05>, <0, -135.18, 0>]
+			]
+			break
+		case "mp_rr_canyonlands_mu2":
+		case "mp_rr_canyonlands_mu2_tt":
+			cameras = [
+				[<-6049.02, 18478.2, 2771.03>, <0, -34.26, 0>],
+				[<-15686.7, 1259.25, 2888.13>, <0, 143.53, 0>],
+				[<-26376.4, -3842.12, 2760.03>, <0, 52.93, 0>],
+				[<29186.4, 4389.01, 4393.6>, <0, -144.79, 0>],
+				[<19051.4, 10624.1, 4916.55>, <0, -8.65, 0>],
+				[<34535.6, 24481.7, 4585.44>, <0, -44.76, 0>],
+				[<-12433.5, -9732.69, 3427.97>, <0, -48.93, 0>]
+			]
+			break
+		case "mp_rr_olympus_tt":
+		case "mp_rr_olympus":
+			cameras = [
+				[<-25235.1, 1220.17, -5563.31>, <0, 14.92, 0>],
+				[<-22515.6, 18350.7, -6227.43>, <0, -31.01, 0>],
+				[<-34199.1, 10023.2, -3739.12>, <0, 57.26, 0>],
+				[<-42535.7, -8651.66, -3381.63>, <0, -117.9, 0>],
+				[<-34771.2, -18455.5, -3415.63>, <0, 96.43, 0>],
+				[<-7813.1, -26010.9, -2247.71>, <0, -149.88, 0>],
+				[<-3477.39, -29067.6, -975.65>, <0, 51.49, 0>],
+				[<22722.6, -17699.9, -5239.72>, <0, -123.87, 0>],
+				[<14765.2, -4291.79, -3995.77>, <0, -23.84, 0>],
+				[<16342.7, 5930.65, -3591.97>, <0, 149.04, 0>],
+				[<5397.75, 22433.9, -5673.12>, <0, 43.71, 0>],
+				[<-293.68, 6115.56, -4848.82>, <0, 68.26, 0>],
+				[<-2724.12, 862.05, -5981.3>, <0, -88.41, 0>],
+				[<-20965, 373.07, -5486.98>, <0, -61.38, 0>]
+			]
+			break
+		case "mp_rr_arena_composite":
+			cameras = [
+				[<2307.44, 1415.34, 429.48>, <0, 130.88, 0>],
+				[<2877.44, 5697.83, 1672.9>, <0, 10.11, 0>],
+				[<-890.25, 6196.06, 1501.16>, <0, -149.71, 0>],
+				[<-1853.49, 4318.05, 791.39>, <0, -108.55, 0>],
+				[<-2628.37, -472.37, 325.19>, <0, 80.47, 0>],
+				[<-854.5, 844.51, 608.45>, <0, -21.67, 0>]
+			]
+			break
+		case "mp_rr_aqueduct":
+			cameras = [
+				[<4536.32, -4842.02, 627.98>, <0, 168.96, 0>],
+				[<2123.56, -5994.71, 422.77>, <0, 169.39, 0>],
+				[<-324.01, -6295.51, 1393.36>, <0, 61.89, 0>],
+				[<-974.51, -1108.54, -55.9>, <0, -51.99, 0>],
+				[<1274.23, -5196.98, 1064.74>, <0, 143.3, 0>],
+				[<-763.16, -5228.4, 477.85>, <0, 124.9, 0>]
+			]
+			break
+		case "mp_rr_arena_phase_runner":
+			cameras = [
+				[<20500.5, 18673.2, -371.42>, <0, 5.84, 0>],
+				[<22216.3, 14448.1, 120.78>, <0, 26.76, 0>],
+				[<25429.3, 13583, -808.92>, <0, 10.67, 0>],
+				[<28682.7, 17033.4, -739.66>, <0, 171.88, 0>],
+				[<23470.4, 17689.8, -1296.2>, <0, 64.24, 0>],
+				[<24990.2, 21005.1, -621.47>, <0, 46.24, 0>]
+			]
+			break
+		case "mp_rr_party_crasher":
+			cameras = [
+				[<3385.96, -1591.92, 2220.45>, <0, 97.77, 0>],
+				[<-1012.04, -2472.97, 1999.19>, <0, 131.94, 0>],
+				[<-1949.48, -565.45, 1366.4>, <0, -4.4, 0>],
+				[<-840.58, 3031.19, 1057.87>, <0, -49.71, 0>],
+				[<416.49, 2083.02, 562.32>, <0, -83.01, 0>],
+				[<2646.22, 2588.47, 1168.86>, <0, -107.62, 0>]
+			]
+			break
+	}
+
+	foreach ( array< vector > shot in cameras )
+		shot[0] += PREGAME_CAMERA_OFFSET
+
+	return cameras
+}

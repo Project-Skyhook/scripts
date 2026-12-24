@@ -593,6 +593,7 @@ Scripts:
 	//cinematic_mp/_ai_skits_clientdebugging.nut
 	//cinematic_mp/_cinematic_mp_client.nut
 	gamemodes/cl_gamemode_survival.nut
+	client/cl_pregame_cameras.gnut
 
 	cl_survival_loot.nut
 	cl_survival_inventory.nut
