@@ -2,6 +2,11 @@ global function SV_CL_Shared_Init
 
 void function SV_CL_Shared_Init()
 {
+	// Runs before anything else, so mods can register damage sources, maps, loot
+	// and characters before networking and the shared systems read them.
+	ModSystem_RunPreInitCallbacks()
+	LockDamageSourceRegistry()
+
 #if SERVER
 	SvDemo_ConsistencyCheckString( "SV_CL_Shared_Init()" )
 #endif
@@ -197,6 +202,7 @@ void function SV_CL_Init()
 	Dev_RemoteFunctions_Init()
 	#endif
 
+	ModSystem_RunCallbacks()//MOD SYSTEM CALLBACK
 	RemoteFunctions_Init_Finish()
 }
 

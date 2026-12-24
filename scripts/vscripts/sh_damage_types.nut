@@ -6,9 +6,12 @@ global function DamageSourceIDToString
 global function DamageSourceIDHasString
 global function GetRefFromDamageSourceID
 global function PIN_GetDamageCause
+global function RegisterDamageSourceId
+global function LockDamageSourceRegistry
 
 struct
 {
+	bool damageSourceRegistryLocked = false
 	table<int,string> damageSourceIDToName
 	table<int,asset> damageSourceIDToImage
 	table<int,string> damageSourceIDToString
@@ -588,12 +591,54 @@ void function DamageTypes_Init()
 	#endif
 }
 
-void function RegisterWeaponDamageSource( string weaponRef )
+void function LockDamageSourceRegistry()
 {
-	int sourceID = eDamageSourceId[weaponRef]
-	file.damageSourceIDToName[ sourceID ] <- GetWeaponInfoFileKeyField_GlobalString( weaponRef, "shortprintname" )
-	file.damageSourceIDToImage[ sourceID ] <- GetWeaponInfoFileKeyFieldAsset_Global( weaponRef, "hud_icon" )
-	file.damageSourceIDToString[ sourceID ] <- weaponRef
+	file.damageSourceRegistryLocked = true
+}
+
+int function RegisterDamageSourceId(string weaponRef)
+{
+	table damageSources = expect table(getconsttable().eDamageSourceId)
+
+	if (weaponRef in damageSources)
+		return expect int(damageSources[weaponRef])
+
+	if ( file.damageSourceRegistryLocked )
+		throw "Damage sources must be registered in ModPreInit, before networking: " + weaponRef
+
+	int lastId = -1
+
+	foreach (key, value in damageSources)
+	{
+		int id = expect int(value)
+
+		if (id > lastId)
+			lastId = id
+	}
+
+	int sourceID = lastId + 1
+
+	damageSources[weaponRef] <- sourceID
+
+	#if DEVELOPER
+	printt("DamageSources Registered:", weaponRef, sourceID)
+	#endif
+
+	return sourceID
+}
+
+void function RegisterWeaponDamageSource(string weaponRef)
+{
+	table damageSources = expect table(getconsttable().eDamageSourceId)
+
+	if (!(weaponRef in damageSources))
+		throw "Damage source has not been registered: " + weaponRef
+
+	int sourceID = expect int(damageSources[weaponRef])
+
+	file.damageSourceIDToName[sourceID] <- GetWeaponInfoFileKeyField_GlobalString(weaponRef, "shortprintname")
+	file.damageSourceIDToImage[sourceID] <- GetWeaponInfoFileKeyFieldAsset_Global(weaponRef, "hud_icon")
+	file.damageSourceIDToString[sourceID] <- weaponRef
 }
 
 bool function DamageSourceIDHasString( int index )
