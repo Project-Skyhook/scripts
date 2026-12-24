@@ -18,6 +18,9 @@ global function ServerCallback_PromptWelcome
 global function ServerCallback_RefreshInventoryAndWeaponInfo
 global function ServerCallback_RefreshDeathBoxHighlight
 
+global function AddCallback_OnToggleFireSelect
+global function SetSurvivalMapEnabled
+
 global function AddCallback_OnUpdateShowButtonHints
 global function AddCallback_OnVictoryCharacterModelSpawned
 
@@ -101,6 +104,9 @@ global function Dev_AdjustVictorySequence
 #endif
 
 global function GetCompassRui
+global function SetSurvivalPlayerHudAsset
+global function GetSurvivalPlayerHudRui
+global function GetSurvivalDpadHudRui
 global function CircleAnnouncementsEnable
 
 global struct NextCircleDisplayCustomData
@@ -191,6 +197,7 @@ struct
 	var titanLinkProgressRui
 	var dpadMenuRui
 	var pilotRui
+	asset playerHudAsset = SURVIVAL_HUD_PLAYER
 	var compassRui
 
 	var fallbackMMRui
@@ -224,6 +231,7 @@ struct
 	entity planeEnd
 
 	bool mapContextPushed = false
+	bool survivalMapEnabled = true
 
 	bool autoLoadoutDone = false
 
@@ -267,6 +275,7 @@ struct
 	bool shouldShowButtonHintsLocal
 
 	float nextAllowToggleFireRateTime = 0.0
+	array<bool functionref( entity, entity )> toggleFireSelectCallbacks
 
 	bool circleAnnouncementsEnabled = true
 
@@ -634,9 +643,9 @@ void function Cl_Survival_AddClient( entity player )
 		if ( GetBugReproNum() == 1972 )
 			file.pilotRui = CreatePermanentCockpitPostFXRui( $"ui/survival_player_hud_editor_version.rpak", HUD_Z_BASE )
 		else
-			file.pilotRui = CreatePermanentCockpitPostFXRui( SURVIVAL_HUD_PLAYER, HUD_Z_BASE )
+			file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
 	#else
-		file.pilotRui = CreatePermanentCockpitPostFXRui( SURVIVAL_HUD_PLAYER, HUD_Z_BASE )
+		file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
 	#endif
 
 	RuiSetBool( file.pilotRui, "isVisible", GetHudDefaultVisibility() )
@@ -1529,6 +1538,12 @@ void function OnPilotCockpitCreated( entity cockpit, entity player )
 }
 
 
+void function AddCallback_OnToggleFireSelect( bool functionref( entity, entity ) callback )
+{
+	file.toggleFireSelectCallbacks.append( callback )
+}
+
+
 void function ToggleFireSelect( entity player )
 {
 	if ( file.nextAllowToggleFireRateTime > Time() )
@@ -1547,9 +1562,15 @@ void function ToggleFireSelect( entity player )
 	if ( player.GetWeaponDisableFlags() == WEAPON_DISABLE_FLAGS_ALL )
 		return
 
+	foreach ( callback in file.toggleFireSelectCallbacks )
+	{
+		if ( callback( player, weapon ) )
+			return
+	}
+
 	foreach ( mod, toggleMod in GetToggleAttachmentsList() )
 	{
-		if ( IsModActive( weapon, mod ) )
+		if ( IsModActive( weapon, mod ) && DoesModExist( weapon, toggleMod ) )
 		{
 			WeaponModCommand_Toggle( toggleMod )
 			return
@@ -1839,8 +1860,17 @@ void function ChangeFullMapZoomFactor( float delta )
 }
 
 
+void function SetSurvivalMapEnabled( bool enabled )
+{
+	file.survivalMapEnabled = enabled
+}
+
+
 void function Sur_OnScoreboardShow()
 {
+	if ( !file.survivalMapEnabled )
+		return
+
 	if ( RadialMenu_IsShowing() )
 		RadialMenu_Destroy()
 
@@ -1877,6 +1907,10 @@ void function Sur_OnScoreboardShow()
 
 void function Sur_OnScoreboardHide()
 {
+	// An already open map must still close if it was disabled meanwhile.
+	if ( !file.survivalMapEnabled && !file.mapContextPushed )
+		return
+
 	Signal( clGlobal.signalDummy, "OnHideScoreboard" )
 
 	#if(false)
@@ -4751,6 +4785,21 @@ void function CircleAnnouncementsEnable( bool state )
 	file.circleAnnouncementsEnabled = state
 }
 
+
+void function SetSurvivalPlayerHudAsset( asset hudAsset )
+{
+	file.playerHudAsset = hudAsset
+}
+
+var function GetSurvivalPlayerHudRui()
+{
+	return file.pilotRui
+}
+
+var function GetSurvivalDpadHudRui()
+{
+	return file.dpadMenuRui
+}
 
 var function GetCompassRui()
 {

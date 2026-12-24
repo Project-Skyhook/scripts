@@ -133,7 +133,11 @@ void function Cl_Survival_LootInit()
 	RegisterSignal( "CreateDeathBoxRui" )
 
 	var lootPromptRui   = CreateFullscreenRui( LOOT_PICKUP_HINT_DEFAULT_RUI, 1 )
-	var weaponPromptRui = CreateFullscreenRui( WEAPON_PICKUP_HINT_DEFAULT_RUI, 1 )
+	asset weaponPromptAsset = WEAPON_PICKUP_HINT_DEFAULT_RUI
+	string weaponPromptOverride = GetCurrentPlaylistVarString( "weapon_pickup_hint_rui", "" )
+	if ( weaponPromptOverride != "" )
+		weaponPromptAsset = GetAssetFromString( weaponPromptOverride )
+	var weaponPromptRui = CreateFullscreenRui( weaponPromptAsset, 1 )
 
 	var compactLootPromptRui   = CreateFullscreenRui( LOOT_PICKUP_HINT_COMPACT_RUI, 1 )
 	var compactWeaponPromptRui = CreateFullscreenRui( WEAPON_PICKUP_HINT_COMPACT_RUI, 1 )
@@ -720,7 +724,8 @@ void function UpdateUseHintForEntity( entity ent, var rui = null )
 table<string, string> function BuildAttachmentMapForPickupPrompt( entity player, LootData data, LootRef lootRef, LootActionStruct asMain )
 {
 	//
-	if ( IsValid( lootRef.lootEnt ) && SURVIVAL_Weapon_IsAttachmentLocked( data.ref ) )
+	if ( IsValid( lootRef.lootEnt ) && (SURVIVAL_Weapon_IsAttachmentLocked( data.ref )
+		|| GetCurrentPlaylistVarBool( "loot_show_installed_attachments", GetCurrentPlaylistVarBool( "arenas_ground_attachments", false ) )) )
 	{
 		table<string, string> results
 		array<string> mods = lootRef.lootEnt.GetWeaponMods()
@@ -729,7 +734,8 @@ table<string, string> function BuildAttachmentMapForPickupPrompt( entity player,
 			if ( SURVIVAL_Loot_IsRefValid( mod ) && (SURVIVAL_Loot_GetLootDataByRef( mod ).lootType == eLootType.ATTACHMENT) )
 			{
 				string attachPoint = GetAttachPointForAttachment( mod )
-				results[attachPoint] <- mod
+				if ( attachPoint != "" )
+					results[attachPoint] <- mod
 			}
 		}
 
@@ -911,7 +917,10 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 			}
 			else
 			{
-				RuiSetImage( rui, "attachImage" + attachmentCount, $"" )
+				asset emptySlotImage = $""
+				if ( GetCurrentPlaylistVarBool( "loot_show_installed_attachments", GetCurrentPlaylistVarBool( "arenas_ground_attachments", false ) ) )
+					emptySlotImage = emptyAttachmentSlotImages[attachmentStyle]
+				RuiSetImage( rui, "attachImage" + attachmentCount, emptySlotImage )
 				RuiSetInt( rui, "attachTier" + attachmentCount, 0 )
 			}
 
