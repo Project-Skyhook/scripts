@@ -87,7 +87,11 @@ void function ShadowMode_OnPlayerDamaged( entity victim, var damageInfo )
 	if ( ShadowMode_IsPlayerShadow( attacker ) )
 	{
 		int sourceId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
-		if ( sourceId == eDamageSourceId.melee_pilot_emptyhanded || sourceId == eDamageSourceId.melee_pilot_attacher )
+		bool isMelee = ( ( DamageInfo_GetCustomDamageType( damageInfo ) & DF_MELEE ) != 0 )
+			|| sourceId == eDamageSourceId.melee_pilot_emptyhanded
+			|| sourceId == eDamageSourceId.melee_shadowsquad_hands
+			|| sourceId == eDamageSourceId.mp_weapon_shadow_squad_hands_primary
+		if ( isMelee )
 		{
 			float curDmg = DamageInfo_GetDamage( damageInfo )
 			DamageInfo_SetDamage( damageInfo, curDmg + SHADOW_MELEE_BONUS_DAMAGE )

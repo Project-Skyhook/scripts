@@ -414,7 +414,7 @@ void function UpdateSquadsRemainingCommentary()
 	else if ( teamsLeft == 2 && !file.announcedTwoSquads )
 	{
 		file.announcedTwoSquads = true
-		AddSurvivalCommentaryEvent( eSurvivalEventType.TWO_SQUADS_LEFT )
+		AddSurvivalCommentaryEvent( eSurvivalEventType.ONE_VS_ONE )
 	}
 	else if ( teamsLeft == 3 && !file.announcedThreeSquads )
 	{

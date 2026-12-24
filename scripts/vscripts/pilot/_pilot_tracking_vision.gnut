@@ -17,6 +17,7 @@ struct
 	table<entity, vector> lastGroundTouchPos
 	table<entity, vector> footprintLastPos
 	table<entity, float>  footprintDist
+	table<entity, bool>   wasSliding
 } file
 
 void function TrackingVision_Init()
@@ -59,11 +60,11 @@ void function TrackingVision_OnClientConnected( entity player )
 	file.lastGroundTouchPos[ player ] <- <0, 0, 0>
 	file.footprintLastPos[ player ] <- <0, 0, 0>
 	file.footprintDist[ player ] <- 0.0
+	file.wasSliding[ player ] <- false
 
 	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.MANTLE, TrackingVision_OnPlayerMantle )
 	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.LEAVE_GROUND, TrackingVision_OnPlayerLeaveGround )
 	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.TOUCH_GROUND, TrackingVision_OnPlayerTouchGround )
-	AddPlayerMovementEventCallback( player, ePlayerMovementEvents.BEGIN_SLIDE, TrackingVision_OnPlayerSlide )
 }
 
 void function TrackingVision_OnClientDisconnected( entity player )
@@ -76,7 +77,6 @@ void function TrackingVision_OnClientDisconnected( entity player )
 	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.MANTLE, TrackingVision_OnPlayerMantle )
 	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.LEAVE_GROUND, TrackingVision_OnPlayerLeaveGround )
 	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.TOUCH_GROUND, TrackingVision_OnPlayerTouchGround )
-	RemovePlayerMovementEventCallback( player, ePlayerMovementEvents.BEGIN_SLIDE, TrackingVision_OnPlayerSlide )
 
 	if ( player in file.lastWeaponFireTime )
 		delete file.lastWeaponFireTime[ player ]
@@ -86,6 +86,8 @@ void function TrackingVision_OnClientDisconnected( entity player )
 		delete file.footprintLastPos[ player ]
 	if ( player in file.footprintDist )
 		delete file.footprintDist[ player ]
+	if ( player in file.wasSliding )
+		delete file.wasSliding[ player ]
 }
 
 void function TrackingVision_OnGamePlaying()
@@ -107,8 +109,14 @@ void function TrackingVision_FootprintThink_Thread()
 			if ( player.GetPlayerNetBool( "playerInPlane" ) || !player.IsOnGround() )
 			{
 				file.footprintLastPos[ player ] = player.GetOrigin()
+				file.wasSliding[ player ] = false
 				continue
 			}
+
+			bool slidingNow = player.IsSliding()
+			if ( slidingNow && ( !( player in file.wasSliding ) || !file.wasSliding[ player ] ) )
+				TrackingVision_OnPlayerSlide( player )
+			file.wasSliding[ player ] = slidingNow
 
 			vector curPos = player.GetOrigin()
 			vector lastPos = file.footprintLastPos[ player ]

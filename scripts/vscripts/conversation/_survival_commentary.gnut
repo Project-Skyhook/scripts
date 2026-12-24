@@ -258,7 +258,6 @@ void function AddSurvivalCommentaryEvent( int event, entity attacker = null, ent
 			thread SurvivalCommentary_SquadChatterAllTeams( "bc_threeSquadsLeft" )
 			break
 
-		case eSurvivalEventType.TWO_SQUADS_LEFT:
 		case eSurvivalEventType.ONE_VS_ONE:
 			thread SurvivalCommentary_SquadChatterAllTeams( "bc_twoSquadsLeft" )
 			break
