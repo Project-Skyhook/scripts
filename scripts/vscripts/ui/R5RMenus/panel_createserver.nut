@@ -70,7 +70,7 @@ void function InitR5RCreateServerPanel( var panel )
 
 	//Setup Default Server Config
 	ServerSettings.svServerName = "My custom server"
-	ServerSettings.svServerDesc = "A R5Reloaded server"
+	ServerSettings.svServerDesc = "A Skyhook server"
 	ServerSettings.svMapName = "mp_rr_aqueduct"
 	ServerSettings.svPlaylist = "custom_tdm"
 	ServerSettings.svVisibility = eServerVisibility.OFFLINE
