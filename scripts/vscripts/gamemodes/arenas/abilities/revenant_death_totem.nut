@@ -146,6 +146,7 @@ void function DeathTotem_RegisterSignals()
 	RegisterSignal( "DeathTotem_Cancel" )
 	RegisterSignal( "DeathTotem_RemoveWallClimbDisables" )
 	RegisterSignal( "DeathTotem_StopPlacement" )
+	RegisterSignal( "PhaseTunnel_CancelPhaseTunnelUse" )
 
 	file.signalsRegistered = true
 }

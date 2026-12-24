@@ -68,6 +68,7 @@ void function Arenas_MpAbilitySharedSilence_Init()
 #if SERVER
 	Bleedout_AddCallback_OnPlayerStartBleedout( OnPlayerStartBleedout_Silence )
 	RegisterSignal( "StopSilence")
+	RegisterSignal( "Interrupted" )
 
 	file.abilitiesToCancel =
 	[

@@ -103,10 +103,7 @@ void function Arenas_LaserSightEntitiesLoaded()
 void function Arenas_StartLaserSightThreads()
 {
     EndSignal( clGlobal.signalDummy, "Arenas_RestartLaserSightThread" )
-    // Mod callbacks can precede Survival's entities-loaded callback. Let that
-    // callback register its legacy thread before stopping it and taking over.
     WaitFrame()
-    Signal( clGlobal.signalDummy, "RestartLaserSightThread" )
     thread Arenas_LaserSightThink()
     thread Arenas_AkimboMateLaserSightThink()
 }

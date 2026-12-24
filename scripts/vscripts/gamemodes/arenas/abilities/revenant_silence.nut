@@ -54,6 +54,9 @@ void function Arenas_MpAbilitySilence_Init()
 	PrecacheParticleSystem( $"P_exp_bSilent_default" )
 
 	RegisterSignal( "hasBeenSilenced" )
+	#if CLIENT
+		RegisterSignal( "FadeModelIntensityOverTime" )
+	#endif
 
 	var revenant_silence_effect_duration = GetWeaponInfoFileKeyField_Global( "mp_ability_arenas_silence", "revenant_silence_effect_duration" )
 	if( revenant_silence_effect_duration != null )
