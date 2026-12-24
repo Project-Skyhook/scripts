@@ -1,3 +1,6 @@
+#if SERVER
+global function MapAngleToRadius
+#endif
 global function ShGas_Init
 
 #if SERVER

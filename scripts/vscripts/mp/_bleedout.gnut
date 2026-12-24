@@ -3,6 +3,7 @@ global function Bleedout_Init
 global function Bleedout_SetPlayerBleedoutType
 global function Bleedout_StartPlayerBleedout
 global function Bleedout_AddCallback_OnPlayerStartBleedout
+global function Bleedout_AddCallback_CleanupUtilitySlot
 global function Bleedout_AddCallback_OnPlayerStopBleedout
 global function Bleedout_AddCallback_OnPlayerStartGiveFirstAid
 global function Bleedout_AddCallback_OnPlayerFinishGiveFirstAid
@@ -62,6 +63,7 @@ struct
 	table<entity, PlayerBleedoutInfo> playerBleedoutInfo
 
 	array< void functionref( entity, entity, var ) >         Callbacks_OnPlayerStartBleedout
+	array< void functionref( entity ) >                      Callbacks_CleanupUtilitySlot
 	array< void functionref( entity ) >                      Callbacks_OnPlayerStopBleedout
 	array< void functionref( entity, entity, vector, bool ) > Callbacks_OnPlayerStartGiveFirstAid
 	array< void functionref( entity, entity ) >              Callbacks_OnPlayerFinishGiveFirstAid
@@ -194,6 +196,12 @@ void function Bleedout_AddCallback_OnPlayerGiveFirstAid( void functionref( entit
 	file.Callbacks_LegacyOnPlayerGiveFirstAid.append( callbackFunc )
 }
 
+void function Bleedout_AddCallback_CleanupUtilitySlot( void functionref( entity ) callbackFunc )
+{
+	Assert( !file.Callbacks_CleanupUtilitySlot.contains( callbackFunc ), "Already added " + string( callbackFunc ) )
+	file.Callbacks_CleanupUtilitySlot.append( callbackFunc )
+}
+
 void function Bleedout_StartPlayerBleedout( entity player, entity attacker, var damageInfo = null )
 {
 	if ( !IsValid( player ) )
@@ -229,6 +237,10 @@ void function Bleedout_StartPlayerBleedout( entity player, entity attacker, var 
 		file.playerBleedoutInfo[ player ].damageInfoClone = emptyClone
 		file.playerBleedoutInfo[ player ].attackerWeaponEnt = null
 	}
+
+	// Put away anything using the utility slot before the knockdown shield takes it
+	foreach ( callbackFunc in file.Callbacks_CleanupUtilitySlot )
+		callbackFunc( player )
 
 	thread Bleedout_DeathProtection( player )
 	SetPlayerEliminated( player )

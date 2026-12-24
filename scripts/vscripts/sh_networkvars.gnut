@@ -13,6 +13,7 @@ global function RegisterEntityVar_AllSyncedEntity
 global function RegisterEntityVar_Entity
 
 global function InitEntityVars
+global function EnsureEntityVars
 global function RegisterEntityVar
 global function RegisterServerVar
 global function RegisterServerEntityVar
@@ -121,7 +122,7 @@ void function RegisterEntityVar( string className, string varName, value, bSyncT
 	bool isPlayer = className == "player"
 
 	if ( !isPlayer )
-		Assert( className.find( "npc" ) == 0 || className.find( "titan_soul" ) == 0, "only player and NPC's and Titan souls are supported for networked entity vars" )
+		Assert( className.find( "npc" ) == 0 || className.find( "titan_soul" ) == 0 || className == "weaponx", "only players, weapons, NPC's and Titan souls are supported for networked entity vars" )
 
 	if ( bSyncToAllClients == null )
 	{
@@ -269,6 +270,13 @@ void function RegisterEntityVarChangeCallback( string className, string varName,
 	Assert( className in _entityClassVars, className + " is not a registered netvar classname." )
 	Assert( varName in _entityClassVars[ className ], varName + " is not a registered netvar for classname " + className )
 	_entityClassVarChangeCallbacks[className][varName].append( callbackFunc.bindenv( this ) )
+}
+
+// For entities that can be read before their spawn callback has run.
+void function EnsureEntityVars( entity ent )
+{
+	if ( !ent._entityVars )
+		InitEntityVars( ent )
 }
 
 void function InitEntityVars( entity ent )

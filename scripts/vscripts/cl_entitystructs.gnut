@@ -93,6 +93,7 @@ global struct ClientEntityStruct
 	bool gravityOrbInteraction
 	int cameraMaxRangeFXHandle = -1
 	float lastGrappleTime
+	float clientMinimapScale = 1.0
 }
 
 
@@ -186,6 +187,10 @@ global struct ClientWeaponStruct
 	vector PROTO_lastForwardAngle
 
 	bool useRapidHitbeep = false
+	bool wasFired
+
+	entity translocate_predictedInitialProjectile
+	entity translocate_predictedRedirectedProjectile
 }
 
 

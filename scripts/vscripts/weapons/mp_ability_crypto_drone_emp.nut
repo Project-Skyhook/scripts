@@ -11,6 +11,11 @@ global function OnWeaponAttemptOffhandSwitch_ability_crypto_drone_emp
 global function OnWeaponPrimaryAttack_ability_crypto_drone_emp
 #if SERVER
 global function DroneFireEMP
+#if SERVER
+global function AddEMPDamageDevice
+global function AddEMPDestroyDevice
+global function AddEMPDisableDevice
+#endif
 #endif
 
 const asset AREA_SCAN_ACTIVATION_SCREEN_FX = $"P_sonar"
@@ -38,10 +43,22 @@ struct
 	int colorCorrection
 	int screenFxHandle
 	#endif //
+	#if SERVER
+	int empDamageArrayID
+	int empDestroyArrayID
+	int empDisableArrayID
+	table<entity, void functionref( entity )> empDisableCallbacks
+	#endif
 } file
 
 void function MpAbilityCryptoDroneEMP_Init()
 {
+	#if SERVER
+		file.empDamageArrayID = CreateScriptManagedEntArray()
+		file.empDestroyArrayID = CreateScriptManagedEntArray()
+		file.empDisableArrayID = CreateScriptManagedEntArray()
+	#endif
+
 	PrecacheParticleSystem( EMP_CHARGE_UP_FX )
 	PrecacheParticleSystem( FX_EMP_SUPPORT_FX )
 	PrecacheImpactEffectTable( CAMERA_EMP_EXPLOSION )
@@ -222,7 +239,63 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 			target.TakeDamage( target.GetMaxHealth() + 1, owner, weapon, { damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp } )
 	}
 
+	EMP_HitRegisteredDevices( owner, weapon, pos, cameraTeam, camera )
+
 	camera.Anim_Play( "drone_active_twitch" )
+}
+
+// Devices from other abilities that Crypto's EMP damages, destroys or disables.
+void function AddEMPDamageDevice( entity device )
+{
+	AddToScriptManagedEntArray( file.empDamageArrayID, device )
+}
+
+// The device gets the EMP_Destroy signal and cleans itself up.
+void function AddEMPDestroyDevice( entity device )
+{
+	AddToScriptManagedEntArray( file.empDestroyArrayID, device )
+}
+
+void function AddEMPDisableDevice( entity device, void functionref( entity ) disableCallback )
+{
+	AddToScriptManagedEntArray( file.empDisableArrayID, device )
+	file.empDisableCallbacks[ device ] <- disableCallback
+}
+
+void function EMP_HitRegisteredDevices( entity owner, entity weapon, vector origin, int team, entity camera )
+{
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDestroyArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	{
+		if ( EMP_CanHitDevice( device, team, camera ) )
+			device.Signal( "EMP_Destroy", { owner = owner, source = camera } )
+	}
+
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDamageArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	{
+		if ( EMP_CanHitDevice( device, team, camera ) )
+			device.TakeDamage( 100, owner, weapon, { damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp } )
+	}
+
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDisableArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	{
+		if ( EMP_CanHitDevice( device, team, camera ) && device in file.empDisableCallbacks )
+			file.empDisableCallbacks[ device ]( device )
+	}
+
+	// Forget devices that have since been destroyed
+	array<entity> expired
+	foreach ( entity device, void functionref( entity ) callbackFunc in file.empDisableCallbacks )
+	{
+		if ( !IsValid( device ) )
+			expired.append( device )
+	}
+	foreach ( entity device in expired )
+		delete file.empDisableCallbacks[ device ]
+}
+
+bool function EMP_CanHitDevice( entity device, int team, entity camera )
+{
+	return IsValid( device ) && !IsFriendlyTeam( device.GetTeam(), team ) && device.DoesShareRealms( camera )
 }
 array<entity> function GetPlayersNpcsInRadius(vector origin, float radius)
 {

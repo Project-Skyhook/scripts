@@ -39,6 +39,7 @@ global function ItemFlavor_GetSourceIcon
 global function TEMP_IsItemFlavorEquippable
 #endif
 global function ItemFlavor_GetPlaylistOpinion
+global function GetItemFlavorPlaylistOpinion
 global function ItemFlavor_IsAvailableInPlaylist
 global function ItemFlavor_ShouldBeVisible
 global function ItemFlavor_IsActiveForEdition

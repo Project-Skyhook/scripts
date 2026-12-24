@@ -7,6 +7,7 @@ global function AddGenericQueueMessage
 global function AddScoreEventMessage
 
 global function DEV_DamageFlyout
+global function AddCallback_ModifyDamageFlyoutForScriptName
 
 const bool RUI_ENABLED = true
 
@@ -86,6 +87,7 @@ struct
 	bool scoreEventsEnabled = true
 
 	table<entity, DamageFlyoutData> entityDamageFlyouts
+	table<string, vector functionref( entity, vector )> damageFlyoutPositionCallbacks
 
 	var rui_hitIndicator
 } file
@@ -93,6 +95,13 @@ struct
 
 void function CLHud_Init()
 {
+}
+
+// Lets a scripted entity choose where its damage numbers appear.
+void function AddCallback_ModifyDamageFlyoutForScriptName( string scriptName, vector functionref( entity, vector ) callbackFunc )
+{
+	Assert( !( scriptName in file.damageFlyoutPositionCallbacks ), "Damage flyout callback already added for " + scriptName )
+	file.damageFlyoutPositionCallbacks[ scriptName ] <- callbackFunc
 }
 
 
@@ -336,6 +345,8 @@ void function DamageFlyout( float damageAmount, vector damagePosition, entity vi
 
 	float distance      = Distance( victim.GetOrigin(), GetLocalViewPlayer().EyePosition() )
 	damagePosition = GraphCappedVector( distance, 0, 256, victim.GetWorldSpaceCenter(), victim.GetOrigin() + <0, 0, victim.GetBoundingMaxs().z> )// + <0, 0, 8>
+	if ( victim.GetScriptName() in file.damageFlyoutPositionCallbacks )
+		damagePosition = file.damageFlyoutPositionCallbacks[ victim.GetScriptName() ]( victim, damagePosition )
 
 	vector damageTextOffset = <0, -0.015, 0>
 

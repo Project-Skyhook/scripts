@@ -3,6 +3,8 @@
 //=========================================================
 
 global function ClGamemodeSurvival_Init
+global function SetDpadMenuHidden
+global function Survival_SetVictorySoundPackageFunction
 global function CLSurvival_RegisterNetworkFunctions
 
 global function ServerCallback_AnnounceCircleClosing
@@ -127,7 +129,7 @@ global struct NextCircleDisplayCustomData
 	string altIconText
 }
 
-struct VictorySoundPackage
+global struct VictorySoundPackage
 {
 	string youAreChampPlural
 	string youAreChampSingular
@@ -196,6 +198,7 @@ struct
 {
 	var titanLinkProgressRui
 	var dpadMenuRui
+	VictorySoundPackage functionref() victorySoundPackageCallback
 	var pilotRui
 	asset playerHudAsset = SURVIVAL_HUD_PLAYER
 	var compassRui
@@ -4191,8 +4194,24 @@ bool function IsShowingVictorySequence()
 }
 
 
+void function SetDpadMenuHidden()
+{
+	if ( file.dpadMenuRui != null )
+		RuiSetBool( file.dpadMenuRui, "isVisible", false )
+}
+
+
+void function Survival_SetVictorySoundPackageFunction( VictorySoundPackage functionref() func )
+{
+	file.victorySoundPackageCallback = func
+}
+
+
 VictorySoundPackage function GetVictorySoundPackage()
 {
+	if ( file.victorySoundPackageCallback != null )
+		return file.victorySoundPackageCallback()
+
 	VictorySoundPackage victorySoundPackage
 
 	#if(true)

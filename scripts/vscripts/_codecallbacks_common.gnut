@@ -58,6 +58,8 @@ global function AddEntityCallback_OnPostDamaged
 global function RemoveEntityCallback_OnPostDamaged
 global function AddEntityCallback_OnKilled
 global function RemoveEntityCallback_OnKilled
+global function AddEntityCallback_OnShadowHealthExhausted
+global function RemoveEntityCallback_OnShadowHealthExhausted
 global function AddEntityCallback_OnPostShieldDamage
 global function RemoveEntityCallback_OnPostShieldDamage
 
@@ -722,6 +724,19 @@ void function RemoveEntityCallback_OnKilled( entity ent, void functionref( entit
 
 	if ( ent.e.entKilledCallbacks.len() == 0 )
 		ent.SetDeathNotifications( false )
+}
+
+// Called when a hit would use up a shadow form's health. Return true to handle it;
+// the damage is dropped and the player isn't knocked.
+void function AddEntityCallback_OnShadowHealthExhausted( entity ent, bool functionref( entity ) callbackFunc )
+{
+	Assert( !ent.e.entOnShadowHealthExhaustedCallbacks.contains( callbackFunc ), "Already added " + string( callbackFunc ) + " to entity" )
+	ent.e.entOnShadowHealthExhaustedCallbacks.append( callbackFunc )
+}
+
+void function RemoveEntityCallback_OnShadowHealthExhausted( entity ent, bool functionref( entity ) callbackFunc )
+{
+	ent.e.entOnShadowHealthExhaustedCallbacks.fastremovebyvalue( callbackFunc )
 }
 
 void function AddEntityCallback_OnPostShieldDamage( entity ent, void functionref( entity, var, float ) callbackFunc )

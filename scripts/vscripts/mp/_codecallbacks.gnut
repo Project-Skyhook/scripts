@@ -274,6 +274,21 @@ void function CodeCallback_DamagePlayerOrNPC( entity ent, var damageInfo )
 	if ( damageMultiplier != 1.0 )
 		DamageInfo_ScaleDamage( damageInfo, damageMultiplier )
 
+	// Added via AddEntityCallback_OnShadowHealthExhausted. Runs before the damage
+	// callbacks so a shadow form can end without starting a bleedout.
+	if ( entIsPlayer && ent.e.entOnShadowHealthExhaustedCallbacks.len() > 0 && ent.IsShadowForm()
+		&& DamageInfo_GetDamage( damageInfo ) >= ent.GetHealth() + ent.GetShieldHealth() )
+	{
+		foreach ( callbackFunc in clone ent.e.entOnShadowHealthExhaustedCallbacks )
+		{
+			if ( callbackFunc( ent ) )
+			{
+				DamageInfo_SetDamage( damageInfo, 0 )
+				return
+			}
+		}
+	}
+
 	// Added via AddEntityCallback_OnDamaged
 	foreach ( callbackFunc in ent.e.entDamageCallbacks )
 	{

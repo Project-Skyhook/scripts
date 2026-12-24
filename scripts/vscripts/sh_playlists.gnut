@@ -5,6 +5,7 @@
 global function RegisterCustomMap
 global function GetCustomMapDisplayName
 global function GetCustomMapImage
+global function GetPlaylistMaps
 
 #if CLIENT
 global function RegisterWaitingForPlayersCamera
@@ -19,7 +20,6 @@ global function ShPlaylists_LevelInit
 
 global function GetCurrentPlaylistVarTimestamp
 global function GetMaxTeamSizeForPlaylist
-global function GetPlaylistMaps
 
 global function GetVisiblePlaylistNames
 global function GetPlaylistIndexForName
@@ -194,8 +194,7 @@ int function GetMaxTeamSizeForPlaylist( PlaylistName playlistName )
 #endif
 
 
-#if CLIENT || UI
-array<string> function GetPlaylistMaps( PlaylistName playlistName )
+array<string> function GetPlaylistMaps( string playlistName )
 {
 	array<string> mapsArray
 
@@ -215,7 +214,6 @@ array<string> function GetPlaylistMaps( PlaylistName playlistName )
 
 	return mapsArray
 }
-#endif
 
 
 #if CLIENT || UI

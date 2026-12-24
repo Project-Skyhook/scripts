@@ -10,6 +10,7 @@ global function DEV_ResetSurveyZones
 #endif
 
 #if SERVER
+global function InitDeathFieldDataAndStageData
 global function SURVIVAL_AddOverrideCircleLocation
 global function SURVIVAL_AddOverrideCircleLocation_Nitro
 global function SURVIVAL_GetNextCircleCenter
@@ -267,6 +268,7 @@ DeathFieldStageData function CreateDeathFieldStageData( int index, bool allowMis
 
 void function InitDeathFieldDataAndStageData()
 {
+	file.deathFieldStages.clear()
 	GenerateDeathFieldStageData()
 
 	file.deathFieldStartStage = GetCurrentPlaylistVarInt( "survival_death_field_start_stage", 0 )

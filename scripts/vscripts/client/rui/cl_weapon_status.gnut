@@ -1,5 +1,7 @@
 global function ClWeaponStatus_Init
 global function ClWeaponStatus_GetWeaponHudRui
+global function GetTacticalRui
+global function GetUltimateRui
 global function ClWeaponStatus_RefreshWeaponStatus
 global function ClWeaponStatus_UpdateShowButtonHint
 global function ClWeaponStatus_RefreshWeaponInfo
@@ -1333,4 +1335,16 @@ bool function IsWeaponInPrimarySlot2( entity player, entity weapon )
 		return false
 
 	return weapon == player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_2 )
+}
+
+
+var function GetTacticalRui()
+{
+	return file.ability_center_hud
+}
+
+
+var function GetUltimateRui()
+{
+	return file.ability_left_hud
 }
