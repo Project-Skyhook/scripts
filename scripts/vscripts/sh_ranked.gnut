@@ -80,10 +80,6 @@ global function Ranked_ForceClientError
 #if CLIENT
 global function ShRanked_RegisterNetworkFunctions
 
-#if DEVELOPER
-global function SetRankedIcon
-#endif
-
 #endif
 
 #if UI
@@ -240,8 +236,7 @@ void function Sh_Ranked_Init()
 		#endif
 
 		#if CLIENT
-			AddCallback_OnScoreboardCreated( OnScoreboardCreated )
-			RegisterServerVarChangeCallback( "gameState", OnGamestateChanged )
+			AddCallback_OnScoreboardCreated( HideRankedBadge )
 			AddCreateCallback( "player", Ranked_OnPlayerCreated )
 			Obituary_SetIndexOffset( 1 ) //
 			Obituary_SetHorizontalOffset( -25 ) //
@@ -739,10 +734,7 @@ void function OnRankedScoreChanged( entity player, int old, int new, bool actual
 	if ( actuallyChanged )
 		ehiss.rankScore = maxint( 0, new )	
 
-	if ( player != GetLocalViewPlayer() )
-		return
-
-	SetRankedIcon( new, ehiss.rankedLadderPosition )
+	HideRankedBadge()
 }
 
 void function OnRankedLadderPositionChanged( entity player, int old, int new, bool actuallyChanged )
@@ -753,35 +745,15 @@ void function OnRankedLadderPositionChanged( entity player, int old, int new, bo
 	if ( actuallyChanged )
 		ehiss.rankedLadderPosition = new
 
-	if ( player != GetLocalViewPlayer() )
-		return
-
-	SetRankedIcon( ehiss.rankScore, new )
+	HideRankedBadge()
 }
 
-void function SetRankedIcon( int score, int ladderPos )
+// Ranked is not used, so the match HUD never shows its badge.
+void function HideRankedBadge()
 {
 	var rui = ClGameState_GetRui()
-
-	if ( rui == null )
-	{
-		printt( "SetRankedIcon failed - gamestate rui not ready" )
-		return
-	}
-
-	if ( score < 0 )
-		return
-
-	RankedDivisionData data = GetCurrentRankedDivisionFromScore( score )
-
-	RuiSetBool( rui, "showRanked", IsRankedGame() ) //
-	PopulateRuiWithRankedBadgeDetails( rui, score, ladderPos )
-	
-	if ( GetLocalViewPlayer() != null  )
-	{
-		RuiTrackInt( rui, "inMatchRankScoreProgress", GetLocalViewPlayer(), RUI_TRACK_SCRIPT_NETWORK_VAR_INT, GetNetworkedVariableIndex( "inMatchRankScoreProgress" ) )
-		RuiTrackInt( rui, "rankedKillAssistMultiplier", GetLocalViewPlayer(), RUI_TRACK_SCRIPT_NETWORK_VAR_INT, GetNetworkedVariableIndex( "rankedKillAssistMultiplier" ) )
-	}
+	if ( rui != null )
+		RuiSetBool( rui, "showRanked", false )
 }
 #endif
 
@@ -811,35 +783,6 @@ bool function IsRankedInSeason()
 
 	return true
 }
-
-#if CLIENT
-void function OnScoreboardCreated()
-{
-	int score     = 0
-	int ladderPos = 999
-	if ( GetLocalViewPlayer() != null )
-	{
-		score = GetPlayerRankScore( GetLocalViewPlayer() )
-		ladderPos = Ranked_GetDisplayNumberForRuiBadge( GetLocalViewPlayer() )
-	}
-	SetRankedIcon( score, ladderPos )
-}
-#endif
-
-#if CLIENT
-void function OnGamestateChanged()
-{
-	if ( IsLobby()  )
-		return
-
-	var rui = ClGameState_GetRui()
-	int gameState = GetGameState()
-	RuiSetBool( rui, "showRanked", IsRankedGame() && gameState >= eGameState.PickLoadout ) //
-
-}
-#endif
-
-
 
 asset function Ranked_GetIconForRank( RankedDivisionData data )
 {
