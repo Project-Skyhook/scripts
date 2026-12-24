@@ -1722,5 +1722,131 @@ WeaponSprings
 		"ADS_roll_springConstant"		"300.0"
 		"ADS_roll_damping"				"20.0"
 	}
+
+	// Private Arenas Nemesis and 30-30 source tuning.
+	"arenas_3030_vkp"
+	{
+		"hipfire_pitch_springConstant" "45.000000"
+		"hipfire_pitch_damping" "12.000000"
+		"hipfire_yaw_springConstant" "40.000000"
+		"hipfire_yaw_damping" "6.000000"
+		"hipfire_roll_springConstant" "400.000000"
+		"hipfire_roll_damping" "15.000000"
+		"ADS_pitch_springConstant" "115.000000"
+		"ADS_pitch_damping" "22.000000"
+		"ADS_yaw_springConstant" "120.000000"
+		"ADS_yaw_damping" "18.000000"
+		"ADS_roll_springConstant" "30000.000000"
+		"ADS_roll_damping" "25.000000"
+	}
+	"arenas_3030_vkp_hot"
+	{
+		"hipfire_pitch_springConstant" "30.000000"
+		"hipfire_pitch_damping" "25.000000"
+		"hipfire_yaw_springConstant" "30.000000"
+		"hipfire_yaw_damping" "12.000000"
+		"hipfire_roll_springConstant" "20000.000000"
+		"hipfire_roll_damping" "15.000000"
+		"ADS_pitch_springConstant" "0"
+		"ADS_pitch_damping" "35.000000"
+		"ADS_yaw_springConstant" "0.000000"
+		"ADS_yaw_damping" "60.000000"
+		"ADS_roll_springConstant" "20000.000000"
+		"ADS_roll_damping" "25.000000"
+	}
+	"arenas_3030_viewmodel_jolt"
+	{
+		"hipfire_pitch_springConstant" "80.000000"
+		"hipfire_pitch_damping" "20.000000"
+		"hipfire_yaw_springConstant" "85.000000"
+		"hipfire_yaw_damping" "15.000000"
+		"hipfire_roll_springConstant" "500.000000"
+		"hipfire_roll_damping" "25.000000"
+		"ADS_pitch_springConstant" "1000.000000"
+		"ADS_pitch_damping" "30.000000"
+		"ADS_yaw_springConstant" "900.000000"
+		"ADS_yaw_damping" "30.000000"
+		"ADS_roll_springConstant" "450.000000"
+		"ADS_roll_damping" "25.000000"
+	}
+	"arenas_nemesis_vkp"
+	{
+		"hipfire_pitch_springConstant" "40.000000"
+		"hipfire_pitch_damping" "20.000000"
+		"hipfire_yaw_springConstant" "45.000000"
+		"hipfire_yaw_damping" "20.000000"
+		"hipfire_roll_springConstant" "20000.000000"
+		"hipfire_roll_damping" "22.000000"
+		"ADS_pitch_springConstant" "115.000000"
+		"ADS_pitch_damping" "20.000000"
+		"ADS_yaw_springConstant" "95.000000"
+		"ADS_yaw_damping" "15.000000"
+		"ADS_roll_springConstant" "20000.000000"
+		"ADS_roll_damping" "20.000000"
+	}
+	"arenas_nemesis_vkp_hot"
+	{
+		"hipfire_pitch_springConstant" "40.000000"
+		"hipfire_pitch_damping" "20.000000"
+		"hipfire_yaw_springConstant" "45.000000"
+		"hipfire_yaw_damping" "20.000000"
+		"hipfire_roll_springConstant" "20000.000000"
+		"hipfire_roll_damping" "22.000000"
+		"ADS_pitch_springConstant" "35.000000"
+		"ADS_pitch_damping" "50.000000"
+		"ADS_yaw_springConstant" "15.000000"
+		"ADS_yaw_damping" "40.000000"
+		"ADS_roll_springConstant" "20000"
+		"ADS_roll_damping" "20.000000"
+	}
+
+	"arenas_wingman_akimbo"
+	{
+		"hipfire_pitch_springConstant" "120.000000"
+		"hipfire_pitch_damping" "30.000000"
+		"hipfire_yaw_springConstant" "60.000000"
+		"hipfire_yaw_damping" "30.000000"
+		"hipfire_roll_springConstant" "150.000000"
+		"hipfire_roll_damping" "30.000000"
+		"ADS_pitch_springConstant" "120.000000"
+		"ADS_pitch_damping" "30.000000"
+		"ADS_yaw_springConstant" "55.000000"
+		"ADS_yaw_damping" "25.000000"
+		"ADS_roll_springConstant" "150.000000"
+		"ADS_roll_damping" "20.000000"
+	}
+
+
+	"arenas_re45_fusion"
+	{
+		"hipfire_pitch_springConstant" "40.000000"
+		"hipfire_pitch_damping" "20.000000"
+		"hipfire_yaw_springConstant" "45.000000"
+		"hipfire_yaw_damping" "20.000000"
+		"hipfire_roll_springConstant" "20000.000000"
+		"hipfire_roll_damping" "22.000000"
+		"ADS_pitch_springConstant" "115.000000"
+		"ADS_pitch_damping" "20.000000"
+		"ADS_yaw_springConstant" "95.000000"
+		"ADS_yaw_damping" "15.000000"
+		"ADS_roll_springConstant" "20000.000000"
+		"ADS_roll_damping" "20.000000"
+	}
+
+	"arenas_re45_fusion_hot"
+	{
+		"hipfire_pitch_springConstant" "60.000000"
+		"hipfire_pitch_damping" "20.000000"
+		"hipfire_yaw_springConstant" "45.000000"
+		"hipfire_yaw_damping" "20.000000"
+		"hipfire_roll_springConstant" "20000.000000"
+		"hipfire_roll_damping" "22.000000"
+		"ADS_pitch_springConstant" "20.000000"
+		"ADS_pitch_damping" "60.000000"
+		"ADS_yaw_springConstant" "15.000000"
+		"ADS_yaw_damping" "40.000000"
+		"ADS_roll_springConstant" "20000"
+		"ADS_roll_damping" "20.000000"
+	}
 }
 
