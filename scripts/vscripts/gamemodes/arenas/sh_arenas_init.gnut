@@ -58,6 +58,16 @@ void function Arenas_EnableAddedWeaponAttachments()
         ["mp_weapon_arenas_3030"] = "mp_weapon_g2",
         ["mp_weapon_arenas_autopistol_fusion"] = "mp_weapon_autopistol"
 	}
+	// The S3 attachment matrix has no columns for these two.
+	table<string, string> unlistedFamilies = {
+		["mp_weapon_volt_smg"] = "mp_weapon_r97",
+		["mp_weapon_sentinel"] = "mp_weapon_dmr"
+	}
+	foreach ( string weapon, string donor in unlistedFamilies )
+	{
+		if ( SURVIVAL_Loot_IsRefValid( weapon ) && IsCustomWeapon( SURVIVAL_Loot_GetLootDataByRef( weapon ) ) )
+			families[weapon] <- donor
+	}
 	foreach ( string weapon, string donor in families )
 	{
 		if ( !SURVIVAL_Loot_IsRefValid( weapon ) )
@@ -91,6 +101,8 @@ void function Arenas_EnableAddedWeaponAttachments()
 			bool allowed = nativeMods.contains( mod ) && attachment.compatibleWeapons.contains( donor )
 			// The S3 loot matrix has no modern Nemesis/30-30 donor classes.
 			// Use their native Mods for the actual ammo and stock families.
+			if ( weapon == "mp_weapon_volt_smg" && CanAttachmentEquipToAttachPoint( mod, "mag" ) )
+				allowed = nativeMods.contains( mod ) && mod.find( "energy_mag_" ) == 0
 			if ( weapon == "mp_weapon_arenas_nemesis" )
 			{
 				if ( CanAttachmentEquipToAttachPoint( mod, "mag" ) )

@@ -588,7 +588,7 @@ void function SURVIVAL_Loot_InitShared()
 		if ( !(wData.lootTags[0] in weaponsByClass) )
 			weaponsByClass[wData.lootTags[0]] <- []
 
-		if ( wData.ref.find( "_gold" ) >= 0 )
+		if ( wData.ref.find( "_gold" ) >= 0 || WeaponLootRefIsLockedSet( wData.ref ) )
 			continue
 
 		if ( wData.supportedAttachments.len() == 0 )
