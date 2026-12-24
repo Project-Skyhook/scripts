@@ -58,6 +58,10 @@ void function Desertlands_MapInit_Common()
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu2.rpak" )
 	else if ( mapName == "mp_rr_desertlands_mu1_tt" )
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu1_tt.rpak" )
+	else if ( mapName == "mp_rr_desertlands_mu1" )
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_mu1.rpak" )
+	else if ( mapName == "mp_rr_desertlands_64k_x_64k_tt" )
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_64k_x_64k_tt.rpak" )
 	else
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_desertlands_64k_x_64k.rpak" )
 
