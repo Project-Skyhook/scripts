@@ -26,13 +26,13 @@ const string PHASE_GATE_EXIT_1P 	= "PhaseGate_Exit_1p"
 #endif
 
 #if SERVER
-const float WARP_DEBOUNCE = 0.75
+const float WARP_DEBOUNCE = 0.25
 const int   NUM_WARP_PATH_BEZIER_SEGMENTS = 20
 const int   PATH_IDX_TO_BEZIER_IDX = NUM_WARP_PATH_BEZIER_SEGMENTS - 1
 const asset FX_PLAYER_ENTER_WARP_GATE = $"P_wrth_tt_phase"
 
 const float TRACE_DIST_IS_AIRBORNE = 1500.0
-const float MIN_IS_AIRBORNE_DIST = 900.0
+const float MIN_IS_AIRBORNE_DIST = 1500.0
 
 const string PHASE_GATE_ENTER_3P  = "PhaseGate_Enter_3p"
 const string PHASE_GATE_TRAVEL_3P = "PhaseGate_Travel_3p"
@@ -647,19 +647,28 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 	foreach ( cb in file.enterWarpGateCallbacks )
 		cb( trigger, player )
 
+	if ( player.p.isSkydiving )
+		Signal( player, "PlayerSkyDive" )
+
 	player.Zipline_Stop()
 	player.ClearTraverse()
 	player.SetPredictionEnabled( false )
 	player.FreezeControlsOnServer()
-	HolsterAndDisableWeapons( player )
+	player.SetPlayerNetBool( "pingEnabled", false )
 
-	EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), PHASE_GATE_ENTER_3P )
+	bool shouldReEnableWeapons = !SURVIVAL_IsPlayerCarryingLoot( player ) && !Bleedout_IsBleedingOut( player )
+	if ( shouldReEnableWeapons )
+		HolsterAndDisableWeapons( player )
+
+	player.e.isInPhaseTunnel = true
+
+	EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), PHASE_GATE_ENTER_3P, player )
 
 	float totalWarpTime = data.useFixedTravelTime ? data.fixedTravelTime : data.totalWarpTime[ idx_startTrig ]
 
-	entity mover = CreateScriptMover( player.GetCenter(), player.GetAngles() )
-	mover.EnableNonPhysicsMoveInterpolation( false )
+	entity mover = CreateExpensiveScriptMover( player.GetCenter(), player.GetAngles() )
 	player.SetParent( mover )
+	ViewConeZeroInstant( player )
 
 	int fxId = GetParticleSystemIndex( FX_PLAYER_ENTER_WARP_GATE )
 	int attachId = player.LookupAttachment( "CHESTFOCUS" )
@@ -672,23 +681,31 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 		fx.AddToOtherEntitysRealms( player )
 	}
 
-	player.Hide()
-	player.NotSolid()
-
 	OnThreadEnd(
-		function() : ( player, mover, fx, data, trigger )
+		function() : ( player, mover, fx, data, trigger, shouldReEnableWeapons )
 		{
 			data.objectsInWarp.fastremovebyvalue( player )
 
 			if ( IsValid( player ) )
 			{
 				data.debouncingPlayers[ player ] <- Time()
-				player.ClearParent()
-				player.Show()
-				player.Solid()
 				player.SetPredictionEnabled( true )
+				player.e.isInPhaseTunnel = false
+				player.SetPlayerNetBool( "pingEnabled", true )
+
+				if ( IsValid( player.GetParent() ) )
+					player.ClearParent()
+
+				DisableDemigod( player )
 				player.UnfreezeControlsOnServer()
-				DeployAndEnableWeapons( player )
+
+				if ( shouldReEnableWeapons && !SURVIVAL_IsPlayerCarryingLoot( player ) && !Bleedout_IsBleedingOut( player ) )
+				{
+					if ( Survival_IsPlayerHealing( player ) )
+						EnableOffhandWeapons( player )
+					else
+						DeployAndEnableWeapons( player )
+				}
 
 				foreach ( cb in file.exitWarpGateCallbacks )
 					cb( trigger, player )
@@ -697,6 +714,7 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 			if ( IsValid( mover ) )
 			{
 				StopSoundOnEntity( mover, PHASE_GATE_TRAVEL_3P )
+				ClearChildren( mover, true )
 				mover.Destroy()
 			}
 
@@ -717,7 +735,8 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 		if ( data.shouldTeleportToFirstNode && warpTunnelData.len() > 0 && warpTunnelData[ 0 ].len() > 0 )
 			mover.SetOrigin( warpTunnelData[ 0 ][ 0 ].endPos_extended )
 
-		PhaseShift( player, SCRIPT_FRAME_TIME, totalWarpTime + 0.5, eShiftStyle.Gate )
+		PhaseShift( player, SCRIPT_FRAME_TIME, totalWarpTime + SCRIPT_FRAME_TIME, eShiftStyle.Gate )
+		EnableDemigod( player )
 
 		Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
 		Remote_CallFunction_NonReplay( player, "ServerCallback_PlayPhaseGateSoundSuite" )
@@ -737,6 +756,11 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 			if ( data.screenFlashIndexes[ idx_startTrig ][ idx_chain ].contains( idx_node ) )
 			{
 				Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
+
+				bool isFirstNode = ( idx_chain == 0 && idx_node == 0 )
+				bool isLastNode  = ( idx_chain == ( numSubChains - 1 ) && idx_node == ( numNodesInSubChain - 1 ) )
+				if ( !isFirstNode && !isLastNode )
+					EmitSoundOnEntityOnlyToPlayer( mover, player, "PhaseGate_Flash_1p" )
 			}
 
 			vector targetLookAngle = WarpGate_GetNextAngleToLookAt( mover, idx_node, warpTunnelData[ idx_chain ], data.allAngleOverrides[ idx_startTrig ][ idx_chain ] )
@@ -775,11 +799,19 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 	}
 
 	Remote_CallFunction_NonReplay( player, "ServerCallback_FlashScreenForPlayer" )
-	EmitSoundAtPosition( TEAM_ANY, warpExitPos, PHASE_GATE_EXIT_3P )
+	EmitSoundAtPosition( TEAM_ANY, warpExitPos, PHASE_GATE_EXIT_3P, player )
 
 	player.Signal( "WarpGates_PlayerExitPortal" )
 	player.ClearParent()
 	mover.Destroy()
+
+	// If the player exits high in the sky (e.g. Singh Labs sky exit), play the airborne exit stinger
+	TraceResults airborneResult = TraceLine( player.GetOrigin(), player.GetOrigin() + < 0, 0, -TRACE_DIST_IS_AIRBORNE >, [ player ], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE )
+	bool isAirborneExit = ( airborneResult.fraction * TRACE_DIST_IS_AIRBORNE >= MIN_IS_AIRBORNE_DIST )
+	if ( isAirborneExit )
+	{
+		EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), "PhaseGate_Exit_Sky_3P", player )
+	}
 
 	WaitFrame()
 
@@ -787,23 +819,24 @@ void function MovePlayerThroughWarpGate( entity trigger, entity player )
 	PutEntityInSafeSpot( player, null, null, endPos, endPos )
 	player.SetAngles( exitFaceAngles )
 
-	// If exiting high in the sky (e.g. Singh Labs sky portal), launch into authentic skydive!
-	TraceResults airborneResult = TraceLine( player.GetOrigin(), player.GetOrigin() + < 0, 0, -TRACE_DIST_IS_AIRBORNE >, [ player ], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_NONE )
-	if ( airborneResult.fraction * TRACE_DIST_IS_AIRBORNE >= MIN_IS_AIRBORNE_DIST )
+	if ( isAirborneExit )
 	{
-		EmitSoundAtPosition( TEAM_ANY, player.GetOrigin(), "PhaseGate_Exit_Sky_3P" )
 		thread WarpGate_LaunchAirborneExit_Thread( player, exitFaceAngles )
 	}
 }
 
 void function WarpGate_LaunchAirborneExit_Thread( entity player, vector exitAngles )
 {
-	WaitFrame()
+	wait 0.1
 	if ( !IsValid( player ) || !IsAlive( player ) )
 		return
 
-	player.SetAngles( exitAngles )
-	thread PlayerSkydiveFromCurrentPosition( player )
+	// If the map's trigger_skydive hasn't already engaged skydive, launch it now
+	if ( !player.p.isSkydiving && PlayerMatchState_GetFor( player ) != ePlayerMatchState.SKYDIVE_FALLING )
+	{
+		player.SetAngles( exitAngles )
+		thread PlayerSkydiveFromCurrentPosition( player )
+	}
 }
 
 float function GetEstimatedRemainingTimeInWarpTunnel( int idx_chain, int idx_node, array< array< WarpTunnelNodeData > > fullWarpTunnelChain )

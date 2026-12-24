@@ -1083,7 +1083,7 @@ vector function GetSinglePointOnBezier( array<vector> points, float t )
 	unreachable
 }
 
-array< vector > function GetBezierOfPath( array< vector > path, int numSegments )
+array< vector > function GetBezierOfPath( array< vector > path, int numSegments, float debugTime = 0.0 )
 {
 	Assert( path.len() >= 3 )
 	int numNodesInPath = path.len()
@@ -1091,28 +1091,33 @@ array< vector > function GetBezierOfPath( array< vector > path, int numSegments 
 	array< vector > nodeTangents
 	array< vector > bezierPath
 
-	nodeTangents.append( GetBezierNodeTangent( path[ 1 ], path[ 0 ], path[ 2 ] ) )
 	for ( ; idx_cur < numNodesInPath - 1; idx_cur++ )
 	{
 		int idx_next   = (idx_cur + 1) % numNodesInPath
 		int idx_next_2 = (idx_cur + 2) % numNodesInPath
 
-		//
-		if ( idx_next < (numNodesInPath - 1) )//
+		if ( idx_next < (numNodesInPath - 1) )
 		{
 			nodeTangents.append( GetBezierNodeTangent( path[ idx_next ], path[ idx_cur ], path[ idx_next_2 ] ) )
+
+			if ( idx_cur == 0 )
+			{
+				vector firstTangent = path[ idx_next ] + nodeTangents[ 0 ]
+				firstTangent = path[ idx_cur ] - firstTangent
+				nodeTangents.insert( 0, firstTangent )
+			}
 		}
 		else
 		{
-			nodeTangents.append( nodeTangents.top() )
+			vector lastTangent = path[ idx_cur ] - nodeTangents[ idx_cur ]
+			lastTangent = lastTangent - path[ idx_next ]
+			nodeTangents.append( lastTangent )
 		}
 
-		array< vector > bezierPoints = GetAllPointsOnBezier( [ path[ idx_cur ], path[ idx_cur ] - nodeTangents[ idx_cur ], path[ idx_next ] + nodeTangents[ idx_next ], path[ idx_next ] ], numSegments )
-		//
+		array< vector > bezierPoints = GetAllPointsOnBezier( [ path[ idx_cur ], path[ idx_cur ] - nodeTangents[ idx_cur ], path[ idx_next ] + nodeTangents[ idx_next ], path[ idx_next ] ], numSegments, debugTime )
 		vector endPoint              = bezierPoints.pop()
 		bezierPath.extend( bezierPoints )
 
-		//
 		if ( idx_cur >= (numNodesInPath - 2) )
 			bezierPath.append( endPoint )
 	}

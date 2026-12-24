@@ -574,6 +574,10 @@ void function ServerPhaseShiftPlayerThread( entity ent, float warmupTime, float 
 			fx = PlayPhaseShiftDisappearFX( ent, SHIFTER_DASH_DISAPPEAR_ON_WRAITH_FX )
 			thread PhaseShiftDisappearEffectCleanup( ent, fx, shiftTime )
 			break
+		case eShiftStyle.Gate:
+			entity fx = PlayPhaseShiftDisappearFX( ent, SHIFTER_GATE_DISAPPEAR_FX, true )
+			thread PhaseShiftDisappearEffectCleanup( ent, fx, shiftTime )
+			break
 		default:
 			entity fx = PlayPhaseShiftDisappearFX( ent )
 			thread PhaseShiftDisappearEffectCleanup( ent, fx, shiftTime )

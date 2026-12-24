@@ -4541,10 +4541,28 @@ void function SwapToLastEquippedPrimary( entity player )
 	player.SetActiveWeaponByName( eActiveInventorySlot.mainHand, SURVIVAL_GetLastActiveWeapon( player ).GetClassName() )
 }
 
-entity function CreateTraceBlockerVolume( vector fxOrigin, float something, bool b0, int contents, int team, string scriptname )
+entity function CreateTraceBlockerVolume( vector origin, float radius, bool isBoxShape, int contents, int team, string scriptName, entity ownerEnt = null )
 {
-	entity traceBlocker
-	return traceBlocker
+	entity tbl = CreateEntity( "trace_volume" )
+	tbl.kv.origin = origin
+	tbl.kv.contents = contents
+	DispatchSpawn( tbl )
+
+	if ( isBoxShape )
+		tbl.SetBox( <-radius, -radius, -radius>, <radius, radius, radius> )
+	else
+		tbl.SetSphere( radius )
+
+	SetTeam( tbl, team )
+	tbl.SetScriptName( scriptName )
+
+	if ( IsValid( ownerEnt ) )
+	{
+		tbl.RemoveFromAllRealms()
+		tbl.AddToOtherEntitysRealms( ownerEnt )
+	}
+
+	return tbl
 }
 
 void function SetOutOfBoundsTimeLimit( float maxtime )
@@ -4552,16 +4570,85 @@ void function SetOutOfBoundsTimeLimit( float maxtime )
 	//stub
 }
 
-array<entity> function GetEntityChainOfType( entity endNodes )
+string function TryGetEditorClass_ElseGetEntityClass( entity ent )
 {
-	array<entity> temp
-	return temp
+	string result = GetEditorClass( ent )
+	if ( result == "" )
+		result = ent.GetClassName()
+
+	return result
 }
 
-entity function GetLastLinkedEntOfType( entity endNodes )
+array<entity> function GetEntityChain( entity startingEnt )
 {
-	entity temp
-	return temp
+	array<entity> entityChain
+	if ( !IsValid( startingEnt ) )
+		return entityChain
+
+	entity currentEnt = startingEnt
+	entityChain.append( startingEnt )
+
+	while ( true )
+	{
+		entity nextEnt = currentEnt.GetLinkEnt()
+		if ( !IsValid( nextEnt ) )
+			return entityChain
+
+		if ( nextEnt == startingEnt || entityChain.contains( nextEnt ) )
+			return entityChain
+
+		entityChain.append( nextEnt )
+		currentEnt = nextEnt
+	}
+
+	unreachable
+}
+
+array<entity> function GetEntityChainOfType( entity startingEnt )
+{
+	array<entity> entityChain
+	if ( !IsValid( startingEnt ) )
+		return entityChain
+
+	string curEntType = TryGetEditorClass_ElseGetEntityClass( startingEnt )
+	entity currentEnt = startingEnt
+	array<entity> processedEnts
+	entityChain.append( startingEnt )
+
+	while ( true )
+	{
+		array<entity> nextEnts = currentEnt.GetLinkEntArray()
+		for ( int i = nextEnts.len() - 1; i >= 0; i-- )
+		{
+			string nextEntType = TryGetEditorClass_ElseGetEntityClass( nextEnts[ i ] )
+			if ( nextEntType != curEntType )
+				nextEnts.fastremove( i )
+			else if ( processedEnts.contains( nextEnts[ i ] ) )
+				nextEnts.fastremove( i )
+		}
+
+		int numFilteredEnts = nextEnts.len()
+		if ( numFilteredEnts != 1 )
+			return entityChain
+
+		processedEnts.append( currentEnt )
+		entity nextEnt = nextEnts[ 0 ]
+		if ( entityChain.contains( nextEnt ) )
+			return entityChain
+
+		entityChain.append( nextEnt )
+		currentEnt = nextEnt
+	}
+
+	unreachable
+}
+
+entity function GetLastLinkedEntOfType( entity startingEnt )
+{
+	array<entity> linkChain = GetEntityChainOfType( startingEnt )
+	if ( linkChain.len() == 0 )
+		return null
+	return linkChain.top()
 }
 
 // Screen cover transition functions
