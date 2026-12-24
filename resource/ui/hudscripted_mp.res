@@ -243,4 +243,100 @@ Resource/UI/HudScripted_mp.res
 		pin_corner_to_sibling		BOTTOM
 		pin_to_sibling_corner		BOTTOM
     }
+
+	// Arenas waiting for players banner
+	WaitingForPlayers_GamemodeFrame
+	{
+		ControlName				RuiPanel
+		wide					633
+		tall					114
+		ypos 					-30
+		xpos 					0
+		zpos 					1
+		visible					0
+		rui                     "ui/basic_image.rpak"
+
+		pin_to_sibling          Screen
+		pin_corner_to_sibling   TOP_LEFT
+		pin_to_sibling_corner   TOP_LEFT
+	}
+
+	WaitingForPlayers_GamemodeName
+	{
+			ControlName				Label
+			auto_wide_tocontents    1
+			labelText				""
+			visible                 0
+			zpos 					2
+			tall					100
+			wide 					300
+			fontHeight				90
+			font					TitleBoldFont
+			fgcolor_override		"255 255 255 255"
+			ypos                    0
+			xpos					-125
+			textAlignment			left
+			allcaps					1
+			pin_to_sibling          WaitingForPlayers_GamemodeFrame
+			pin_corner_to_sibling   LEFT
+			pin_to_sibling_corner   LEFT
+	}
+
+	WaitingForPlayers_MapFrame
+	{
+		ControlName				RuiPanel
+		wide					386
+		tall					36
+		ypos 					-155
+		xpos 					0
+		zpos 					1
+		visible					0
+		rui                     "ui/basic_image.rpak"
+
+		pin_to_sibling          Screen
+		pin_corner_to_sibling   TOP_LEFT
+		pin_to_sibling_corner   TOP_LEFT
+	}
+
+	WaitingForPlayers_MapName
+	{
+			ControlName				Label
+			auto_wide_tocontents    1
+			labelText				""
+			visible                 0
+			zpos 					2
+			tall					30
+			wide 					300
+			fontHeight				25
+			font					TitleBoldFont
+			fgcolor_override		"255 255 255 255"
+			ypos                    0
+			xpos					-125
+			textAlignment			left
+			allcaps					1
+			pin_to_sibling          WaitingForPlayers_MapFrame
+			pin_corner_to_sibling   LEFT
+			pin_to_sibling_corner   LEFT
+	}
+
+	WaitingForPlayers_Credits
+	{
+			ControlName				Label
+			auto_wide_tocontents    1
+			labelText				""
+			visible                 0
+			zpos 					2
+			tall					30
+			wide 					300
+			fontHeight				30
+			font					"Default_34_ShadowGlow"
+			fgcolor_override		"255 255 255 255"
+			ypos                    -150
+			xpos					-20
+			textAlignment			left
+			allcaps					0
+			pin_to_sibling          Screen
+			pin_corner_to_sibling   BOTTOM_LEFT
+			pin_to_sibling_corner   BOTTOM_LEFT
+	}
 }

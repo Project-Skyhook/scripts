@@ -2180,8 +2180,7 @@ void function Arenas_SetWaitingBannerImages()
 	// another set of RUIs. Keep it alive for the native banner's lifecycle.
 	clGlobal.levelEnt.Signal( "Arenas_RebuildWaitingCredit" )
 	clGlobal.levelEnt.EndSignal( "OnDestroy", "Arenas_RebuildWaitingCredit" )
-	// The shared waiting HUD owns the native title/map layout and its
-	// animation. Only replace its mode-specific frame artwork.
+	// The title/map layout is in resource/ui/hudscripted_mp.res.
 	WaitFrame()
 	var modeFrame = HudElement( "WaitingForPlayers_GamemodeFrame" )
 	var mapFrame = HudElement( "WaitingForPlayers_MapFrame" )
@@ -2192,6 +2191,8 @@ void function Arenas_SetWaitingBannerImages()
 	RuiSetFloat( Hud_GetRui( mapFrame ), "basicImageAlpha", 1.0 )
 	// The credit uses its own artwork and follows the native map row's fade.
 	Hud_SetVisible( HudElement( "WaitingForPlayers_Credits" ), false )
+	Hud_SetText( HudElement( "WaitingForPlayers_GamemodeName" ), "#GAMEMODE_ARENAS" )
+	Hud_SetText( mapName, GetMapDisplayName( GetMapName() ) )
 	array<var> topologies
 	array<var> ruis
 	for ( int i = 0; i < 3; ++i )
@@ -2238,6 +2239,12 @@ void function Arenas_SetWaitingBannerImages()
 		modeFrame = currentModeFrame
 		mapFrame = currentMapFrame
 		mapName = Arenas_GetNativeHudElement( "WaitingForPlayers_MapName" )
+		// Duels draws its own title and map rows.
+		bool showBanner = GetGameState() == eGameState.WaitingForPlayers && !IsArenaDuelsMode()
+		Hud_SetVisible( modeFrame, showBanner )
+		Hud_SetVisible( Arenas_GetNativeHudElement( "WaitingForPlayers_GamemodeName" ), showBanner )
+		Hud_SetVisible( mapFrame, showBanner )
+		Hud_SetVisible( mapName, showBanner )
 		UISize size = GetScreenSize()
 		float scale = float( Hud_GetWidth( modeFrame ) ) / 633.0
 		// The map label is pinned to its frame. Move that frame once and let
