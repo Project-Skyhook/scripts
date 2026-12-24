@@ -379,6 +379,9 @@ Scripts:
 	_ultimates.gnut
 	sh_survival_persistentdamagelayer.gnut
 	gamemodes/sh_gamemode_shadow_squad.nut
+	gamemodes/sh_gamemode_ltm_modifiers.nut
+	gamemodes/sh_gamemode_winterexpress.nut
+	gamemodes/sh_gamemode_shadow_royale.nut
 
 ]
 

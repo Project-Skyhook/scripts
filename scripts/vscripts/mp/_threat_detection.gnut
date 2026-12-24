@@ -342,6 +342,6 @@ void function CodeCallback_ThreatDetection_OnStateChange( entity player, int thr
 	FireThreatStateChange( player, threatType, threatFlags, oldThreatState, newThreatState )
 }
 
-void function CodeCallback_ThreatDetection_OnSourcesCeased( entity player, int threatType )
+void function CodeCallback_ThreatDetection_OnSourcesCeased( entity player, int threatType, int threatFlags, int newThreatState, int oldThreatState )
 {
 }

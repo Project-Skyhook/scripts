@@ -185,15 +185,13 @@ void function ClWeaponStatus_AddClient( entity player )
 
 void function ClWeaponStatus_RefreshWeaponInfo()
 {
-	// this gets called when a weapons attachments change
-	entity player       = GetLocalViewPlayer()
-	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	// Called when weapons or weapon attachments change
+	entity player = GetLocalViewPlayer()
+	if ( !IsValid( player ) )
+		return
 
-	if ( !IsWeaponInPrimarySlot( player, activeWeapon ) )
-	{
-		// if the active weapon is a primary weapon we don't need to update.
-		UpdateHudDataForMainWeapons( player, null )
-	}
+	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	UpdateHudDataForMainWeapons( player, IsWeaponInPrimarySlot( player, activeWeapon ) ? activeWeapon : null )
 }
 
 bool function IsWeaponInPrimarySlot( entity player, entity weapon )
@@ -246,6 +244,9 @@ void function AmmoStatusHint_OnCommsMenu( bool menuOpened )
 void function ServerCallback_UpdateHudWeaponData( entity weaponFromServer )
 {
 	entity player = GetLocalViewPlayer()
+	if ( !IsValid( player ) )
+		return
+
 	entity weapon = player.GetSelectedWeapon( eActiveInventorySlot.mainHand )
 	if ( !IsValid( weapon ) )
 		weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
@@ -1319,6 +1320,9 @@ var function GetRuiForIndex( entity player, int offhandIndex )
 
 bool function GetHudDefaultVisibility()
 {
+	if ( GetCurrentPlaylistVarBool( "survival_hardcore_enabled", false ) || GetCurrentPlaylistVarBool( "hide_ui_hud", false ) )
+		return false
+
 	return true
 }
 

@@ -80,7 +80,8 @@ void function SetGameState( int newState )
 	level.nv.gameStateChangeTime = Time()
 	level.nv.gameState = newState
 	SetServerVar( "gameState", newState )
-	SetGlobalNetInt( "gameState", newState )
+	if ( Flag( "EntitiesDidLoad" ) )
+		SetGlobalNetInt( "gameState", newState )
 
 	Signal( svGlobal.levelEnt, "GameStateChanged", { newState = newState } )
 
@@ -103,6 +104,7 @@ void function WaittillGameStateOrHigher( int state )
 
 void function GameState_EntitiesDidLoad()
 {
+	SetGlobalNetInt( "gameState", GetGameState() )
 }
 
 void function SetSwitchSidesBased( bool state )

@@ -183,6 +183,9 @@ void function ServerCallback_PlayerTookDamage( float damage, float x, float y, f
 
 	entity attacker = attackerEHandle ? GetHeavyWeightEntityFromEncodedEHandle( attackerEHandle ) : null
 	entity localViewPlayer = GetLocalViewPlayer()
+	if ( !IsValid( localViewPlayer ) )
+		return
+
 	vector damageOrigin = <x,y,z>
 
 	bool isHeadShot = (damageType & DF_HEADSHOT) ? true : false

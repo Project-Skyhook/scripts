@@ -670,6 +670,9 @@ void function InitSurvivalHealthBar()
 	Assert( IsNewThread(), "Must be threaded off" )
 
 	entity player = GetLocalViewPlayer()
+	if ( !IsValid( player ) || file.pilotRui == null )
+		return
+
 	SURVIVAL_PopulatePlayerInfoRui( player, file.pilotRui )
 }
 
@@ -4662,6 +4665,7 @@ void function ServerCallback_RefreshInventoryAndWeaponInfo()
 {
 	ServerCallback_RefreshInventory()
 	ClWeaponStatus_RefreshWeaponInfo()
+	UpdateDpadHud( GetLocalViewPlayer() )
 }
 
 

@@ -420,7 +420,7 @@ void function EnablePlayerRes( entity player )
 				if ( !Bleedout_IsBleedingOut( playerUser ) && !file.isBleeding[ playerUser ] && ( !Bleedout_IsPlayerGettingFirstAid( player ) || IsPlayerSelfHealing( player ) ) )
 					waitthread PlayerAttemptRes( playerUser, player )
 			}
-			else
+			else if ( !GetCurrentPlaylistVarBool( "bleedout_downed_invulnerable", false ) )
 			{
 				player.e.markedForExecutionDeath = true
 				if ( TryStartSyncedMelee( playerUser, player ) )
@@ -505,7 +505,8 @@ float function Bleedout_DetermineFirstAidTime( entity target, entity reviver, st
 
 float function Bleedout_SetRevivedPlayerHealth( entity reviver, entity target )
 {
-	float targetHealth = float( target.GetMaxHealth() ) * Bleedout_GetFirstAidHealPercent( reviver )
+	float healFrac = GetCurrentPlaylistVarFloat( "revive_health_frac_override", Bleedout_GetFirstAidHealPercent( reviver ) )
+	float targetHealth = float( target.GetMaxHealth() ) * healFrac
 
 	if ( PlayerHasPassive( reviver, ePassives.PAS_GUARDIAN_ANGEL ) )
 	{
@@ -518,6 +519,9 @@ float function Bleedout_SetRevivedPlayerHealth( entity reviver, entity target )
 
 int function Bleedout_SetRevivedPlayerShields( entity reviver, entity target )
 {
+	if ( GetCurrentPlaylistVarBool( "revive_full_shields", false ) )
+		return target.GetShieldHealthMax()
+
 	int shieldsToGive = target.GetShieldHealth()
 
 	if ( PlayerHasPassive( reviver, ePassives.PAS_GUARDIAN_ANGEL ) )

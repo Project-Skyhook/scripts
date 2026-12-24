@@ -23,11 +23,17 @@ global function Survival_CleanupPlayerPermanents
 global function Survival_SetCallback_Leviathan_ConsiderLookAtEnt
 global function Survival_Leviathan_ConsiderLookAtEnt
 global function CreateSurvivalDeathBoxForPlayer
+global function Survival_SetPlayerKilledIntercept
+global function Survival_SetMatchLoopOverride
+global function Survival_GetSavedPlayerLoadout
+global function Survival_RestorePlayerLoadout
 
 struct
 {
 	void functionref( entity, float, float ) leviathanConsiderLookAtEntCallback = null
 	array< void functionref( entity, vector ) > onAirdropLaunchedCallbacks
+	bool functionref( entity, entity, var ) playerKilledInterceptCallback = null
+	void functionref() matchLoopOverrideCallback = null
 	int initialSquadCount = 0
 	bool announcedHalfSquads = false
 	bool announcedSixSquads = false
@@ -115,7 +121,13 @@ void function RespawnPlayerInDropship( entity player )
 
 void function Sequence_Playing()
 {
-	SetServerVar( "minimapState", IsFiringRangeGameMode() ? eMinimapState.Hidden : eMinimapState.Default )
+	SetServerVar( "minimapState", ( IsFiringRangeGameMode() || GetCurrentPlaylistVarBool( "survival_hardcore_enabled", false ) ) ? eMinimapState.Hidden : eMinimapState.Default )
+
+	if ( file.matchLoopOverrideCallback != null )
+	{
+		file.matchLoopOverrideCallback()
+		return
+	}
 
 	if ( IsFiringRangeGameMode() )
 	{
@@ -616,6 +628,16 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 		PostScoreEventUpdateStats( creditedKiller, victim )
 	}
 
+	// Allow active LTMs (Solos Token, Three Strikes, Shadow Royale, Winter Express) to handle custom respawn/elimination
+	if ( file.playerKilledInterceptCallback != null )
+	{
+		if ( file.playerKilledInterceptCallback( victim, IsValid( creditedKiller ) ? creditedKiller : attacker, damageInfo ) )
+		{
+			UpdatePlayerCounts()
+			return
+		}
+	}
+
 	SetPlayerEliminated( victim )
 	PlayerStartSpectating( victim, IsValid( creditedKiller ) ? creditedKiller : attacker )
 
@@ -903,4 +925,83 @@ void function Survival_CleanupPlayerPermanents( entity player )
 
 	player.Signal( "CleanupPlayerPermanents" )
 	PROTO_CleanupTrackedProjectiles( player )
+}
+
+void function Survival_SetPlayerKilledIntercept( bool functionref( entity, entity, var ) callback )
+{
+	file.playerKilledInterceptCallback = callback
+}
+
+void function Survival_SetMatchLoopOverride( void functionref() callback )
+{
+	file.matchLoopOverrideCallback = callback
+}
+
+SavedPlayerLoadout function Survival_GetSavedPlayerLoadout( entity player )
+{
+	SavedPlayerLoadout loadout
+	if ( !IsValid( player ) )
+		return loadout
+
+	foreach ( entity weapon in SURVIVAL_GetPrimaryWeapons( player ) )
+	{
+		if ( !IsValid( weapon ) )
+			continue
+
+		SavedPlayerWeaponData wData
+		wData.weaponName = weapon.GetWeaponClassName()
+		wData.mods = clone weapon.GetMods()
+		wData.slot = GetSlotForWeapon( player, weapon )
+		loadout.weapons.append( wData )
+	}
+
+	loadout.armorRef = EquipmentSlot_GetLootRefForSlot( player, "armor" )
+	loadout.helmetRef = EquipmentSlot_GetLootRefForSlot( player, "helmet" )
+	loadout.backpackRef = EquipmentSlot_GetLootRefForSlot( player, "backpack" )
+	loadout.incapshieldRef = EquipmentSlot_GetLootRefForSlot( player, "incapshield" )
+
+	return loadout
+}
+
+void function Survival_RestorePlayerLoadout( entity player, SavedPlayerLoadout loadout )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	if ( loadout.armorRef != "" )
+	{
+		Inventory_SetPlayerEquipment( player, loadout.armorRef, "armor" )
+		player.SetShieldHealth( player.GetShieldHealthMax() )
+	}
+	if ( loadout.helmetRef != "" )
+		Inventory_SetPlayerEquipment( player, loadout.helmetRef, "helmet" )
+	if ( loadout.backpackRef != "" )
+		Inventory_SetPlayerEquipment( player, loadout.backpackRef, "backpack" )
+	if ( loadout.incapshieldRef != "" )
+		Inventory_SetPlayerEquipment( player, loadout.incapshieldRef, "incapshield" )
+
+	foreach ( SavedPlayerWeaponData wData in loadout.weapons )
+	{
+		if ( wData.weaponName == "" )
+			continue
+
+		int slot = wData.slot
+		if ( slot != WEAPON_INVENTORY_SLOT_PRIMARY_0 && slot != WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+			slot = WEAPON_INVENTORY_SLOT_PRIMARY_0
+
+		entity existing = player.GetNormalWeapon( slot )
+		if ( IsValid( existing ) )
+			player.TakeWeaponByEntNow( existing )
+
+		entity given = player.GiveWeapon( wData.weaponName, slot, wData.mods )
+		if ( IsValid( given ) )
+		{
+			string ammoType = AmmoType_GetRefFromIndex( given.GetWeaponAmmoPoolType() )
+			if ( ammoType != "" && SURVIVAL_Loot_IsRefValid( ammoType ) )
+				SURVIVAL_AddToPlayerInventory( player, ammoType, 60 )
+		}
+	}
+
+	SURVIVAL_AddToPlayerInventory( player, "health_pickup_health_small", 2 )
+	SURVIVAL_AddToPlayerInventory( player, "health_pickup_combo_small", 2 )
 }

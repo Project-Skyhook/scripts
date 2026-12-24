@@ -58,6 +58,7 @@ struct {
 	array<LootZone> lootZones
 	LootZone hotZone
 	table<vector, array<string> > vaultLootSpawned
+	array< void functionref( entity, entity, string, bool ) > onPlayerLootPickupCallbacks
 } file
 
 bool function InfiniteAmmoEnabled()
@@ -89,7 +90,10 @@ void function SV_Survival_Loot_Init()
 	AddClientCommandCallback( "Sur_EquipOrdnance", ClientCommand_Sur_EquipOrdnance )
 
 	AddClientCommandCallback( "PickupSurvivalItem", ClientCommand_PickupSurvivalItem )
+	AddClientCommandCallback( "PickupAllSurvivalItem", ClientCommand_PickupAllSurvivalItem )
+	AddClientCommandCallback( "UseSurvivalItem", ClientCommand_UseSurvivalItem )
 	AddClientCommandCallback( "SwapSurvivalItem", ClientCommand_SwapSurvivalItem )
+	AddClientCommandCallback( "WeaponCosmeticsApply", ClientCommand_WeaponCosmeticsApply )
 
 	SetCallback_OnPlayerReload( OnWeaponReload )
 	AddCallback_OnWeaponAttack( OnWeaponAttack_OrdnanceControl )
@@ -195,7 +199,12 @@ void function LoadLootZonesForMap()
 
 void function OnWeaponReload( entity player )
 {
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
 	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( weapon ) )
+		return
 
 	if ( RandomFloat( 1.0 ) >= 0.95 ) // 5% chance to say the reloading voice line
 		PlayBattleChatterLineToSpeakerAndTeam( player, "bc_reload" )
@@ -209,14 +218,11 @@ void function OnWeaponReload( entity player )
 		int maxAmmo = weapon.UsesClipsForAmmo() ? weapon.GetWeaponSettingInt( eWeaponVar.ammo_clip_size ) : weapon.GetWeaponPrimaryAmmoCountMax( weapon.GetActiveAmmoSource() )
 
 		int requiredAmmo = maxAmmo - currentAmmo
-
 		int ammoInInventory = SURVIVAL_CountItemsInInventory( player, ammoRef )
-
 		int ammoToRemove = int( min( requiredAmmo, ammoInInventory ) )
 
-		// printt("!!! Survival.OnWeaponReload", ammoRef, currentAmmo, maxAmmo, requiredAmmo, ammoInInventory, ammoToRemove )
-
-		SURVIVAL_RemoveFromPlayerInventory( player, ammoRef, ammoToRemove )
+		if ( ammoToRemove > 0 )
+			SURVIVAL_RemoveFromPlayerInventory( player, ammoRef, ammoToRemove )
 	}
 }
 
@@ -244,17 +250,25 @@ string function GetNextOrdnance( entity player, string currentOrdnance = "" )
 	return allPlayerOrdnances[nextOrdnancePos]
 }
 
-void function SwitchPlayerToOrdnance( entity player, string newOrdnance )
+void function SwitchPlayerToOrdnance( entity player, string newOrdnance, bool forceSelect = false )
 {
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
 	entity heldOrdnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
-	bool shouldSelect = false
+	bool shouldSelect = forceSelect
 
 	if ( IsValid( heldOrdnance ) )
 	{
 		if ( heldOrdnance.GetWeaponClassName() == newOrdnance )
+		{
+			if ( forceSelect )
+				player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_ANTI_TITAN )
 			return // Already switched to it
+		}
 
-		shouldSelect = ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == heldOrdnance ) // Currently selected
+		shouldSelect = shouldSelect
+			|| ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == heldOrdnance ) // Currently selected
 			|| ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == null ) // Nothing selected
 
 		player.TakeWeaponByEntNow( heldOrdnance )
@@ -264,7 +278,8 @@ void function SwitchPlayerToOrdnance( entity player, string newOrdnance )
 	player.GiveWeapon( newOrdnance, WEAPON_INVENTORY_SLOT_ANTI_TITAN, ["survival_finite_ordnance"] )
 	entity ordnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
 
-	AddRoundsToWeapon( player, ordnance, SURVIVAL_CountItemsInInventory( player, newOrdnance ) )
+	if ( IsValid( ordnance ) )
+		AddRoundsToWeapon( player, ordnance, SURVIVAL_CountItemsInInventory( player, newOrdnance ) )
 
 	if ( shouldSelect )
 		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_ANTI_TITAN )
@@ -284,17 +299,34 @@ void function OnWeaponAttack_OrdnanceControl( entity player, entity weapon, stri
 		if ( SURVIVAL_CountItemsInInventory( player, data.ref ) == 0 )
 		{
 			string nextOrdnance = GetNextOrdnance( player, data.ref )
+			float tossTime = weapon.GetWeaponSettingFloat( eWeaponVar.toss_time )
 			if ( nextOrdnance != "" )
-				thread function () : ( player, weapon, nextOrdnance )
+			{
+				thread function () : ( player, tossTime, nextOrdnance )
 				{
-					wait weapon.GetWeaponSettingFloat(eWeaponVar.toss_time)
-					SwitchPlayerToOrdnance( player, nextOrdnance )
+					wait tossTime
+					if ( IsValid( player ) && IsAlive( player ) )
+						SwitchPlayerToOrdnance( player, nextOrdnance, true )
 				}()
-			else thread function () : ( player, weapon, nextOrdnance )
+			}
+			else
+			{
+				thread function () : ( player, tossTime )
 				{
-					wait weapon.GetWeaponSettingFloat(eWeaponVar.toss_time)
-					player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_2 )
+					wait tossTime
+					if ( !IsValid( player ) || !IsAlive( player ) )
+						return
+
+					entity primary0 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+					entity primary1 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+					if ( IsValid( primary0 ) )
+						player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+					else if ( IsValid( primary1 ) )
+						player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+					else
+						player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_2 )
 				}()
+			}
 		}
 	}
 }
@@ -311,21 +343,19 @@ bool function ClientCommand_Sur_SwitchToOrdnance( entity player, array<string> a
 		return true
 
 	int ordnanceIdx = int( args[0] )
-
-	if ( ordnanceIdx == -1 )
+	if ( ordnanceIdx == -1 || !SURVIVAL_Loot_IsLootIndexValid( ordnanceIdx ) )
 		return true
 
 	LootData ordnanceLootData = SURVIVAL_Loot_GetLootDataByIndex( ordnanceIdx )
-
 	if ( ordnanceLootData.lootType != eLootType.ORDNANCE )
 		return true
 
 	int ordnanceCount = SURVIVAL_CountItemsInInventory( player, ordnanceLootData.ref )
-
 	if ( ordnanceCount == 0 )
 		return true
 
-	SwitchPlayerToOrdnance( player, ordnanceLootData.ref )
+	bool forceSelect = ( args.len() > 1 && int( args[1] ) != 0 )
+	SwitchPlayerToOrdnance( player, ordnanceLootData.ref, forceSelect )
 	player.Signal( "SwitchToOrdnance" )
 
 	return true
@@ -454,6 +484,115 @@ bool function ClientCommand_PickupSurvivalItem( entity player, array<string> arg
 	Remote_CallFunction_Replay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
 
 	return true
+}
+
+bool function ClientCommand_PickupAllSurvivalItem( entity player, array<string> args )
+{
+	if ( !GetCurrentPlaylistVarBool( "survival_pickup_item", true ) )
+		return true
+
+	if ( !IsValid( player ) || !IsAlive( player ) || args.len() < 1 )
+		return true
+
+	int targetLootIdx = int( args[0] )
+	if ( !SURVIVAL_Loot_IsLootIndexValid( targetLootIdx ) )
+		return true
+
+	array<entity> nearbyLoot = GetEntArrayByClass_Expensive( "prop_survival" )
+	const float MAX_PICKUP_ALL_DIST_SQR = 220.0 * 220.0
+	vector playerOrigin = player.GetOrigin()
+
+	foreach ( entity lootEnt in nearbyLoot )
+	{
+		if ( !IsValid( lootEnt ) )
+			continue
+
+		if ( lootEnt.GetSurvivalInt() != targetLootIdx )
+			continue
+
+		if ( DistanceSqr( playerOrigin, lootEnt.GetOrigin() ) > MAX_PICKUP_ALL_DIST_SQR )
+			continue
+
+		if ( !SURVIVAL_CanPlayerPickup( player, lootEnt ) )
+			continue
+
+		Survival_PickupItem( lootEnt, player, 0, null )
+	}
+
+	Remote_CallFunction_Replay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
+	return true
+}
+
+bool function ClientCommand_UseSurvivalItem( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || args.len() < 1 )
+		return true
+
+	int lootEntEEH = int( args[0] )
+	if ( lootEntEEH == -1 )
+		return true
+
+	entity lootEnt = GetEntityFromEncodedEHandle( lootEntEEH )
+	if ( !IsValid( lootEnt ) || lootEnt.GetNetworkedClassName() != "prop_survival" )
+		return true
+
+	if ( !SURVIVAL_CanPlayerPickup( player, lootEnt ) )
+		return true
+
+	LootData data = SURVIVAL_Loot_GetLootDataByIndex( lootEnt.GetSurvivalInt() )
+	if ( Survival_PickupItem( lootEnt, player, 0, null ) )
+	{
+		if ( data.lootType == eLootType.HEALTH )
+			ClientCommand( player, "Sur_UseHealthPack " + data.ref )
+	}
+
+	Remote_CallFunction_Replay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
+	return true
+}
+
+bool function ClientCommand_WeaponCosmeticsApply( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || args.len() < 1 )
+		return true
+
+	int weaponSlot = int( args[0] )
+	if ( weaponSlot != WEAPON_INVENTORY_SLOT_PRIMARY_0 && weaponSlot != WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+		return true
+
+	entity weapon = player.GetNormalWeapon( weaponSlot )
+	if ( !IsValid( weapon ) )
+		return true
+
+	ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
+	Remote_CallFunction_Replay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
+	return true
+}
+
+void function ApplyPlayerWeaponCosmeticsToWeapon( entity player, entity weapon )
+{
+	if ( !IsValid( player ) || !IsValid( weapon ) )
+		return
+
+	string className = weapon.GetWeaponClassName()
+	ItemFlavor ornull weaponFlavorOrNull = GetWeaponItemFlavorByClass( className )
+	if ( weaponFlavorOrNull == null )
+		return
+
+	ItemFlavor weaponFlavor = expect ItemFlavor( weaponFlavorOrNull )
+	EHI playerEHI = ToEHI( player )
+
+	ItemFlavor ornull skinOrNull = null
+	LoadoutEntry skinSlot = Loadout_WeaponSkin( weaponFlavor )
+	if ( LoadoutSlot_IsReady( playerEHI, skinSlot ) )
+		skinOrNull = LoadoutSlot_GetItemFlavor( playerEHI, skinSlot )
+
+	ItemFlavor ornull charmOrNull = null
+	LoadoutEntry charmSlot = Loadout_WeaponCharm( weaponFlavor )
+	if ( LoadoutSlot_IsReady( playerEHI, charmSlot ) )
+		charmOrNull = LoadoutSlot_GetItemFlavor( playerEHI, charmSlot )
+
+	if ( skinOrNull != null || charmOrNull != null )
+		WeaponCosmetics_Apply( weapon, skinOrNull, charmOrNull )
 }
 
 bool function ClientCommand_SwapSurvivalItem( entity player, array<string> args )
@@ -815,15 +954,25 @@ bool function ClientCommand_Sur_DropBackpackItem( entity player, array<string> a
 	entity deathBox = null
 
 	if ( args.len() > 2 )
-		deathBox = GetEntityFromEncodedEHandle( int( args[2] ) )
+	{
+		int deathBoxEEH = int( args[2] )
+		if ( deathBoxEEH != -1 )
+			deathBox = GetEntityFromEncodedEHandle( deathBoxEEH )
+	}
 
-	if ( deathBox != null )
-		printt( FUNC_NAME(), "deathBox not null! TODO" )
+	if ( !SURVIVAL_Loot_IsRefValid( itemRef ) )
+		return true
+
+	int ownedCount = SURVIVAL_CountItemsInInventory( player, itemRef )
+	if ( count <= 0 || count > ownedCount )
+		return true
+
+	if ( IsValid( deathBox ) && deathBox.GetNetworkedClassName() == "prop_death_box" )
+	{
+		SURVIVAL_DropBackpackItem( player, itemRef, count, deathBox )
+	}
 	else
 	{
-		if ( count > SURVIVAL_CountItemsInInventory( player, itemRef ) )
-			return true
-
 		SURVIVAL_DropBackpackItem( player, itemRef, count )
 	}
 
@@ -1067,6 +1216,7 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 			newWeapon0.SetWeaponPrimaryClipCount( weapon1Ammo )
 	}
 
+	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
 	Remote_CallFunction_NonReplay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
 
 	return true
@@ -1147,14 +1297,15 @@ void function SURVIVAL_ThrowLootFromPoint( vector throwOrigin, vector forward, s
 
 void function SURVIVAL_PlayerPickedupItem( entity pickup, entity player, int action, int pickupFlags, bool shouldKeepAlive = false )
 {
-	//SURVIVAL_PlayerPickedupItem( pickup, player, as.action, pickupFlags, !shouldDestroy )
-	//printt("!!! SURVIVAL_PlayerPickedupItem !!!")
 	LootData pickupData = SURVIVAL_Loot_GetLootDataByIndex( pickup.GetSurvivalInt() )
 	BroadcastItemPickup( player, pickupData.ref, action )
 
+	foreach ( callbackFunc in file.onPlayerLootPickupCallbacks )
+		callbackFunc( player, pickup, pickupData.ref, !shouldKeepAlive )
+
 	pickup.Signal( "OnItemPickup", { player = player } )
 
-	if (!shouldKeepAlive)
+	if ( !shouldKeepAlive )
 	{
 		pickup.Destroy()
 	}
@@ -1175,7 +1326,7 @@ entity function PlayerThrowLoot( entity player, string ref, vector angles = <0, 
 	return loot
 }
 
-void function EquipAttachments_Internal( entity player, entity weapon, string item, string modToRemove, bool takeFromInventory, bool returnToInventory, bool forceActive, bool idk, entity deathBox )
+void function EquipAttachments_Internal( entity player, entity weapon, string item, string modToRemove, bool takeFromInventory, bool returnToInventory, bool forceActive, bool idk, entity deathBox, bool attachRemovedModToStowedIfBetter = false )
 {
 	if( !IsValid( player ) || !IsValid( weapon ) )
 		return
@@ -1205,22 +1356,53 @@ void function EquipAttachments_Internal( entity player, entity weapon, string it
 
 		VerifyToggleMods( modToRemove, mods )
 
-		if ( returnToInventory )
+		// S21 QoL: Auto-transfer replaced attachment to stowed weapon if compatible & higher tier!
+		bool transferredToStowed = false
+		if ( attachRemovedModToStowedIfBetter && SURVIVAL_Loot_IsRefValid( modToRemove ) )
 		{
-			if ( IsValid( deathBox ) )
+			int curSlot = ( weapon == player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) ? WEAPON_INVENTORY_SLOT_PRIMARY_0 : WEAPON_INVENTORY_SLOT_PRIMARY_1
+			int otherSlot = ( curSlot == WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ? WEAPON_INVENTORY_SLOT_PRIMARY_1 : WEAPON_INVENTORY_SLOT_PRIMARY_0
+			entity otherWeapon = player.GetNormalWeapon( otherSlot )
+			if ( IsValid( otherWeapon ) && !otherWeapon.HasMod( "gold" ) && !otherWeapon.HasMod( "crate" ) && CanAttachToWeapon( modToRemove, GetWeaponClassName( otherWeapon ) ) )
+			{
+				string otherOldMod = SURVIVAL_GetModToRemoveForAttachment( player, otherWeapon, modToRemove )
+				if ( otherOldMod != "invalid" )
+				{
+					LootData removedData = SURVIVAL_Loot_GetLootDataByRef( modToRemove )
+					int otherTier = ( otherOldMod != "" && SURVIVAL_Loot_IsRefValid( otherOldMod ) ) ? SURVIVAL_Loot_GetLootDataByRef( otherOldMod ).tier : 0
+					if ( otherOldMod == "" || removedData.tier > otherTier )
+					{
+						transferredToStowed = true
+						EquipAttachments_Internal( player, otherWeapon, modToRemove, otherOldMod, false, returnToInventory, false, false, deathBox, false )
+					}
+				}
+			}
+		}
+
+		if ( !transferredToStowed )
+		{
+			if ( returnToInventory )
+			{
+				if ( IsValid( deathBox ) )
+				{
+					entity modLoot = SpawnGenericLoot( modToRemove, deathBox.GetOrigin(), deathBox.GetAngles(), 1 )
+					AddToDeathBox( modLoot, deathBox )
+				}
+				else
+				{
+					bool isInventoryFull = SURVIVAL_AddToPlayerInventory( player, modToRemove, 1 ) == 0
+					if ( isInventoryFull )
+						PlayerThrowLoot( player, modToRemove )
+				}
+			}
+			else if ( IsValid( deathBox ) )
 			{
 				entity modLoot = SpawnGenericLoot( modToRemove, deathBox.GetOrigin(), deathBox.GetAngles(), 1 )
 				AddToDeathBox( modLoot, deathBox )
 			}
 			else
-			{
-				bool isInventoryFull = SURVIVAL_AddToPlayerInventory( player, modToRemove, 1 ) == 0
-				if ( isInventoryFull )
-					PlayerThrowLoot( player, modToRemove )
-			}
+				PlayerThrowLoot( player, modToRemove )
 		}
-		else
-			PlayerThrowLoot( player, modToRemove )
 	}
 
 	if ( item != "" )
@@ -1281,12 +1463,41 @@ void function Survival_SetInventoryEnabled( entity player, bool state )
 
 void function SURVIVAL_TryTakeDefaultMeleePrimary( entity player )
 {
-
+	// Keep melee weapon intact in slot 2 so player can always holster back to melee
 }
 
 void function TrackingVision_CreatePOIForPickedUpLoot( entity player, int lootType, string ref, vector origin, int team, entity idk )
 {
+	if ( !IsValid( player ) )
+		return
 
+	int poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP
+	switch ( lootType )
+	{
+		case eLootType.AMMO:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_AMMO
+			break
+		case eLootType.ORDNANCE:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_GRENADE
+			break
+		case eLootType.MAINWEAPON:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_WEAPON
+			break
+		case eLootType.ARMOR:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_ARMOR
+			break
+		case eLootType.HELMET:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_HELMET
+			break
+		case eLootType.BACKPACK:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_BACKPACK
+			break
+		case eLootType.INCAPSHIELD:
+			poiType = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP_INCAPSHIELD
+			break
+	}
+
+	TrackingVision_CreatePOI( poiType, player, origin, team, player )
 }
 
 void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity activeWeapon, bool dropCurrentWeapon, entity deathBox, bool doPickupPrint )
@@ -1357,7 +1568,11 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 			}
 		}
 
-		EquipmentSlot es = Survival_GetEquipmentSlotDataByRef( "main_weapon" + SURVIVAL_GetActiveWeaponSlot( player ) )
+		int dropWeaponSlot = GetSlotForWeapon( player, activeWeapon )
+		if ( dropWeaponSlot != WEAPON_INVENTORY_SLOT_PRIMARY_0 && dropWeaponSlot != WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+			dropWeaponSlot = WEAPON_INVENTORY_SLOT_PRIMARY_0
+
+		EquipmentSlot es = Survival_GetEquipmentSlotDataByRef( "main_weapon" + dropWeaponSlot )
 
 		// Create tracking event for players with tracking passive.
 		if ( es.trackingVisionExchangePOI != -1 )
@@ -1425,7 +1640,11 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 	}
 
 	entity weapon = player.GiveWeapon( newEquipData.baseWeapon, WEAPON_INVENTORY_SLOT_ANY, mods )
-	player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, GetSlotForWeapon( player, weapon ) )
+	if ( IsValid( weapon ) )
+	{
+		ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
+		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, GetSlotForWeapon( player, weapon ) )
+	}
 
 	int clipCount = pickup.GetClipCount()
 	if ( clipCount > 0 )
@@ -1445,6 +1664,7 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 		}
 	}
 
+	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
 	Remote_CallFunction_NonReplay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
 }
 
@@ -1549,41 +1769,36 @@ entity function SURVIVAL_CreateDeathBox( entity player, bool hasCard )
 	if ( hasCard )
 	{
 		box.SetNetBool( "overrideRUI", false )
+		box.SetCustomOwnerName( player.GetPlayerName() )
 
-		// box.SetCustomOwnerName( player.GetPlayerName() )
+		EHI playerEHI = ToEHI( player )
+		LoadoutEntry characterLoadoutEntry = Loadout_CharacterClass()
+		if ( LoadoutSlot_IsReady( playerEHI, characterLoadoutEntry ) )
+		{
+			ItemFlavor character = LoadoutSlot_GetItemFlavor( playerEHI, characterLoadoutEntry )
+			box.SetNetInt( "characterIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( characterLoadoutEntry, character ) )
 
-		// EHI playerEHI = ToEHI( player )
+			LoadoutEntry skinLoadoutEntry = Loadout_CharacterSkin( character )
+			if ( LoadoutSlot_IsReady( playerEHI, skinLoadoutEntry ) )
+			{
+				ItemFlavor characterSkin = LoadoutSlot_GetItemFlavor( playerEHI, skinLoadoutEntry )
+				box.SetNetInt( "skinIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( skinLoadoutEntry, characterSkin ) )
+			}
 
-		// LoadoutEntry characterLoadoutEntry = Loadout_CharacterClass()
-		// ItemFlavor character = LoadoutSlot_GetItemFlavor( playerEHI, characterLoadoutEntry )
-		// box.SetNetInt( "characterIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( characterLoadoutEntry, character ) )
+			LoadoutEntry frameLoadoutEntry = Loadout_GladiatorCardFrame( character )
+			if ( LoadoutSlot_IsReady( playerEHI, frameLoadoutEntry ) )
+			{
+				ItemFlavor characterFrame = LoadoutSlot_GetItemFlavor( playerEHI, frameLoadoutEntry )
+				box.SetNetInt( "frameIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( frameLoadoutEntry, characterFrame ) )
+			}
 
-		// LoadoutEntry skinLoadoutEntry = Loadout_CharacterSkin( character )
-		// ItemFlavor characterSkin = LoadoutSlot_GetItemFlavor( playerEHI, skinLoadoutEntry )
-		// box.SetNetInt( "skinIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( skinLoadoutEntry, characterSkin ) )
-
-		// LoadoutEntry frameLoadoutEntry = Loadout_GladiatorCardFrame( character )
-		// ItemFlavor characterFrame = LoadoutSlot_GetItemFlavor( playerEHI, frameLoadoutEntry )
-		// box.SetNetInt( "frameIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( frameLoadoutEntry, characterFrame ) )
-
-		// LoadoutEntry stanceLoadoutEntry = Loadout_GladiatorCardStance( character )
-		// ItemFlavor characterStance = LoadoutSlot_GetItemFlavor( playerEHI, stanceLoadoutEntry )
-		// box.SetNetInt( "stanceIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( stanceLoadoutEntry, characterStance ) )
-
-		// LoadoutEntry firstBadgeLoadoutEntry = Loadout_GladiatorCardBadge( character, 0 )
-		// ItemFlavor characterFirstBadge = LoadoutSlot_GetItemFlavor( playerEHI, firstBadgeLoadoutEntry )
-		// box.SetNetInt( "firstBadgeIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( firstBadgeLoadoutEntry, characterFirstBadge ) )
-		// box.SetNetInt( "firstBadgeDataInt", GetPlayerBadgeDataInteger( playerEHI, characterFirstBadge, 0, character ) )
-
-		// LoadoutEntry secondBadgeLoadoutEntry = Loadout_GladiatorCardBadge( character, 1 )
-		// ItemFlavor characterSecondBadge = LoadoutSlot_GetItemFlavor( playerEHI, secondBadgeLoadoutEntry )
-		// box.SetNetInt( "secondBadgeIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( secondBadgeLoadoutEntry, characterSecondBadge ) )
-		// box.SetNetInt( "secondBadgeDataInt", GetPlayerBadgeDataInteger( playerEHI, characterSecondBadge, 1, character ) )
-
-		// LoadoutEntry thirdBadgeLoadoutEntry = Loadout_GladiatorCardBadge( character, 2 )
-		// ItemFlavor characterThirdBadge = LoadoutSlot_GetItemFlavor( playerEHI, thirdBadgeLoadoutEntry )
-		// box.SetNetInt( "thirdBadgeIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( thirdBadgeLoadoutEntry, characterThirdBadge ) )
-		// box.SetNetInt( "thirdBadgeDataInt", GetPlayerBadgeDataInteger( playerEHI, characterThirdBadge, 2, character ) )
+			LoadoutEntry stanceLoadoutEntry = Loadout_GladiatorCardStance( character )
+			if ( LoadoutSlot_IsReady( playerEHI, stanceLoadoutEntry ) )
+			{
+				ItemFlavor characterStance = LoadoutSlot_GetItemFlavor( playerEHI, stanceLoadoutEntry )
+				box.SetNetInt( "stanceIndex", ConvertItemFlavorToLoadoutSlotContentsIndex( stanceLoadoutEntry, characterStance ) )
+			}
+		}
 	}
 
 	if ( hasCard )
@@ -1614,33 +1829,69 @@ void function DeathBoxFakePhysics( entity box )
 	mover.Destroy()
 }
 
-void function FakePhysicsThrow( entity player, entity drop, vector forward, float DestroyTimer = -1 )
+void function FakePhysicsThrow( entity player, entity drop, vector forward, float DestroyTimer = 4.0 )
 {
+	if ( !IsValid( drop ) )
+		return
+
 	entity physics = CreatePropPhysics( drop.GetModelName(), drop.GetOrigin(), drop.GetAngles() )
-	vector velocity = forward * 1000
+	if ( !IsValid( physics ) )
+		return
 
+	physics.kv.CollideWithOwner = false
 	drop.SetParent( physics )
-
 	physics.Hide()
-
 	drop.NotSolid()
 	physics.NotSolid()
+	physics.SetTakeDamageType( DAMAGE_NO )
 
-	physics.SetVelocity( forward )
-
-    if(DestroyTimer < 0)
-	    return
-
-	thread function () : ( drop, physics , DestroyTimer)
+	vector baseVel = < 0, 0, 0 >
+	if ( IsValid( player ) )
 	{
-		wait DestroyTimer
+		physics.SetOwner( player )
+		physics.RemoveFromAllRealms()
+		physics.AddToOtherEntitysRealms( player )
+		baseVel = player.GetVelocity()
+	}
 
-		if ( IsValid( drop ) )
-			drop.ClearParent()
+	physics.SetVelocity( forward + baseVel )
 
-		if ( IsValid( physics ) )
-			physics.Destroy()
-	}()
+	float cleanupDelay = DestroyTimer > 0.0 ? DestroyTimer : 4.0
+	thread PhysicsEntCleanup( physics, drop, cleanupDelay )
+}
+
+void function PhysicsEntCleanup( entity physics, entity drop, float maxWaitTime )
+{
+	if ( !IsValid( physics ) )
+		return
+
+	physics.EndSignal( "OnDestroy" )
+
+	OnThreadEnd(
+		function() : ( physics, drop )
+		{
+			if ( IsValid( drop ) )
+				drop.ClearParent()
+
+			if ( IsValid( physics ) )
+				physics.Destroy()
+		}
+	)
+
+	if ( IsValid( drop ) )
+	{
+		drop.EndSignal( "OnDestroy" )
+		drop.EndSignal( "OnItemPickup" )
+	}
+
+	float endTime = Time() + maxWaitTime
+	wait 0.35
+	while ( Time() < endTime && IsValid( physics ) && IsValid( drop ) )
+	{
+		if ( LengthSqr( physics.GetVelocity() ) < 16.0 )
+			break
+		wait 0.15
+	}
 }
 
 void function SURVIVAL_GivePlayerEquipment( entity player, string newEquip, int value )
@@ -1749,6 +2000,7 @@ array<entity> function CreateEntitiesForDroppedWeaponAndAttachments( entity play
 	player.DropWeapon( weaponToDrop )
 	weaponToDrop.Destroy()
 
+	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
 	Remote_CallFunction_NonReplay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
 
 	return lootToDrop
@@ -1777,12 +2029,25 @@ bool function SURVIVAL_DropMainWeapon( entity player, string slot, vector origin
 	return true
 }
 
-void function SURVIVAL_DropBackpackItem( entity player, string ref, int count )
+void function SURVIVAL_DropBackpackItem( entity player, string ref, int count, entity deathBox = null )
 {
+	if ( !IsValid( player ) || !SURVIVAL_Loot_IsRefValid( ref ) || count <= 0 )
+		return
+
 	LootData itemData = SURVIVAL_Loot_GetLootDataByRef( ref )
 
 	SURVIVAL_RemoveFromPlayerInventory( player, ref, count )
-	PlayerThrowLoot( player, ref, <0, 0, 0>, count )
+
+	if ( IsValid( deathBox ) )
+	{
+		entity boxLoot = SpawnGenericLoot( ref, deathBox.GetOrigin(), deathBox.GetAngles(), count )
+		AddToDeathBox( boxLoot, deathBox )
+		UpdateDeathBoxHighlight( deathBox )
+	}
+	else
+	{
+		PlayerThrowLoot( player, ref, <0, 0, 0>, count )
+	}
 
 	if ( itemData.lootType == eLootType.AMMO )
 	{
@@ -1796,10 +2061,18 @@ void function SURVIVAL_DropBackpackItem( entity player, string ref, int count )
 		entity heldOrdnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
 		if ( IsValid( heldOrdnance ) && heldOrdnance.GetWeaponClassName() == ref )
 		{
-			player.TakeWeaponByEntNow( heldOrdnance )
-			string nextOrdnance = GetNextOrdnance( player, ref )
-			if ( nextOrdnance != "" )
-				SwitchPlayerToOrdnance( player, nextOrdnance )
+			int remainingCount = SURVIVAL_CountItemsInInventory( player, ref )
+			if ( remainingCount <= 0 )
+			{
+				player.TakeWeaponByEntNow( heldOrdnance )
+				string nextOrdnance = GetNextOrdnance( player, ref )
+				if ( nextOrdnance != "" )
+					SwitchPlayerToOrdnance( player, nextOrdnance )
+			}
+			else
+			{
+				heldOrdnance.SetWeaponPrimaryClipCount( minint( remainingCount, heldOrdnance.GetWeaponPrimaryClipCountMax() ) )
+			}
 		}
 	}
 
@@ -1808,7 +2081,8 @@ void function SURVIVAL_DropBackpackItem( entity player, string ref, int count )
 
 void function Loot_AddCallback_OnPlayerLootPickup( void functionref( entity user, entity lootPickup, string ref, bool willDestroy ) callback )
 {
-
+	Assert( !file.onPlayerLootPickupCallbacks.contains( callback ) )
+	file.onPlayerLootPickupCallbacks.append( callback )
 }
 
 int function SURVIVAL_NumItemsInInventory( entity player, string itemRef )
@@ -1827,6 +2101,27 @@ void function ResetPlayerInventory( entity player )
 	// Clear all equipment slots
 	foreach ( slot, slotData in EquipmentSlot_GetAllEquipmentSlots() )
 		Inventory_SetPlayerEquipment( player, "", slot )
+
+	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
+}
+
+void function Survival_UpdatePlayerPrimaryWeaponNetVars( entity player )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return
+
+	for ( int slot = 0; slot < 2; slot++ )
+	{
+		entity wpn = player.GetNormalWeapon( slot )
+		int lootIdx = -1
+		if ( IsValid( wpn ) )
+		{
+			LootData data = SURVIVAL_GetLootDataFromWeapon( wpn )
+			if ( data.ref != "" )
+				lootIdx = data.index
+		}
+		player.SetPlayerNetInt( "playerPrimaryWeapon" + slot, lootIdx )
+	}
 }
 
 LootZone function GetLootHotZone()

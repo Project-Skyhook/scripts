@@ -275,7 +275,7 @@ bool function AttachToWeapon( entity player, entity weapon, string item, string 
 	if ( allowedToAdd )
 	{
 		LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( weapon.GetWeaponClassName() )
-		EquipAttachments_Internal( player, weapon, item, modToRemove, takeFromInventory, returnToInventory, forceActive, false, deathBox )
+		EquipAttachments_Internal( player, weapon, item, modToRemove, takeFromInventory, returnToInventory, forceActive, false, deathBox, true )
 	}
 #endif
 

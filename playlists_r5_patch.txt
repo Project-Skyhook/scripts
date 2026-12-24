@@ -704,6 +704,223 @@ playlists
 		}
 
 		///////////////////////////////////
+		/////////  SKYHOOK LTMs  //////////
+		///////////////////////////////////
+
+		survival_solos
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Solos"
+				description                                    "Every Legend for themselves. Includes 1 automatic Respawn Token before Ring 4."
+				abbreviation                                   "Solos"
+				image                                          solo_iron_crown
+				video                                          solo_iron_crown
+				visible                                        1
+				max_teams                                      60
+				max_players                                    60
+				min_players                                    1
+				solo_mode                                      1
+				solo_mode_intro_presentation                   1
+				solo_mode_ingame_presentation                  1
+				solo_mode_postgame_presentation                1
+				player_revive_enabled                          0
+				survival_solos_enabled                         1
+				survival_solos_respawn_cutoff_stage            3
+				deathfield_preShrinkDuration_0                 120
+				deathfield_preShrinkDuration_1                 100
+				deathfield_preShrinkDuration_2                 90
+				deathfield_preShrinkDuration_3                 75
+				character_select_time_max                      4.0
+				character_select_time_min                      4.0
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_desertlands_64k_x_64k_tt                 1
+				mp_rr_canyonlands_64k_x_64k                    1
+				mp_rr_canyonlands_mu1                          1
+			} } }
+		}
+
+		survival_hardcore
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Hardcore Royale"
+				description                                    "No minimap, Lv1 White Armor cap, and lethal ring damage that burns through shields."
+				abbreviation                                   "Hardcore Royale"
+				visible                                        1
+				survival_hardcore_enabled                      1
+				teammate_huds_enabled                          0
+				scorebar_hide_squads_remaining                 1
+				scorebar_hide_waiting_for_players              1
+				deathfield_damages_shield                      1
+				deathfield_damagePercent_0                     0.08
+				deathfield_damagePercent_1                     0.15
+				deathfield_damagePercent_2                     0.25
+				deathfield_damagePercent_3                     0.35
+				deathfield_damagePercent_4                     0.40
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_canyonlands_64k_x_64k                    1
+			} } }
+		}
+
+		survival_three_strikes
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Three Strikes"
+				description                                    "3 squad strikes! Downed Legends are invulnerable, revives are fast with full shields, and wiped squads redeploy with their gear."
+				abbreviation                                   "Three Strikes"
+				visible                                        1
+				survival_strikeout_enabled                     1
+				strikeout_max_strikes                          3
+				strikeout_cutoff_stage                         4
+				bleedout_downed_invulnerable                   1
+				revive_time_override                           2.5
+				revive_health_frac_override                    0.70
+				revive_full_shields                            1
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_desertlands_64k_x_64k_tt                 1
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_canyonlands_64k_x_64k                    1
+			} } }
+		}
+
+		survival_heatwave
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Heatwave"
+				description                                    "Periodic solar heatwaves scorch exposed Legends. Seek cover indoors or slide to stay cool."
+				abbreviation                                   "Heatwave"
+				visible                                        1
+				survival_heatwave_enabled                      1
+				survival_heatwave_timer                        90.0
+				survival_heatwave_duration                     25.0
+				survival_heatwave_damage_percent               0.05
+				survival_heatwave_damage_tick                  0.75
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_desertlands_64k_x_64k                    1
+			} } }
+		}
+
+		survival_straight_shot
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Straight Shot"
+				description                                    "Fast-paced Battle Royale with rapid rings, starter weapons, and auto-recovered squad banners."
+				abbreviation                                   "Straight Shot"
+				visible                                        1
+				survival_turbo_enabled                         1
+				turbo_starter_weapon                           1
+				survival_plane_jump_duration                   22.0
+				survival_plane_jump_delay                      2.0
+				deathfield_preShrinkDuration_0                 75
+				deathfield_preShrinkDuration_1                 60
+				deathfield_preShrinkDuration_2                 55
+				deathfield_preShrinkDuration_3                 45
+				deathfield_preShrinkDuration_4                 35
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_canyonlands_64k_x_64k                    1
+			} } }
+		}
+
+		survival_airdrop_escalation
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Airdrop Escalation"
+				description                                    "Massive escalating waves of Care Packages rain down from the opening drop through every ring."
+				abbreviation                                   "Airdrop Escalation"
+				visible                                        1
+				survival_airdropextra_enabled                  1
+				airdropextra_intro_count                       4
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_canyonlands_mu1                          1
+			} } }
+		}
+
+		winter_express
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Winter Express"
+				description                                    "Three squads battle to capture the World's Edge Holiday Train. First squad to 3 captures wins!"
+				abbreviation                                   "Winter Express"
+				visible                                        1
+				winterexpress_enabled                          1
+				winterexpress_score_limit                      3
+				desertlands_script_train_enable                1
+				max_teams                                      3
+				max_players                                    9
+				min_players                                    1
+				jump_from_plane_enabled                        0
+				sur_circle_start_paused                        1
+				survival_deathfield_enabled                    0
+				ground_loot_enable                             0
+				lootbin_loot_enable                            0
+				loot_ticks_enabled                             0
+				airdrop_enabled                                0
+				player_revive_enabled                          0
+				character_select_time_max                      5.0
+				character_select_time_min                      5.0
+			}
+			gamemodes { survival { maps {
+				mp_rr_desertlands_holiday                      1
+				mp_rr_desertlands_64k_x_64k                    1
+			} } }
+		}
+
+		shadow_royale
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Shadow Royale"
+				description                                    "Fallen squadmates return as wall-running Shadows as long as one living Legend in your squad survives."
+				abbreviation                                   "Shadow Royale"
+				image                                          shadow_squad
+				video                                          shadow_squad
+				visible                                        1
+				mode_shadow_royale                             1
+				evil_leviathans                                1
+				lootbin_spiders_chance                         50
+				lootbin_infected_chance                        50
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_canyonlands_mu1_night                    1
+				mp_rr_desertlands_64k_x_64k_nx                 1
+			} } }
+		}
+
+		///////////////////////////////////
 		////////////  CUSTOM  /////////////
 		///////////////////////////////////
 
@@ -1102,14 +1319,14 @@ playlists
 				"KCAD"                                "Kings Canyon After Dark"
 				"Playtest"                            "Playtest"
 				"Playtest_Only"                       "Playtest"
-				"BETA_BUILD_WATERMARK"                "R5Reloaded [v2.2]"
+				"BETA_BUILD_WATERMARK"                "Skyhook"
 
-				"PROMO_LARGE_TITLE"                   "Welcome To R5Reloaded!"
-				"PROMO_LARGE_DESCRIPTION"             "Make sure to join the discord! discord.gg/r5reloaded"
-				"PROMO_LEFT_TITLE"                    "Yes"
-				"PROMO_LEFT_DESCRIPTION"              "Your ad could be here"
-				"PROMO_RIGHT_TITLE"                   "Yes2"
-				"PROMO_RIGHT_DESCRIPTION"             "Yes3"
+				"PROMO_LARGE_TITLE"                   "Welcome To Skyhook"
+				"PROMO_LARGE_DESCRIPTION"             "Clean Season 3 Apex powered by Steamworks & backported mechanics."
+				"PROMO_LEFT_TITLE"                    "Skyhook"
+				"PROMO_LEFT_DESCRIPTION"              "Steam-native hosting & server browser"
+				"PROMO_RIGHT_TITLE"                   "Backported LTMs"
+				"PROMO_RIGHT_DESCRIPTION"             "Solos, Three Strikes, Winter Express, Shadow Royale & more"
 				"PROMO_SDK_ERROR"                     "You should not see this."
 
 				"PLAYER_KILLSTREAK"                   "`1%s1`0 is on a `1%s2`0 player killstreak"

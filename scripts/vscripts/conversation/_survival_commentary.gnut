@@ -32,6 +32,7 @@ struct
 void function SurvivalCommentary_Init()
 {
 	ShSurvivalCommentary_Init()
+	RegisterSignal( "NewDeathFieldStarting" )
 
 	AddCallback_OnClientConnected( Survival_Commentary_PlayerConnected )
 	AddCallback_OnClientDisconnected( Survival_Commentary_PlayerDisconnected )

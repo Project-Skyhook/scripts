@@ -3079,32 +3079,16 @@ void function SURVIVAL_UpdateIcons( string weaponName, string category )
 
 bool function SurvivalLoot_CanUseFunction( entity player, entity ent )
 {
-	if( Bleedout_IsBleedingOut( player ) )
+	if ( Bleedout_IsBleedingOut( player ) )
 		return false
-	//printt("SurvivalLoot_CanUseFunction")
-	return true
 
 	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	if ( IsValid( activeWeapon ) )
+	if ( IsValid( activeWeapon ) && activeWeapon.IsWeaponOffhand() )
 	{
-		if ( activeWeapon.IsWeaponOffhand() )
+		var offhandAllowsInteract = activeWeapon.GetWeaponInfoFileKeyField( "offhand_allow_player_interact" )
+		if ( !offhandAllowsInteract || offhandAllowsInteract <= 0 )
 			return false
 	}
-
-	#if LOOT_GROUND_VERTICAL_LINES
-	if ( !SurvivalLoot_PlayerLookingAtLine( player, ent ) )
-		return false
-	#endif
-
-	#if HAS_AUTOPICKUP_STACKABLE_ITEMS
-	int index = ent.GetSurvivalInt()
-	if ( index >= 0 )
-	{
-		LootData data = SURVIVAL_Loot_GetLootDataByIndex( index )
-		if ( data.inventorySlotCount > 1 )
-			return CanUseStackablePropSurvival( player, ent )
-	}
-	#endif
 
 	return true
 }
@@ -3795,11 +3779,17 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 
 	as = SURVIVAL_GetActionForGroundItem( player, lootRef, useAlt, useLong )
 
+	if ( ( pickupFlags & PICKUP_FLAG_ATTACH_ACTIVE_ONLY ) > 0 )
+		as.action = eLootAction.ATTACH_TO_ACTIVE
+	else if ( ( pickupFlags & PICKUP_FLAG_ATTACH_STOWED_ONLY ) > 0 )
+		as.action = eLootAction.ATTACH_TO_STOWED
+
 	int oldAmmo = pickup.GetClipCount()
 
 	bool shouldDestroy = SURVIVAL_ApplyLootAction( as.action, pickup, player, pickupFlags, deathBox )
 
 	bool pickedup = pickup.GetClipCount() < oldAmmo
+	pickedUp = ( shouldDestroy || pickedup )
 
 	//printt("picked-up", as.action, pickedup, shouldDestroy, pickup.GetClipCount(), oldAmmo, as.action)
 

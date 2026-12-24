@@ -157,7 +157,9 @@ void function GamemodeSurvivalShared_Init()
 		MapZones_SharedInit()
 		ClientMusic_SharedInit()
 
-		
+		Sh_LTMModifiers_Init()
+		Sh_WinterExpress_Init()
+		Sh_ShadowRoyale_Init()
 
 		AddCallback_CanStartCustomWeaponActivity( ACT_VM_WEAPON_INSPECT, CanWeaponInspect )
 	#endif
