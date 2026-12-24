@@ -196,6 +196,10 @@ string function GetUIPlaylistName(string playlist)
 
 string function GetUIMapName(string map)
 {
+	string customName = GetCustomMapDisplayName( map )
+	if ( customName != "" )
+		return customName
+
 	if(map in MapNames)
 		return MapNames[map]
 
@@ -212,8 +216,20 @@ string function GetUIVisibilityName(int vis)
 
 asset function GetUIMapAsset(string map)
 {
+	asset customImage = GetCustomMapImage( map )
+	if ( customImage != $"" )
+		return customImage
+
 	if(map in MapAssets)
 		return MapAssets[map]
+
+	// Artwork in a mod's frontend pack works without registering it.
+	foreach ( string suffix in [ "", "_big_icon", "_square_icon" ] )
+	{
+		string discovered = "rui/menu/maps/" + map + suffix
+		if ( RuiImageExists( discovered ) )
+			return GetAssetFromString( discovered )
+	}
 
 	return $"rui/menu/maps/map_not_found"
 }

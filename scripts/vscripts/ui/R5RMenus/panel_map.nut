@@ -22,7 +22,7 @@ void function RefreshUIMaps()
 {
 	//GetUIMapAsset(m_vMaps[i])
 
-	array<string> m_vMaps = GetPlaylistMaps(ServerSettings.svPlaylist)
+	array<string> m_vMaps = GetLobbyMapList(ServerSettings.svPlaylist)
 
 	int m_vMaps_count = m_vMaps.len()
 

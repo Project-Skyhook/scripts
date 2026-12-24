@@ -122,7 +122,7 @@ void function SetSelectedServerPlaylist( string playlist )
 	ServerSettings.svPlaylist = playlist
 
 	//Get the maps of the new playlist
-	array<string> playlist_maps = GetPlaylistMaps(ServerSettings.svPlaylist)
+	array<string> playlist_maps = GetLobbyMapList(ServerSettings.svPlaylist)
 	
 	//Set the panel to not visible
 	Hud_SetVisible( file.panels[1], false )

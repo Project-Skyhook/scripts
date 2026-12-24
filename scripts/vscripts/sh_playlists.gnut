@@ -2,6 +2,14 @@
 //	sh_playlists.gnut
 //=========================================================
 
+global function RegisterCustomMap
+global function GetCustomMapDisplayName
+global function GetCustomMapImage
+
+#if UI
+global function GetLobbyMapList
+#endif
+
 #if CLIENT || UI
 global function ShPlaylists_LevelInit
 
@@ -36,6 +44,75 @@ global function GetEmblemColor
 //////////////////////
 global typedef PlaylistName string
 global typedef PlaylistVarName string
+
+
+////////////////////////////
+////////////////////////////
+//// Maps added by mods ////
+////////////////////////////
+////////////////////////////
+struct
+{
+	table<string, string> displayNames
+	table<string, asset>  images
+	table<string, asset>  squareImages
+} customMaps
+
+// Optional mod metadata, registered in ModPreInit. The map's VPK, level scripts
+// and playlist membership still belong to the mod.
+void function RegisterCustomMap( string mapName, string displayName = "", asset image = $"", asset squareImage = $"" )
+{
+	string name = mapName.tolower()
+	Assert( name != "" && name.find( "/" ) < 0 && name.find( "\\" ) < 0 && name.find( "." ) < 0 && name.find( " " ) < 0, "RegisterCustomMap requires a map name without a path or extension" )
+
+	if ( displayName != "" )
+		customMaps.displayNames[name] <- displayName
+	if ( image != $"" )
+		customMaps.images[name] <- image
+	if ( squareImage != $"" )
+		customMaps.squareImages[name] <- squareImage
+}
+
+string function GetCustomMapDisplayName( string mapName )
+{
+	string name = mapName.tolower()
+	return name in customMaps.displayNames ? customMaps.displayNames[name] : ""
+}
+
+asset function GetCustomMapImage( string mapName, bool squareImage = false )
+{
+	string name = mapName.tolower()
+	if ( squareImage && name in customMaps.squareImages )
+		return customMaps.squareImages[name]
+	if ( name in customMaps.images )
+		return customMaps.images[name]
+	if ( name in customMaps.squareImages )
+		return customMaps.squareImages[name]
+
+	return $""
+}
+
+#if UI
+// Playlist membership is merged from enabled mods by the SDK. Lobby selectors
+// read this live list, limited to maps that are actually installed.
+array<string> function GetLobbyMapList( string playlist = "" )
+{
+	array<string> maps
+	// Playlist maps can only be listed once the UI is connected to the lobby.
+	if ( playlist != "" && !IsFullyConnected() )
+		return maps
+
+	array<string> available = GetAvailableMaps()
+	array<string> sourceMaps = playlist == "" ? available : GetPlaylistMaps( playlist )
+	foreach ( string sourceName in sourceMaps )
+	{
+		string name = sourceName.tolower()
+		if ( name != "" && available.contains( name ) && !maps.contains( name ) )
+			maps.append( name )
+	}
+	return maps
+}
+#endif
 
 
 ///////////////////////

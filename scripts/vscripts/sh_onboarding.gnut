@@ -354,12 +354,18 @@ void function TakeLoadoutRelatedWeapons( entity player )
         player.TakeOffhandWeapon( OFFHAND_ULTIMATE )
 
     ItemFlavor passiveAbility = CharacterClass_GetPassiveAbility( character )
-    if(GameRules_GetGameMode() == SURVIVAL)
+    if ( CharacterPassivesEnabled() )
     {
         int passiveIndex = CharacterAbility_GetPassiveIndex( passiveAbility )
         if ( passiveIndex != ePassives.INVALID )
             TakePassive( player, passiveIndex )
     }
+}
+
+// Mod playlists can opt in to character passives outside survival.
+bool function CharacterPassivesEnabled()
+{
+	return GetCurrentPlaylistVarBool( "character_passives_enabled", GameRules_GetGameMode() == SURVIVAL )
 }
 
 void function GiveLoadoutRelatedWeapons( entity player )
@@ -375,7 +381,7 @@ void function GiveLoadoutRelatedWeapons( entity player )
 	if ( CharacterClass_HasUltimateAbility( character ) )
 		player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ), OFFHAND_ULTIMATE, [] )
 	
-	if(GameRules_GetGameMode() == SURVIVAL)
+	if ( CharacterPassivesEnabled() )
 	{
 		int passiveIndex = CharacterAbility_GetPassiveIndex( passive )
 		if ( passiveIndex != ePassives.INVALID )
