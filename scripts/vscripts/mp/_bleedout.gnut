@@ -544,6 +544,7 @@ void function PlayerAttemptRes( entity playerHealer, entity playerToRes )
 
 	bool selfRes = ( playerHealer == playerToRes )
 	bool reviveCompleted = false
+	bool mirageStealthRevive = ( !selfRes && PlayerHasPassive( playerHealer, ePassives.PAS_MIRAGE ) && GetCurrentPlaylistVarBool( "mirage_invisible_revive_enabled", true ) )
 
 	HolsterAndDisableWeapons( playerHealer )
 
@@ -636,9 +637,41 @@ void function PlayerAttemptRes( entity playerHealer, entity playerToRes )
 	foreach ( callbackFunc in file.Callbacks_OnPlayerStartReceiveFirstAid )
 		callbackFunc( playerToRes, playerHealer )
 
+	if ( mirageStealthRevive )
+	{
+		EnableCloak( playerHealer, firstAidTime + 1.0 )
+		EnableCloak( playerToRes, firstAidTime + 1.0 )
+	}
+
 	OnThreadEnd(
-		function() : ( playerHealer, playerToRes, attemptID, medicWall, docdrone, reviveCompleted )
+		function() : ( playerHealer, playerToRes, attemptID, medicWall, docdrone, reviveCompleted, mirageStealthRevive )
 		{
+			if ( mirageStealthRevive )
+			{
+				bool didReviveFinish = ( IsValid( playerToRes ) && !file.isBleeding[ playerToRes ] )
+				float postReviveCloak = didReviveFinish ? GetCurrentPlaylistVarFloat( "mirage_post_revive_cloak_duration", 3.0 ) : 0.0
+
+				if ( postReviveCloak > 0.0 )
+				{
+					if ( IsValid( playerHealer ) && IsAlive( playerHealer ) )
+					{
+						EnableCloak( playerHealer, postReviveCloak )
+						thread Mirage_CancelPostReviveCloakOnAttack( playerHealer, postReviveCloak )
+					}
+					if ( IsValid( playerToRes ) && IsAlive( playerToRes ) )
+					{
+						EnableCloak( playerToRes, postReviveCloak )
+						thread Mirage_CancelPostReviveCloakOnAttack( playerToRes, postReviveCloak )
+					}
+				}
+				else
+				{
+					if ( IsValid( playerHealer ) && IsCloaked( playerHealer ) )
+						DisableCloak( playerHealer, 0.4 )
+					if ( IsValid( playerToRes ) && IsCloaked( playerToRes ) )
+						DisableCloak( playerToRes, 0.4 )
+				}
+			}
 			if ( IsValid( medicWall ) )
 			{
 				StopSoundOnEntity( medicWall, "Lifeline_ReviveShield_Sustain_3P" )
@@ -1028,4 +1061,24 @@ int function GetNewFirstAidAttemptID()
 {
 	file.firstAidAttemptID += 1
 	return file.firstAidAttemptID
+}
+
+void function Mirage_CancelPostReviveCloakOnAttack( entity player, float duration )
+{
+	if ( !IsValid( player ) )
+		return
+
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+
+	float endTime = Time() + duration
+	while ( Time() < endTime && IsValid( player ) && IsCloaked( player ) )
+	{
+		if ( player.IsInputCommandHeld( IN_ATTACK ) || player.IsInputCommandHeld( IN_MELEE ) )
+		{
+			DisableCloak( player, 0.25 )
+			return
+		}
+		WaitFrame()
+	}
 }

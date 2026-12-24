@@ -3,8 +3,11 @@ global function OnWeaponChargeLevelIncreased_holopilot
 global function PlayerCanUseDecoy
 
 global const int DECOY_FADE_DISTANCE = 16000 //Really just an arbitrarily large number
-global const float DECOY_DURATION = 15.0
+global const float DECOY_DURATION = 60.0
 const float ULTIMATE_DECOY_DURATION = 5.0
+const string DECOY_SCRIPTNAME = "controllable_decoy"
+const string CONTROLLED_DECOY_SCRIPTNAME = "controlled_decoy"
+const string SOUND_DECOY_CONTROL = "Mirage_PsycheOut_ModeSwitch"
 
 global const vector HOLOPILOT_ANGLE_SEGMENT = <0,60,0>
 global function Decoy_Init
@@ -31,6 +34,11 @@ const asset DECOY_TRIGGERED_ICON = $"rui/hud/tactical_icons/tactical_mirage_in_w
 struct
 {
 	table<entity, int> playerToDecoysActiveTable //Mainly used to track stat for holopilot unlock
+	#if SERVER
+		table< entity, array<entity> > playerTacticalDecoys
+		table< entity, float >         decoySpawnTimes
+		table< entity, float >         toggleDebounceTime
+	#endif
 } file
 
 
@@ -41,10 +49,123 @@ void function Decoy_Init()
 	RegisterSignal( "MirageSpotted" )
 	PrecacheParticleSystem( HOLO_EMITTER_CHARGE_FX_1P )
 	PrecacheParticleSystem( HOLO_EMITTER_CHARGE_FX_3P )
+	AddClientCommandCallback( "ToggleMirageDecoyControl", ClientCommand_ToggleMirageDecoyControl )
 	#else
 	PrecacheParticleSystem( DECOY_AR_MARKER )
+	RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptToggleMirageDecoys )
 	#endif
 }
+
+#if CLIENT
+void function AttemptToggleMirageDecoys( entity player )
+{
+	if ( player != GetLocalViewPlayer() || player != GetLocalClientPlayer() )
+		return
+
+	if ( !IsAlive( player ) || !PlayerHasPassive( player, ePassives.PAS_MIRAGE ) )
+		return
+
+	player.ClientCommand( "ToggleMirageDecoyControl" )
+}
+#endif
+
+#if SERVER
+bool function ClientCommand_ToggleMirageDecoyControl( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || !PlayerHasPassive( player, ePassives.PAS_MIRAGE ) )
+		return true
+
+	if ( player in file.toggleDebounceTime && Time() < file.toggleDebounceTime[ player ] )
+		return true
+
+	file.toggleDebounceTime[ player ] <- Time() + 0.25
+
+	if ( !( player in file.playerTacticalDecoys ) )
+		return true
+
+	array<entity> currentDecoys = file.playerTacticalDecoys[ player ]
+	array<entity> validDecoys
+	foreach ( entity d in currentDecoys )
+	{
+		if ( IsValid( d ) && IsAlive( d ) )
+			validDecoys.append( d )
+	}
+
+	if ( validDecoys.len() == 0 )
+	{
+		file.playerTacticalDecoys[ player ] = []
+		return true
+	}
+
+	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
+	ItemFlavor skin = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterSkin( character ) )
+	float maxDuration = GetCurrentPlaylistVarFloat( "mirage_decoy_duration", DECOY_DURATION )
+	array<entity> newDecoys
+
+	foreach ( entity ent in validDecoys )
+	{
+		float spawnTime = ( ent in file.decoySpawnTimes ) ? file.decoySpawnTimes[ ent ] : Time()
+		float remaining = maxDuration - ( Time() - spawnTime )
+		if ( remaining <= 0.25 )
+			continue
+
+		vector oldOrigin = ent.GetOrigin()
+		vector oldAngles = ent.GetAngles()
+		int oldHealth = ent.GetHealth()
+		int oldMaxHealth = ent.GetMaxHealth()
+		bool wasControlled = ( ent.GetScriptName() == CONTROLLED_DECOY_SCRIPTNAME )
+
+		entity replacement = null
+		if ( !wasControlled )
+		{
+			// Take control: convert into native engine mimic decoy mirroring Mirage's exact movement & aim
+			float yawOffset = AngleNormalize( oldAngles.y - player.GetAngles().y )
+			replacement = player.CreateMimicPlayerDecoy( yawOffset )
+			if ( IsValid( replacement ) )
+				replacement.SetScriptName( CONTROLLED_DECOY_SCRIPTNAME )
+		}
+		else
+		{
+			// Release control: park decoy as a targeted decoy facing its current direction
+			replacement = player.CreateTargetedPlayerDecoy( oldOrigin, $"", $"", 0, 0 )
+			if ( IsValid( replacement ) )
+				replacement.SetScriptName( DECOY_SCRIPTNAME )
+		}
+
+		if ( IsValid( replacement ) )
+		{
+			replacement.SetOrigin( oldOrigin )
+			replacement.SetAngles( oldAngles )
+			CharacterSkin_Apply( replacement, skin )
+			replacement.SetMaxHealth( oldMaxHealth )
+			replacement.SetHealth( oldHealth )
+			replacement.EnableAttackableByAI( 50, 0, AI_AP_FLAG_NONE )
+			SetObjectCanBeMeleed( replacement, true )
+			replacement.SetTimeout( remaining )
+			replacement.SetPlayerOneHits( true )
+
+			AddEntityCallback_OnPostDamaged( replacement, void function( entity decoy, var damageInfo ) : ( player ) {
+				if ( IsValid( player ) )
+					HoloPiliot_OnDecoyDamaged( decoy, player, damageInfo )
+			} )
+
+			SetupDecoy_Common( player, replacement, false )
+			file.decoySpawnTimes[ replacement ] <- spawnTime
+			thread MonitorDecoyActiveForPlayer( replacement, player )
+			newDecoys.append( replacement )
+		}
+
+		if ( ent in file.decoySpawnTimes )
+			delete file.decoySpawnTimes[ ent ]
+		CleanupFXAndSoundsForDecoy( ent )
+		ent.Destroy()
+	}
+
+	file.playerTacticalDecoys[ player ] = newDecoys
+	EmitSoundOnEntityOnlyToPlayer( player, player, SOUND_DECOY_CONTROL )
+	return true
+}
+#endif
 
 #if SERVER
 void function CleanupExistingDecoy( entity decoy )
@@ -217,12 +338,28 @@ void function CreateHoloPilotDecoys( entity player, int numberOfDecoysToMake = 1
 		}
 		else
 		{
-			//ValidDecoyDisguise vdd = SetNextDisguiseCharacter( player )
-			//modelName = CharacterSkin_GetBodyModel( vdd.skin )
-			//skin = vdd.skin
-			asset characterSetFile = $""//CharacterClass_GetSetFile( vdd.character )
+			// Replace previous tactical decoy so Mirage has 1 clean controllable tactical decoy at a time
+			if ( player in file.playerTacticalDecoys )
+			{
+				foreach ( entity oldDecoy in file.playerTacticalDecoys[ player ] )
+				{
+					if ( IsValid( oldDecoy ) )
+						CleanupExistingDecoy( oldDecoy )
+				}
+				file.playerTacticalDecoys[ player ].clear()
+			}
+			else
+			{
+				file.playerTacticalDecoys[ player ] <- []
+			}
+
+			asset characterSetFile = $""
+			float tacticalDuration = GetCurrentPlaylistVarFloat( "mirage_decoy_duration", DECOY_DURATION )
 			TraceResults trace = TraceLine( eyePos, eyePos + (viewVector * DECOY_TRACE_DIST), player, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
- 			decoy = CreateDecoy( trace.endPos, characterSetFile, modelName, player, skin, DECOY_DURATION )
+			decoy = CreateDecoy( trace.endPos, characterSetFile, modelName, player, skin, tacticalDuration )
+			decoy.SetScriptName( DECOY_SCRIPTNAME )
+			file.decoySpawnTimes[ decoy ] <- Time()
+			file.playerTacticalDecoys[ player ].append( decoy )
 		}
 
 		bool ultimateDecoy = numberOfDecoysToMake > 1

@@ -1,4 +1,8 @@
-// stub script
+//=========================================================
+//	mp/_staging_area.gnut
+//	Firing Range AI Combat Dummies & Range Management
+//	Backported from Season 21 Respawn logic for Skyhook
+//=========================================================
 
 global function Staging_Area_Init
 global function RemoveStagingAreaEntsForRealm
@@ -6,32 +10,253 @@ global function GetPlayerStagingSquadRealm
 global function CreateWeaponRacksForRealm
 global function CreateGunRangeTargetsForRealm
 
+global function FullCombatDummies_Init
+global function FullCombatDummies_Start
+global function FullCombatDummies_Stop
+global function FullCombatDummies_Toggle
+global function FullCombatDummies_IsEnabled
+global function FullCombatDummies_SetShieldTier
+global function FullCombatDummies_GetShieldTier
+global function FullCombatDummies_GetShieldTierName
+global function FullCombatDummies_RespawnAll
+
+const float DUMMY_RESPAWN_DELAY = 3.0
+const int DUMMY_BASE_HEALTH = 100
+
+const array< string > COMBAT_DUMMY_WEAPONS =
+[
+	"mp_weapon_vinson",
+	"mp_weapon_energy_shotgun",
+	"mp_weapon_lstar",
+	"mp_weapon_hemlok",
+	"mp_weapon_rspn101"
+]
+
+const array< vector > FALLBACK_DUMMY_ORIGINS =
+[
+	< 31820.0, -6100.0, -29160.0 >,
+	< 31820.0, -6880.0, -29160.0 >,
+	< 31820.0, -7620.0, -29160.0 >
+]
+
+struct DummySlot
+{
+	vector origin
+	vector angles
+	entity dummy
+}
+
+struct
+{
+	bool             initialized = false
+	bool             combatDummiesEnabled = false
+	int              shieldTier = 2 // 0=None, 1=White(50), 2=Blue(75), 3=Purple(100), 4=Red(125)
+	array<DummySlot> dummySlots
+} file
+
 void function Staging_Area_Init()
 {
-    PrecacheModel( $"mdl/industrial/gun_rack_arm_down.rmdl" )
+	PrecacheModel( $"mdl/industrial/gun_rack_arm_down.rmdl" )
+	RegisterSignal( "FR_DummiesReset" )
 }
 
 void function RemoveStagingAreaEntsForRealm( int realm )
 {
-
 }
 
 int function GetPlayerStagingSquadRealm( entity player )
 {
-    return 0
+	return 0
 }
 
 void function CreateWeaponRacksForRealm( int realm )
 {
-	// this probably doesn't work
 	array<entity> racks = GetEntArrayByScriptName( "weapon_racks" )
-	foreach( entity rack in racks )
+	foreach ( entity rack in racks )
 	{
-    	rack.SetModel( $"mdl/industrial/gun_rack_arm_down.rmdl" )
+		if ( IsValid( rack ) )
+			rack.SetModel( $"mdl/industrial/gun_rack_arm_down.rmdl" )
 	}
 }
 
 void function CreateGunRangeTargetsForRealm( int player )
 {
-    
+}
+
+void function FullCombatDummies_Init()
+{
+	if ( file.initialized )
+		return
+
+	file.initialized = true
+	file.dummySlots.clear()
+
+	array<entity> mapDummyPts = GetEntArrayByScriptName( "spawnpoint_frdummy" )
+	if ( mapDummyPts.len() > 0 )
+	{
+		foreach ( entity pt in mapDummyPts )
+		{
+			if ( !IsValid( pt ) )
+				continue
+
+			DummySlot slot
+			slot.origin = OriginToGround( pt.GetOrigin() + < 0, 0, 16 > )
+			slot.angles = pt.GetAngles()
+			file.dummySlots.append( slot )
+		}
+	}
+	else
+	{
+		foreach ( vector pos in FALLBACK_DUMMY_ORIGINS )
+		{
+			DummySlot slot
+			slot.origin = OriginToGround( pos )
+			slot.angles = < 0, 180, 0 >
+			file.dummySlots.append( slot )
+		}
+	}
+
+	FullCombatDummies_RespawnAll()
+}
+
+bool function FullCombatDummies_IsEnabled()
+{
+	return file.combatDummiesEnabled
+}
+
+int function FullCombatDummies_GetShieldTier()
+{
+	return file.shieldTier
+}
+
+string function FullCombatDummies_GetShieldTierName( int tier )
+{
+	switch ( tier )
+	{
+		case 0: return "NONE (0)"
+		case 1: return "WHITE (50)"
+		case 2: return "BLUE (75)"
+		case 3: return "PURPLE (100)"
+		case 4: return "RED (125)"
+	}
+	return "BLUE (75)"
+}
+
+int function GetShieldAmountForTier( int tier )
+{
+	switch ( tier )
+	{
+		case 0: return 0
+		case 1: return 50
+		case 2: return 75
+		case 3: return 100
+		case 4: return 125
+	}
+	return 75
+}
+
+void function FullCombatDummies_SetShieldTier( int tier )
+{
+	file.shieldTier = maxint( 0, minint( tier, 4 ) )
+	int maxShield = GetShieldAmountForTier( file.shieldTier )
+
+	foreach ( DummySlot slot in file.dummySlots )
+	{
+		if ( IsValid( slot.dummy ) && IsAlive( slot.dummy ) )
+		{
+			slot.dummy.SetShieldHealthMax( maxShield )
+			slot.dummy.SetShieldHealth( maxShield )
+			slot.dummy.SetSkin( file.shieldTier )
+		}
+	}
+}
+
+void function FullCombatDummies_Start()
+{
+	file.combatDummiesEnabled = true
+	FullCombatDummies_RespawnAll()
+}
+
+void function FullCombatDummies_Stop()
+{
+	file.combatDummiesEnabled = false
+	FullCombatDummies_RespawnAll()
+}
+
+bool function FullCombatDummies_Toggle()
+{
+	if ( file.combatDummiesEnabled )
+		FullCombatDummies_Stop()
+	else
+		FullCombatDummies_Start()
+
+	return file.combatDummiesEnabled
+}
+
+void function FullCombatDummies_RespawnAll()
+{
+	svGlobal.levelEnt.Signal( "FR_DummiesReset" )
+
+	foreach ( DummySlot slot in file.dummySlots )
+	{
+		if ( IsValid( slot.dummy ) )
+			slot.dummy.Destroy()
+		slot.dummy = null
+	}
+
+	foreach ( DummySlot slot in file.dummySlots )
+		thread SpawnAndMaintainDummySlot( slot )
+}
+
+void function SpawnAndMaintainDummySlot( DummySlot slot )
+{
+	svGlobal.levelEnt.EndSignal( "FR_DummiesReset" )
+
+	while ( true )
+	{
+		entity dummy = CreateRangeDummy( slot.origin, slot.angles, file.combatDummiesEnabled )
+		slot.dummy = dummy
+
+		if ( IsValid( dummy ) )
+		{
+			dummy.WaitSignal( "OnDeath", "OnDestroy" )
+			slot.dummy = null
+		}
+
+		wait DUMMY_RESPAWN_DELAY
+	}
+}
+
+entity function CreateRangeDummy( vector origin, vector angles, bool isCombatAI )
+{
+	entity dummy = CreateEntity( "npc_dummie" )
+	SetSpawnOption_AISettings( dummy, "npc_dummie_combat" )
+	SetTargetName( dummy, isCombatAI ? "FiringRange_CombatDummy" : "FiringRange_StaticDummy" )
+	dummy.SetOrigin( origin )
+	dummy.SetAngles( angles )
+	SetTeam( dummy, TEAM_IMC )
+	DispatchSpawn( dummy )
+
+	int maxShield = GetShieldAmountForTier( file.shieldTier )
+	dummy.SetMaxHealth( DUMMY_BASE_HEALTH )
+	dummy.SetHealth( DUMMY_BASE_HEALTH )
+	dummy.SetShieldHealthMax( maxShield )
+	dummy.SetShieldHealth( maxShield )
+	dummy.SetSkin( isCombatAI ? RandomInt( 6 ) : file.shieldTier )
+
+	StartParticleEffectInWorld( GetParticleSystemIndex( FIRINGRANGE_ITEM_RESPAWN_PARTICLE ), origin + < 0, 0, 36 >, < 0, 0, 0 > )
+
+	if ( isCombatAI )
+	{
+		string wpn = COMBAT_DUMMY_WEAPONS[ RandomInt( COMBAT_DUMMY_WEAPONS.len() ) ]
+		dummy.GiveWeapon( wpn, WEAPON_INVENTORY_SLOT_ANY )
+		dummy.EnableNPCFlag( NPC_ALLOW_PATROL | NPC_ALLOW_INVESTIGATE | NPC_NEW_ENEMY_FROM_SOUND )
+	}
+	else
+	{
+		// Static practice dummy: unarmed and frozen in place for clean recoil/DPS testing
+		dummy.Freeze()
+	}
+
+	return dummy
 }

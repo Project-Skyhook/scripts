@@ -1,5 +1,4 @@
 global function GamemodeSurvival_Init
-global function RateSpawnpoints_Directional
 global function Survival_SetFriendlyOwnerHighlight
 global function SURVIVAL_AddSpawnPointGroup
 global function SURVIVAL_IsCharacterClassLocked
@@ -746,10 +745,6 @@ void function Survival_SetFriendlyOwnerHighlight( entity player, entity characte
 }
 
 void function SURVIVAL_AddSpawnPointGroup( string ref )
-{
-}
-
-void function RateSpawnpoints_Directional( int checkClass, array<entity> spawnpoints, int team, entity player )
 {
 }
 

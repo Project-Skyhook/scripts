@@ -297,8 +297,11 @@ void function GibraltarShield_OnDamaged( entity ent, var damageInfo )
 {
 	float damage = DamageInfo_GetDamage( damageInfo )
 	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	entity inflictor = DamageInfo_GetInflictor( damageInfo )
 	vector damageOrigin = DamageInfo_GetDamagePosition( damageInfo )
-	if ( damage > 0 )
+	int damageSourceId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+
+	if ( damage > 0 && IsValid( attacker ) )
 	{
 		if ( IsFriendlyTeam( attacker.GetTeam(), ent.GetTeam() ) )
 			DamageInfo_SetDamage( damageInfo, 0 )
@@ -309,61 +312,84 @@ void function GibraltarShield_OnDamaged( entity ent, var damageInfo )
 	if ( damage > 0 )
 	{
 		entity owner = ent.GetOwner()
+		float carryoverDamage = 0.0
+		bool allowCarryover = GetCurrentPlaylistVarBool( "gibraltar_shield_bleedthrough_enabled", true )
 
-		if ( IsValid( attacker ) && attacker.IsPlayer() )
+		if ( allowCarryover && IsValid( owner ) && damage > owner.GetSharedEnergyCount() )
+		{
+			carryoverDamage = damage - float( owner.GetSharedEnergyCount() )
+			damage -= carryoverDamage
+			DamageInfo_SetDamage( damageInfo, damage )
+
+			if ( ( DamageInfo_GetCustomDamageType( damageInfo ) & DF_EXPLOSION ) != 0 )
+				carryoverDamage = 0.0
+		}
+
+		if ( IsValid( attacker ) && attacker.IsPlayer() && damage > 0 )
 		{
 			attacker.NotifyDidDamage( ent, 0, damageOrigin, 0, damage, DF_NO_HITBEEP | DAMAGEFLAG_VICTIM_HAS_VORTEX, 0, null, 0 )
-			StatsHook_GibraltarGunShield_OnDamageAbsorbed( owner, attacker, int(damage) ) // todo(dw): should damage be treated as a float or int?
+			StatsHook_GibraltarGunShield_OnDamageAbsorbed( owner, attacker, int( damage ) )
 		}
 
 		if ( IsValid( owner ) )
 		{
-			owner.TakeSharedEnergy( minint( int( damage ) , owner.GetSharedEnergyCount() ) )
+			owner.TakeSharedEnergy( minint( int( damage ), owner.GetSharedEnergyCount() ) )
 			entity weapon = owner.GetOffhandWeapon( PILOT_SHIELD_OFFHAND_INDEX )
-			float delay = weapon.GetWeaponSettingFloat( eWeaponVar.fire_duration )
-			weapon.SetScriptTime0( Time() + delay )
+			if ( IsValid( weapon ) )
+			{
+				float delay = weapon.GetWeaponSettingFloat( eWeaponVar.fire_duration )
+				weapon.SetScriptTime0( Time() + delay )
+			}
 			float frac = float( owner.GetSharedEnergyCount() ) / float( owner.GetSharedEnergyTotal() )
 			UpdateShieldWallColorFX( ent, frac )
 		}
 
-		ent.SetHealth( maxint( 1, ent.GetHealth()-int( damage ) ) )
-
-		entity weapon = ent.e.ownerWeapon
+		ent.SetHealth( maxint( 1, ent.GetHealth() - int( damage ) ) )
 
 		if ( IsValid( owner ) )
 		{
 			if ( owner.GetSharedEnergyCount() <= 0 )
 			{
 				int attachmentIndex = owner.LookupAttachment( "L_FOREARM_SHIELD" )
-				vector attachmentOrigin = owner.GetAttachmentOrigin( attachmentIndex )
-				vector attachmentAngles = owner.GetAttachmentAngles( attachmentIndex )
+				if ( attachmentIndex > 0 )
+				{
+					vector attachmentOrigin = owner.GetAttachmentOrigin( attachmentIndex )
+					vector attachmentAngles = owner.GetAttachmentAngles( attachmentIndex )
 
-				entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK ), attachmentOrigin, attachmentAngles )
-				SetTeam( fx, owner.GetTeam() )
-				fx.SetOwner( owner )
-				fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
-				EffectSetControlPointVector( fx, 2, ENEMY_COLOR_FX )
+					entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK ), attachmentOrigin, attachmentAngles )
+					SetTeam( fx, owner.GetTeam() )
+					fx.SetOwner( owner )
+					fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
+					EffectSetControlPointVector( fx, 2, ENEMY_COLOR_FX )
 
-				fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK ), attachmentOrigin, attachmentAngles )
-				SetTeam( fx, owner.GetTeam() )
-				fx.SetOwner( owner )
-				fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
-				EffectSetControlPointVector( fx, 2, FRIENDLY_COLOR_FX )
+					fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK ), attachmentOrigin, attachmentAngles )
+					SetTeam( fx, owner.GetTeam() )
+					fx.SetOwner( owner )
+					fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
+					EffectSetControlPointVector( fx, 2, FRIENDLY_COLOR_FX )
 
-				vector fwd = owner.GetViewVector()
-				fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK_FP ), owner.CameraPosition() + fwd*50, owner.CameraAngles() )
-				SetTeam( fx, owner.GetTeam() )
-				fx.SetOwner( owner )
-				fx.SetParent( owner )
-				fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_OWNER | ENTITY_VISIBLE_ONLY_PARENT_PLAYER
-				EffectSetControlPointVector( fx, 2, FRIENDLY_COLOR_FX )
-				fx.RenderWithViewModels( true )
-				SetForceDrawWhileParented( fx, true )
+					vector fwd = owner.GetViewVector()
+					fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( FX_GUN_SHIELD_BREAK_FP ), owner.CameraPosition() + fwd * 50, owner.CameraAngles() )
+					SetTeam( fx, owner.GetTeam() )
+					fx.SetOwner( owner )
+					fx.SetParent( owner )
+					fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_OWNER | ENTITY_VISIBLE_ONLY_PARENT_PLAYER
+					EffectSetControlPointVector( fx, 2, FRIENDLY_COLOR_FX )
+					fx.RenderWithViewModels( true )
+					SetForceDrawWhileParented( fx, true )
 
-				EmitSoundOnEntityExceptToPlayer( owner, owner, SOUND_PILOT_GUN_SHIELD_BREAK_3P )
-				EmitSoundOnEntityOnlyToPlayer( owner, owner, SOUND_PILOT_GUN_SHIELD_BREAK_1P )
+					EmitSoundOnEntityExceptToPlayer( owner, owner, SOUND_PILOT_GUN_SHIELD_BREAK_3P )
+					EmitSoundOnEntityOnlyToPlayer( owner, owner, SOUND_PILOT_GUN_SHIELD_BREAK_1P )
+				}
 
 				ent.Destroy()
+
+				// S21 Bleed-Through: apply excess damage past remaining gunshield HP onto Gibraltar
+				if ( carryoverDamage > 0.0 && IsAlive( owner ) )
+				{
+					entity dmgInflictor = IsValid( inflictor ) ? inflictor : attacker
+					owner.TakeDamage( carryoverDamage, attacker, dmgInflictor, { origin = damageOrigin, damageSourceId = damageSourceId } )
+				}
 			}
 		}
 	}

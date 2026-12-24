@@ -38,6 +38,7 @@ global function CreateFRProp
 
 #if CLIENT
 global function SCB_BroadcastFriendlyFireChange
+global function SCB_FiringRange_Announcement
 #endif // CLIENT
 
 struct RackGroup
@@ -84,6 +85,7 @@ void function FiringRangeGameMode_Init()
 		return
 
 	Remote_RegisterClientFunction( "SCB_BroadcastFriendlyFireChange", "entity" )
+	Remote_RegisterClientFunction( "SCB_FiringRange_Announcement", "int", 0, 16, "int", 0, 16 )
 
 	#if SERVER
 		AddCallback_EntitiesDidLoad( OnEntitiesDidLoad )
@@ -92,6 +94,10 @@ void function FiringRangeGameMode_Init()
 		AddCallback_OnWeaponAttack( OnWeaponAttack )
 		AddSpawnCallback( "prop_survival", OnPropSurvivalSpawned )
 		AddClientCommandCallback( "ToggleFriendlyFire", ClientCommand_FiringRange_ToggleFriendlyFire )
+		AddClientCommandCallback( "ToggleThirdPerson", ClientCommand_FiringRange_ToggleThirdPerson )
+		AddClientCommandCallback( "ToggleCombatDummies", ClientCommand_FiringRange_ToggleCombatDummies )
+		AddClientCommandCallback( "CycleDummyShields", ClientCommand_FiringRange_CycleDummyShields )
+		AddClientCommandCallback( "RefillAbilities", ClientCommand_FiringRange_RefillAbilities )
 
 		firingrange_infinite_ammo = GetCurrentPlaylistVarBool( "survival_infinite_ammo", false ) ? 1 : 2
 	#endif
@@ -102,6 +108,42 @@ void function FiringRangeGameMode_Init()
 }
 
 #if SERVER
+enum eFRAnnouncement
+{
+	COMBAT_DUMMIES_ON,
+	COMBAT_DUMMIES_OFF,
+	THIRD_PERSON_ON,
+	THIRD_PERSON_OFF,
+	DUMMY_SHIELDS_CHANGED
+}
+
+void function FiringRange_ToggleThirdPersonForPlayer( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	EmitSoundOnEntityOnlyToPlayer( player, player, FIRINGRANGE_BUTTON_SOUND )
+	if ( player.IsThirdPersonShoulderModeOn() )
+	{
+		player.SetThirdPersonShoulderModeOff()
+		Remote_CallFunction_NonReplay( player, "SCB_FiringRange_Announcement", eFRAnnouncement.THIRD_PERSON_OFF, 0 )
+	}
+	else
+	{
+		player.SetThirdPersonShoulderModeOn()
+		Remote_CallFunction_NonReplay( player, "SCB_FiringRange_Announcement", eFRAnnouncement.THIRD_PERSON_ON, 0 )
+	}
+}
+
+void function FiringRange_BroadcastAnnouncement( int announcementType, int arg )
+{
+	foreach ( entity p in GetPlayerArray() )
+	{
+		if ( IsValid( p ) )
+			Remote_CallFunction_NonReplay( p, "SCB_FiringRange_Announcement", announcementType, arg )
+	}
+}
+
 bool function ClientCommand_FiringRange_ToggleFriendlyFire( entity player, array<string> args )
 {
 	if ( !IsValid( player ) || !IsFiringRangeGameMode() )
@@ -119,6 +161,53 @@ bool function ClientCommand_FiringRange_ToggleFriendlyFire( entity player, array
 
 	return true
 }
+
+bool function ClientCommand_FiringRange_ToggleThirdPerson( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsFiringRangeGameMode() )
+		return true
+
+	FiringRange_ToggleThirdPersonForPlayer( player )
+	return true
+}
+
+bool function ClientCommand_FiringRange_ToggleCombatDummies( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsFiringRangeGameMode() )
+		return true
+
+	bool enabled = FullCombatDummies_Toggle()
+	EmitSoundOnEntityOnlyToPlayer( player, player, FIRINGRANGE_BUTTON_SOUND )
+	FiringRange_BroadcastAnnouncement( enabled ? eFRAnnouncement.COMBAT_DUMMIES_ON : eFRAnnouncement.COMBAT_DUMMIES_OFF, 0 )
+	return true
+}
+
+bool function ClientCommand_FiringRange_CycleDummyShields( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsFiringRangeGameMode() )
+		return true
+
+	int nextTier = ( FullCombatDummies_GetShieldTier() + 1 ) % 5
+	FullCombatDummies_SetShieldTier( nextTier )
+	EmitSoundOnEntityOnlyToPlayer( player, player, FIRINGRANGE_BUTTON_SOUND )
+	FiringRange_BroadcastAnnouncement( eFRAnnouncement.DUMMY_SHIELDS_CHANGED, nextTier )
+	return true
+}
+
+bool function ClientCommand_FiringRange_RefillAbilities( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || !IsFiringRangeGameMode() )
+		return true
+
+	EmitSoundOnEntityOnlyToPlayer( player, player, FIRINGRANGE_BUTTON_SOUND )
+	entity ult = player.GetOffhandWeapon( OFFHAND_INVENTORY )
+	if ( IsValid( ult ) )
+		ult.SetWeaponPrimaryClipCount( ult.GetWeaponPrimaryClipCountMax() )
+	entity tac = player.GetOffhandWeapon( OFFHAND_LEFT )
+	if ( IsValid( tac ) )
+		tac.SetWeaponPrimaryClipCount( tac.GetWeaponPrimaryClipCountMax() )
+	return true
+}
 #endif
 
 #if(CLIENT)
@@ -130,6 +219,34 @@ void function SCB_BroadcastFriendlyFireChange( entity playerThatChanged )
 	string subText = (IsValid( playerThatChanged ) ? Localize( "#NOTIFY_FRIENDLY_FIRE_SUBTEXT", playerThatChanged.GetPlayerName() ) : "")
 	vector titleColor = (isEnabled ? ENEMY_COLOR : FRIENDLY_COLOR)
 	AnnouncementMessage( localPlayer, mainText, subText, titleColor )
+}
+
+void function SCB_FiringRange_Announcement( int announcementType, int arg )
+{
+	entity localPlayer = GetLocalClientPlayer()
+	if ( !IsValid( localPlayer ) )
+		return
+
+	switch ( announcementType )
+	{
+		case 0:
+			AnnouncementMessage( localPlayer, "COMBAT DUMMIES ENABLED", "AI Dummies are now armed and moving", ENEMY_COLOR )
+			break
+		case 1:
+			AnnouncementMessage( localPlayer, "COMBAT DUMMIES DISABLED", "Dummies returned to static practice mode", FRIENDLY_COLOR )
+			break
+		case 2:
+			AnnouncementMessage( localPlayer, "THIRD-PERSON ENABLED", "Use button or ToggleThirdPerson to revert", FRIENDLY_COLOR )
+			break
+		case 3:
+			AnnouncementMessage( localPlayer, "FIRST-PERSON RESTORED", "", FRIENDLY_COLOR )
+			break
+		case 4:
+			array<string> tierNames = [ "NONE (0)", "WHITE (50)", "BLUE (75)", "PURPLE (100)", "RED (125)" ]
+			string tierLabel = ( arg >= 0 && arg < tierNames.len() ) ? tierNames[ arg ] : "BLUE (75)"
+			AnnouncementMessage( localPlayer, "DUMMY ARMOR: " + tierLabel, "", FRIENDLY_COLOR )
+			break
+	}
 }
 #endif //
 
@@ -176,6 +293,7 @@ void function OnEntitiesDidLoad()
 		SpawnTrainingTarget(file.trackingTraining_pos, file.flickTraining_ang, OnTrainingTargetDamagedNothing))
 
 	SpawnTargets()
+	FullCombatDummies_Init()
 	// - - - -
 	#endif
 }
@@ -810,12 +928,42 @@ void function SpawnMapProps()
 		entity third = CreateFRButton(<35757.1289, -7238.68506, -28342.2422>, <0,270,0>, "%&use% TOGGLE THIRDPERSON")
 		AddCallback_OnUseEntity( third, void function(entity panel, entity user, int input)
 		{
-			EmitSoundOnEntityOnlyToPlayer( user, user, FIRINGRANGE_BUTTON_SOUND )
+			FiringRange_ToggleThirdPersonForPlayer( user )
+		})
 
-			if ( user.IsThirdPersonShoulderModeOn() )
-				user.SetThirdPersonShoulderModeOff()
-			else
-				user.SetThirdPersonShoulderModeOn()
+		// Main-floor Range QoL Console Cluster (Combat Dummies, Dummy Armor, Third-Person, Friendly Fire)
+		entity combatDummiesBtn = CreateFRButton(<31457.0, -5260.0, -29223.0>, <0,-90,0>, "%&use% COMBAT DUMMIES: OFF")
+		AddCallback_OnUseEntity( combatDummiesBtn, void function(entity panel, entity user, int input)
+		{
+			bool enabled = FullCombatDummies_Toggle()
+			EmitSoundOnEntityOnlyToPlayer( user, user, FIRINGRANGE_BUTTON_SOUND )
+			string prompt = enabled ? "%&use% COMBAT DUMMIES: ACTIVE" : "%&use% COMBAT DUMMIES: OFF"
+			panel.SetUsePrompts( prompt, prompt )
+			FiringRange_BroadcastAnnouncement( enabled ? eFRAnnouncement.COMBAT_DUMMIES_ON : eFRAnnouncement.COMBAT_DUMMIES_OFF, 0 )
+		})
+
+		entity dummyShieldBtn = CreateFRButton(<31457.0, -5460.0, -29223.0>, <0,-90,0>, "%&use% DUMMY ARMOR: " + FullCombatDummies_GetShieldTierName( FullCombatDummies_GetShieldTier() ))
+		AddCallback_OnUseEntity( dummyShieldBtn, void function(entity panel, entity user, int input)
+		{
+			int nextTier = ( FullCombatDummies_GetShieldTier() + 1 ) % 5
+			FullCombatDummies_SetShieldTier( nextTier )
+			EmitSoundOnEntityOnlyToPlayer( user, user, FIRINGRANGE_BUTTON_SOUND )
+			string prompt = "%&use% DUMMY ARMOR: " + FullCombatDummies_GetShieldTierName( nextTier )
+			panel.SetUsePrompts( prompt, prompt )
+			FiringRange_BroadcastAnnouncement( eFRAnnouncement.DUMMY_SHIELDS_CHANGED, nextTier )
+		})
+
+		entity thirdFloorBtn = CreateFRButton(<31457.0, -5660.0, -29223.0>, <0,-90,0>, "%&use% TOGGLE THIRD-PERSON")
+		AddCallback_OnUseEntity( thirdFloorBtn, void function(entity panel, entity user, int input)
+		{
+			FiringRange_ToggleThirdPersonForPlayer( user )
+		})
+
+		entity ffBtn = CreateFRButton(<31457.0, -5860.0, -29223.0>, <0,-90,0>, "%&use% TOGGLE FRIENDLY FIRE")
+		AddCallback_OnUseEntity( ffBtn, void function(entity panel, entity user, int input)
+		{
+			EmitSoundOnEntityOnlyToPlayer( user, user, FIRINGRANGE_BUTTON_SOUND )
+			ClientCommand_FiringRange_ToggleFriendlyFire( user, [] )
 		})
 
 		entity ammo = CreateFRButton(<31457.6055, -4903.65918, -29222.959>, <0,-45,0>, GetInfiniteAmmoText(firingrange_infinite_ammo))
