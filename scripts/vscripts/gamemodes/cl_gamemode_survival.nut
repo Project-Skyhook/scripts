@@ -3177,7 +3177,8 @@ void function SetDpadMenuVisible()
 
 void function SetDpadMenuHidden()
 {
-	RuiSetBool( file.dpadMenuRui, "isVisible", false )
+	if ( file.dpadMenuRui != null )
+		RuiSetBool( file.dpadMenuRui, "isVisible", false )
 }
 
 
@@ -4191,13 +4192,6 @@ void function ShowVictorySequence( bool placementMode = false )
 bool function IsShowingVictorySequence()
 {
 	return file.IsShowingVictorySequence
-}
-
-
-void function SetDpadMenuHidden()
-{
-	if ( file.dpadMenuRui != null )
-		RuiSetBool( file.dpadMenuRui, "isVisible", false )
 }
 
 
