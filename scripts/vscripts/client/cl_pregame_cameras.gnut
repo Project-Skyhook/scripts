@@ -18,7 +18,7 @@ void function RegisterWaitingForPlayersCamera( string mapName, vector origin, ve
 	string name = mapName.tolower()
 	if ( !(name in file.registered) )
 		file.registered[name] <- []
-	file.registered[name].append( [origin, angles] )
+	file.registered[name].append( [origin + PREGAME_CAMERA_OFFSET, angles] )
 }
 
 // Shows a random view of the map. Returns false when the map has no shots.
@@ -153,6 +153,21 @@ array< array< vector > > function PregameCamera_GetForMap( string mapName )
 				[<-840.58, 3031.19, 1057.87>, <0, -49.71, 0>],
 				[<416.49, 2083.02, 562.32>, <0, -83.01, 0>],
 				[<2646.22, 2588.47, 1168.86>, <0, -107.62, 0>]
+			]
+			break
+		case "mp_rr_arena_habitat":
+			cameras = [
+				[<-4743.5, -1983.51, 2818>, <7.11, 19.52, -0.32>],
+				[<1808.42, -4380.31, 3522>, <19, 128, 0>],
+				[<-770.37, 3003.53, 2762>, <7.11, -56.67, 1.44>]
+			]
+			break
+		case "mp_rr_arena_skygarden":
+			cameras = [
+				[<-4230.97, 2980.87, 3965.81>, <13.07, -48.32, -2.26>],
+				[<456.91, -1006.78, 2610.21>, <-15.88, 120.58, -1.86>],
+				[<-643.05, 3434.01, 2942.18>, <-1.01, -122.68, 0>],
+				[<163.29, 2661.38, 2893.57>, <-13.48, 131.69, 0>]
 			]
 			break
 	}

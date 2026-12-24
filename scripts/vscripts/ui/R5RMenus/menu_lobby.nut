@@ -59,6 +59,17 @@ global table<string, string> MapNames = {
 	[ "mp_rr_arena_composite" ] = "Drop Off",
 	[ "mp_rr_arena_skygarden" ] = "Encore",
 	[ "mp_rr_party_crasher" ] = "Party Crasher",
+	[ "mp_rr_arena_phase_runner" ] = "Phase Runner",
+	[ "mp_rr_arena_habitat" ] = "Habitat 4",
+	[ "mp_rr_canyonlands_mu2" ] = "Kings Canyon S5",
+	[ "mp_rr_canyonlands_mu2_tt" ] = "Kings Canyon S5 Town Takeover",
+	[ "mp_rr_desertlands_64k_x_64k_mv" ] = "Worlds Edge Mirage Voyage S3",
+	[ "mp_rr_desertlands_holiday" ] = "Worlds Edge Holiday",
+	[ "mp_rr_desertlands_mu1" ] = "Worlds Edge S4",
+	[ "mp_rr_desertlands_mu1_tt" ] = "Worlds Edge S4 Town Takeover",
+	[ "mp_rr_desertlands_mu2" ] = "Worlds Edge S6",
+	[ "mp_rr_olympus" ] = "Olympus",
+	[ "mp_rr_olympus_tt" ] = "Olympus Town Takeover",
 	[ "mp_lobby" ] = "Lobby"
 }
 

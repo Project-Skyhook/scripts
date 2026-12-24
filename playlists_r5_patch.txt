@@ -1616,6 +1616,9 @@ playlists
 						mp_rr_party_crasher                            1
 						mp_rr_arena_skygarden                          1
 						mp_rr_arena_habitat                            1
+						mp_rr_aqueduct                                 1
+						mp_rr_arena_phase_runner                       1
+						mp_rr_arena_composite                          1
 					}
 				}
 			}
