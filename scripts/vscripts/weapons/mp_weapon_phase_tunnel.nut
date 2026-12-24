@@ -958,6 +958,8 @@ void function PhaseTunnel_MoveEntAlongPath( entity player, PhaseTunnelPathData p
 		HolsterAndDisableWeapons( player )
 
 	entity mover = CreateScriptMover( player.GetOrigin(), player.GetAngles() )
+	mover.RemoveFromAllRealms()
+	mover.AddToOtherEntitysRealms( player )
 
 	mover.EnableNonPhysicsMoveInterpolation( false ) // works around bug R5DEV-49571
 

@@ -6,6 +6,8 @@ global function PhaseShift
 global function CodeCallback_EnterPhaseShift
 global function CodeCallback_ExitPhaseShift
 global function CancelPhaseShift
+global function AddCallback_PhaseShiftAudioOverride
+global function PhaseShift_ShouldPlayAudio
 
 #if SERVER
 global function PlayPhaseShiftAppearFX
@@ -74,7 +76,23 @@ const int TELEFRAG_DAMAGE = 5000
 
 struct
 {
+	array<bool functionref( entity )> audioOverrides
 } file
+
+// A phase-based ability can own its audio without changing the phase controller.
+void function AddCallback_PhaseShiftAudioOverride( bool functionref( entity ) callback )
+{
+	if ( !file.audioOverrides.contains( callback ) )
+		file.audioOverrides.append( callback )
+}
+
+bool function PhaseShift_ShouldPlayAudio( entity ent )
+{
+	foreach ( callback in file.audioOverrides )
+		if ( callback( ent ) )
+			return false
+	return true
+}
 
 void function CodeCallback_EnterPhaseShift( entity ent )
 {
@@ -446,6 +464,7 @@ void function ServerPhaseShiftPlayerThread( entity ent, float warmupTime, float 
 	ent.EndSignal( "ForceStopPhaseShift" )
 
 	bool keepAnimActive = false
+	bool playAudio = PhaseShift_ShouldPlayAudio( ent )
 
 	if ( ent.IsPlayer() )
 	{
@@ -595,15 +614,18 @@ void function ServerPhaseShiftPlayerThread( entity ent, float warmupTime, float 
 	if ( ent.IsPlayer() )
 	{
 		PlayerDropsScriptedItems( ent )
-		if ( ent.IsTitan() )
+		if ( playAudio )
 		{
-			EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_START_SOUND_3P_TITAN )
-			EmitSoundOnEntityExceptToPlayerNotPredicted( ent, ent, SHIFTER_LOOP_SOUND_3P_TITAN )
-		}
-		else
-		{
-			EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_START_SOUND_3P )
-			EmitSoundOnEntityExceptToPlayerNotPredicted( ent, ent, SHIFTER_LOOP_SOUND_3P )
+			if ( ent.IsTitan() )
+			{
+				EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_START_SOUND_3P_TITAN )
+				EmitSoundOnEntityExceptToPlayerNotPredicted( ent, ent, SHIFTER_LOOP_SOUND_3P_TITAN )
+			}
+			else
+			{
+				EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_START_SOUND_3P )
+				EmitSoundOnEntityExceptToPlayerNotPredicted( ent, ent, SHIFTER_LOOP_SOUND_3P )
+			}
 		}
 
 		foreach ( statusEffect in ent.p.empStatusEffectsToClearForPhaseShift ) //Not great, done to avoid needing code work to get a separate empSlow/empSTurnEffects
@@ -640,7 +662,7 @@ void function ServerPhaseShiftPlayerThread( entity ent, float warmupTime, float 
 	{
 		wait (shiftTime - SHIFTER_OUTRO_TIME_BEFORE_END)
 
-		if ( ent.IsPlayer() )
+		if ( playAudio && ent.IsPlayer() )
 		{
 			if ( ent.IsTitan() )
 			{
@@ -653,7 +675,7 @@ void function ServerPhaseShiftPlayerThread( entity ent, float warmupTime, float 
 				EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_PRE_END_SOUND_3P )
 			}
 		}
-		else
+		else if ( playAudio )
 		{
 			if ( ent.IsTitan() )
 				EmitSoundOnEntity( ent, SHIFTER_PRE_END_SOUND_3P_TITAN )
@@ -731,10 +753,13 @@ entity function PlayPhaseShiftAppearFX( entity ent, asset effectOverride = $"" )
 
 	if ( ent.IsPlayer() )
 	{
-		if ( ent.IsTitan() )
-			EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_END_SOUND_3P_TITAN )
-		else
-			EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_END_SOUND_3P )
+		if ( PhaseShift_ShouldPlayAudio( ent ) )
+		{
+			if ( ent.IsTitan() )
+				EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_END_SOUND_3P_TITAN )
+			else
+				EmitSoundOnEntityExceptToPlayer( ent, ent, SHIFTER_END_SOUND_3P )
+		}
 
 		return PlayFXOnEntityForEveryoneExceptPlayer( effect, ent, ent )
 	}
@@ -860,6 +885,12 @@ void function ClientPhaseShiftWarmupThread( entity player, float warmupTime )
 		}
 	)
 
+	if ( !PhaseShift_ShouldPlayAudio( player ) )
+	{
+		wait warmupTime
+		return
+	}
+
 	if ( player.IsTitan() )
 		EmitSoundOnEntity( player, SHIFTER_PRE_SOUND_1P_TITAN )
 	else
@@ -873,6 +904,7 @@ void function ClientPhaseShiftFirstPersonFXThread()
 	int effectSparkles
 	int effectScreen
 	bool effectsAreActive = false
+	bool playAudio = true
 	bool endSoundPlayed   = false
 	entity ourPlayer      = null
 
@@ -909,13 +941,16 @@ void function ClientPhaseShiftFirstPersonFXThread()
 						StartParticleEffectOnEntityWithPos( ourPlayer, fxIndex, FX_PATTACH_ABSORIGIN, -1, (viewForward2d * 30), ZERO_VECTOR )
 					}
 
-					if ( ourPlayer.IsTitan() )
+					if ( playAudio )
 					{
-						EmitSoundOnEntity( ourPlayer, SHIFTER_END_SOUND_1P_TITAN )
-					}
-					else
-					{
-						EmitSoundOnEntity( ourPlayer, SHIFTER_END_SOUND_1P )
+						if ( ourPlayer.IsTitan() )
+						{
+							EmitSoundOnEntity( ourPlayer, SHIFTER_END_SOUND_1P_TITAN )
+						}
+						else
+						{
+							EmitSoundOnEntity( ourPlayer, SHIFTER_END_SOUND_1P )
+						}
 					}
 					StopSoundOnEntity( ourPlayer, SHIFTER_LOOP_SOUND_1P )
 					StopSoundOnEntity( ourPlayer, SHIFTER_LOOP_SOUND_1P_TITAN )
@@ -936,7 +971,11 @@ void function ClientPhaseShiftFirstPersonFXThread()
 				if ( !endSoundPlayed && (localViewPlayer.PhaseShiftTimeRemaining() <= SHIFTER_OUTRO_TIME_BEFORE_END) )
 				{
 					endSoundPlayed = true
-					if ( localViewPlayer.IsTitan() )
+					if ( !playAudio )
+					{
+						// The overriding ability owns the outro sound too.
+					}
+					else if ( localViewPlayer.IsTitan() )
 						EmitSoundOnEntity( localViewPlayer, SHIFTER_PRE_END_SOUND_1P_TITAN )
 					else
 						EmitSoundOnEntity( localViewPlayer, SHIFTER_PRE_END_SOUND_1P )
@@ -989,15 +1028,20 @@ void function ClientPhaseShiftFirstPersonFXThread()
 
 				ClientPhaseShift_SCRIPT_HACKS_ON()
 
-				if ( localViewPlayer.IsTitan() )
-					EmitSoundOnEntity( localViewPlayer, SHIFTER_START_SOUND_1P_TITAN )
-				else
-					EmitSoundOnEntity( localViewPlayer, SHIFTER_START_SOUND_1P )
+				// Retain this decision through shutdown, even after the override expires.
+				playAudio = PhaseShift_ShouldPlayAudio( localViewPlayer )
+				if ( playAudio )
+				{
+					if ( localViewPlayer.IsTitan() )
+						EmitSoundOnEntity( localViewPlayer, SHIFTER_START_SOUND_1P_TITAN )
+					else
+						EmitSoundOnEntity( localViewPlayer, SHIFTER_START_SOUND_1P )
 
-				if ( localViewPlayer.IsTitan() )
-					EmitSoundOnEntity( localViewPlayer, SHIFTER_LOOP_SOUND_1P_TITAN )
-				else
-					EmitSoundOnEntity( localViewPlayer, SHIFTER_LOOP_SOUND_1P )
+					if ( localViewPlayer.IsTitan() )
+						EmitSoundOnEntity( localViewPlayer, SHIFTER_LOOP_SOUND_1P_TITAN )
+					else
+						EmitSoundOnEntity( localViewPlayer, SHIFTER_LOOP_SOUND_1P )
+				}
 
 				effectsAreActive = true
 				ourPlayer = localViewPlayer
