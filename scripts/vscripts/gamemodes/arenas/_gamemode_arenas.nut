@@ -568,6 +568,11 @@ void function Arenas_GatherSpawnPoints()
 // ============================================================================
 void function Arenas_OnClientConnected( entity player )
 {
+	// Bots added from the console default to the spectator team, which is left out of
+	// GetPlayerArray, so the match would wait for them forever.
+	if ( player.IsBot() && player.GetTeam() == TEAM_SPECTATOR )
+		SetTeam( player, GetPlayerArrayOfTeam( file.leftTeam ).len() <= GetPlayerArrayOfTeam( file.rightTeam ).len() ? file.leftTeam : file.rightTeam )
+
 	ArenaPlayerData data
 	data.needsArenaTeam = file.teamsAssigned
 	data.materials = Arenas_GetCashAmountForRound( file.roundNumber )
