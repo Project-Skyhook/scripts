@@ -1,23 +1,18 @@
-global function InitR5RCreateServerPanel
+global function InitCreatePanel
+global function CreatePanel_ClosePopups
 global function InitR5RNamePanel
 global function InitR5RDescPanel
 
 global function SetSelectedServerMap
 global function SetSelectedServerPlaylist
 global function SetSelectedServerVis
-global function HideAllCreateServerPanels
 
 struct
 {
 	var menu
 	var panel
-
-	string tempservername
-	string tempserverdesc
-
 	var namepanel
 	var descpanel
-
 	array<var> panels
 } file
 
@@ -31,25 +26,37 @@ global struct ServerStruct
 }
 
 global ServerStruct ServerSettings
+global bool pmatch_MenuOpen = false
 
 void function InitR5RNamePanel( var panel )
 {
 	file.namepanel = panel
-
 	AddButtonEventHandler( Hud_GetChild( panel, "BtnSaveName"), UIE_CLICK, UpdateServerName )
-	AddButtonEventHandler( Hud_GetChild( panel, "BtnServerName"), UIE_CHANGE, TempSaveNameChanges )
 }
 
 void function InitR5RDescPanel( var panel )
 {
 	file.descpanel = panel
-
 	AddButtonEventHandler( Hud_GetChild( panel, "BtnSaveDesc"), UIE_CLICK, UpdateServerDesc )
-	AddButtonEventHandler( Hud_GetChild( panel, "BtnServerDesc"), UIE_CHANGE, TempSaveDescChanges )
 }
 
-void function InitR5RCreateServerPanel( var panel )
+void function PopupPanel_OnNavBack( var panel )
 {
+	CreatePanel_ClosePopups()
+}
+
+void function CreatePanel_ClosePopups()
+{
+	pmatch_MenuOpen = false
+
+	foreach ( p in file.panels ) {
+		Hud_SetVisible( p, false )
+	}
+}
+
+void function InitCreatePanel( var panel )
+{
+	SetPanelTabTitle( panel, "CREATE" )
 	file.panel = panel
 	file.menu = GetParentMenu( file.panel )
 
@@ -61,28 +68,33 @@ void function InitR5RCreateServerPanel( var panel )
 		Hud_AddEventHandler( elem, UIE_CLICK, OpenSelectedPanel )
 	}
 
+	AddPanelEventHandler( panel, eUIEvent.PANEL_SHOW, CreatePanel_OnShow )
+	AddPanelEventHandler( panel, eUIEvent.PANEL_NAVBACK, PopupPanel_OnNavBack )
+
 	//Setup panel array
 	file.panels.append(Hud_GetChild(file.panel, "R5RMapPanel"))
 	file.panels.append(Hud_GetChild(file.panel, "R5RPlaylistPanel"))
 	file.panels.append(Hud_GetChild(file.panel, "R5RVisPanel"))
-	file.panels.append(Hud_GetChild(file.menu, "R5RNamePanel"))
-	file.panels.append(Hud_GetChild(file.menu, "R5RDescPanel"))
+	file.panels.append(Hud_GetChild(file.panel, "R5RNamePanel"))
+	file.panels.append(Hud_GetChild(file.panel, "R5RDescPanel"))
 
 	//Setup Default Server Config
-	ServerSettings.svServerName = "My custom server"
+	ServerSettings.svServerName = "A Skyhook Server"
 	ServerSettings.svServerDesc = "A Skyhook server"
-	ServerSettings.svMapName = "mp_rr_aqueduct"
-	ServerSettings.svPlaylist = "custom_tdm"
+	ServerSettings.svMapName = "mp_rr_canyonlands_64k_x_64k"
+	ServerSettings.svPlaylist = "survival_dev"
 	ServerSettings.svVisibility = eServerVisibility.OFFLINE
+}
 
-	file.tempservername = ServerSettings.svServerName
-	file.tempserverdesc = ServerSettings.svServerDesc
+void function CreatePanel_OnShow( var panel )
+{
+	UI_SetPresentationType( ePresentationType.CHARACTER_SELECT )
+	RefreshUIPlaylists()
+	SetSelectedServerPlaylist( ServerSettings.svPlaylist )
 
-	//Setup Default Server Config
 	Hud_SetText(Hud_GetChild( file.panel, "PlaylistInfoEdit" ), GetUIPlaylistName(ServerSettings.svPlaylist))
 	RuiSetImage( Hud_GetRui( Hud_GetChild( file.panel, "ServerMapImg" ) ), "loadscreenImage", GetUIMapAsset( ServerSettings.svMapName ) )
 	Hud_SetText(Hud_GetChild( file.panel, "VisInfoEdit" ), GetUIVisibilityName(ServerSettings.svVisibility))
-
 	Hud_SetText(Hud_GetChild( file.panel, "MapServerNameInfoEdit" ), ServerSettings.svServerName)
 }
 
@@ -90,22 +102,32 @@ void function OpenSelectedPanel( var button )
 {
 	//Show panel depending on script id
 	ShowSelectedPanel( file.panels[Hud_GetScriptID( button ).tointeger()] )
+	pmatch_MenuOpen = true
 
-	if(Hud_GetScriptID( button ).tointeger() == 3 || Hud_GetScriptID( button ).tointeger() == 4)
-	{
-		Hud_SetText( Hud_GetChild( file.namepanel, "BtnServerName" ), ServerSettings.svServerName )
-		Hud_SetText( Hud_GetChild( file.descpanel, "BtnServerDesc" ), ServerSettings.svServerDesc )
-	}
+	switch (Hud_GetScriptID( button ).tointeger())
+    {
+        case 3:
+                Hud_SetText( Hud_GetChild( file.namepanel, "BtnServerName" ), ServerSettings.svServerName )
+            break;
+        case 4:
+                Hud_SetText( Hud_GetChild( file.descpanel, "BtnServerDesc" ), ServerSettings.svServerDesc )
+            break;
+    }
 }
 
 void function StartNewGame( var button )
 {	
-	//Start thread for starting the server
+	if ( !GetLobbyMapList( ServerSettings.svPlaylist ).contains( ServerSettings.svMapName ) )
+		return
+	#if LISTEN_SERVER
 	CreateServer(ServerSettings.svServerName, ServerSettings.svServerDesc, ServerSettings.svMapName, ServerSettings.svPlaylist, ServerSettings.svVisibility)
+	#endif // LISTEN_SERVER
 }
 
 void function SetSelectedServerMap( string map )
 {
+	pmatch_MenuOpen = false
+
 	//set map
 	ServerSettings.svMapName = map
 
@@ -118,29 +140,31 @@ void function SetSelectedServerMap( string map )
 
 void function SetSelectedServerPlaylist( string playlist )
 {
+	pmatch_MenuOpen = false
+
 	//set playlist
 	ServerSettings.svPlaylist = playlist
-
 	//Get the maps of the new playlist
-	array<string> playlist_maps = GetLobbyMapList(ServerSettings.svPlaylist)
-	
+	array<string> playlist_maps = GetLobbyMapList( playlist )
+	Hud_SetLocked( Hud_GetChild( file.panel, "BtnStartGame" ), playlist_maps.len() == 0 )
+
 	//Set the panel to not visible
 	Hud_SetVisible( file.panels[1], false )
 
 	//Set the new playlist text
-	Hud_SetText(Hud_GetChild( file.panel, "PlaylistInfoEdit" ), GetUIPlaylistName( ServerSettings.svPlaylist ) )
+	Hud_SetText( Hud_GetChild( file.panel, "PlaylistInfoEdit" ), GetUIPlaylistName( ServerSettings.svPlaylist ) )
 
-	//This should ever really be triggered but here just incase
-	//The way this would be triggered is if there are no maps in put in the selected playlist
-	if(playlist_maps.len() == 0) {
-		SetSelectedServerMap("mp_rr_canyonlands_64k_x_64k")
+	//This should never really be triggered but here just incase
+	if( playlist_maps.len() == 0 ) 
+	{
+		SetSelectedServerMap( "" )
 		RefreshUIMaps()
 		return
 	}
 
 	//Check to see if the current map is allowed on the new selected playlist
-	if(!playlist_maps.contains(ServerSettings.svMapName))
-		SetSelectedServerMap(playlist_maps[0])
+	if( !playlist_maps.contains( ServerSettings.svMapName ) )
+		SetSelectedServerMap( playlist_maps[0] )
 
 	//Refresh Maps
 	RefreshUIMaps()
@@ -148,6 +172,8 @@ void function SetSelectedServerPlaylist( string playlist )
 
 void function SetSelectedServerVis( int vis )
 {
+	pmatch_MenuOpen = false
+
 	//set visibility
 	ServerSettings.svVisibility = vis
 
@@ -169,36 +195,22 @@ void function ShowSelectedPanel(var panel)
 	Hud_SetVisible( panel, true )
 }
 
-void function HideAllCreateServerPanels()
-{
-	//Hide all panels
-	foreach ( p in file.panels ) {
-		Hud_SetVisible( p, false )
-	}
-}
-
 void function UpdateServerName( var button )
 {
-    ServerSettings.svServerName = file.tempservername
+	pmatch_MenuOpen = false
+
+    ServerSettings.svServerName = Hud_GetUTF8Text( Hud_GetChild( file.namepanel, "BtnServerName" ) )
 
 	Hud_SetVisible( file.namepanel, false )
 
 	Hud_SetText(Hud_GetChild( file.panel, "MapServerNameInfoEdit" ), ServerSettings.svServerName)
 }
 
-void function TempSaveNameChanges( var button )
-{
-	file.tempservername = Hud_GetUTF8Text( Hud_GetChild( file.namepanel, "BtnServerName" ) )
-}
-
 void function UpdateServerDesc( var button )
 {
-    ServerSettings.svServerDesc = file.tempserverdesc
+	pmatch_MenuOpen = false
+
+    ServerSettings.svServerDesc = Hud_GetUTF8Text( Hud_GetChild( file.descpanel, "BtnServerDesc" ) )
 
 	Hud_SetVisible( file.descpanel, false )
-}
-
-void function TempSaveDescChanges( var button )
-{
-	file.tempserverdesc = Hud_GetUTF8Text( Hud_GetChild( file.descpanel, "BtnServerDesc" ) )
 }

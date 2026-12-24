@@ -1,0 +1,664 @@
+"resource/ui/menus/aim_color_options.menu"
+{
+	menu
+	{
+		ControlName				Frame
+		xpos					0
+		ypos					0
+		zpos					3
+		wide					f0
+		tall					f0
+		autoResize				0
+		visible					1
+		enabled					1
+		pinCorner				0
+		PaintBackgroundType		0
+		infocus_bgcolor_override	"0 0 0 0"
+		outoffocus_bgcolor_override	"0 0 0 0"
+
+		ScreenBlur
+		{
+			ControlName				RuiPanel
+			wide					%100
+			tall					%100
+			visible					1
+			rui						"ui/screen_blur.rpak"
+		}
+
+		Cover
+		{
+			ControlName				ImagePanel
+			wide					%100
+			tall					%100
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"4 7 10 232"
+		}
+
+		Vignette
+		{
+			ControlName				ImagePanel
+			InheritProperties		MenuVignette
+		}
+
+		Title
+		{
+			ControlName				Label
+			xpos					c-400
+			ypos					74
+			wide					800
+			tall					44
+			labelText				"CUSTOM RETICLE"
+			font					DefaultBold_36
+			textAlignment			center
+			fgcolor_override		"255 255 255 255"
+		}
+
+		MainFrame
+		{
+			ControlName				ImagePanel
+			xpos					c-780
+			ypos					132
+			wide					1560
+			tall					820
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"8 12 17 244"
+		}
+
+		AccentBar
+		{
+			ControlName				ImagePanel
+			xpos					c-780
+			ypos					132
+			wide					1560
+			tall					6
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"245 168 28 255"
+		}
+
+		TargetTitle
+		{
+			ControlName				Label
+			xpos					c-735
+			ypos					166
+			wide					980
+			tall					44
+			labelText				"PREVIEW"
+			font					DefaultBold_36
+			textAlignment			west
+			fgcolor_override		"245 168 28 255"
+		}
+
+		TargetDescription
+		{
+			ControlName				Label
+			xpos					c-735
+			ypos					211
+			wide					980
+			tall					38
+			labelText				"The color of the reticle when aiming through a sight."
+			font					Default_24
+			textAlignment			west
+			fgcolor_override		"205 211 218 255"
+		}
+
+		PreviewFrame
+		{
+			ControlName				ImagePanel
+			xpos					c-735
+			ypos					266
+			wide					980
+			tall					348
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"20 28 34 255"
+		}
+
+		PreviewLeftScene
+		{
+			ControlName				ImagePanel
+			xpos					c-725
+			ypos					276
+			wide					300
+			tall					328
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"66 91 98 255"
+		}
+
+		PreviewCenterScene
+		{
+			ControlName				ImagePanel
+			xpos					c-415
+			ypos					276
+			wide					350
+			tall					328
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"48 65 78 255"
+		}
+
+		PreviewRightScene
+		{
+			ControlName				ImagePanel
+			xpos					c-55
+			ypos					276
+			wide					290
+			tall					328
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"29 39 48 255"
+		}
+
+		ColumnDivider
+		{
+			ControlName				ImagePanel
+			xpos					c+271
+			ypos					166
+			wide					2
+			tall					578
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"80 92 104 180"
+		}
+
+		ReticleLeftTop
+		{
+			ControlName				ImagePanel
+			xpos					c-602
+			ypos					382
+			zpos					20
+			wide					54
+			tall					7
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleLeftBottom
+		{
+			ControlName				ImagePanel
+			xpos					c-602
+			ypos					474
+			zpos					20
+			wide					54
+			tall					7
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleLeftStem
+		{
+			ControlName				ImagePanel
+			xpos					c-578
+			ypos					389
+			zpos					20
+			wide					7
+			tall					85
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleCenterTop
+		{
+			ControlName				ImagePanel
+			xpos					c-272
+			ypos					360
+			zpos					20
+			wide					64
+			tall					8
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleCenterBottom
+		{
+			ControlName				ImagePanel
+			xpos					c-272
+			ypos					496
+			zpos					20
+			wide					64
+			tall					8
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleCenterStem
+		{
+			ControlName				ImagePanel
+			xpos					c-244
+			ypos					368
+			zpos					20
+			wide					8
+			tall					128
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleRightTop
+		{
+			ControlName				ImagePanel
+			xpos					c+63
+			ypos					382
+			zpos					20
+			wide					54
+			tall					7
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleRightBottom
+		{
+			ControlName				ImagePanel
+			xpos					c+63
+			ypos					474
+			zpos					20
+			wide					54
+			tall					7
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		ReticleRightStem
+		{
+			ControlName				ImagePanel
+			xpos					c+87
+			ypos					389
+			zpos					20
+			wide					7
+			tall					85
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		CurrentRGB
+		{
+			ControlName				Label
+			xpos					c-735
+			ypos					630
+			wide					980
+			tall					36
+			labelText				"CURRENT  255  45  13"
+			font					DefaultBold_24
+			textAlignment			west
+			fgcolor_override		"255 255 255 255"
+		}
+
+		ReticleRedSlider
+		{
+			ControlName				SliderControl
+			InheritProperties		SliderControl
+			xpos					c-735
+			ypos					674
+			wide					980
+			navRight				PaletteButton0
+			navDown					ReticleGreenSlider
+			minValue				0
+			maxValue				255
+			stepSize				1
+			showConVarAsFloat		0
+			conCommand				"reticle_color_r"
+		}
+
+		ReticleGreenSlider
+		{
+			ControlName				SliderControl
+			InheritProperties		SliderControl
+			xpos					c-735
+			ypos					744
+			wide					980
+			navRight				PaletteButton2
+			navUp					ReticleRedSlider
+			navDown					ReticleBlueSlider
+			minValue				0
+			maxValue				255
+			stepSize				1
+			showConVarAsFloat		0
+			conCommand				"reticle_color_g"
+		}
+
+		ReticleBlueSlider
+		{
+			ControlName				SliderControl
+			InheritProperties		SliderControl
+			xpos					c-735
+			ypos					814
+			wide					980
+			navRight				DefaultButton
+			navUp					ReticleGreenSlider
+			minValue				0
+			maxValue				255
+			stepSize				1
+			showConVarAsFloat		0
+			conCommand				"reticle_color_b"
+		}
+
+		CurrentLabel
+		{
+			ControlName				Label
+			xpos					c+300
+			ypos					174
+			wide					180
+			tall					32
+			labelText				"CURRENT"
+			font					DefaultBold_24
+			textAlignment			center
+			fgcolor_override		"255 255 255 255"
+		}
+
+		PreviousLabel
+		{
+			ControlName				Label
+			xpos					c+500
+			ypos					174
+			wide					180
+			tall					32
+			labelText				"PREVIOUS"
+			font					DefaultBold_24
+			textAlignment			center
+			fgcolor_override		"255 255 255 255"
+		}
+
+		CurrentSwatch
+		{
+			ControlName				ImagePanel
+			xpos					c+300
+			ypos					212
+			wide					180
+			tall					86
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		PreviousSwatch
+		{
+			ControlName				ImagePanel
+			xpos					c+500
+			ypos					212
+			wide					180
+			tall					86
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		RecommendedLabel
+		{
+			ControlName				Label
+			xpos					c+300
+			ypos					326
+			wide					380
+			tall					34
+			labelText				"RECOMMENDED"
+			font					DefaultBold_24
+			textAlignment			center
+			fgcolor_override		"255 255 255 255"
+		}
+
+		PaletteButton0
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+300
+			ypos					372
+			zpos					10
+			wide					188
+			tall					64
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navLeft					ReticleRedSlider
+			navRight				PaletteButton1
+			navDown					PaletteButton2
+			ruiArgs
+			{
+				buttonText			"YELLOW"
+				bottomBarHeight		6.0
+			}
+		}
+
+		PaletteSwatch0
+		{
+			ControlName				ImagePanel
+			xpos					c+308
+			ypos					380
+			zpos					20
+			wide					36
+			tall					48
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"235 243 0 255"
+		}
+
+		PaletteButton1
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+492
+			ypos					372
+			zpos					10
+			wide					188
+			tall					64
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navLeft					PaletteButton0
+			navDown					PaletteButton3
+			ruiArgs
+			{
+				buttonText			"BLUE"
+				bottomBarHeight		6.0
+			}
+		}
+
+		PaletteSwatch1
+		{
+			ControlName				ImagePanel
+			xpos					c+500
+			ypos					380
+			zpos					20
+			wide					36
+			tall					48
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"7 55 255 255"
+		}
+
+		PaletteButton2
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+300
+			ypos					444
+			zpos					10
+			wide					188
+			tall					64
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navLeft					ReticleGreenSlider
+			navRight				PaletteButton3
+			navUp					PaletteButton0
+			navDown					DefaultButton
+			ruiArgs
+			{
+				buttonText			"PINK"
+				bottomBarHeight		6.0
+			}
+		}
+
+		PaletteSwatch2
+		{
+			ControlName				ImagePanel
+			xpos					c+308
+			ypos					452
+			zpos					20
+			wide					36
+			tall					48
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 0 194 255"
+		}
+
+		PaletteButton3
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+492
+			ypos					444
+			zpos					10
+			wide					188
+			tall					64
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navLeft					PaletteButton2
+			navUp					PaletteButton1
+			navDown					PreviousButton
+			ruiArgs
+			{
+				buttonText			"TEAL"
+				bottomBarHeight		6.0
+			}
+		}
+
+		PaletteSwatch3
+		{
+			ControlName				ImagePanel
+			xpos					c+500
+			ypos					452
+			zpos					20
+			wide					36
+			tall					48
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"0 237 187 255"
+		}
+
+		PaletteDefaultLabel
+		{
+			ControlName				Label
+			xpos					c+300
+			ypos					540
+			wide					170
+			tall					34
+			labelText				"GAME DEFAULT"
+			font					DefaultBold_20
+			textAlignment			west
+			fgcolor_override		"205 211 218 255"
+		}
+
+		PaletteDefaultSwatch
+		{
+			ControlName				ImagePanel
+			xpos					c+470
+			ypos					536
+			wide					210
+			tall					42
+			visible					1
+			enabled					0
+			scaleImage				1
+			image					"vgui/HUD/white"
+			drawColor				"255 45 13 255"
+		}
+
+		DefaultButton
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+300
+			ypos					610
+			zpos					10
+			wide					380
+			tall					62
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navLeft					ReticleBlueSlider
+			navUp					PaletteButton2
+			navDown					PreviousButton
+			ruiArgs
+			{
+				buttonText			"USE GAME DEFAULT"
+				bottomBarHeight		6.0
+			}
+		}
+
+		PreviousButton
+		{
+			ControlName				RuiButton
+			classname				"MenuButton"
+			xpos					c+300
+			ypos					682
+			zpos					10
+			wide					380
+			tall					62
+			visible					1
+			rui						"ui/generic_bar_button.rpak"
+			navUp					DefaultButton
+			ruiArgs
+			{
+				buttonText			"RESTORE PREVIOUS"
+				bottomBarHeight		6.0
+			}
+		}
+
+		FooterButtons
+		{
+			ControlName				CNestedPanel
+			InheritProperties		FooterButtons
+		}
+	}
+}

@@ -1,4 +1,4 @@
-"scripts/resource/ui/menus/R5R/panels/playlist.res"
+"resource/ui/menus/R5R/panels/playlist.res"
 {
 	"DarkenBackground"
 	{
@@ -117,4 +117,3 @@
 		pin_to_sibling_corner		TOP_LEFT
 	}
 }
-

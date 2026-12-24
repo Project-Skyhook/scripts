@@ -1,4 +1,4 @@
-"scripts/resource/ui/menus/R5R/panels/visibility.res"
+"resource/ui/menus/R5R/panels/map.res"
 {
 	"DarkenBackground"
 	{
@@ -6,8 +6,8 @@
 		"xpos"					"0"
 		"ypos"					"0"
 		"zpos"					"0"
-		"wide"					"500"
-		"tall"					"220"
+		"wide"					"f0"
+		"tall"					"f0"
 		"labelText"				""
 		"bgcolor_override"		"0 0 0 200"
 		"visible"				"0"
@@ -39,7 +39,7 @@
 		"ypos"					"0"
 		"zpos"					"0"
 		"wide"					"470"
-		"tall"					"155"
+		"tall"					"510"
 		"labelText"				""
 		"bgcolor_override"		"50 50 50 200"
 		"visible"				"1"
@@ -53,7 +53,7 @@
 	"PanelTopText"
 	{
 		"ControlName"			"Label"
-		"labelText"				"Visibility"
+		"labelText"				"Maps"
 		"font"					"DefaultBold_41"
 		"allcaps"				"1"
 		"auto_wide_tocontents"	"1"
@@ -69,15 +69,15 @@
 		"pin_to_sibling_corner" "CENTER"
 	}
 
-	VisList
+	MapList
 	{
 		ControlName				GridButtonListPanel
 		xpos                    0
 		ypos                    -2
 		columns                 1
-		rows                    3
+		rows                    8
 		buttonSpacing           2
-		scrollbarSpacing        6
+		scrollbarSpacing        1
 		scrollbarOnLeft         0
 		setUnusedScrollbarInvisible 0
 		visible					1

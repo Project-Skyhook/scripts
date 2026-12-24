@@ -13,53 +13,43 @@ struct
 void function InitR5RPlaylistPanel( var panel )
 {
 	file.panel = panel
-	file.menu = GetPanel( "R5RPrivateMatchPanel" )
-
+	file.menu = GetPanel( "CreatePanel" )
 	file.listPanel = Hud_GetChild( panel, "PlaylistList" )
 }
 
-table<var, void functionref(var)> WORKAROUND_PlaylistButtonToClickHandlerMap = {}
 void function RefreshUIPlaylists()
 {
-	//Get Playlists Array
-	array<string> m_vPlaylists = GetPlaylists()
-
-	//Get Number Of Playlists
-	int m_vPlaylists_count = m_vPlaylists.len()
-
 	var scrollPanel = Hud_GetChild( file.listPanel, "ScrollPanel" )
 
-	Hud_InitGridButtons( file.listPanel, m_vPlaylists_count )
+	array<string> visiblePlaylists = GetVisiblePlaylists()
+	Hud_InitGridButtons( file.listPanel, visiblePlaylists.len() )
 
-	foreach ( int id, string playlist in m_vPlaylists )
+	foreach ( int id, string playlist in visiblePlaylists )
 	{
 		var button = Hud_GetChild( scrollPanel, "GridButton" + id )
         var rui = Hud_GetRui( button )
 	    RuiSetString( rui, "buttonText", GetUIPlaylistName(playlist) )
 
-        //If button already has a evenhandler remove it
-		if ( button in file.playlist_button_table ) {
-			Hud_RemoveEventHandler( button, UIE_CLICK, SelectServerPlaylist )
-			Hud_RemoveEventHandler( button, UIE_GET_FOCUS, OnPlaylistHover )
-			Hud_RemoveEventHandler( button, UIE_LOSE_FOCUS, OnPlaylistUnHover )
-			delete file.playlist_button_table[button]
+		// If the button has not already had its event handlers registered, add them!
+		if ( !( button in file.playlist_button_table ) )
+		{
+			// Add button event handlers
+			Hud_AddEventHandler( button, UIE_CLICK, SelectServerPlaylist )
+			Hud_AddEventHandler( button, UIE_GET_FOCUS, OnPlaylistHover )
+			Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnPlaylistUnHover )
+
+			// Store the playlist name that corresponds with this button
+			// so that we can skip adding event handlers on future calls
+			file.playlist_button_table[ button ] <- playlist //(mk): This is fine, because playlists do not change depending on map.
 		}
-
-		//Add the Even handler for the button
-		Hud_AddEventHandler( button, UIE_CLICK, SelectServerPlaylist )
-		Hud_AddEventHandler( button, UIE_GET_FOCUS, OnPlaylistHover )
-		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnPlaylistUnHover )
-
-		//Add the button and playlist to a table
-		file.playlist_button_table[button] <- playlist
 	}
 
 	Hud_SetHeight(Hud_GetChild(file.panel, "PanelBG"), Hud_GetHeight(file.listPanel) + 1)
 }
 
-array<string> function GetPlaylists()
+array<string> function GetVisiblePlaylists()
 {
-	array<string> m_vPlaylists
+	array<string> visiblePlaylists
 
 	//Setup available playlists array
 	foreach( string playlist in GetAvailablePlaylists())
@@ -69,18 +59,17 @@ array<string> function GetPlaylists()
 			continue
 
 		//Add playlist to the array
-		m_vPlaylists.append(playlist)
+		visiblePlaylists.append(playlist)
 	}
 
-	return m_vPlaylists
+	return visiblePlaylists
 }
 
 void function SelectServerPlaylist( var button )
 {
-	EmitUISound( "menu_accept" )
-	
 	//Set selected server playlist
-	thread SetSelectedServerPlaylist(file.playlist_button_table[button])
+	EmitUISound( "menu_accept" )
+	SetSelectedServerPlaylist(file.playlist_button_table[button])
 }
 
 void function OnPlaylistHover( var button )

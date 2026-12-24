@@ -1,4 +1,4 @@
-"scripts/resource/ui/menus/R5R/panels/visibility.res"
+"resource/ui/menus/R5R/panels/visibility.res"
 {
 	"DarkenBackground"
 	{
@@ -170,4 +170,3 @@
 		pin_to_sibling_corner CENTER
 	}
 }
-

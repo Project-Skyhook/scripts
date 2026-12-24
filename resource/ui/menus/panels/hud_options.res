@@ -214,46 +214,6 @@
         pin_to_sibling_corner	BOTTOM_LEFT
         childGroupAlways        MultiChoiceButtonAlways
     }
-	SwitchDamageClosesMenu
-	{
-        ControlName				RuiButton
-        InheritProperties		SwitchButton
-        style					DialogListButton
-        navUp					SwitchPilotDamageIndicators
-        navDown					SwitchShowHealthbars
-        ConVar					"player_setting_damage_closes_deathbox_menu"
-        
-		list
-        {
-            "#SETTING_OFF"	0
-            "#SETTING_ON"	1
-        }
-
-        pin_to_sibling			SwitchPilotDamageIndicators
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-        childGroupAlways        MultiChoiceButtonAlways
-	}
-	SwitchShowHealthbars
-	{
-        ControlName				RuiButton
-        InheritProperties		SwitchButton
-        style					DialogListButton
-        navUp					SwitchDamageClosesMenu
-        navDown					SwitchStreamerMode
-        ConVar					"enable_healthbar"
-        
-		list
-        {
-            "#SETTING_OFF"	0
-            "#SETTING_ON"	1
-        }
-
-        pin_to_sibling			SwitchDamageClosesMenu
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-        childGroupAlways        MultiChoiceButtonAlways
-	}
     SwitchStreamerMode
     {
         ControlName				RuiButton
@@ -270,7 +230,7 @@
             "#SETTING_ALL"	    2
         }
 
-        pin_to_sibling			SwitchShowHealthbars
+        pin_to_sibling			SwitchPilotDamageIndicators
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         childGroupAlways        MultiChoiceButtonAlways
@@ -425,7 +385,7 @@
         style                   DialogListButton
         navUp                   SwchAccessibility
         navDown                 SwitchChatMessages 	[!$GAMECONSOLE]
-		navDown                 SwitchShowMotd 		[$GAMECONSOLE]
+		navDown                 BtnAimColorMenu 		[$GAMECONSOLE]
 
         pin_to_sibling          SwchAccessibility
         pin_corner_to_sibling   TOP_LEFT
@@ -455,7 +415,7 @@
         InheritProperties		SwitchButton
         style					DialogListButton
         navUp					SwchChatSpeechToText
-		navDown					SwitchShowMotd
+		navDown					BtnAimColorMenu
         ConVar					"hudchat_play_text_to_speech"
         list
         {
@@ -472,28 +432,18 @@
         childGroupAlways        ChoiceButtonAlways
     }
 	
-	SwitchShowMotd
-    {
-        ControlName				RuiButton
-        InheritProperties		SwitchButton
-        style					DialogListButton
-        navUp					SwitchChatMessages [!$GAMECONSOLE]
+	BtnAimColorMenu
+	{
+		ControlName				RuiButton
+		InheritProperties		SettingBasicButton
+		navUp					SwitchChatMessages [!$GAMECONSOLE]
 		navUp					SwchChatSpeechToText [$GAMECONSOLE]
-        ConVar					"show_motd_on_server_first_join"
-        list
-        {
-            "#SETTING_OFF"	0
-            "#SETTING_ON"	1
-        }
 
-        visible                 1
-
-        pin_to_sibling			SwitchChatMessages [!$GAMECONSOLE]
+		pin_to_sibling			SwitchChatMessages [!$GAMECONSOLE]
 		pin_to_sibling			SwchChatSpeechToText [$GAMECONSOLE]
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-        childGroupAlways        ChoiceButtonAlways
-    }
+		pin_corner_to_sibling	TOP_LEFT
+		pin_to_sibling_corner	BOTTOM_LEFT
+	}
 
 	PanelBottom
 	{
@@ -506,7 +456,7 @@
 		visible					1
 		enabled 				0
 
-        pin_to_sibling			SwitchShowMotd
+        pin_to_sibling			BtnAimColorMenu
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	TOP_LEFT
 	}

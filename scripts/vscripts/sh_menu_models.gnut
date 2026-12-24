@@ -200,6 +200,10 @@ struct
 
 	array<void functionref()> mouseWheelDownCallbacks
 	array<void functionref()> mouseWheelUpCallbacks
+
+	#if UI
+		table< var, array< void functionref( int deltaX, int deltaY ) > > mouseMovementCaptureHandlers
+	#endif // UI
 } file
 
 #if CLIENT
@@ -265,6 +269,7 @@ global function RunMenuClientFunction
 global function UI_SetPresentationType
 
 global function UICodeCallback_MouseMovementCapture
+global function AddMouseMovementCaptureHandler
 global function OnMouseWheelDown
 global function OnMouseWheelUp
 
@@ -2491,8 +2496,24 @@ void function UI_SetPresentationType( int newPresentationType )
 		RunClientScript( "UpdateMenuWithPartyMembers" )
 }
 
+// Lets a menu use a MouseMovementCapture panel for its own scroll bar. Any other panel turns the lobby model.
+void function AddMouseMovementCaptureHandler( var capturePanel, void functionref( int deltaX, int deltaY ) func )
+{
+	if ( capturePanel in file.mouseMovementCaptureHandlers )
+		file.mouseMovementCaptureHandlers[capturePanel].append( func )
+	else
+		file.mouseMovementCaptureHandlers[capturePanel] <- [ func ]
+}
+
 void function UICodeCallback_MouseMovementCapture( var capturePanel, int deltaX, int deltaY )
 {
+	if ( capturePanel in file.mouseMovementCaptureHandlers )
+	{
+		foreach ( void functionref( int deltaX, int deltaY ) func in file.mouseMovementCaptureHandlers[capturePanel] )
+			func( deltaX, deltaY )
+		return
+	}
+
 	float screenScaleXModifier = 1920.0 / GetScreenSize().width // 1920 is base screen width
 	float mouseXRotateDelta    = deltaX * screenScaleXModifier * MOUSE_ROTATE_MULTIPLIER
 	//printt( "deltaX:", deltaX, "screenScaleXModifier:", screenScaleXModifier, "mouseXRotateDelta:", mouseXRotateDelta )

@@ -1,4 +1,4 @@
-"scripts/resource/ui/menus/R5R/panels/visibility.res"
+"resource/ui/menus/R5R/panels/visibility.res"
 {
 	"DarkenBackground"
 	{
@@ -35,7 +35,7 @@
 	SetServerDescTxt
 	{
 		ControlName				Label
-		labelText				"Set Server Description"
+		labelText				"Set Description"
 		"font"					"DefaultBold_41"
 		"allcaps"				"1"
 		auto_wide_tocontents	1
@@ -170,4 +170,3 @@
 		pin_to_sibling_corner CENTER
 	}
 }
-

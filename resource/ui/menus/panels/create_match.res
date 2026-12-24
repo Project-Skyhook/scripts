@@ -1,4 +1,4 @@
-"scripts/resource/ui/menus/R5R/privatematch.menu"
+"resource/ui/menus/R5R/privatematch.menu"
 {
 		"DarkenBackground"
 		{
@@ -132,7 +132,7 @@
 
 			destination				    "global"
 			hideInputBox			0
-			visible                    1
+			visible                    0
 			teamChat                   0
 			stopMessageModeOnFocusLoss 1
 			menuModeWithFade           0
@@ -159,7 +159,7 @@
 			xpos			0
 			fillColor		"195 29 38 200"
 			drawColor		"195 29 38 200"
-			visible					1
+			visible					0
 			zpos					0
 			pin_to_sibling				LobbyChatBox
 			pin_corner_to_sibling		BOTTOM
@@ -178,43 +178,9 @@
 			xpos					0
 			ypos					0
 			"fgcolor_override"		"255 255 255 255"
+			visible					0
 
 			pin_to_sibling ChatTopLine
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		HostSettingUpGamePanel
-		{
-			ControlName				ImagePanel
-			wide			680
-			tall            40
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			xpos 0
-			ypos 10
-
-			pin_to_sibling			ServerMapImg
-			pin_corner_to_sibling	BOTTOM_LEFT
-			pin_to_sibling_corner	TOP_LEFT
-		}
-
-		HostSettingUpGamePanelText
-		{
-			ControlName				Label
-			labelText				"Host is currently setting up the match"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling HostSettingUpGamePanel
 			pin_corner_to_sibling CENTER
 			pin_to_sibling_corner CENTER
 		}
@@ -331,7 +297,7 @@
 		MapServerNameInfoEdit
 		{
 			ControlName				Label
-			labelText				"Some Server Name"
+			labelText				"Server Name"
 			font					Default_27_Outline
 			"allcaps"				"1"
 			wide					680
@@ -482,7 +448,7 @@
 		{
 			ControlName				Label
 			"classname"				"CreateServerUI"
-			labelText				"Server Description"
+			labelText				"Description"
 			"font"					"DefaultBold_41"
 			"allcaps"				"1"
 			auto_wide_tocontents	1
@@ -493,62 +459,6 @@
 			"fgcolor_override"		"255 255 255 255"
 
 			pin_to_sibling ServerDescPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		MapPanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos 5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			ServerDescPanel
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	BOTTOM
-		}
-
-		BtnMap
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"0"
-
-
-			pin_to_sibling MapPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnMapText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Select Map"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling MapPanel
 			pin_corner_to_sibling CENTER
 			pin_to_sibling_corner CENTER
 		}
@@ -567,7 +477,7 @@
 			visible 1
 			zpos 0
 
-			pin_to_sibling			MapPanel
+			pin_to_sibling			ServerDescPanel
 			pin_corner_to_sibling	TOP
 			pin_to_sibling_corner	BOTTOM
 		}
@@ -594,7 +504,7 @@
 		{
 			ControlName				Label
 			"classname"				"CreateServerUI"
-			labelText				"Select Playlist"
+			labelText				"Playlist"
 			"font"					"DefaultBold_41"
 			"allcaps"				"1"
 			auto_wide_tocontents	1
@@ -605,6 +515,62 @@
 			"fgcolor_override"		"255 255 255 255"
 
 			pin_to_sibling PlaylistPanel
+			pin_corner_to_sibling CENTER
+			pin_to_sibling_corner CENTER
+		}
+
+		MapPanel
+		{
+			ControlName RuiPanel
+			"classname"				"CreateServerUI"
+			wide 480
+			tall 50
+			xpos 0
+			ypos 5
+
+			rui "ui/control_options_description.rpak"
+
+			visible 1
+			zpos 0
+
+			pin_to_sibling			PlaylistPanel
+			pin_corner_to_sibling	TOP
+			pin_to_sibling_corner	BOTTOM
+		}
+
+		BtnMap
+		{
+			ControlName RuiButton
+			InheritProperties RuiSmallButton
+			wide 480
+			tall 50
+			xpos 0
+			ypos 0
+			zpos 6
+			classname			"createserverbuttons"
+			"scriptID"					"0"
+
+
+			pin_to_sibling MapPanel
+			pin_corner_to_sibling CENTER
+			pin_to_sibling_corner CENTER
+		}
+
+		BtnMapText
+		{
+			ControlName				Label
+			"classname"				"CreateServerUI"
+			labelText				"Map"
+			"font"					"DefaultBold_41"
+			"allcaps"				"1"
+			auto_wide_tocontents	1
+			zpos 					3
+			fontHeight				25
+			xpos					0
+			ypos					0
+			"fgcolor_override"		"255 255 255 255"
+
+			pin_to_sibling MapPanel
 			pin_corner_to_sibling CENTER
 			pin_to_sibling_corner CENTER
 		}
@@ -623,7 +589,7 @@
 			visible 1
 			zpos 0
 
-			pin_to_sibling			PlaylistPanel
+			pin_to_sibling			MapPanel
 			pin_corner_to_sibling	TOP
 			pin_to_sibling_corner	BOTTOM
 		}
@@ -650,7 +616,7 @@
 		{
 			ControlName				Label
 			"classname"				"CreateServerUI"
-			labelText				"Select Visibility"
+			labelText				"Visibility"
 			"font"					"DefaultBold_41"
 			"allcaps"				"1"
 			auto_wide_tocontents	1
@@ -665,81 +631,16 @@
 			pin_to_sibling_corner CENTER
 		}
 
-		"PlayersListTop"
-		{
-			ControlName				ImagePanel
-			wide			490
-			tall            40
-			ypos            -20
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			pin_to_sibling				DarkenBackground
-			pin_corner_to_sibling		TOP_RIGHT
-			pin_to_sibling_corner		TOP_RIGHT
-		}
-
-		CurrentPlayersText
-		{
-			ControlName				Label
-			labelText				"Current Players"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					10
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling PlayersListTop
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		PlayerList
-		{
-			ControlName				GridButtonListPanel
-			xpos                    18
-			ypos                    2
-			columns                 1
-			rows                    18
-			buttonSpacing           6
-			scrollbarSpacing        6
-			scrollbarOnLeft         1
-			visible					1
-			tabPosition             1
-			selectOnDpadNav         1
-
-			ButtonSettings
-			{
-				rui                     "ui/generic_item_button.rpak"
-				clipRui                 1
-				wide					550
-				tall					50
-				cursorVelocityModifier  0.7
-				rightClickEvents		1
-				doubleClickEvents       1
-				sound_focus             "UI_Menu_Focus_Small"
-				sound_accept            ""
-				sound_deny              ""
-			}
-
-			pin_to_sibling				PlayersListTop
-			pin_corner_to_sibling		TOP_LEFT
-			pin_to_sibling_corner		BOTTOM_LEFT
-		}
-
 		"R5RPlaylistPanel"
 		{
 			"ControlName"				"CNestedPanel"
+			"classname"					"CustomPrivateMatchMenu"
 			"ypos"						"-61"
 			"xpos"                      "-520"
 			"wide"						"490"
 			"tall"						"560"
 			"visible"					"0"
-			"controlSettingsFile"		"scripts/resource/ui/menus/R5R/panels/playlist.res"
+			"controlSettingsFile"		"resource/ui/menus/panels/playlist.res"
 			"proportionalToParent"    	"1"
 			"zpos"                      "10"
 
@@ -751,12 +652,13 @@
 		"R5RMapPanel"
 		{
 			"ControlName"				"CNestedPanel"
+			"classname"					"CustomPrivateMatchMenu"
 			"ypos"						"-61"
 			"xpos"                      "-520"
 			"wide"						"490"
 			"tall"						"560"
 			"visible"					"0"
-			"controlSettingsFile"		"scripts/resource/ui/menus/R5R/panels/map.res"
+			"controlSettingsFile"		"resource/ui/menus/panels/map.res"
 			"proportionalToParent"    	"1"
 			"zpos"                      "10"
 
@@ -768,17 +670,44 @@
 		"R5RVisPanel"
 		{
 			"ControlName"				"CNestedPanel"
+			"classname"					"CustomPrivateMatchMenu"
 			"ypos"						"-61"
 			"xpos"                      "-520"
 			"wide"						"500"
 			"tall"						"220"
 			"visible"					"1"
-			"controlSettingsFile"		"scripts/resource/ui/menus/R5R/panels/visibility.res"
+			"controlSettingsFile"		"resource/ui/menus/panels/visibility.res"
 			"proportionalToParent"    	"1"
 			"zpos"                      "10"
 
 			"pin_to_sibling"          	"DarkenBackground"
 			"pin_corner_to_sibling"		"TOP_LEFT"
 			"pin_to_sibling_corner"		"TOP_LEFT"
+		}
+
+		"R5RNamePanel"
+		{
+			"ControlName"				"CNestedPanel"
+			"classname"					"CustomPrivateMatchMenu"
+			"ypos"						"0"
+			"zpos"						"45"
+			"wide"						"f0"
+			"tall"						"f0"
+			"visible"					"0"
+			"controlSettingsFile"		"resource/ui/menus/panels/servername.res"
+			"proportionalToParent"    	"1"
+		}
+
+		"R5RDescPanel"
+		{
+			"ControlName"				"CNestedPanel"
+			"classname"					"CustomPrivateMatchMenu"
+			"ypos"						"0"
+			"zpos"						"45"
+			"wide"						"f0"
+			"tall"						"f0"
+			"visible"					"0"
+			"controlSettingsFile"		"resource/ui/menus/panels/serverdesc.res"
+			"proportionalToParent"    	"1"
 		}
 }

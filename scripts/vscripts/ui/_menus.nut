@@ -226,7 +226,7 @@ void function UICodeCallback_ToggleInGameMenu()
 	if ( isLobby )
 	{
 		if ( activeMenu == null )
-			AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+			AdvanceMenu( GetMenu( "LobbyMenu" ) )
 		else if ( activeMenu == GetMenu( "SystemMenu" ) )
 			CloseActiveMenu()
 		return
@@ -1058,7 +1058,7 @@ void function UpdateMenusOnConnectThread( string levelname )
 
 	if ( isLobby )
 	{
-		AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+		AdvanceMenu( GetMenu( "LobbyMenu" ) )
 
 		UIMusicUpdate()
 
@@ -1524,19 +1524,6 @@ void function InitMenus()
 	var r5rmainMenu = AddMenu( "R5RMainMenu", $"scripts/resource/ui/menus/R5R/main.res", InitR5RMainMenu, "#MAIN" )
 	AddPanel( r5rmainMenu, "R5RMainMenuPanel", InitR5RMainMenuPanel )
 
-	var r5rlobbymenu = AddMenu( "R5RLobbyMenu", $"scripts/resource/ui/menus/R5R/lobbymenu.res", InitR5RLobbyMenu )
-	AddPanel( r5rlobbymenu, "R5RHomePanel", InitR5RHomePanel )
-	AddPanel( r5rlobbymenu, "R5RServerBrowserPanel", InitR5RServerBrowserPanel )
-	AddPanel( r5rlobbymenu, "R5RNamePanel", InitR5RNamePanel )
-	AddPanel( r5rlobbymenu, "R5RDescPanel", InitR5RDescPanel )
-	AddPanel( r5rlobbymenu, "R5RKickPanel", InitR5RKickPanel )
-	AddPanel( r5rlobbymenu, "R5RStartingPanel", InitR5RStartingPanel )
-	AddPanel( r5rlobbymenu, "R5RConnectingPanel", InitR5RConnectingPanel )
-
-	var privatematchmenu = AddPanel( r5rlobbymenu, "R5RPrivateMatchPanel", InitR5RPrivateMatchMenu )
-	AddPanel( privatematchmenu, "R5RPlaylistPanel", InitR5RPlaylistPanel )
-	AddPanel( privatematchmenu, "R5RMapPanel", InitR5RMapPanel )
-	AddPanel( privatematchmenu, "R5RVisPanel", InitR5RVisPanel )
 	////////
 
 	//CTF UI
@@ -1552,15 +1539,16 @@ void function InitMenus()
 	AddPanel( lobbyMenu, "PlayPanel", InitPlayPanel )
 	AddPanel( lobbyMenu, "CharactersPanel", InitCharactersPanel )
 	AddPanel( lobbyMenu, "ArmoryPanel", InitArmoryPanel )
-	AddPanel( lobbyMenu, "PassPanelV2", InitPassPanel )
+	AddPanel( lobbyMenu, "ServerBrowserPanel", InitServerBrowserPanel )
+	var createPanel = AddPanel( lobbyMenu, "CreatePanel", InitCreatePanel )
+	AddPanel( createPanel, "R5RPlaylistPanel", InitR5RPlaylistPanel )
+	AddPanel( createPanel, "R5RMapPanel", InitR5RMapPanel )
+	AddPanel( createPanel, "R5RVisPanel", InitR5RVisPanel )
+	AddPanel( createPanel, "R5RNamePanel", InitR5RNamePanel )
+	AddPanel( createPanel, "R5RDescPanel", InitR5RDescPanel )
 
-	var storePanel = AddPanel( lobbyMenu, "StorePanel", InitStorePanel )
-	AddPanel( storePanel, "LootPanel", InitLootPanel )
-	AddPanel( storePanel, "CollectionEventPanel", CollectionEventPanel_Init )
-	AddPanel( storePanel, "ThemedShopPanel", ThemedShopPanel_Init )
-	AddPanel( storePanel, "ECPanel", InitOffersPanel )
-	AddPanel( storePanel, "CharacterPanel", InitStoreCharactersPanel )
-	AddPanel( storePanel, "VCPanel", InitStoreVCPanel )
+	var gamemodeSelectMenu = AddMenu( "GamemodeSelectV4Dialog", $"resource/ui/menus/dialogs/gamemode_select_v4.res", InitGamemodeSelectDialogV4 )
+	AddPanel( gamemodeSelectMenu, "MapSelectPanel", InitGamemodeMapPanel )
 
 	var systemMenu = AddMenu( "SystemMenu", $"resource/ui/menus/system.menu", InitSystemMenu )
 	AddPanel( systemMenu, "SystemPanel", InitSystemPanelMain )
@@ -1630,6 +1618,7 @@ void function InitMenus()
 	AddMenu( "SurvivalGroundListMenu", $"resource/ui/menus/survival_ground_list.menu", InitGroundListMenu )
 	AddMenu( "SurvivalQuickSwapMenu", $"resource/ui/menus/survival_quick_swap.menu", InitQuickSwapMenu )
 
+	AddMenu( "AimColorOptionsMenu", $"resource/ui/menus/aim_color_options.menu", InitAimColorOptionsMenu, "Reticle Color" )
 	AddMenu( "GammaMenu", $"resource/ui/menus/gamma.menu", InitGammaMenu, "#BRIGHTNESS" )
 
 	AddMenu( "Notifications", $"resource/ui/menus/notifications.menu", InitNotificationsMenu )
