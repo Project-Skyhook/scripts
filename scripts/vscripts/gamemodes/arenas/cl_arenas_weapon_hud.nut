@@ -120,6 +120,15 @@ void function Arenas_SetWeaponHudMarketOpen( bool open )
 		RuiSetBool( file.rui, "isDeathBoxMenuOpen", open )
 }
 
+bool function UsesAbilityWeaponHud( entity weapon )
+{
+	if ( !IsValid( weapon ) )
+		return false
+
+	string weaponClass = weapon.GetWeaponClassName()
+	return weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME || weaponClass == SNIPERULT_WEAPON_NAME
+}
+
 // Ordinary modes keep their native HUD until a private weapon is present.
 bool function Arenas_UsesAddedWeaponHud( entity player )
 {
@@ -132,9 +141,7 @@ bool function Arenas_UsesAddedWeaponHud( entity player )
 			|| (IsValid( weapon ) && IsAkimboRef( weapon.GetWeaponClassName() )) )
 			return true
 	}
-	entity active = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	return IsValid( active ) && (active.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
-		|| active.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
+	return UsesAbilityWeaponHud( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) )
 }
 
 void function Arenas_TrackWeaponHud( entity localPlayer )
@@ -217,11 +224,10 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 			if ( !IsValid( retainedPrimaryWeapon ) || (retainedPrimaryWeapon != primary && retainedPrimaryWeapon != secondary) )
 				retainedPrimaryWeapon = null
 			bool activePrimary = IsValid( weapon ) && (weapon == primary || weapon == secondary)
-			bool activeSheila = IsValid( weapon ) && (weapon.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
-				|| weapon.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
+			bool activeAbility = UsesAbilityWeaponHud( weapon )
 			if ( activePrimary )
 				retainedPrimaryWeapon = weapon
-			else if ( !activeSheila )
+			else if ( !activeAbility )
 			{
 				// Healing, ordnance and all ability previews temporarily select a
 				// different hand weapon. Their ammo settings must not replace or
@@ -232,9 +238,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 				if ( !IsValid( weapon ) || (weapon != primary && weapon != secondary) )
 					weapon = IsValid( primary ) ? primary : secondary
 			}
-			bool hasDisplayWeapon = IsValid( weapon ) && (weapon == primary || weapon == secondary
-				|| weapon.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
-				|| weapon.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
+			bool hasDisplayWeapon = IsValid( weapon ) && (weapon == primary || weapon == secondary || activeAbility)
 			if ( !hasDisplayWeapon )
 				weapon = null
 		}
@@ -464,8 +468,9 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	string weaponClass = weapon.GetWeaponClassName()
 	bool isMobileSheila = weaponClass == MOBILE_HMG_WEAPON_NAME
 	bool isSheila = isMobileSheila || weaponClass == MOUNTED_TURRET_WEAPON_NAME
+	bool isAbility = UsesAbilityWeaponHud( weapon )
 	int selectedTab = -1
-	if ( isSheila || weapon == primary )
+	if ( isAbility || weapon == primary )
 		selectedTab = 0
 	else if ( weapon == secondary )
 		selectedTab = 1
@@ -480,10 +485,10 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	file.debugWeaponTabSelected = selectedTab
 	file.debugWeaponName = Arenas_WeaponHudName( weapon )
 #endif
-	RuiSetString( rui, "weaponNameTab0", Arenas_WeaponHudName( isSheila ? weapon : primary ) )
-	RuiSetString( rui, "weaponNameTab1", Arenas_WeaponHudName( isSheila ? null : secondary ) )
-	RuiSetFloat3( rui, "ammoColorTab0", Arenas_WeaponHudColor( isSheila ? weapon : primary ) )
-	RuiSetFloat3( rui, "ammoColorTab1", Arenas_WeaponHudColor( isSheila ? null : secondary ) )
+	RuiSetString( rui, "weaponNameTab0", Arenas_WeaponHudName( isAbility ? weapon : primary ) )
+	RuiSetString( rui, "weaponNameTab1", Arenas_WeaponHudName( isAbility ? null : secondary ) )
+	RuiSetFloat3( rui, "ammoColorTab0", Arenas_WeaponHudColor( isAbility ? weapon : primary ) )
+	RuiSetFloat3( rui, "ammoColorTab1", Arenas_WeaponHudColor( isAbility ? null : secondary ) )
 	RuiSetFloat3( rui, "ammoColor", ammoColor )
 	RuiSetBool( rui, "sightDisabled", Akimbo_IsWeapon( weapon ) && weapon.GetScriptInt0() == 0 )
 	RuiSetBool( rui, "ammoPoolVisible", weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
@@ -566,7 +571,14 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 {
 	int clip = maxint( 0, weapon.GetWeaponPrimaryClipCount() )
 	int capacity = maxint( clip, weapon.GetWeaponPrimaryClipCountMax() )
-	if ( Akimbo_IsWeapon( weapon ) )
+	if ( weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME )
+	{
+		// Sniper's Mark regenerates charge between whole shots.
+		int unit = weapon.GetWeaponSettingInt( eWeaponVar.ammo_per_shot )
+		clip /= unit
+		capacity /= unit
+	}
+	else if ( Akimbo_IsWeapon( weapon ) )
 	{
 		int pairClip = Akimbo_GetHudClip( weapon )
 		int pairCapacity = Akimbo_GetHudCapacity( weapon )
@@ -578,15 +590,13 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 	}
 	RuiSetFloat( rui, "maxMagAmmo", float( capacity ) )
 	RuiSetFloat( rui, "clipAmmoFrac", capacity > 0 ? min( 1.0, (float( clip ) + 0.001) / float( capacity ) ) : 0.0 )
-	string weaponClass = weapon.GetWeaponClassName()
-	bool isSheila = weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME
 	// Infinity is a gameplay property, never a guessed large reserve count.
 	bool infinite = GetCurrentPlaylistVarBool( "survival_infinite_ammo", false )
 		|| weapon.GetWeaponSettingBool( eWeaponVar.ammo_no_remove_from_stockpile )
 	int reserve = weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool )
 		? player.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() )
 		: weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
-	RuiSetFloat( rui, "maxAmmo", isSheila ? 0.0 : (infinite ? -1.0 : float( maxint( 0, reserve ) )) )
+	RuiSetFloat( rui, "maxAmmo", UsesAbilityWeaponHud( weapon ) ? 0.0 : (infinite ? -1.0 : float( maxint( 0, reserve ) )) )
 	RuiSetFloat( rui, "remainingAmmoFrac", 1.0 )
 	if ( Car_IsWeapon( weapon ) )
 	{
