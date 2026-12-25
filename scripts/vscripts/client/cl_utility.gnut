@@ -674,7 +674,7 @@ void function ClientCodeCallback_OnDevnetBugScreenshot()
 array<int> function GetScreenPositionClamped( vector origin )
 {
 	array result = expect array( Hud.ToScreenSpaceClamped( origin ) )
-	return [ int( result[0] ), int( result[1] ) ]
+	return [ expect int( result[0] ), expect int( result[1] ) ]
 }
 
 float function GetNextRespawnTime( entity player )
