@@ -817,7 +817,6 @@ Scripts:
 	ui/lobby_panel_create.nut
 	ui/create_panel_map.nut
 	ui/create_panel_playlist.nut
-	ui/create_panel_visibility.nut
 	ui/lobby_panel_serverbrowser.nut
 	ui/panel_gamemode_maps.nut
 	ui/dialogs/gamemode_select_v4.nut

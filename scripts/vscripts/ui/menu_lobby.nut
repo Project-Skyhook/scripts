@@ -64,7 +64,7 @@ global table<string, string> MapNames = {
 //Vis to readable name
 global table<int, string> VisibilityNames = {
 	[ eServerVisibility.OFFLINE ] = "Offline",
-	[ eServerVisibility.HIDDEN ] = "Hidden",
+	[ eServerVisibility.HIDDEN ] = "Friends",
 	[ eServerVisibility.PUBLIC ] = "Public"
 }
 

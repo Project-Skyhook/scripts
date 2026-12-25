@@ -1,713 +1,327 @@
-"resource/ui/menus/R5R/privatematch.menu"
+"resource/ui/menus/panels/create_match.res"
 {
-		"DarkenBackground"
+	"DarkenBackground"
+	{
+		"ControlName"			"Label"
+		"xpos"					"0"
+		"ypos"					"0"
+		"wide"					"%100"
+		"tall"					"%100"
+		"labelText"				""
+		"bgcolor_override"		"0 0 0 0"
+		"visible"				"1"
+		"paintbackground"		"0"
+	}
+
+	"CreateMatchFrame"
+	{
+		"ControlName"			"RuiPanel"
+		"wide"					"1920"
+		"tall"					"997"
+		"xpos"					"0"
+		"ypos"					"0"
+		"zpos"					"1"
+		"visible"				"1"
+		"rui"					"ui/cm_frame.rpak"
+
+		ruiArgs
 		{
-			"ControlName"			"Label"
-			"wide"					"%100"
-			"tall"					"%100"
-			"labelText"				""
-			"visible"				"1"
+			isHost				1
+			visHintText			"Listed in the public server browser for everyone."
+			statusText			"CONFIGURE MATCH SETTINGS  //  CLICK MAP OR GAMEMODE TO CUSTOMIZE"
 		}
 
-		"CreateServerBG"
+		"pin_to_sibling"		"DarkenBackground"
+		"pin_corner_to_sibling"	"TOP"
+		"pin_to_sibling_corner"	"TOP"
+	}
+
+	// ---- Top-Left Interactive Hero Map Card (x=120..620, y=42..258 — clicks toggle 2-col Map Grid!) ----
+	"ServerMapImg"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"500"
+		"tall"						"216"
+		"xpos"						"-120"
+		"ypos"						"-42"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_map_preview.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
 		{
-			ControlName				ImagePanel
-			"classname"				"CreateServerUI"
-			ypos 			-100
-			xpos			-20
-			wide			490
-			tall            280
-			fillColor		"30 30 30 100"
-			drawColor		"30 30 30 100"
-			visible					1
-			zpos					0
-			pin_to_sibling				DarkenBackground
-			pin_corner_to_sibling		TOP_LEFT
-			pin_to_sibling_corner		TOP_LEFT
+			serverName				"Skyhook Season 3 Server"
+			mapName					"Worlds Edge"
+			playlistName			"SURVIVAL"
+			modeColorType			0
+			visibilityName			"PUBLIC"
+			visMode					2
+			isFocused				0
+			isActive				0
 		}
 
-		"CreateServerBGTopLine"
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// ---- Inline Server Name TextEntry (inside recessed box x=140..600, y=350..390) ----
+	"InputServerName"
+	{
+		"ControlName"			"TextEntry"
+		"wide"					"438"
+		"tall"					"30"
+		"xpos"					"-152"
+		"ypos"					"-355"
+		"zpos"					"70"
+		"allowRightClickMenu"	"0"
+		"allowSpecialCharacters" "0"
+		"unicode"				"0"
+		"visible"				"1"
+		"enabled"				"1"
+		"textHidden"			"0"
+		"editable"				"1"
+		"maxchars"				"64"
+		"textAlignment"			"west"
+		"ruiFont"				"TitleRegularFont"
+		"ruiFontHeight"			"18"
+		"ruiMinFontHeight"		"14"
+		"bgcolor_override"		"0 0 0 0"
+		"fgcolor_override"		"244 246 248 255"
+
+		"pin_to_sibling"		"CreateMatchFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
+	}
+
+	// ---- Inline Server Description TextEntry (inside recessed box x=140..600, y=426..466) ----
+	"InputServerDesc"
+	{
+		"ControlName"			"TextEntry"
+		"wide"					"438"
+		"tall"					"30"
+		"xpos"					"-152"
+		"ypos"					"-431"
+		"zpos"					"70"
+		"allowRightClickMenu"	"0"
+		"allowSpecialCharacters" "0"
+		"unicode"				"0"
+		"visible"				"1"
+		"enabled"				"1"
+		"textHidden"			"0"
+		"editable"				"1"
+		"maxchars"				"128"
+		"textAlignment"			"west"
+		"ruiFont"				"TitleRegularFont"
+		"ruiFontHeight"			"17"
+		"ruiMinFontHeight"		"14"
+		"bgcolor_override"		"0 0 0 0"
+		"fgcolor_override"		"218 222 228 255"
+
+		"pin_to_sibling"		"CreateMatchFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
+	}
+
+	// ---- Gamemode / Playlist Selector Row (x=140..600, y=484..546) ----
+	"BtnPlaylist"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"460"
+		"tall"						"62"
+		"xpos"						"-140"
+		"ypos"						"-484"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_setting_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
 		{
-			ControlName				ImagePanel
-			"classname"				"CreateServerUI"
-			wide			490
-			tall            3
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			pin_to_sibling				CreateServerBG
-			pin_corner_to_sibling		TOP
-			pin_to_sibling_corner		BOTTOM
+			labelText				"GAMEMODE / PLAYLIST"
+			valueText				"Survival"
+			modeColorType			0
+			isFocused				0
+			isActive				0
 		}
 
-		"CreateServerBGBottomLine"
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// ---- 1-Click Inline Visibility Pills (3 x 148x38 across x=140..600, y=582) ----
+	"BtnVisPublic"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"scriptID"					"2"
+		"wide"						"148"
+		"tall"						"38"
+		"xpos"						"-140"
+		"ypos"						"-582"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_vis_pill.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
 		{
-			ControlName				ImagePanel
-			"classname"				"CreateServerUI"
-			wide			490
-			tall            40
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			pin_to_sibling				CreateServerBG
-			pin_corner_to_sibling		BOTTOM
-			pin_to_sibling_corner		TOP
+			buttonText				"PUBLIC"
+			dotType					2
+			isSelected				1
+			isFocused				0
 		}
 
-		ServerSettingsText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Server Settings"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					10
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
 
-			pin_to_sibling CreateServerBGBottomLine
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
+	"BtnVisFriends"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"scriptID"					"1"
+		"wide"						"148"
+		"tall"						"38"
+		"xpos"						"-296"
+		"ypos"						"-582"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_vis_pill.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"FRIENDS"
+			dotType					1
+			isSelected				0
+			isFocused				0
 		}
 
-		ServerMapImg
-		{
-			ControlName		RuiPanel
-			wide			680
-			tall            370
-			visible			1
-			rui           	"ui/custom_loadscreen_image.rpak"
-			ypos 			-125
-			xpos			-25
-			zpos 1
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
 
-			pin_to_sibling				DarkenBackground
-			pin_corner_to_sibling		BOTTOM_LEFT
-			pin_to_sibling_corner		BOTTOM_LEFT
+	"BtnVisOffline"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"scriptID"					"0"
+		"wide"						"148"
+		"tall"						"38"
+		"xpos"						"-452"
+		"ypos"						"-582"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_vis_pill.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"OFFLINE"
+			dotType					0
+			isSelected				0
+			isFocused				0
 		}
 
-		"ServerMapImgTopLine"
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// ---- Bottom-Left Launch Row: START MATCH (356x72) + STEAM INVITE (132x72) ----
+	"BtnStartGame"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"356"
+		"tall"						"72"
+		"xpos"						"-120"
+		"ypos"						"-696"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_start_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
 		{
-			ControlName				ImagePanel
-			wide			680
-			tall            3
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			pin_to_sibling				ServerMapImg
-			pin_corner_to_sibling		TOP
-			pin_to_sibling_corner		BOTTOM
+			buttonText				"START MATCH"
+			isFocused				0
 		}
 
-		"ServerMapImgBottomLine"
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnInviteSteam"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"132"
+		"tall"						"72"
+		"xpos"						"-488"
+		"ypos"						"-696"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_invite_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
 		{
-			ControlName				ImagePanel
-			wide			680
-			tall            3
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					1
-			zpos					0
-			pin_to_sibling				ServerMapImg
-			pin_corner_to_sibling		BOTTOM
-			pin_to_sibling_corner		TOP
+			buttonText				"+ INVITE"
+			isFocused				0
 		}
 
-		LobbyChatBox
-		{
-			ControlName             CBaseHudChat
-			InheritProperties       ChatBox
-
-			bgcolor_override        "0 0 0 80"
-			chatBorderThickness     1
-			chatHistoryBgColor      "24 27 30 120"
-			chatEntryBgColor        "24 27 30 120"
-			chatEntryBgColorFocused "24 27 30 120"
-
-			destination				    "global"
-			hideInputBox			0
-			visible                    0
-			teamChat                   0
-			stopMessageModeOnFocusLoss 1
-			menuModeWithFade           0
-			messageModeAlwaysOn		1
-
-			xpos					32
-			ypos					5
-			zpos                    200
-
-			tall 					261
-			wide					650
-
-			pin_to_sibling			ServerMapImg
-			pin_corner_to_sibling	BOTTOM_LEFT
-			pin_to_sibling_corner	BOTTOM_RIGHT
-		}
-
-		"ChatTopLine"
-		{
-			ControlName				ImagePanel
-			wide			648
-			tall            35
-			ypos			-1
-			xpos			0
-			fillColor		"195 29 38 200"
-			drawColor		"195 29 38 200"
-			visible					0
-			zpos					0
-			pin_to_sibling				LobbyChatBox
-			pin_corner_to_sibling		BOTTOM
-			pin_to_sibling_corner		TOP
-		}
-
-		ChatRoomText
-		{
-			ControlName				Label
-			labelText				"Chat Room"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-			visible					0
-
-			pin_to_sibling ChatTopLine
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		StartGamePanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 680
-			tall 50
-			xpos 0
-			ypos 10
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			ServerMapImg
-			pin_corner_to_sibling	BOTTOM_LEFT
-			pin_to_sibling_corner	TOP_LEFT
-		}
-
-		BtnStartGame
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			"classname"				"CreateServerUI"
-			wide 680
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-
-
-			pin_to_sibling StartGamePanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnStartGameText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Start Game"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling StartGamePanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		PlaylistNameBG
-		{
-			ControlName				ImagePanel
-			xpos 0
-			ypos -15
-			tall					30
-			wide 					225
-			fillColor		"30 30 30 200"
-			drawColor		"30 30 30 200"
-			wrap					1
-			visible					1
-			zpos					6
-			pin_to_sibling				ServerMapImg
-			pin_corner_to_sibling		BOTTOM_RIGHT
-			pin_to_sibling_corner		BOTTOM_RIGHT
-		}
-
-		PlaylistInfoEdit
-		{
-			ControlName				Label
-			labelText				"custom_tdm"
-			font					Default_27_Outline
-			"allcaps"				"1"
-			wide					225
-			zpos 					7
-			fontHeight				25
-			textAlignment			"center"
-			xpos					5
-			ypos					0
-			fgcolor_override		"240 240 240 255"
-			bgcolor_override		"0 0 0 255"
-
-			pin_to_sibling				PlaylistNameBG
-			pin_corner_to_sibling		RIGHT
-			pin_to_sibling_corner		RIGHT
-		}
-
-		MapServerNameBG
-		{
-			ControlName				ImagePanel
-			xpos 0
-			ypos -15
-			tall					30
-			wide 					680
-			fillColor		"30 30 30 200"
-			drawColor		"30 30 30 200"
-			wrap					1
-			visible					1
-			zpos					6
-			pin_to_sibling				ServerMapImg
-			pin_corner_to_sibling		TOP_LEFT
-			pin_to_sibling_corner		TOP_LEFT
-		}
-
-		MapServerNameInfoEdit
-		{
-			ControlName				Label
-			labelText				"Server Name"
-			font					Default_27_Outline
-			"allcaps"				"1"
-			wide					680
-			zpos 					7
-			fontHeight				25
-			textAlignment			"center"
-			xpos					0
-			ypos					0
-			fgcolor_override		"240 240 240 255"
-			bgcolor_override		"0 0 0 255"
-
-			pin_to_sibling				MapServerNameBG
-			pin_corner_to_sibling		LEFT
-			pin_to_sibling_corner		LEFT
-		}
-
-		VisBG
-		{
-			ControlName				ImagePanel
-			xpos 0
-			ypos -15
-			tall					30
-			wide 					125
-			fillColor		"30 30 30 200"
-			drawColor		"30 30 30 200"
-			wrap					1
-			visible					1
-			zpos					6
-			pin_to_sibling				ServerMapImg
-			pin_corner_to_sibling		BOTTOM_LEFT
-			pin_to_sibling_corner		BOTTOM_LEFT
-		}
-
-		VisInfoEdit
-		{
-			ControlName				Label
-			labelText				"custom_tdm"
-			font					Default_27_Outline
-			"allcaps"				"1"
-			wide					125
-			zpos 					7
-			fontHeight				25
-			textAlignment			"center"
-			xpos					0
-			ypos					0
-			fgcolor_override		"240 240 240 255"
-			bgcolor_override		"0 0 0 255"
-
-			pin_to_sibling				VisBG
-			pin_corner_to_sibling		RIGHT
-			pin_to_sibling_corner		RIGHT
-		}
-
-		ServerNamePanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos -5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			CreateServerBG
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	TOP
-		}
-
-		BtnServerName
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"3"
-
-
-			pin_to_sibling ServerNamePanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnServerNameTxT
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Server Name"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling ServerNamePanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		ServerDescPanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos 5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			ServerNamePanel
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	BOTTOM
-		}
-
-		BtnServerDesc
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"4"
-
-
-			pin_to_sibling ServerDescPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnServerDescTxT
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Description"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling ServerDescPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		PlaylistPanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos 5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			ServerDescPanel
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	BOTTOM
-		}
-
-		BtnPlaylist
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"1"
-
-
-			pin_to_sibling PlaylistPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnPlaylistText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Playlist"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling PlaylistPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		MapPanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos 5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			PlaylistPanel
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	BOTTOM
-		}
-
-		BtnMap
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"0"
-
-
-			pin_to_sibling MapPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnMapText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Map"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling MapPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		VisPanel
-		{
-			ControlName RuiPanel
-			"classname"				"CreateServerUI"
-			wide 480
-			tall 50
-			xpos 0
-			ypos 5
-
-			rui "ui/control_options_description.rpak"
-
-			visible 1
-			zpos 0
-
-			pin_to_sibling			MapPanel
-			pin_corner_to_sibling	TOP
-			pin_to_sibling_corner	BOTTOM
-		}
-
-		BtnVis
-		{
-			ControlName RuiButton
-			InheritProperties RuiSmallButton
-			wide 480
-			tall 50
-			xpos 0
-			ypos 0
-			zpos 6
-			classname			"createserverbuttons"
-			"scriptID"					"2"
-
-
-			pin_to_sibling VisPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		BtnVisText
-		{
-			ControlName				Label
-			"classname"				"CreateServerUI"
-			labelText				"Visibility"
-			"font"					"DefaultBold_41"
-			"allcaps"				"1"
-			auto_wide_tocontents	1
-			zpos 					3
-			fontHeight				25
-			xpos					0
-			ypos					0
-			"fgcolor_override"		"255 255 255 255"
-
-			pin_to_sibling VisPanel
-			pin_corner_to_sibling CENTER
-			pin_to_sibling_corner CENTER
-		}
-
-		"R5RPlaylistPanel"
-		{
-			"ControlName"				"CNestedPanel"
-			"classname"					"CustomPrivateMatchMenu"
-			"ypos"						"-61"
-			"xpos"                      "-520"
-			"wide"						"490"
-			"tall"						"560"
-			"visible"					"0"
-			"controlSettingsFile"		"resource/ui/menus/panels/playlist.res"
-			"proportionalToParent"    	"1"
-			"zpos"                      "10"
-
-			"pin_to_sibling"          	"DarkenBackground"
-			"pin_corner_to_sibling"		"TOP_LEFT"
-			"pin_to_sibling_corner"		"TOP_LEFT"
-		}
-
-		"R5RMapPanel"
-		{
-			"ControlName"				"CNestedPanel"
-			"classname"					"CustomPrivateMatchMenu"
-			"ypos"						"-61"
-			"xpos"                      "-520"
-			"wide"						"490"
-			"tall"						"560"
-			"visible"					"0"
-			"controlSettingsFile"		"resource/ui/menus/panels/map.res"
-			"proportionalToParent"    	"1"
-			"zpos"                      "10"
-
-			"pin_to_sibling"          	"DarkenBackground"
-			"pin_corner_to_sibling"		"TOP_LEFT"
-			"pin_to_sibling_corner"		"TOP_LEFT"
-		}
-
-		"R5RVisPanel"
-		{
-			"ControlName"				"CNestedPanel"
-			"classname"					"CustomPrivateMatchMenu"
-			"ypos"						"-61"
-			"xpos"                      "-520"
-			"wide"						"500"
-			"tall"						"220"
-			"visible"					"1"
-			"controlSettingsFile"		"resource/ui/menus/panels/visibility.res"
-			"proportionalToParent"    	"1"
-			"zpos"                      "10"
-
-			"pin_to_sibling"          	"DarkenBackground"
-			"pin_corner_to_sibling"		"TOP_LEFT"
-			"pin_to_sibling_corner"		"TOP_LEFT"
-		}
-
-		"R5RNamePanel"
-		{
-			"ControlName"				"CNestedPanel"
-			"classname"					"CustomPrivateMatchMenu"
-			"ypos"						"0"
-			"zpos"						"45"
-			"wide"						"f0"
-			"tall"						"f0"
-			"visible"					"0"
-			"controlSettingsFile"		"resource/ui/menus/panels/servername.res"
-			"proportionalToParent"    	"1"
-		}
-
-		"R5RDescPanel"
-		{
-			"ControlName"				"CNestedPanel"
-			"classname"					"CustomPrivateMatchMenu"
-			"ypos"						"0"
-			"zpos"						"45"
-			"wide"						"f0"
-			"tall"						"f0"
-			"visible"					"0"
-			"controlSettingsFile"		"resource/ui/menus/panels/serverdesc.res"
-			"proportionalToParent"    	"1"
-		}
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// ---- Visual 2-Column Map Art Grid Drawer (x=640..1128, y=42..768 — clear of Wraith!) ----
+	"R5RMapPanel"
+	{
+		"ControlName"				"CNestedPanel"
+		"xpos"						"-640"
+		"ypos"						"-42"
+		"wide"						"488"
+		"tall"						"726"
+		"visible"					"0"
+		"controlSettingsFile"		"resource/ui/menus/panels/map.res"
+		"zpos"						"35"
+
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// ---- Color-Coded Gamemode / Playlist Drawer (x=640..1080, y=274..768) ----
+	"R5RPlaylistPanel"
+	{
+		"ControlName"				"CNestedPanel"
+		"xpos"						"-640"
+		"ypos"						"-274"
+		"wide"						"440"
+		"tall"						"494"
+		"visible"					"0"
+		"controlSettingsFile"		"resource/ui/menus/panels/playlist.res"
+		"zpos"						"35"
+
+		"pin_to_sibling"			"CreateMatchFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
 }
