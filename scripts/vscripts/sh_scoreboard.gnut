@@ -46,7 +46,7 @@ bool s_nextShowWantsTPPrompt    = false
 #if CLIENT
 void function ClScoreboard_Init()
 {
-	RegisterConCommandTriggeredCallback( "+showscores", OnScoreboardButtonPressed )
+	AddConCommandCallback( "+showscores", OnScoreboardButtonPressed )
 	RegisterMenuButtonPressedCallback( BUTTON_BACK, OnScoreboardButtonPressed )
 
 	RegisterSignal( "OnHideScoreboard" )

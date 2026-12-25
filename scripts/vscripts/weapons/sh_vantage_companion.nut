@@ -284,7 +284,7 @@ void function VantageCompanion_Init()
 
 #if CLIENT
 	AddCreateCallback( "script_mover", VantageCompanion_OnPropScriptCreated )
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptRecallCompanion )
+	AddConCommandCallback( "+scriptCommand5", AttemptRecallCompanion )
 	AddCallback_OnWeaponStatusUpdate( VantageCompanion_WeaponStatusCheck )
 
 	AddCallback_CreatePlayerPassiveRui( CreateVantageTacticalRui_Internal )

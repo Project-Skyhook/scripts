@@ -123,7 +123,7 @@ void function MpWeaponAshDataknife_Init()
 			AddCallback_OnGiveOffhandEquipment( ASH_DATAKNIFE_WEAPON_NAME, OnGiveDataKnife )
 			AddCallback_OnTakeOffhandEquipment( ASH_DATAKNIFE_WEAPON_NAME, OnTakeDataKnife )
 		#elseif CLIENT
-			RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+			AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 			AddCallback_OnPassiveChanged( ePassives.PAS_ASH, OnPassiveChanged )
 			AddCreateCallback( PLAYER_WAYPOINT_CLASSNAME, OnWaypointCreated )
 

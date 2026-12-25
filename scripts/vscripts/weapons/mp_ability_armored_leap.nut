@@ -650,7 +650,7 @@ void function MpAbilityArmoredLeap_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 		file.colorCorrection = ColorCorrection_Register( "materials/correction/ability_hunt_mode.raw_hdr" ) //This is BH's - Try to determine how to make a new one in the tool again.
 
 		AddCallback_UseEntGainFocus( CastleWall_OnGainFocus )

@@ -60,7 +60,7 @@ void function ShPassiveSling_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptWeaponSlingSwapFromCharacterActionButton )
+		AddConCommandCallback( "+scriptCommand5", AttemptWeaponSlingSwapFromCharacterActionButton )
 
 		AddCallback_CreatePlayerPassiveRui( CreateSlingPassiveRui_Internal )
 		AddCallback_DestroyPlayerPassiveRui( DestroySlingPassiveRui )

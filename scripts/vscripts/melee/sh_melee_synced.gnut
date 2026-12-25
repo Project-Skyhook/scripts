@@ -221,9 +221,9 @@ void function ServerCallback_WatchForSyncedMeleeCancelPeriod_Thread( float allow
 
 	OnThreadEnd( function() : () {
 		HidePlayerHint( "#SURVIVAL_FINISHER_CANCEL_HINT" )
-		DeregisterConCommandTriggeredCallback(  "+attack",  SendCC_SyncedMeleeCancelledByClient)
+		RemoveConCommandCallback(  "+attack",  SendCC_SyncedMeleeCancelledByClient)
 	} )
-	RegisterConCommandTriggeredCallback( "+attack",  SendCC_SyncedMeleeCancelledByClient)
+	AddConCommandCallback( "+attack",  SendCC_SyncedMeleeCancelledByClient)
 	wait allowedCancelTime
 }
 

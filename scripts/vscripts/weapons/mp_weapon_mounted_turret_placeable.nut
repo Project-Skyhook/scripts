@@ -186,7 +186,7 @@ void function MpWeaponMountedTurretPlaceable_Init()
 		ModelFX_AddTagHealthFX( 0.50, "__illumPosition", TURRET_DAMAGE_FX_3P, false )
 		ModelFX_EndData()
 
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 
 		// The stock prop_script minimap package is initialized after the mod callback.
 		AddCallback_OnClientScriptInit( void function( entity player ) : ()

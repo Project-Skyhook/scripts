@@ -71,7 +71,7 @@ void function GadgetSlot_Init()
 	#if SERVER
 		AddClientCommandCallback( "Sur_EquipGadget", ClientCommand_Sur_EquipGadget )
 	#elseif CLIENT
-		RegisterConCommandTriggeredCallback( GADGET_SLOT_BIND_COMMAND, GadgetSlot_Equip )
+		AddConCommandCallback( GADGET_SLOT_BIND_COMMAND, GadgetSlot_Equip )
 		AddCallback_OnClientScriptInit( GadgetSlot_BindDefaultKey )
 	#endif
 }

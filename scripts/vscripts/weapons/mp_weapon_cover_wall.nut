@@ -138,7 +138,7 @@ void function MpWeaponCoverWall_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 
 		AddCallback_UseEntGainFocus( CoverWall_OnGainFocus )
 		AddCallback_UseEntLoseFocus( CoverWall_OnLoseFocus )

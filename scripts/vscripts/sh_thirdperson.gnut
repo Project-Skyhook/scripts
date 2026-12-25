@@ -7,7 +7,7 @@ void function Thirdperson_Init()
 {
 	#if(CLIENT)
 		Toggle3pCamera()
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", Press3pCameraToggle )
+		AddConCommandCallback( "+scriptCommand5", Press3pCameraToggle )
 	#endif //
 }
 #endif //

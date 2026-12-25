@@ -167,8 +167,8 @@ void function MpWeaponReviveShield_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+toggle_duck", AttemptCancel_NewcastleRevive_Console ) //%use% use_alt //"+toggle_duck" //+weaponcycle
-		RegisterConCommandTriggeredCallback( "+use", AttemptCancel_NewcastleRevive_PC ) //%use% use_alt
+		AddConCommandCallback( "+toggle_duck", AttemptCancel_NewcastleRevive_Console ) //%use% use_alt //"+toggle_duck" //+weaponcycle
+		AddConCommandCallback( "+use", AttemptCancel_NewcastleRevive_PC ) //%use% use_alt
 	#endif
 
 	#if CLIENT || UI

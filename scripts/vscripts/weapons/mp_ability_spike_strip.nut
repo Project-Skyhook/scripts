@@ -186,7 +186,7 @@ void function MpAbilitySpikeStrip_Init()
 	#if CLIENT
 		AddTargetNameCreateCallback( SPIKE_STRIP_CORE_SPIKE_NAME, MainSpikeCreated )
 		AddTargetNameCreateCallback( SPIKE_STRIP_USE_ENTITY_NAME, UseEntityCreated )
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 		AddCallback_UseEntGainFocus( SpikeStrip_OnGainFocus )
 		AddCallback_UseEntLoseFocus( SpikeStrip_OnLoseFocus )
 		AddCallback_MinimapEntShouldCreateCheck_Targetname( SPIKE_STRIP_CORE_SPIKE_NAME, Minimap_DontCreateRuisForEnemies )

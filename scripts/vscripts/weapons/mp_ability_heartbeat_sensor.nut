@@ -133,7 +133,7 @@ void function PassiveHeartbeatSensor_Init()
 	RegisterSignal( "StopWatchingHeartbeatSensorVictim" ) //Shut down heartbeat sensor threads for player (they're now out of view or out of range)
 	AddCallback_ClientOnPlayerConnectionStateChanged( OnClientConnectionChanged )
 	AddCallback_OnViewPlayerChanged( HeartbeatSensor_OnLocalViewPlayerChanged )
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", HeartbeatSensorTogglePressed )
+	AddConCommandCallback( "+scriptCommand5", HeartbeatSensorTogglePressed )
 
 	file.lastCommsTimeEnemies = -100.0
 	file.lastCommsTimeClear = -100.0

@@ -194,7 +194,7 @@ void function LobaUltimateBlackMarket_LevelInit()
 			)
 		} )
 
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", OnCharacterButtonPressed )
+		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 	#endif
 }
 #endif

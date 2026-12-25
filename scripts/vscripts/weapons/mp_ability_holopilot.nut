@@ -52,7 +52,7 @@ void function Decoy_Init()
 	AddClientCommandCallback( "ToggleMirageDecoyControl", ClientCommand_ToggleMirageDecoyControl )
 	#else
 	PrecacheParticleSystem( DECOY_AR_MARKER )
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptToggleMirageDecoys )
+	AddConCommandCallback( "+scriptCommand5", AttemptToggleMirageDecoys )
 	#endif
 }
 

@@ -43,6 +43,7 @@ struct
 	table<int,array<var> > textPanels
 	table<int,array<var> > worldRUI
 	int showButtonHintsInt = 1
+	table<string, array<void functionref( entity player )> > conCommandCallbacks
 } file
 
 /***************************************************
@@ -1721,4 +1722,27 @@ void function Dev_DestroyWorldRUIWithID( int RUIID )
 		RuiDestroyIfAlive( rui )
 
 	file.worldRUI[ RUIID ].clear()
+}
+
+// The engine takes at most 50 command callbacks. Hook every command once and share it.
+void function AddConCommandCallback( string command, void functionref( entity player ) callbackFunc )
+{
+	if ( !( command in file.conCommandCallbacks ) )
+	{
+		file.conCommandCallbacks[ command ] <- []
+		RegisterConCommandTriggeredCallback( command, void function( entity player ) : ( command )
+		{
+			foreach ( void functionref( entity player ) func in clone file.conCommandCallbacks[ command ] )
+				func( player )
+		} )
+	}
+
+	if ( !file.conCommandCallbacks[ command ].contains( callbackFunc ) )
+		file.conCommandCallbacks[ command ].append( callbackFunc )
+}
+
+void function RemoveConCommandCallback( string command, void functionref( entity player ) callbackFunc )
+{
+	if ( command in file.conCommandCallbacks )
+		file.conCommandCallbacks[ command ].fastremovebyvalue( callbackFunc )
 }

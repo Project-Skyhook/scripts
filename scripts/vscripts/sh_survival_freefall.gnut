@@ -1621,13 +1621,13 @@ void function PlayerFreefallActiveChanged( entity player, bool oldValue, bool is
 
 	if ( isFreefallActive )
 	{
-		RegisterConCommandTriggeredCallback( "+jump", CL_AttemptDropEmote )
-		RegisterConCommandTriggeredCallback( "-jump", CL_ReleaseDropEmote )
+		AddConCommandCallback( "+jump", CL_AttemptDropEmote )
+		AddConCommandCallback( "-jump", CL_ReleaseDropEmote )
 	}
 	else
 	{
-		DeregisterConCommandTriggeredCallback( "+jump", CL_AttemptDropEmote )
-		DeregisterConCommandTriggeredCallback( "-jump", CL_ReleaseDropEmote )
+		RemoveConCommandCallback( "+jump", CL_AttemptDropEmote )
+		RemoveConCommandCallback( "-jump", CL_ReleaseDropEmote )
 	}
 
 	// Crosshair dot while falling

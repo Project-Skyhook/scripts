@@ -93,10 +93,10 @@ void function PlayerPlaneStatusChanged( entity statusChangePlayer, bool oldValue
 			if ( !file.registeredConCommandCallbacks )
 			{
 				file.registeredConCommandCallbacks = true
-				RegisterConCommandTriggeredCallback( "+duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
-				RegisterConCommandTriggeredCallback( "+toggle_duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
-				RegisterConCommandTriggeredCallback( "-duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
-				RegisterConCommandTriggeredCallback( "-toggle_duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
+				AddConCommandCallback( "+duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
+				AddConCommandCallback( "+toggle_duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
+				AddConCommandCallback( "-duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
+				AddConCommandCallback( "-toggle_duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
 			}
 		}
 	}
@@ -108,10 +108,10 @@ void function PlayerPlaneStatusChanged( entity statusChangePlayer, bool oldValue
 
 		if ( statusChangePlayer == player && file.registeredConCommandCallbacks )
 		{
-			DeregisterConCommandTriggeredCallback( "+duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
-			DeregisterConCommandTriggeredCallback( "+toggle_duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
-			DeregisterConCommandTriggeredCallback( "-duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
-			DeregisterConCommandTriggeredCallback( "-toggle_duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
+			RemoveConCommandCallback( "+duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
+			RemoveConCommandCallback( "+toggle_duck", PlayerTryRelinquishSquadLeaderOrBreakFromSquad )
+			RemoveConCommandCallback( "-duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
+			RemoveConCommandCallback( "-toggle_duck", SignalReleasedTryRelinquishSquadLeaderOrBreakFromSquad )
 			file.registeredConCommandCallbacks = false
 		}
 	}
@@ -247,18 +247,18 @@ void function ADSZoomWhileInPlane()
 	if ( !IsValid( player ) )
 		return
 
-	RegisterConCommandTriggeredCallback( "+zoom", PlayerADSPressed )
-	RegisterConCommandTriggeredCallback( "-zoom", PlayerADSReleased )
-	RegisterConCommandTriggeredCallback( "+toggle_zoom", PlayerADSPressed )
-	RegisterConCommandTriggeredCallback( "-toggle_zoom", PlayerADSReleased )
+	AddConCommandCallback( "+zoom", PlayerADSPressed )
+	AddConCommandCallback( "-zoom", PlayerADSReleased )
+	AddConCommandCallback( "+toggle_zoom", PlayerADSPressed )
+	AddConCommandCallback( "-toggle_zoom", PlayerADSReleased )
 
 	OnThreadEnd(
 		function() : ( player )
 		{
-			DeregisterConCommandTriggeredCallback( "+zoom", PlayerADSPressed )
-			DeregisterConCommandTriggeredCallback( "-zoom", PlayerADSReleased )
-			DeregisterConCommandTriggeredCallback( "+toggle_zoom", PlayerADSPressed )
-			DeregisterConCommandTriggeredCallback( "-toggle_zoom", PlayerADSReleased )
+			RemoveConCommandCallback( "+zoom", PlayerADSPressed )
+			RemoveConCommandCallback( "-zoom", PlayerADSReleased )
+			RemoveConCommandCallback( "+toggle_zoom", PlayerADSPressed )
+			RemoveConCommandCallback( "-toggle_zoom", PlayerADSReleased )
 
 			if ( IsValid( player ) )
 				player.SetFOVScale( 1.0, 0.25 )

@@ -48,8 +48,8 @@ void function MobileHMG_Init()
 		AddClientCommandCallback( TOGGLE_COMMAND, ClientCommand_ToggleSheila )
 		AddClientCommandCallback( COOLDOWN_COMMAND, ClientCommand_StowSheila )
 	#elseif CLIENT
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", ToggleSheilaPressed )
-		RegisterConCommandTriggeredCallback( "+scriptCommand3", StowSheilaPressed )
+		AddConCommandCallback( "+scriptCommand5", ToggleSheilaPressed )
+		AddConCommandCallback( "+scriptCommand3", StowSheilaPressed )
 	#endif
 }
 

@@ -141,7 +141,7 @@ void function MpAbilityTransportPortal_Init()
         AddCallback_OnClientConnected( Nexus_OnConnected )
         AddCallback_OnClientDisconnected( Nexus_OnDisconnected )
     #else
-        RegisterConCommandTriggeredCallback( "+scriptCommand5", Nexus_DismantlePressed )
+        AddConCommandCallback( "+scriptCommand5", Nexus_DismantlePressed )
         AddCreateCallback( "prop_script", Nexus_OnPropCreated )
         AddCallback_OnClientScriptInit( Nexus_ClientBegin )
     #endif

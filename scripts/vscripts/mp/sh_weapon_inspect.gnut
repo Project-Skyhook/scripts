@@ -16,9 +16,9 @@ struct
 void function ShWeaponInspect_Init()
 {
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "weapon_inspect", OnInspectKeyPressed )
+		AddConCommandCallback( "weapon_inspect", OnInspectKeyPressed )
 
-		RegisterConCommandTriggeredCallback( "scoreboard_profile", function( entity ply ) {
+		AddConCommandCallback( "scoreboard_profile", void function( entity ply ) {
 			// todo(dw): Remove temporary weapon_inspect/scoreboard_profile/END-key bind
 			GetLocalClientPlayer().ClientCommand( "weapon_inspect" )
 		} )

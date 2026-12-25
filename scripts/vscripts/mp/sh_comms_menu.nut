@@ -129,8 +129,8 @@ void function ShCommsMenu_Init()
 
 		AddCallback_OnPlayerMatchStateChanged( OnPlayerMatchStateChanged )
 
-		RegisterConCommandTriggeredCallback( CHAT_MENU_BIND_COMMAND, ChatMenuButton_Down )
-		RegisterConCommandTriggeredCallback( "-" + CHAT_MENU_BIND_COMMAND.slice( 1 ), ChatMenuButton_Up )
+		AddConCommandCallback( CHAT_MENU_BIND_COMMAND, ChatMenuButton_Down )
+		AddConCommandCallback( "-" + CHAT_MENU_BIND_COMMAND.slice( 1 ), ChatMenuButton_Up )
 	#endif // CLIENT
 }
 

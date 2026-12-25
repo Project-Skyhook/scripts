@@ -73,7 +73,7 @@ void function MpAbilityPortableAutoLoader_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+offhand4", AttemptSwapToSlingWhileUltIsActive )
+		AddConCommandCallback( "+offhand4", AttemptSwapToSlingWhileUltIsActive )
 		StatusEffect_RegisterEnabledCallback( eStatusEffect.has_auto_loader, AutoLoaderScreenVFXEnabled )
 		StatusEffect_RegisterDisabledCallback( eStatusEffect.has_auto_loader, AutoLoaderScreenVFXDisabled )
 		LegendFlag_AddChangedCallback( eLegendFlag.BALLISTIC_ULT, OnBallisticUltStatusChange )

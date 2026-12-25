@@ -50,7 +50,7 @@ void function MpAbilityGibraltarShield_Init()
 	RegisterSignal( "DestroyPlayerShield" )
 
 	#if CLIENT
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", GunShieldTogglePressed )
+	AddConCommandCallback( "+scriptCommand5", GunShieldTogglePressed )
 	#endif
 
 	#if SERVER

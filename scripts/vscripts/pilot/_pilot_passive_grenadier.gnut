@@ -23,7 +23,7 @@ void function PassiveGrenadier_Init()
 	#endif
 	#if !SERVER
 
-		RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptToggleThrowPower )
+		AddConCommandCallback( "+scriptCommand5", AttemptToggleThrowPower )
 
 	#endif
 }

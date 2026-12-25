@@ -149,7 +149,7 @@ void function MpAbilityShieldThrow_Init()
 	Remote_RegisterClientFunction( "ServerToClient_MobileShield_Complete", "entity" )
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+offhand1", AttemptChangeDirection ) //Change Targets
+		AddConCommandCallback( "+offhand1", AttemptChangeDirection ) //Change Targets
 		AddCreateCallback( PLAYER_WAYPOINT_CLASSNAME, OnWaypointCreated )
 		{}
 	#endif

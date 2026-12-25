@@ -79,7 +79,7 @@ void function MpWeaponSentinel_Init()
 	#endif
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "+scriptCommand3", Sentinel_TryRequestCharge )
+		AddConCommandCallback( "+scriptCommand3", Sentinel_TryRequestCharge )
 	#endif
 }
 

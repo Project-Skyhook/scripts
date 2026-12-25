@@ -541,7 +541,7 @@ void function ShGamemodeArenas_Init()
 
 	AddClientCallback_OnResolutionChanged( Arenas_OnResolutionChanged )
 
-	RegisterConCommandTriggeredCallback( "+use", UsePressed )
+	AddConCommandCallback( "+use", UsePressed )
 #endif
 
 	ShGamemodeArenasBuySystemV2_Init()
