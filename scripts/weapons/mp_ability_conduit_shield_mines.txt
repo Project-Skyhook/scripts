@@ -199,7 +199,6 @@
 
 		"copycat_mod"
 		{
-			"weapon_type_flags" "WPT_SURVIVAL"
 
 		}
 

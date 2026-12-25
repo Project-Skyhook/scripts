@@ -134,7 +134,6 @@ WeaponData
 	{
 		copycat_mod
 		{
-			"weapon_type_flags"	"WPT_SURVIVAL"
 		}
 
 		tac_cd_in_ult

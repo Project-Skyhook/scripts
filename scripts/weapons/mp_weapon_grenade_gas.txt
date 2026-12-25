@@ -304,7 +304,6 @@ WeaponData
 		copycat_mod
 		{
 			"regen_ammo_refill_rate"	"*1.20"
-			"weapon_type_flags"	"WPT_SURVIVAL"
 		}
 
 		survival_armor_cooldown_mod

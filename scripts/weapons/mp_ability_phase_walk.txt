@@ -250,7 +250,6 @@ WeaponData
 	{
 		copycat_mod
 		{
-			"weapon_type_flags"	"WPT_SURVIVAL"
 		}
 
 		upgrade_core_tac_cooldown_reduction

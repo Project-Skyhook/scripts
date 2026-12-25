@@ -130,7 +130,6 @@ WeaponData
 	{
 		copycat_mod
 		{
-			"weapon_type_flags"	"WPT_SURVIVAL"
 		}
 
 		upgrade_mirage_tactical_mod
