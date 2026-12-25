@@ -219,7 +219,7 @@ entity function CreateResinShard( asset model, vector position, vector angles, i
 
 entity function CreateFerroProp( asset model, vector ornull origin = null, vector ornull angles = null, int solidType = 0, float fadeDist = -1, bool dispatchSpawn = true )
 {
-	entity prop_script = CreateEntity( "prop_ferro_prop" )
+	entity prop_script = CreateEntity( "prop_script" )
 	prop_script.SetValueForModelKey( model )
 	prop_script.kv.fadedist = fadeDist
 	prop_script.kv.renderamt = 255

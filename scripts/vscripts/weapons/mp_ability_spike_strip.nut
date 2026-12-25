@@ -190,8 +190,10 @@ void function MpAbilitySpikeStrip_Init()
 		AddCallback_UseEntGainFocus( SpikeStrip_OnGainFocus )
 		AddCallback_UseEntLoseFocus( SpikeStrip_OnLoseFocus )
 		AddCallback_MinimapEntShouldCreateCheck_Targetname( SPIKE_STRIP_CORE_SPIKE_NAME, Minimap_DontCreateRuisForEnemies )
-		RegisterDefaultMinimapPackage( "prop_ferro_prop", $"", void function( entity ent, var rui ) {} )
-		RegisterMinimapPackage( "prop_ferro_prop", eMinimapObject_prop_script.SPIKE_STRIP, MINIMAP_OBJECT_RUI, MinimapPackage_SpikeStrip, FULLMAP_OBJECT_RUI, MinimapPackage_SpikeStrip )
+		AddCallback_OnClientScriptInit( void function( entity player ) : ()
+		{
+			RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.SPIKE_STRIP, MINIMAP_OBJECT_RUI, MinimapPackage_SpikeStrip, FULLMAP_OBJECT_RUI, MinimapPackage_SpikeStrip )
+		} )
 	#endif
 
 	file.maxTraps 					= GetCurrentPlaylistVarInt( "catalyst_spikes_maxTraps", SPIKE_STRIP_MAX_TRAPS )
