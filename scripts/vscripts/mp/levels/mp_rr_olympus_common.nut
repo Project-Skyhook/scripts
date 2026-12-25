@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/levels/mp_rr_olympus_common.nut
 //	Olympus Shared Level Logic (Vehicle Barriers, Phase Runner, Safe Void)
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function Olympus_MapInit_Common

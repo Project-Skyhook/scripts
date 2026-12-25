@@ -3,6 +3,8 @@ global function OnWeaponPrimaryAttack_ability_heal
 global function OnWeaponChargeEnd_ability_heal
 global function OnWeaponAttemptOffhandSwitch_ability_heal
 
+const int STIM_DAMAGE_UPGRADE_REDUCTION = 5
+
 bool function OnWeaponChargeBegin_ability_heal( entity weapon )
 {
 	entity player = weapon.GetWeaponOwner()
@@ -16,6 +18,11 @@ bool function OnWeaponChargeBegin_ability_heal( entity weapon )
 	
 	#if SERVER
 	int stimDamage = int(weapon.GetWeaponSettingFloat( eWeaponVar.damage_near_distance ))
+	if ( player.HasPassive( ePassives.PAS_TAC_UPGRADE_ONE ) )
+		stimDamage -= STIM_DAMAGE_UPGRADE_REDUCTION
+	if ( player.HasPassive( ePassives.PAS_TAC_UPGRADE_TWO ) )
+		stimDamage -= STIM_DAMAGE_UPGRADE_REDUCTION
+	stimDamage = maxint( stimDamage, 0 )
 	player.SetHealth( player.GetHealth() - stimDamage < 1 ? 1 : player.GetHealth() - stimDamage )
 	#endif
 	
@@ -30,7 +37,8 @@ void function StimEnd( entity weapon )
 		return
 	weapon.EmitWeaponSound_1p3p( "octane_stimpack_deactivate_1P", "octane_stimpack_deactivate_3P" )
 	#if SERVER
-	player.p.lastDamageTime = Time()
+	if ( IsValid( player ) )
+		player.p.lastDamageTime = Time()
 	#endif
 }
 

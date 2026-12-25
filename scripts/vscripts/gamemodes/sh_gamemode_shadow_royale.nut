@@ -1,6 +1,6 @@
 //=========================================================
 //	sh_gamemode_shadow_royale.nut
-//	Season 21 Shadow Royale & restored ShadowFall Server Logic for Skyhook
+//	Shadow Royale & restored ShadowFall Server Logic for Skyhook
 //	- Shadow Royale (mode_shadow_royale = 1): Squad-based shadow respawns while a living Legend remains
 //	- ShadowFall (mode_fall_ltm = 1): Solo->Top-10 Legends ally + Evac Ship extraction via sh_evac_ship.nut
 //=========================================================
@@ -169,7 +169,7 @@ bool function ShadowMode_OnPlayerKilledIntercept( entity victim, entity attacker
 }
 
 //---------------------------------------------------------
-// Shadow Royale (Squad-Based S21 Rules)
+// Shadow Royale (Squad-Based Rules)
 //---------------------------------------------------------
 bool function ShadowRoyale_HandlePlayerKilled( entity victim, entity attacker, var damageInfo )
 {
@@ -261,7 +261,7 @@ void function ShadowFall_StartEvacPhase_Thread( array<entity> livingLegends )
 	vector evacPos = SURVIVAL_GetCurrentDeathFieldStage() >= 0 ? SURVIVAL_GetSafeZoneCenter() : < 0, 0, 0 >
 	evacPos.z = Survival_GetMapFloorZ( evacPos ) + 64.0
 
-	// Use our S21-backported sh_evac_ship.nut sequence!
+	// Use the sh_evac_ship.nut sequence!
 	entity evacShip = CreateEvacShipSequence(
 		evacPos,
 		< 0, RandomFloat( 360.0 ), 0 >,

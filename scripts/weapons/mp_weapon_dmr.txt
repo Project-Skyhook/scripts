@@ -1,7 +1,6 @@
 #base "_base_sniper.txt"
 #base "_base_sniper_optics.txt"
 #base "_base_barrels_large.txt"
-#base "_base_mags_heavy.txt"
 #base "_base_stocks_sniper.txt"
 
 "WeaponData"
@@ -78,7 +77,7 @@
 
 	// Ammo
 	//
-	"ammo_pool_type"                           "highcal"
+	"ammo_pool_type"                           "sniper"
 	"ammo_clip_size"                           "6"
 	"ammo_stockpile_max"                       "60"
 	"ammo_default_total"                       "60"
@@ -227,15 +226,19 @@
 			"viewmodel_offset_hip"  "0 0 -0.6"
 		}
 
-		highcal_mag_l1
+		sniper_mag_l1
 		{
 			"ammo_clip_size"   							"8"
 		}
-		highcal_mag_l2
+		sniper_mag_l2
 		{
 			"ammo_clip_size"   							"10"
 		}
-		highcal_mag_l3
+		sniper_mag_l3
+		{
+			"ammo_clip_size"   							"12"
+		}
+		sniper_mag_l4
 		{
 			"ammo_clip_size"   							"12"
 		}
@@ -246,13 +249,6 @@
 			"fx_muzzle_flash_world"				"wpn_muzzleflash_snp_sup_hmn"
 		}
 
-		"legendary1"
-		{
-
-			// Models
-			"viewmodel"     "mdl/weapons/rspn101_dmr/ptpov_rspn101_dmr_legendary_01.rmdl"
-			"playermodel"   "mdl/weapons/rspn101_dmr/w_rspn101_dmr_legendary_01.rmdl"
-		}
 	}
 
 	// RUI
@@ -262,7 +258,7 @@
 	"UiData1"
 	{
 
-		"ui"    "ui/s25/rspn101_dmr_reticle"
+		"ui"    "ui/rspn101_dmr_reticle"
 		"mesh"  "models/weapons/attachments/r97_rui_upper"
 
 		"Args"

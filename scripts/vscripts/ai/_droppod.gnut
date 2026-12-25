@@ -15,6 +15,7 @@ global const DP_COLL_MODEL = $"mdl/vehicle/droppod_loot/droppod_loot_animated.rm
 global const int AIR_DROP_BAD_PLACE_RADIUS = 1
 const FAR_SPAWN_FX = $"P_ar_loot_drop_point_far"
 global function AirdropItems
+global function DropPod_Open
 
 struct
 {
@@ -96,7 +97,7 @@ void function SpawnLootInDropPod( entity dropPod, string ref, int lootI, int loo
     int attachmentIndex = dropPod.LookupAttachment( attachment )
   
     vector angles = dropPod.GetAttachmentAngles( attachmentIndex )
-    if(data.lootType == eLootType.ATTACHMENT || data.lootType == eLootType.BACKPACK || data.lootType == eLootType.INCAPSHIELD)
+    if(data.lootType == eLootType.ATTACHMENT || data.lootType == eLootType.BACKPACK || data.lootType == eLootType.INCAPSHIELD || ( data.lootType == eLootType.GADGET && data.droppodRotate ))
         angles = angles + <90, 0, 0>
     
     entity loot = SpawnGenericLoot( ref, dropPod.GetAttachmentOrigin( attachmentIndex ), angles, data.countPerDrop )
@@ -169,10 +170,6 @@ void function InitDropPod( entity dropPod )
     
 	SetCallback_CanUseEntityCallback( dropPod, DropPod_CanUse )
 
-	// if ( SURVIVAL_DEBUG_LOOT_BINS )
-	{
-	 	DebugDrawLine( dropPod.GetOrigin(), dropPod.GetOrigin() + <90, 90, 2000>, 255, 255, 255, true, 100.0 )
-	}
 }
 
 #if CLIENT
@@ -203,27 +200,25 @@ void function OnDropPodUse( entity dropPod, entity player, int useInputFlags )
 {
 	if ( (useInputFlags & USE_INPUT_DEFAULT) == 0 )
 		return
-        
-    dropPod.Signal("OnUse")
-    dropPod.SetUsePrompts("","")
-	thread HandleDropPodUse( dropPod, player )
-}
-void function HandleDropPodUse( entity dropPod, entity player )
-{
-	dropPod.EndSignal( "OnDestroy" )
 
-	if ( dropPod.Anim_IsActive() )
+	DropPod_Open( dropPod, player )
+}
+
+// The one way to open a drop pod, by hand or from afar.
+void function DropPod_Open( entity dropPod, entity player )
+{
+	// Still falling, or already opened.
+	if ( !IsValid( dropPod ) || !( dropPod in file.dropPodsLootInside ) || DropPod_IsOpen( dropPod ) )
 		return
 
+	dropPod.Signal( "OnUse" )
+	dropPod.SetUsePrompts( "", "" )
 	EmitSoundOnEntity( dropPod, SOUND_LOOT_BIN_OPEN )
-
-	if ( !DropPod_IsOpen( dropPod ) )
-		thread DropPod_PlayOpenSequence( dropPod, player )
-	if ( IsValid( player ) )
-		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_LOOTBIN_USED, dropPod, dropPod.GetWorldSpaceCenter(), player.GetTeam(), player )
+	Airdrops_OnOpened( dropPod, player )
+	thread DropPod_PlayOpenSequence( dropPod )
 }
 
-void function DropPod_PlayOpenSequence( entity dropPod, entity player )
+void function DropPod_PlayOpenSequence( entity dropPod )
 {
 	dropPod.EndSignal( "OnDestroy" )
 
@@ -260,6 +255,7 @@ void function DropPod_PlayOpenSequence( entity dropPod, entity player )
 		waitthread PlayAnim( dropPod, "droppod_loot_opening" )
 
 	GradeFlagsClear( dropPod, eGradeFlags.IS_BUSY )
+	thread PlayAnim( dropPod, "droppod_loot_open_idle" )
 }
 
 bool function DropPod_IsOpen( entity dropPod )

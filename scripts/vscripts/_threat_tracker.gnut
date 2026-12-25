@@ -1,6 +1,6 @@
 //=========================================================
 //	_threat_tracker.gnut
-//	Lightweight Combat Threat Tracker (Backported from S21 Respawn design)
+//	Lightweight Combat Threat Tracker (Backported from Respawn design)
 //=========================================================
 
 global function ThreatTracker_Init

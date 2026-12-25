@@ -1,6 +1,6 @@
 //=========================================================
 //	mp/levels/sh_mp_rr_arena_phase_runner.nut
-//	Arenas Phase Runner Map Init (Backported from S21)
+//	Arenas Phase Runner Map Init
 //=========================================================
 
 global function ShInit_PhaseRunner

@@ -1,0 +1,97 @@
+// Sniper ammo and its magazines came after Season 3, the stock loot tables don't have them.
+
+global function SniperAmmo_GetAttachmentTable
+
+#if SERVER || CLIENT
+global function SniperAmmo_AddToLootPools
+global function SniperAmmo_AddAttachments
+#endif
+
+global const asset SNIPER_AMMO_LOOT_DATATABLE = $"datatable/survival/sniper_loot.rpak"
+
+const asset SNIPER_AMMO_MODS_DATATABLE = $"datatable/survival/sniper_mods.rpak"
+const asset SURVIVAL_MODS_DATATABLE = $"datatable/survival_weapon_mods.rpak"
+
+const array<string> SNIPER_MAGS = [ "sniper_mag_l1", "sniper_mag_l2", "sniper_mag_l3", "sniper_mag_l4" ]
+const array<string> SNIPER_MAG_WEAPONS = [ "mp_weapon_dmr", "mp_weapon_sentinel" ]
+
+
+// The table that names and describes this attachment.
+var function SniperAmmo_GetAttachmentTable( string attachmentRef )
+{
+	return GetDataTable( SNIPER_MAGS.contains( attachmentRef ) ? SNIPER_AMMO_MODS_DATATABLE : SURVIVAL_MODS_DATATABLE )
+}
+
+
+#if SERVER || CLIENT
+// Odds, scaled where the Season 3 group uses other numbers.
+void function SniperAmmo_AddToLootPools()
+{
+	AddCustomItemToLootPool( "sniper", "ammo", 13.0 )
+
+	AddCustomItemToLootPool( "sniper_mag_l1", "attachment_low", 4.0 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "attachment_low", 2.8 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "attachment_low", 1.6 )
+	AddCustomItemToLootPool( "sniper_mag_l4", "attachment_low", 0.05 )
+	AddCustomItemToLootPool( "sniper_mag_l1", "attachment_medium", 3.5 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "attachment_medium", 2.8 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "attachment_medium", 1.6 )
+	AddCustomItemToLootPool( "sniper_mag_l4", "attachment_medium", 0.1 )
+	AddCustomItemToLootPool( "sniper_mag_l1", "attachment_high", 2.8 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "attachment_high", 2.8 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "attachment_high", 2.0 )
+	AddCustomItemToLootPool( "sniper_mag_l4", "attachment_high", 0.25 )
+
+	AddCustomItemToLootPool( "sniper_mag_l1", "sniper_attachments", 7.0 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "sniper_attachments", 7.0 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "sniper_attachments", 7.0 )
+
+	AddCustomItemToLootPool( "sniper_mag_l3", "tick_epic_items", 6.0 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "data_knife_vault", 9.0 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "top_tier_inventory", 4.0 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "flyer_deathbox_all_blue", 1.5 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "flyer_deathbox_all_purple", 1.5 )
+	AddCustomItemToLootPool( "sniper_mag_l4", "flyer_deathbox_all_gold", 1.5 )
+	AddCustomItemToLootPool( "sniper_mag_l1", "loot_roller_contents_common", 5.0 )
+	AddCustomItemToLootPool( "sniper_mag_l2", "loot_roller_contents_rare", 4.0 )
+	AddCustomItemToLootPool( "sniper_mag_l3", "loot_roller_contents_epic", 6.0 )
+	AddCustomItemToLootPool( "sniper_mag_l4", "loot_roller_contents_legendary", 4.0 )
+
+	AddCustomItemToLootPool( SENTINEL_CLASS, "weapon_low", 2.0 )
+	AddCustomItemToLootPool( SENTINEL_CLASS, "weapon_medium", 3.0 )
+	AddCustomItemToLootPool( SENTINEL_CLASS, "weapon_high", 3.0 )
+	AddCustomItemToLootPool( SENTINEL_CLASS, "sniper_rifles", 22.0 )
+}
+
+
+void function SniperAmmo_AddAttachments( table<string, AttachmentData> attachments )
+{
+	foreach ( string mag in SNIPER_MAGS )
+	{
+		AttachmentData data
+		data.ref = mag
+		data.attachPoint = "mag"
+		foreach ( string weapon in SNIPER_MAG_WEAPONS )
+		{
+			if ( SURVIVAL_Loot_IsRefValid( weapon ) )
+				data.compatibleWeapons.append( weapon )
+		}
+		attachments[ mag ] <- data
+	}
+
+	// The Longbow used heavy ammo.
+	foreach ( string mag in [ "highcal_mag_l1", "highcal_mag_l2", "highcal_mag_l3" ] )
+	{
+		if ( mag in attachments && attachments[ mag ].compatibleWeapons.contains( "mp_weapon_dmr" ) )
+			attachments[ mag ].compatibleWeapons.removebyvalue( "mp_weapon_dmr" )
+	}
+
+	if ( SURVIVAL_Loot_IsRefValid( "mp_weapon_dmr_gold" ) )
+	{
+		LootData gold = SURVIVAL_Loot_GetLootDataByRef( "mp_weapon_dmr_gold" )
+		gold.baseMods.removebyvalue( "highcal_mag_l3" )
+		if ( !gold.baseMods.contains( "sniper_mag_l4" ) )
+			gold.baseMods.append( "sniper_mag_l4" )
+	}
+}
+#endif // SERVER || CLIENT

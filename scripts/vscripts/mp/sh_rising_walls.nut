@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/sh_rising_walls.nut
 //	World's Edge MU2+ Blast Walls (Countdown, Staging, Launch Site)
-//	Backported from real Season 21 Respawn server/client logic for Skyhook
+//	Backported from Respawn server/client logic for Skyhook
 //=========================================================
 
 global function ShRisingWalls_Init

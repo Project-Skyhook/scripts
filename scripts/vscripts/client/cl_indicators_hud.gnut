@@ -51,8 +51,8 @@ void function DeathIcon_LocalClientPlayerSpawned( entity player )
 	if ( player.cv.roundSpawnCount > 1 && GetGameState() == eGameState.Playing )
 	{
 		vector pos = expect vector( player.cv.deathOrigin ) + DEATH_ICON_OFFSET
-		var rui = CreateCockpitRui( $"ui/s25/death_icons.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), pos ) )
-		//var rui = RuiCreate( $"ui/s25/death_icons.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, int( -Distance( player.EyePosition(), pos ) ) )
+		var rui = CreateCockpitRui( $"ui/death_icons.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), pos ) )
+		//var rui = RuiCreate( $"ui/death_icons.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, int( -Distance( player.EyePosition(), pos ) ) )
 		RuiSetGameTime( rui, "startTime", Time() )
 		RuiSetFloat3( rui, "pos", pos )
 		RuiKeepSortKeyUpdated( rui, true, "pos" )
@@ -69,8 +69,8 @@ void function DeathIcon_OnDeathCallback( entity player )
 		return
 
 	vector pos = player.GetOrigin() + DEATH_ICON_OFFSET
-	var rui = CreateCockpitRui( $"ui/s25/death_icons.rpak", RuiCalculateDistanceSortKey( localClientPlayer.EyePosition(), pos ) )
-	//var rui = RuiCreate( $"ui/s25/death_icons.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, int( -Distance( player.EyePosition(), pos ) ) )
+	var rui = CreateCockpitRui( $"ui/death_icons.rpak", RuiCalculateDistanceSortKey( localClientPlayer.EyePosition(), pos ) )
+	//var rui = RuiCreate( $"ui/death_icons.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, int( -Distance( player.EyePosition(), pos ) ) )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat3( rui, "pos", pos )
 	RuiKeepSortKeyUpdated( rui, true, "pos" )

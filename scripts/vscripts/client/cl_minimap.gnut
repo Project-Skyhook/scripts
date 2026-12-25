@@ -303,20 +303,20 @@ void function ClMinimap_Init()
 	StatusEffect_RegisterEnabledCallback( eStatusEffect.minimap_jammed, MinimapJammed_Enabled )
 	StatusEffect_RegisterDisabledCallback( eStatusEffect.minimap_jammed, MinimapJammed_Disabled )
 
-	file.fullmap_legendRui = RuiCreate( $"ui/s25/map_legend.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 )
+	file.fullmap_legendRui = RuiCreate( $"ui/map_legend.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 )
 	InitHUDRui( file.fullmap_legendRui, false )
 	Fullmap_AddRui( file.fullmap_legendRui )
 
 	// create unitframe ruis for the fullmap screen
 	// Taking off one of these to save memory. If we ever need to go above a 3 person team, add it back.
-	//file.fullmap_unitframesRui.append( RuiCreate( $"ui/s25/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
-	file.fullmap_unitframesRui.append( RuiCreate( $"ui/s25/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
-	file.fullmap_unitframesRui.append( RuiCreate( $"ui/s25/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
-	file.fullmap_unitframesRui.append( RuiCreate( $"ui/s25/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
+	//file.fullmap_unitframesRui.append( RuiCreate( $"ui/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
+	file.fullmap_unitframesRui.append( RuiCreate( $"ui/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
+	file.fullmap_unitframesRui.append( RuiCreate( $"ui/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
+	file.fullmap_unitframesRui.append( RuiCreate( $"ui/unitframe_survival_v3.rpak", clGlobal.topoFullscreenFullMap, FULLMAP_RUI_DRAW_LAYER, 20 ) )
 	foreach( rui in file.fullmap_unitframesRui )
 	{
 		InitHUDRui( rui, false )
-		RuiSetBool( rui, "showProgressMeter", false )
+		UpgradeCore_InitPlayerRui( rui )
 		Fullmap_AddRui( rui )
 	}
 
@@ -1548,7 +1548,7 @@ void function UpdateEquipmentSlot( entity player, var rui )
 {
 	foreach ( equipSlot, es in EquipmentSlot_GetAllEquipmentSlots() )
 	{
-		if ( es.trackingNetInt != "" )
+		if ( es.unitFrameTierVar != "" )
 		{
 			LootData data = EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot )
 			int tier      = data.tier
@@ -1557,7 +1557,10 @@ void function UpdateEquipmentSlot( entity player, var rui )
 			RuiSetInt( rui, es.unitFrameTierVar, tier )
 			RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
 			if ( equipSlot == "armor" )
-				RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
+			{
+				UpgradeCore_SetArmorRui( rui, player, data )
+				UpgradeCore_UpdateXpRui( rui, player )
+			}
 		}
 	}
 }

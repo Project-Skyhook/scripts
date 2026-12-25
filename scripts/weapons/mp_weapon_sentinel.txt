@@ -1,6 +1,5 @@
 #base "_base_sniper.txt"
-#base "_base_sentinel_optics.txt"
-#base "_base_mags_heavy.txt"
+#base "_base_sniper_optics.txt"
 #base "_base_stocks_sniper.txt"
 
 "WeaponData"
@@ -32,19 +31,25 @@
 	"weapon_type_flags"							"WPT_PRIMARY"
 
 	// Script - Callbacks
-	//"OnWeaponActivate"                       "OnWeaponActivate_weapon_sentinel"
-	//"OnWeaponDeactivate"                     "OnWeaponDeactivate_weapon_sentinel"
+	"OnWeaponActivate"                         "OnWeaponActivate_weapon_sentinel"
+	"OnWeaponDeactivate"                       "OnWeaponDeactivate_weapon_sentinel"
 	"OnWeaponPrimaryAttack"                    "OnWeaponPrimaryAttack_weapon_sentinel"
-	"OnClientAnimEvent"						   "OnClientAnimEvent_weapon_basic_bolt"
-	//"OnWeaponCustomActivityStart"            "OnWeaponCustomActivityStart_weapon_sentinel"
-	//"OnWeaponCustomActivityEnd"              "OnWeaponCustomActivityEnd_weapon_sentinel"
-	//"OnWeaponStartZoomIn"                    "OnWeaponCustomActivityStart_weapon_sentinel"
-	//"OnWeaponStartZoomOut"                   "OnWeaponStartZoomOut_weapon_sentinel"
+	"OnClientAnimEvent"                        "OnClientAnimEvent_weapon_basic_bolt"
 
     // Energize mechanics
-    "energized_duration"                       "90.0"
-    "energized_time_consumed_per_shot"         "15.0"
+    "energized_duration"                       "150.0"
+    "energized_time_consumed_per_shot"         "14.0"
     "energize_activity_time"                   "5.0"        //this doesn't scale the animation! This is used for UI, make sure it is in parity with the animation timing
+    "energized_max_reenergize_frac"            "0.9"
+
+    // Deadeye's Tempo
+    "marksmans_tempo_required_shots"           "1"
+    "marksmans_tempo_grace_time"               "1.0"
+    "marksmans_tempo_grace_time_in_tempo"      "1.25"
+    // The sight reads both times (and the shot count, 1) from these. The rifle has no explosions.
+    "explosion_shake_amplitude"                "1.0"
+    "explosion_shake_frequency"                "1.25"
+
 	"entity_color_from_charge"				   "1"
 
 
@@ -69,12 +74,12 @@
 
 	// Damage
 	//
-	"damage_near_value"                        "65"
-	"damage_far_value"                         "65"
-	"damage_very_far_value"                    "65"
-	"damage_near_value_titanarmor"             "65"
-	"damage_far_value_titanarmor"              "65"
-	"damage_very_far_value_titanarmor"         "65"
+	"damage_near_value"                        "70"
+	"damage_far_value"                         "70"
+	"damage_very_far_value"                    "70"
+	"damage_near_value_titanarmor"             "70"
+	"damage_far_value_titanarmor"              "70"
+	"damage_very_far_value_titanarmor"         "70"
 
     // Projectile
     "projectile_launch_speed"                  "31000"
@@ -102,10 +107,7 @@
 	// Ammo
 	//
                    
-	"ammo_pool_type"                           "highcal"
-     
-                                                         
-      
+	"ammo_pool_type"                           "sniper"
 	"ammo_clip_size"                               "4"
 	"ammo_stockpile_max"                           "50"
 	"ammo_default_total"                           "50"
@@ -127,7 +129,7 @@
 	"reloadempty_time_late1"                       "2.63"
 	"reloadempty_time_late2"                       "1.58"
 	"reloadempty_time_late3"                       "0.9"  //will update (Shawn)
-	"rechamber_time"                               "1.85" //"1.6"
+	"rechamber_time"                               "1.6"
 
 	// Behavior - Animation
 	"deployfirst_time"                         "1.6"
@@ -176,8 +178,8 @@
 	// Sound - Firing
 	//
 	"fire_sound_1_npc"                         "Weapon_DMR_Fire_NPC"
-	"fire_sound_1_player_1p"                   "Weapon_DMR_Fire_1P"
-	"fire_sound_1_player_3p"                   "Weapon_DMR_Fire_3P"
+	"fire_sound_1_player_1p"                   "weapon_sentinel_fire_1p"
+	"fire_sound_1_player_3p"                   "weapon_sentinel_fire_3p"
 
 	// Sound - Low Ammo
 	"low_ammo_sound_name_1"                    "DMR_LowAmmo_Shot1"
@@ -185,8 +187,8 @@
 	"low_ammo_sound_name_3"                    "DMR_LowAmmo_Shot3"
 
 	// Sound - Misc
-	"sound_zoom_in"                            "Weapon_DMR_ADS_In"
-	"sound_zoom_out"                           "Weapon_DMR_ADS_Out"
+	"sound_zoom_in"                            "weapon_sentinel_ads_in"
+	"sound_zoom_out"                           "weapon_sentinel_ads_out"
 
 	// FX - Impacts
     "impact_effect_table"                      "titan_bullet"
@@ -195,11 +197,11 @@
     "projectile_trail_effect_0"             "P_tracer_proj_sniper"
 
     // FX
-	"fx_muzzle_flash_view"				"wpn_muzzleflash_snp_sup_hmn_FP"
-	"fx_muzzle_flash_world"				"wpn_muzzleflash_snp_sup_hmn"
+	"fx_muzzle_flash_view"				"P_muzzleflash_sent_FP"
+	"fx_muzzle_flash_world"				"wpn_muzzleflash_snp_hmn"
 
 	//FX - Shell Eject
-	"fx_shell_eject_view"                   	"wpn_shelleject_rifle_assault_FP"
+	"fx_shell_eject_view"                   	"P_sentinel_reload_FP"
 
 
 	// NPC
@@ -253,31 +255,8 @@
     "charge_attack_requires_full_charge"    	"0"
     "charge_weapon_fires_while_charging"        "1"
 
-    // Custom sentinel energize FX -- supports up to 5
-    //"pre_energize_effect0_1p"                   ""
-    //"pre_energize_effect0_3p"                   ""
-    //"pre_energize_effect0_attachment"           ""
-    //"pre_energize_effect0_attachment_scope"     ""
-
-    "energize_effect0_1p"                       ""
-    "energize_effect0_3p"                       ""
-    "energize_effect0_attachment"               "muzzle_flash"
-    "energize_effect0_attachment_scope"         ""
-    "energize_effect1_3p"                       ""
-    "energize_effect1_attachment"               ""
-    "energize_effect1_attachment_scope"         ""
-
-    "end_energize_effect0_1p"                   ""
-    "end_energize_effect0_3p"                   ""
-    "end_energize_effect0_attachment"           ""
-    "end_energize_effect0_attachment_scope"     ""
-
 	"viewmodel_ads_rui_bottomleft_attachment"	"RUI_BL_CROSSHAIR_SENTINEL"
 	"viewmodel_ads_centerpoint_attachment"      "ADS_CENTER_SIGHT_SENTINEL"
-
-
-
-
 
 	"Mods"
 	{
@@ -292,52 +271,41 @@
 
 		energized
 		{
-            //"damage_near_value"                        "100"
-            //"damage_far_value"                         "100"
-            //"damage_very_far_value"                    "100"
-            //"damage_near_value_titanarmor"             "100"
-            //"damage_far_value_titanarmor"              "100"
-            //"damage_very_far_value_titanarmor"         "100"
+            "damage_near_value"                        "88"
+            "damage_far_value"                         "88"
+            "damage_very_far_value"                    "88"
+            "damage_near_value_titanarmor"             "88"
+            "damage_far_value_titanarmor"              "88"
+            "damage_very_far_value_titanarmor"         "88"
 
-            "damage_shield_scale"                       "2.3"
+            "bolt_hitsize"                             "0.33"
+            "bolt_hitsize_grow1_size"                  "0.66"
+            "bolt_hitsize_grow2_size"                  "1.5"
+            "bolt_hitsize_growfinal_size"              "2.25"
 
-            // FX - Impacts
             "impact_effect_table"                      "doubletake_bullet"
+            "projectile_trail_effect_0"                "P_tracer_proj_sniper_shield_breaker"
+            "fx_muzzle_flash_view"                     "p_muzzleflash_sent_nrg_FP"
+            "fx_muzzle_flash_world"                    "P_muzzleflash_sent_nrg_3P"
 
-            // FX - Projectile
-            "projectile_trail_effect_0"                	"P_tracer_proj_sniper_piercer"
+            "fire_sound_1_player_1p"                   "weapon_sentinel_fire_alt_1p"
+            "fire_sound_1_player_3p"                   "weapon_sentinel_fire_alt_3p"
+            "fire_sound_1_npc"                         "Weapon_DoubleTake_Fire_NPC"
 
-            // FX - Muzzle Flash
-			"fx_muzzle_flash_view"						"wpn_muzzleflash_snp_sup_hmn_FP"
-			"fx_muzzle_flash_world"						"wpn_muzzleflash_snp_sup_hmn"
+            "low_ammo_sound_name_1"                    "DoubleTake_LowAmmo_Shot1"
+            "low_ammo_sound_name_2"                    "DoubleTake_LowAmmo_Shot2"
+            "low_ammo_sound_name_3"                    "DoubleTake_LowAmmo_Shot3"
+		}
 
-            // Sounds
-			"fire_sound_1_player_1p"                    "weapon_dmr_fire_skull_1p"
-			"fire_sound_1_player_3p"                    "weapon_dmr_fire_skull_3p"
-			"fire_sound_1_npc"                          "weapon_dmr_fire_skull_3p"
+		marksmans_tempo_active
+		{
+            "rechamber_time"                           "1.25"
+            "fire_sound_2_player_1p"                   "weapon_sentinel_fire_Deadeye_Active_1p"
+		}
 
-            // Sound - Low Ammo
-            "low_ammo_sound_name_1"                        "DoubleTake_LowAmmo_Shot1"
-            "low_ammo_sound_name_2"                        "DoubleTake_LowAmmo_Shot2"
-            "low_ammo_sound_name_3"                        "DoubleTake_LowAmmo_Shot3"
-
-
-            // Sounds - Charged
-            //"charge_sound_1p"								"weapon_sentinel_fire_alt_1p"
-			//"charge_sound_3p"								"weapon_sentinel_fire_alt_3p"
-			//"charge_sound_stop_when_full"					"1"
-			//"charge_sound_seek_to_charge_fraction"		"1"
-			//"charge_drain_sound_1p"						"Weapon_ChargeRifle_WindDown_1P"
-			//"charge_drain_sound_3p"						"Weapon_ChargeRifle_WindDown_3P"
-			//"charge_drain_sound_stop_when_empty"			"1"
-			//"charge_drain_sound_seek_to_charge_fraction"	"1"
-
-            // Rumble
-            //"charge_rumble_min"								"10"
-			//"charge_rumble_max"								"30"
-
-            // Behavior Modifier
-            //"mod_activity_modifier"						"energized"
+		marksmans_tempo_buildup
+		{
+            "fire_sound_2_player_1p"                   "weapon_sentinel_fire_Deadeye_Buildup_1p"
 		}
 
         "optic_sniper"
@@ -352,8 +320,6 @@
             "viewkick_roll_randomMax"                  "0.2"
             "viewkick_roll_softScale"                  "0.8"
             "viewkick_roll_hardScale"                  "0.3"
-
-            "ui2_enable"                               "0"
 
             "mod_activity_modifier"					   "sniper_zoom"
 
@@ -376,8 +342,6 @@
             "viewkick_roll_softScale"                  "0.8"
             "viewkick_roll_hardScale"                  "0.3"
 
-            "ui2_enable"                               "0"
-
             "mod_activity_modifier"					   "sniper_zoom"
 
             "ads_fov_zoomfrac_start"                   "0.6"
@@ -399,8 +363,6 @@
             "viewkick_roll_softScale"                  "0.8"
             "viewkick_roll_hardScale"                  "0.3"
 
-            "ui2_enable"                               "0"
-
             "mod_activity_modifier"					   "sniper_zoom"
 
             "ads_fov_zoomfrac_start"                   "0.6"
@@ -420,8 +382,21 @@
 			"mod_activity_modifier"						"high_zoom"
         }
 
+        "optic_ranged_hcog"
+        {
+			"mod_activity_modifier"						"high_zoom"
+        }
 
-                   
+        "optic_cq_holosight"
+        {
+			"mod_activity_modifier"						"mid_zoom"
+        }
+
+        "optic_cq_holosight_variable"
+        {
+			"mod_activity_modifier"						"mid_zoom"
+        }
+
         sniper_mag_l1
         {
             "ammo_clip_size"   					"5"
@@ -436,7 +411,11 @@
         {
             "ammo_clip_size"   					"7"
         }
-      
+
+        sniper_mag_l4
+        {
+            "ammo_clip_size"   					"7"
+        }
 	}
 
 		// RUI
@@ -445,28 +424,31 @@
 	"UiData1"
 	{
 
-		"ui"							"ui/s25/r97_reticle"
+		"ui"							"ui/sentinel_reticle"
 		"mesh"  "models/weapons/attachments/sentinel_rui_reticle"
 
 		"Args"
 		{
 			vis							player_zoomfrac
-			ammo						weapon_ammo
-			clipSize					weapon_clipSize
+			centerOffset				weapon_ads_center_offset
+			marksmansTempoCountMax		eWeaponVar.explosion_shake_amplitude
+			marksmansTempoCountCur		weapon_script_int_0
+			marksmansTempoLastPerfectTime	weapon_script_time_0
+			marksmansTempoGraceTime		eWeaponVar.explosion_shake_amplitude
+			marksmansTempoGraceTimeInTempo	eWeaponVar.explosion_shake_frequency
 		}
 	}
 
-	"ui2_enable"                               "0"
+	"ui2_enable"                               "1"
 	"ui2_draw_cloaked"                         "0"
 	"UiData2"
 	{
 
-		"ui"    "ui/rspn101_dmr_ammo_counter"
+		"ui"    "ui/sentinel_ammo_counter"
 		"mesh"  "models/weapons/attachments/sentinel_rui_ammo_counter"
 
 		"Args"
 		{
-			"vis"       "player_zoomfrac"
 			"ammo"      "weapon_ammo"
 			"clipSize"  "weapon_clipSize"
 		}

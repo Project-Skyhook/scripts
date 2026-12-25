@@ -32,6 +32,8 @@ global function ResetPlayerInventory
 global function GetAllLootZones
 global function GetLootHotZone
 global function SURVIVAL_LootTierForLootGroup
+global function ApplyPlayerWeaponCosmeticsToWeapon
+global function Survival_UpdatePlayerPrimaryWeaponNetVars
 global function InfiniteAmmoEnabled
 global function Survival_SetInventoryEnabled
 global function LootZones_GetRefForOrigin
@@ -294,6 +296,9 @@ void function OnWeaponAttack_OrdnanceControl( entity player, entity weapon, stri
 		return
 
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+
+	if ( data.lootType == eLootType.GADGET && ammoUsed > 0 )
+		GadgetSlot_OnWeaponUsed( player, weapon )
 
 	if ( data.lootType == eLootType.ORDNANCE )
 	{
@@ -951,10 +956,11 @@ bool function ClientCommand_Sur_DropEquipment( entity player, array<string> args
 		if ( itemData.ref == "" )
 			return true
 
-		entity spawnedItem = PlayerThrowLoot( player, itemData.ref )
+		int shields = player.GetShieldHealth() + GetPlayerExtraShields( player )
+		entity spawnedItem = PlayerThrowLoot( player, UpgradeCore_GetRefForDroppedArmor( itemData.ref, shields ) )
 
 		if ( itemData.lootType == eLootType.ARMOR )
-			spawnedItem.SetSurvivalProperty( player.GetShieldHealth() )
+			spawnedItem.SetSurvivalProperty( shields )
 
 		Inventory_SetPlayerEquipment( player, "", slotRef )
 	}
@@ -1206,6 +1212,12 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 	int weapon1Ammo =  ( IsValid( weapon1 ) && weapon1.UsesClipsForAmmo() ) ? weapon1.GetWeaponPrimaryClipCount() : 0
 	array<string> ornull weapon1Mods = IsValid( weapon1 ) ? weapon1.GetMods() : null
 
+	// The second gun of a pair moves along with the first.
+	int weapon0MateClip = Akimbo_GetMateClip( weapon0 )
+	int weapon1MateClip = Akimbo_GetMateClip( weapon1 )
+	Akimbo_ClearSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	Akimbo_ClearSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+
 	if ( IsValid( weapon0 ) )
 		player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 
@@ -1225,6 +1237,7 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 
 		if ( IsValid( newWeapon1 ) && weapon0Ammo > 0 )
 			newWeapon1.SetWeaponPrimaryClipCount( weapon0Ammo )
+		Akimbo_RestoreMate( player, newWeapon1, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon0MateClip )
 	}
 
 	if ( weapon1ClassName != "" )
@@ -1240,6 +1253,7 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 
 		if ( IsValid( newWeapon0 ) && weapon1Ammo > 0 )
 			newWeapon0.SetWeaponPrimaryClipCount( weapon1Ammo )
+		Akimbo_RestoreMate( player, newWeapon0, WEAPON_INVENTORY_SLOT_PRIMARY_0, weapon1MateClip )
 	}
 
 	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
@@ -1382,7 +1396,7 @@ void function EquipAttachments_Internal( entity player, entity weapon, string it
 
 		VerifyToggleMods( modToRemove, mods )
 
-		// S21 QoL: Auto-transfer replaced attachment to stowed weapon if compatible & higher tier!
+		// QoL: Auto-transfer replaced attachment to stowed weapon if compatible & higher tier!
 		bool transferredToStowed = false
 		if ( attachRemovedModToStowedIfBetter && SURVIVAL_Loot_IsRefValid( modToRemove ) )
 		{
@@ -1928,6 +1942,14 @@ void function SURVIVAL_GivePlayerEquipment( entity player, string newEquip, int 
 	// newEquip - ref
 	// Inventory_SetPlayerEquipment( entity player, string itemRef, string equipmentSlot, int propertyValue = 0 )
 	LootData data = SURVIVAL_Loot_GetLootDataByRef( newEquip )
+
+	// A core below the player's level becomes a core of that level.
+	if ( UpgradeCore_IsEquipmentArmorCore( newEquip ) && UpgradeCore_GetPlayerArmorTier( player ) > data.tier )
+	{
+		newEquip = UpgradeCore_GetPlayerShieldCoreRef( player )
+		data = SURVIVAL_Loot_GetLootDataByRef( newEquip )
+	}
+
 	string slot = ""
 	/*
 	ARMOR
@@ -1954,6 +1976,9 @@ void function SURVIVAL_GivePlayerEquipment( entity player, string newEquip, int 
 			break
 		case eLootType.INCAPSHIELD:
 			slot = "incapshield"
+			break
+		case eLootType.GADGET:
+			slot = GADGET_SLOT
 			break
 		default:
 			return
@@ -2005,12 +2030,28 @@ array<entity> function CreateEntitiesForDroppedWeaponAndAttachments( entity play
 {
 	LootData dropWeaponData = SURVIVAL_GetLootDataFromWeapon( weaponToDrop )
 
+	// A pair of pistols falls apart into two single ones.
+	int mateClip = -1
+	if ( IsAkimboRef( dropWeaponData.ref ) && !IsArenaMode() )
+	{
+		mateClip = Akimbo_GetMateClip( weaponToDrop )
+		dropWeaponData = SURVIVAL_Loot_GetLootDataByRef( GetWeaponFamily( dropWeaponData.ref ) )
+	}
+
 	entity droppedWeapon = SpawnGenericLoot( dropWeaponData.ref, origin, <0, 0, 90>, 1 )
 	droppedWeapon.SetClipCount( weaponToDrop.GetWeaponPrimaryClipCount() )
 
 	BroadcastItemDrop( player, dropWeaponData.ref )
 
 	array<entity> lootToDrop = [ droppedWeapon ]
+
+	if ( mateClip >= 0 )
+	{
+		entity secondWeapon = SpawnGenericLoot( dropWeaponData.ref, origin, <0, 0, 90>, 1 )
+		secondWeapon.SetClipCount( mateClip )
+		lootToDrop.append( secondWeapon )
+		Akimbo_ClearSlot( player, weaponToDrop.GetInventoryIndex() )
+	}
 
 	foreach ( esRef, mod in GetAllWeaponAttachments( weaponToDrop ) )
 	{

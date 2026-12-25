@@ -109,7 +109,7 @@ void function Tone_HudThink( entity player )
 			{
 				TrackerInfo info
 				info.trackedEnt = target
-				info.rui = CreateFullscreenRui( $"ui/s25/tone_tracker_stealth_hud.rpak" )
+				info.rui = CreateFullscreenRui( $"ui/tone_tracker_stealth_hud.rpak" )
 				RuiTrackFloat3( info.rui, "pos", target, RUI_TRACK_ABSORIGIN_FOLLOW )
 				RuiSetGameTime( info.rui, "startTime", Time() )
 				trackerInfoArray.append( info )
@@ -119,7 +119,7 @@ void function Tone_HudThink( entity player )
 			{
 				TrackerInfo info
 				info.trackedEnt = target
-				info.rui = CreateFullscreenRui( $"ui/s25/tone_tracker_hud.rpak" )
+				info.rui = CreateFullscreenRui( $"ui/tone_tracker_hud.rpak" )
 				RuiTrackFloat3( info.rui, "pos", target, RUI_TRACK_ABSORIGIN_FOLLOW )
 				RuiSetGameTime( info.rui, "startTime", Time() )
 				trackerInfoArray.append( info )

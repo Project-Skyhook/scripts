@@ -536,11 +536,11 @@ void function ChangeNestedGladiatorCardPresentation( NestedGladiatorCardHandle h
 	{
 		asset ruiAsset = $""
 		if ( handle.presentation == eGladCardPresentation.FULL_BOX )
-			ruiAsset = $"ui/s25/gladiator_card_full_box.rpak"
+			ruiAsset = $"ui/gladiator_card_full_box.rpak"
 		else if ( handle.isFrontFace )
-			ruiAsset = $"ui/s25/gladiator_card_frontface.rpak"
+			ruiAsset = $"ui/gladiator_card_frontface.rpak"
 		else if ( handle.isBackFace )
-			ruiAsset = $"ui/s25/gladiator_card_backface.rpak"
+			ruiAsset = $"ui/gladiator_card_backface.rpak"
 
 		if ( handle.cardRui != null )
 		{
@@ -691,9 +691,9 @@ GladCardBadgeDisplayData function GetBadgeData( EHI playerEHI, ItemFlavor ornull
 		else
 		{
 			if ( GladiatorCardBadge_IsOversizedImage( badge ) )
-				badgeData.ruiAsset = $"ui/s25/gcard_badge_oversized.rpak"
+				badgeData.ruiAsset = $"ui/gcard_badge_oversized.rpak"
 			else
-				badgeData.ruiAsset = $"ui/s25/gcard_badge_basic.rpak"
+				badgeData.ruiAsset = $"ui/gcard_badge_basic.rpak"
 
 			badgeData.imageAsset = tierDataList[tierIndex].imageAsset
 		}
@@ -711,7 +711,7 @@ var function CreateNestedGladiatorCardBadge( var parentRui, string argName, EHI 
 
 	if ( gcbdd.ruiAsset == $"" )
 	{
-		gcbdd.ruiAsset = $"ui/s25/gcard_badge_basic.rpak" // todo(dw): fix
+		gcbdd.ruiAsset = $"ui/gcard_badge_basic.rpak" // todo(dw): fix
 		gcbdd.imageAsset = $"rui/gladiator_cards/badge_empty"
 	}
 
@@ -733,10 +733,10 @@ void function DisplayGladiatorCardSidePane( int situation, int playerEHI, asset 
 	EndSignal( clGlobal.levelEnt, "DisplayGladiatorCardSidePane" )
 
 	if ( GetBugReproNum() == 8675309 )
-		fileLevel.sidePaneRui = CreateFullscreenPostFXRui( $"ui/s25/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
+		fileLevel.sidePaneRui = CreateFullscreenPostFXRui( $"ui/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
 	else
-		fileLevel.sidePaneRui = CreateFullscreenRui( $"ui/s25/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
-	//fileLevel.sidePaneRui = RuiCreate( $"ui/s25/gladiator_card_side_pane.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 200 )
+		fileLevel.sidePaneRui = CreateFullscreenRui( $"ui/gladiator_card_side_pane.rpak", RUI_SORT_GLADCARD )
+	//fileLevel.sidePaneRui = RuiCreate( $"ui/gladiator_card_side_pane.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, 200 )
 	RuiSetImage( fileLevel.sidePaneRui, "titleIcon", icon )
 	RuiSetString( fileLevel.sidePaneRui, "titleText", Localize( titleText ) ) // todo(dw): localize in RUI instead of here
 	if ( EHIHasValidScriptStruct( playerEHI ) )
@@ -1647,7 +1647,7 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 
 	if ( handle.presentation == eGladCardPresentation.FRONT_STANCE_ONLY )
 	{
-		fgFrameRuiAsset = $"ui/s25/gcard_frame_stance_preview.rpak"
+		fgFrameRuiAsset = $"ui/gcard_frame_stance_preview.rpak"
 		bgFrameRuiAsset = $""
 	}
 	else if ( frameOrNull != null )
@@ -1666,8 +1666,8 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 		else
 		{
 			isArtFullFrame = GladiatorCardFrame_IsArtFullFrame( frame )
-			fgFrameRuiAsset = $"ui/s25/gcard_frame_basic_fg.rpak"
-			bgFrameRuiAsset = $"ui/s25/gcard_frame_basic_bg.rpak"
+			fgFrameRuiAsset = $"ui/gcard_frame_basic_fg.rpak"
+			bgFrameRuiAsset = $"ui/gcard_frame_basic_bg.rpak"
 			fgFrameImageAsset = GladiatorCardFrame_GetFGImageAsset( frame )
 			fgFrameBlend = GladiatorCardFrame_GetFGImageBlend( frame )
 			fgFramePremul = GladiatorCardFrame_GetFGImagePremul( frame )
@@ -2210,7 +2210,7 @@ void function DoGladiatorCardCharacterCapture( CharacterCaptureState ccs )
 			}
 			else
 			{
-				bgFrameRuiAsset = $"ui/s25/gcard_frame_basic_bg.rpak"
+				bgFrameRuiAsset = $"ui/gcard_frame_basic_bg.rpak"
 				bgFrameImageAsset = GladiatorCardFrame_GetBGImageAsset( expect ItemFlavor(ccs.frameOrNull) )
 			}
 			if ( bgFrameRuiAsset != $"" )
@@ -2548,8 +2548,9 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 	if ( trackerFlavorOrNull == null || GladiatorCardTracker_IsTheEmpty( expect ItemFlavor(trackerFlavorOrNull) ) )
 	{
 		RuiSetString( rui, prefix + "Label", "" )
-		RuiSetFloat( rui, prefix + "Value", 0 )
-		RuiSetInt( rui, prefix + "ValueFormat", 0 )
+		SetRuiStatTrackerValue( rui, prefix, 0.0, trackerIndex )
+		if ( trackerIndex == -1 )
+			RuiSetInt( rui, prefix + "ValueFormat", 0 )
 		RuiSetString( rui, prefix + "ValueSuffix", "" )
 
 		if ( isLootCeremony )
@@ -2563,7 +2564,8 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 
 	ItemFlavor trackerFlav = expect ItemFlavor(trackerFlavorOrNull)
 	RuiSetString( rui, prefix + "Label", ItemFlavor_GetShortName( trackerFlav ) )
-	RuiSetInt( rui, prefix + "ValueFormat", GladiatorCardStatTracker_GetValueNumberFormat( trackerFlav ) )
+	if ( trackerIndex == -1 )
+		RuiSetInt( rui, prefix + "ValueFormat", GladiatorCardStatTracker_GetValueNumberFormat( trackerFlav ) )
 	RuiSetString( rui, prefix + "ValueSuffix", GladiatorCardStatTracker_GetValueSuffix( trackerFlav ) )
 	RuiSetAsset( rui, prefix + "BackgroundImage", GladiatorCardStatTracker_GetBackgroundImage( trackerFlav ) )
 
@@ -2606,7 +2608,16 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 		}
 		value = float(intValue) / GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION
 	}
-	RuiSetFloat( rui, prefix + "Value", value )
+	SetRuiStatTrackerValue( rui, prefix, value, trackerIndex )
+}
+
+// the card itself (trackerIndex 0-2) shows whole numbers, the loot screens (-1) also show decimals
+void function SetRuiStatTrackerValue( var rui, string prefix, float value, int trackerIndex )
+{
+	if ( trackerIndex == -1 )
+		RuiSetFloat( rui, prefix + "Value", value )
+	else
+		RuiSetInt( rui, prefix + "Value", int( value ) )
 }
 #endif
 
@@ -2614,7 +2625,7 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 #if CLIENT
 void function UpdateRuiWithStatTrackerData_JustValue( var rui, string prefix, float value )
 {
-	RuiSetFloat( rui, prefix + "Value", value )
+	RuiSetInt( rui, prefix + "Value", int( value ) )
 }
 #endif
 

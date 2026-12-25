@@ -204,7 +204,7 @@ bool function PhaseDoor_CanActivate( entity player )
 
 bool function PhaseDoor_HasTeleportBackend()
 {
-	return Arenas_AbilityNativeAvailable()
+	return AbilityNativeAvailable()
 }
 
 #if SERVER
@@ -212,7 +212,7 @@ int function PhaseDoor_MarkTeleportNoInterp( entity player )
 {
 	if ( !IsValid( player ) || !player.IsPlayer() || !PhaseDoor_HasTeleportBackend() )
 		return -1
-	return Arenas_AbilityNativeMarkTeleport( player.GetEntIndex(), player.GetEncodedEHandle() )
+	return AbilityNativeMarkTeleport( player.GetEntIndex(), player.GetEncodedEHandle() )
 }
 #endif
 
@@ -276,7 +276,7 @@ void function OnWeaponActivate_ability_phase_door( entity weapon )
 
 void function OnWeaponReadyToFire_ability_phase_door( entity weapon )
 {
-	// The native toss callback owns the loop; converted S21 script windows
+	// The native toss callback owns the loop; converted script windows
 	// are not guaranteed to execute in the S3 viewmodel event dispatcher.
 	weapon.StopWeaponEffect( $"P_alter_tac_muzzle_idle", $"" )
 	weapon.PlayWeaponEffect( $"P_alter_tac_muzzle_idle", $"", "muzzle_flash" )
@@ -378,7 +378,7 @@ void function PhaseDoor_DebugPlacementSweep( entity owner, vector feet, string l
 }
 
 // Keep this query shared by preview and the authoritative shot. The original
-// S21 native walks along the eye direction, not perpendicular to the wall.
+// native walks along the eye direction, not perpendicular to the wall.
 PhaseDoorPlacementInfo function PhaseDoor_GetPlacementInfo( entity owner )
 {
 	vector start = owner.EyePosition()
@@ -402,7 +402,7 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 	if ( LengthSqr( placement.entranceNormal ) < 0.99 )
 		return placement
 
-	// S21's 32-unit eye pullback must itself be unobstructed at close range.
+	// The 32-unit eye pullback must itself be unobstructed at close range.
 	if ( Distance( start, entrance.endPos ) < 32.0 )
 	{
 		TraceResults clearance = TraceLine( entrance.endPos + placement.entranceNormal, entrance.endPos - forward * 32.0, owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
@@ -545,7 +545,7 @@ float function PhaseDoor_GetPropExitDistance( entity surface, vector start, vect
 
 vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, vector normal )
 {
-	// S21 ExitValidation uses a 32-unit cube swept down/up by 48 units to
+	// ExitValidation uses a 32-unit cube swept down/up by 48 units to
 	// fit the opening near a floor or ceiling, rather than rejecting outright.
 	vector mins = <-16,-16,-16>
 	vector maxs = <16,16,16>
@@ -595,7 +595,7 @@ vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, 
 	return null
 }
 
-// The trigger is 15 units off the surface. S21 offsets from that trigger
+// The trigger is 15 units off the surface. offsets from that trigger
 // by 10 units (wall/floor), or 82 units (ceiling), and lowers wall exits by 32.
 vector function PhaseDoor_GetPlayerExitOrigin( entity player, vector portalOrigin, vector normal )
 {
@@ -670,7 +670,7 @@ bool function PhaseDoor_RejectExit( string reason )
 PhaseDoorRopeInfo function PhaseDoor_GetRopeInfo( entity player, vector origin, vector normal )
 {
 	PhaseDoorRopeInfo rope
-	// S21 uses a 60-degree orientation threshold for extensions (the exit
+	// uses a 60-degree orientation threshold for extensions (the exit
 	// stance classifier uses a different, 45-degree threshold).
 	if ( normal.z < -0.5 )
 	{
@@ -827,7 +827,7 @@ void function PhaseDoor_CreatePortalPair( entity owner, PhaseDoorPlacementInfo p
 	PhaseDoor_CreateRope( owner, exitTrigger, placement.exitOrigin, placement.exitNormal )
 	entranceTrigger.SearchForNewTouchingEntity()
 	exitTrigger.SearchForNewTouchingEntity()
-	// S21 pulls the owner and nearby living teammates in when the door opens.
+	// pulls the owner and nearby living teammates in when the door opens.
 	foreach ( entity player in GetPlayerArrayOfTeam_Alive( owner.GetTeam() ) )
 	{
 		if ( Distance( player.GetCenter(), entranceTrigger.GetCenter() ) <= PHASE_DOOR_TRIGGER_RADIUS * 2.0 )
@@ -1028,7 +1028,7 @@ void function PhaseDoor_RideRope( entity player, entity extension )
 	player.SnapEyeAngles( eyes )
 	mover.Destroy()
 	// Parenting does not retain mover velocity on this engine. Preserve the
-	// 400-unit pull so the S21 50..300 exit clamp produces a proper pop-out.
+	// 400-unit pull so the 50..300 exit clamp produces a proper pop-out.
 	player.SetVelocity( data.destinationNormal * 400.0 )
 	waitthread PhaseDoor_TeleportPlayer( trigger, player, true )
 }
@@ -1249,7 +1249,7 @@ void function PhaseDoor_ManagePortalFX( entity portalEnt, asset effectAsset, boo
 {
 	portalEnt.EndSignal( "OnDestroy" )
 
-	// S21 plays the opening sound at each warmup portal. Let it finish after the warmup prop is removed.
+	// plays the opening sound at each warmup portal. Let it finish after the warmup prop is removed.
 	if ( isWarmup )
 		EmitSoundAtPosition( TEAM_UNASSIGNED, portalEnt.GetOrigin(), "Alter_Tac_Portal_Activate_3p" )
 

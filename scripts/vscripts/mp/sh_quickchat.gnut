@@ -128,6 +128,59 @@ void function LoadCommsActionsFromDatatable()
 
 			file.actions[commsAction] <- action
 	}
+
+	// Survival items came after the table was made.
+	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_RESPAWN_MOBILE, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_REDEPLOY_BALLOON, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_GADGET, "#INVENTORY_NEED_GADGET", "" )
+
+	// So did sniper ammo.
+	RegisterGadgetCommsAction( eCommsAction.PING_WEAPON_SENTINEL, "#PING_LOOT", "ping_foundSentinel" )
+	RegisterGadgetCommsAction( eCommsAction.PING_AMMO_SNIPER, "#PING_LOOT_QTY", "ping_foundAmmoSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_1, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_2, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_3, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_4, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_1].subEvent = "SUB_TYPE_LEVEL1"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_2].subEvent = "SUB_TYPE_LEVEL2"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_3].subEvent = "SUB_TYPE_LEVEL3"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_4].subEvent = "SUB_TYPE_LEVEL4"
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_AMMO_SNIPER, "#INVENTORY_NEED_AMMO_SNIPER", "ping_needAmmoSniper" )
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_SNIPER, "#INVENTORY_NEED_ATTACHMENT_MAG_SNIPER", "ping_needAmmoMagSniper" )
+
+	// And the later legends.
+	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_FROM_MAP_DATAKNIFE", "ping_deathBox", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE, "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE", "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE_SHORT", "#PING_ENEMY_MARKED_DATAKNIFE", "", $"rui/hud/ping/icon_ping_enemy" )
+	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_MARKED_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_MARKED_DATAKNIFE", "", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.SPAWN_BREACH, "#PROMPT_PING_PHASE_BREACH", "", "", "", $"rui/hud/ping/icon_ping_phase_tunnel" )
+	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_TETHERED, "", "", "", "", $"rui/hud/poi_icons/poi_ash_tether" )
+	RegisterLegendCommsAction( eCommsAction.PING_MAGGIE_WRECKING_BALL, "#PROMPT_PING_MAGGIE_WRECKING_BALL", "#PROMPT_PING_MAGGIE_WRECKING_BALL", "#PING_MAGGIE_WRECKING_BALL", "", $"rui/hud/ping/icon_ping_watch" )
+	RegisterLegendCommsAction( eCommsAction.ABILITY_BLACK_MARKET_NEUTRAL, "#PROMPT_PING_BLACK_MARKET", "#PROMPT_PING_BLACK_MARKET_SHORT", "#PING_BLACK_MARKET_NEUTRAL", "ping_blackMarketNeutral", $"rui/hud/ultimate_icons/ultimate_loba" )
+	RegisterLegendCommsAction( eCommsAction.PING_ABILITY_ECHO_LOCATOR, "#WPN_ECHO_LOCATOR", "", "", "", $"rui/hud/ultimate_icons/ultimate_seer" )
+	RegisterLegendCommsAction( eCommsAction.HEARTBEAT_SENSOR_DETECT_ENEMY, "", "", "", "ping_passiveDetectEnemy", $"" )
+	RegisterLegendCommsAction( eCommsAction.HEARTBEAT_SENSOR_NO_ENEMY, "", "", "", "ping_passiveDetectNegative", $"" )
+}
+
+
+void function RegisterGadgetCommsAction( int commsAction, string chatText, string aliasSubname )
+{
+	CommsAction action
+	action.chatText = chatText
+	action.aliasSubname = aliasSubname
+	action.hasCalm = aliasSubname != ""
+	action.hasUrgent = aliasSubname != ""
+	action.index = commsAction
+
+	file.actions[commsAction] <- action
+}
+
+
+void function RegisterLegendCommsAction( int commsAction, string menuText, string shortText, string chatText, string aliasSubname, asset icon )
+{
+	RegisterGadgetCommsAction( commsAction, chatText, aliasSubname )
+	file.actions[commsAction].menuText = menuText
+	file.actions[commsAction].shortText = shortText
+	file.actions[commsAction].defaultIcon = icon
 }
 
 

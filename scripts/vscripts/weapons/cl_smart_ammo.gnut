@@ -43,7 +43,7 @@ void function SmartAmmoClient_Init()
 
 void function SmartAmmoClient_AddClient( entity player )
 {
-	var rui = CreateCockpitPostFXRui( $"ui/s25/lockon_hud.rpak", HUD_Z_BASE )
+	var rui = CreateCockpitPostFXRui( $"ui/lockon_hud.rpak", HUD_Z_BASE )
 	file.lockon_hud = rui
 }
 

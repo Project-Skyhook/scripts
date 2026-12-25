@@ -14,7 +14,6 @@ struct
 {
 	bool callbacksRegistered = false
 	array<var> controls
-	array<var> deathControls
 	array<var> attachmentControls
 	array<ArenasInventoryAttachmentState> attachmentStates
 } file
@@ -25,8 +24,6 @@ void function ArenasInventory_Init()
 		return
 
 	file.callbacksRegistered = true
-	AddUICallback_OnLevelInit( ArenasDeathScreen_Apply )
-	AddUICallback_LevelLoadingFinished( ArenasDeathScreen_Apply )
 	AddUICallback_OnLevelInit( ArenasInventory_Apply )
 	AddUICallback_LevelShutdown( ArenasInventory_Restore )
 	AddUICallback_UIShutdown( ArenasInventory_OnUIShutdown )
@@ -35,16 +32,13 @@ void function ArenasInventory_Init()
 	AddPanelEventHandler( panel, eUIEvent.PANEL_HIDE, ArenasInventory_OnPanelHide )
 	AddMenuThinkFunc( GetParentMenu( panel ), ArenasInventory_UpdateAttachmentLocks )
 
-	AddMenuThinkFunc( GetMenu( "DeathScreenMenu" ), ArenasDeathScreen_UpdateColors )
-
 	// uiscript_reset can recreate the UI VM within an already connected match.
 	ArenasInventory_Apply()
-	ArenasDeathScreen_Apply()
 }
 
 void function ArenasInventory_Apply()
 {
-	if ( !IsFullyConnected() || !IsArenaMode() || IsLobby() || !GetCurrentPlaylistVarBool( "arenas_s21_inventory", false )
+	if ( !IsFullyConnected() || !IsArenaMode() || IsLobby() || !GetCurrentPlaylistVarBool( "arenas_inventory_menu", false )
 		|| SURVIVAL_IsAnInventoryMenuOpened() || file.controls.len() != 0 )
 		return
 
@@ -83,7 +77,7 @@ void function ArenasInventory_Apply()
 		{
 			ArenasInventory_Restore()
 			#if DEVELOPER
-				Warning( "Arenas could not apply inventory layout %s.", Hud_GetRuiLayoutName( control ) )
+				Warning( "Arenas could not apply inventory layout %s.", GetRuiLayoutBaseName( control ) )
 			#endif
 			return
 		}
@@ -91,71 +85,9 @@ void function ArenasInventory_Apply()
 	}
 }
 
-// Install before the first recap writer captures Hud_GetRui. Level-loading
-// completion covers signon; UI reset uses the immediate call above.
-void function ArenasDeathScreen_Apply()
-{
-	if ( !IsFullyConnected() || !IsArenaMode() || IsLobby() || file.deathControls.len() != 0
-		|| DeathScreenIsOpen() )
-		return
-	var menu = GetMenu( "DeathScreenMenu" )
-	var recap = Hud_GetChild( menu, "DeathScreenRecap" )
-	array<var> controls = [Hud_GetChild( recap, "DeathRecap" ), Hud_GetChild( recap, "MainDamageBlock" )]
-	for ( int index = 1; index <= 9; index++ )
-		controls.append( Hud_GetChild( recap, "Block" + index ) )
-	var tabs = Hud_GetChild( menu, "TabsCommon" )
-	controls.append( Hud_GetChild( tabs, "Background" ) )
-	for ( int index = 0; Hud_HasChild( tabs, "Tab" + index ); index++ )
-		controls.append( Hud_GetChild( tabs, "Tab" + index ) )
-	foreach ( var control in controls )
-	{
-		string layout = Hud_GetRuiLayoutName( control )
-		bool applied = false
-		if ( layout == "death_recap" || layout == "death_recap_damage_block" || layout == "death_recap_damage_block_main" )
-			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/" + layout, ["display"] )
-		else if ( layout == "tall_tabs_background" )
-			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/tall_tabs_background_death", ["bgColor", "bgAlpha"] )
-		else if ( layout == "tab_button_tall" )
-			applied = Hud_SetRuiVariant( control, "ui/arenas/s25/tab_button_tall", ["buttonText", "isVisible", "isInactive", "useCustomColors", "customFocusedBGCol", "customFocusedBarCol", "customSelectedBGCol", "customSelectedBarCol"] )
-		if ( !applied )
-		{
-			ArenasDeathScreen_Restore()
-			return
-		}
-		file.deathControls.append( control )
-	}
-	ArenasDeathScreen_UpdateColors( menu )
-}
-
-void function ArenasDeathScreen_UpdateColors( var menu )
-{
-	if ( file.deathControls.len() == 0 )
-		return
-	var tabs = Hud_GetChild( menu, "TabsCommon" )
-	var background = Hud_GetRui( Hud_GetChild( tabs, "Background" ) )
-	RuiSetFloat3( background, "bgColor", SrgbToLinear( <0.025,0.075,0.085> ) )
-	RuiSetFloat( background, "bgAlpha", 0.9 )
-	for ( int index = 0; Hud_HasChild( tabs, "Tab" + index ); index++ )
-	{
-		var rui = Hud_GetRui( Hud_GetChild( tabs, "Tab" + index ) )
-		RuiSetBool( rui, "useCustomColors", true )
-		RuiSetColorAlpha( rui, "customSelectedBGCol", SrgbToLinear( <0.04,0.24,0.27> ), 1.0 )
-		RuiSetColorAlpha( rui, "customSelectedBarCol", SrgbToLinear( <0.08,0.85,0.76> ), 1.0 )
-		RuiSetColorAlpha( rui, "customFocusedBGCol", SrgbToLinear( <0.28,0.12,0.04> ), 1.0 )
-		RuiSetColorAlpha( rui, "customFocusedBarCol", SrgbToLinear( <0.95,0.48,0.14> ), 1.0 )
-	}
-}
-
-void function ArenasDeathScreen_Restore()
-{
-	foreach ( var control in file.deathControls )
-		Hud_ResetRuiVariant( control )
-	file.deathControls.clear()
-}
-
 bool function ArenasInventory_SetVariant( var control )
 {
-	string layout = Hud_GetRuiLayoutName( control )
+	string layout = GetRuiLayoutBaseName( control )
 	array<string> initialArgs
 	switch ( layout )
 	{
@@ -182,10 +114,10 @@ bool function ArenasInventory_SetVariant( var control )
 			return false
 	}
 
-	bool installed = Hud_SetRuiVariant( control, "ui/arenas/inventory/" + layout, initialArgs )
+	bool installed = Hud_SetRuiVariant( control, "ui/" + layout, initialArgs )
 	if ( installed && (layout == "inventory_player_info" || layout == "unitframe_survival_inventory") )
 	{
-		// S21 defaults to an XP meter that the target's inventory writers do
+		// defaults to an XP meter that the target's inventory writers do
 		// not populate. Keep health, shields and native panel geometry only.
 		var rui = Hud_GetRui( control )
 		RuiSetBool( rui, "showProgressMeter", false )
@@ -196,7 +128,6 @@ bool function ArenasInventory_SetVariant( var control )
 
 void function ArenasInventory_Restore()
 {
-	ArenasDeathScreen_Restore()
 	ArenasInventory_RestoreAttachmentLocks()
 	file.attachmentControls.clear()
 	foreach ( var control in file.controls )
@@ -284,7 +215,6 @@ void function ArenasInventory_OnUIShutdown()
 	// destructors release both variants; the old script controls are now stale.
 	// LevelShutdown restores the stock descriptors when the UI itself survives.
 	file.controls.clear()
-	file.deathControls.clear()
 	file.attachmentControls.clear()
 	file.attachmentStates.clear()
 }
@@ -292,11 +222,11 @@ void function ArenasInventory_OnUIShutdown()
 #if DEVELOPER
 void function ArenasInventory_Debug()
 {
-	printt( "ARENAS_INVENTORY_CONTROLS", file.controls.len(), "enabled", GetCurrentPlaylistVarBool( "arenas_s21_inventory", false ) )
+	printt( "ARENAS_INVENTORY_CONTROLS", file.controls.len(), "enabled", GetCurrentPlaylistVarBool( "arenas_inventory_menu", false ) )
 	table<string, int> layouts
 	foreach ( var control in file.controls )
 	{
-		string name = Hud_GetRuiLayoutName( control )
+		string name = GetRuiLayoutBaseName( control )
 		if ( !(name in layouts) )
 			layouts[name] <- 0
 		++layouts[name]

@@ -41,16 +41,25 @@ resource/ui/menus/misc_customize.menu
 		    labelText				""
 		}
 
+		TabsBackground
+		{
+			ControlName				RuiPanel
+			InheritProperties		TabsBackgroundTallWithCapstone
+
+			pin_to_sibling			ScreenFrame
+			pin_corner_to_sibling	TOP
+			pin_to_sibling_corner	TOP
+		}
+
 		TabsCommon
 		{
 			ControlName				CNestedPanel
 			classname				"TabsCommonClass"
-			ypos                    -132
-			zpos					1
+			zpos					3
 			wide					f0
-			tall					44
+			tall					84
 			visible					1
-			controlSettingsFile		"resource/ui/menus/panels/tabs_weapon_customize.res"
+			controlSettingsFile		"resource/ui/menus/panels/common_tabs_tall.res"
 
 			pin_to_sibling			ScreenFrame
 			pin_corner_to_sibling	TOP
@@ -69,37 +78,8 @@ resource/ui/menus/misc_customize.menu
 			pin_to_sibling_corner	TOP_RIGHT
 		}
 
-		Decoration
-		{
-			ControlName             RuiPanel
-   			wide					f0
-   			tall                    f0
-	        rui                     "ui/s25/customize_character_menu_decoration.rpak"
-		}
 
-        Logo
-        {
-            ControlName				RuiPanel
-			InheritProperties       Logo
 
-            pin_to_sibling			ScreenFrame
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_LEFT
-        }
-
-        Title
-        {
-            ControlName				RuiPanel
-            ypos					-48
-            wide					912
-            tall					65
-            visible				    1
-            rui                     "ui/s25/menu_title.rpak"
-
-            pin_to_sibling			ScreenFrame
-            pin_corner_to_sibling	TOP
-            pin_to_sibling_corner	TOP
-        }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -109,6 +89,7 @@ resource/ui/menus/misc_customize.menu
             classname				"TabPanelClass"
             wide					1728
             tall					820
+            ypos					92
             visible					0
             tabPosition             1
             controlSettingsFile		"resource/ui/menus/panels/loadscreens.res"
@@ -124,6 +105,7 @@ resource/ui/menus/misc_customize.menu
             classname				"TabPanelClass"
             wide					1728
             tall					820
+            ypos					92
             visible					0
             tabPosition             1
             controlSettingsFile		"resource/ui/menus/panels/music_packs.res"
@@ -139,6 +121,7 @@ resource/ui/menus/misc_customize.menu
             classname				"TabPanelClass"
             wide					1728
             tall					820
+            ypos					92
             visible					0
             tabPosition             1
             controlSettingsFile		"resource/ui/menus/panels/skydive_trail.res"

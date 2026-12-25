@@ -4181,7 +4181,7 @@ void function SatchelDetonationHint_Show( entity player )
 	SatchelDetonationHint_Destroy( player )
 
 	int sorting = 0
-	file.satchelHintRUI = RuiCreate( $"ui/s25/satchel_detonation_hint.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, sorting )
+	file.satchelHintRUI = RuiCreate( $"ui/satchel_detonation_hint.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, sorting )
 }
 
 void function SatchelDetonationHint_Destroy( entity player )

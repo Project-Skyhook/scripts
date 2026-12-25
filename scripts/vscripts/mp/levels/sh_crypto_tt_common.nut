@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/levels/sh_crypto_tt_common.nut
 //	Kings Canyon MU2 Crypto Map Room Satellite Scan
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function CryptoTT_Init
@@ -133,7 +133,7 @@ void function CryptoTT_OnUse( entity panel, entity user, int useInputFlags )
 	#if CLIENT
 		settings.loopSound = "survival_titan_linking_loop"
 		settings.displayRuiFunc = DisplayHoldUseRUIForCryptoTTSatellite
-		settings.displayRui = $"ui/s25/health_use_progress.rpak"
+		settings.displayRui = $"ui/health_use_progress.rpak"
 		settings.icon = $"rui/hud/gametype_icons/survival/data_knife"
 		settings.hint = "ACTIVATING SATELLITE SCAN"
 	#endif

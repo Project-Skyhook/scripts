@@ -56,10 +56,10 @@ const string ANIM_FLYIN_MOVE = "dropship_classic_mp_flyin"
 const float RESPAWN_CHAMBER_ICON_FADE_DIST_NEAR        = 300.0
 const float RESPAWN_CHAMBER_ICON_FADE_DIST_FAR         = 1000.0
 
+// The interface layouts depend on these numbers
 global enum eRespawnStyle
 {
 	NONE,
-	DEPRECATED,
 	RESPAWN_CHAMBERS,
 	_COUNT
 }
@@ -212,7 +212,7 @@ void function OverrideMinimapPackages( entity player )
 	if ( GetRespawnStyle() == eRespawnStyle.RESPAWN_CHAMBERS )
 	{
 		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_CHAMBER, MINIMAP_OBJECT_RUI, MinimapPackage_RespawnChamber, FULLMAP_OBJECT_RUI, MinimapPackage_RespawnChamber )
-		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_DNA, $"ui/s25/minimap_square_respawn_dna_pickup.rpak", MinimapPackage_RespawnDNA, $"ui/s25/in_world_minimap_respawn_dna.rpak", MinimapPackage_RespawnDNA )
+		RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.RESPAWN_DNA, $"ui/minimap_square_respawn_dna_pickup.rpak", MinimapPackage_RespawnDNA, $"ui/in_world_minimap_respawn_dna.rpak", MinimapPackage_RespawnDNA )
 	}
 }
 
@@ -241,7 +241,8 @@ void function RespawnStatusChanged( entity player, int old, int new, bool actual
 
 	ArrayRemoveInvalid( file.allStations )
 
-	int fxId = GetParticleSystemIndex( RESPAWN_BEACON_BEAM_FX )
+	// Modes without respawn beacons never precache the beam, so only look it up when there is a station.
+	int fxId = file.allStations.len() > 0 ? GetParticleSystemIndex( RESPAWN_BEACON_BEAM_FX ) : -1
 
 	foreach ( ent in file.allStations )
 	{
@@ -249,7 +250,7 @@ void function RespawnStatusChanged( entity player, int old, int new, bool actual
 		{
 			if ( !EffectDoesExist( file.chamberToBeamFX[ ent ] ) )
 			{
-				file.chamberToBeamFX[ ent ] = StartParticleEffectOnEntityWithPos( ent, fxId, FX_PATTACH_POINT_FOLLOW_NOROTATE, ent.LookupAttachment( "FX_EMITTER" ), <0,0,0>, <0,0,0> )
+				file.chamberToBeamFX[ ent ] = StartParticleEffectOnEntityWithPos( ent, fxId, FX_PATTACH_POINT_FOLLOW_NOROTATE, ent.LookupAttachment( ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME ? "HOLO" : "FX_EMITTER" ), <0,0,0>, <0,0,0> )
 			}
 		}
 		else
@@ -289,9 +290,11 @@ void function RespawnEntitySpawned( entity ent )
 	switch ( ent.GetTargetName() )
 	{
 		case RESPAWN_CHAMBER_TARGETNAME:
+		case MOBILE_RESPAWN_BEACON_TARGETNAME:
 #if CLIENT
 			AddEntityCallback_GetUseEntOverrideText( ent, RespawnChamber_TextOverride )
-			var rui = AddOverheadIcon( ent, RESPAWN_BEACON_ICON, false, $"ui/s25/overhead_icon_respawn_beacon.rpak" )
+			bool isMobile = ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME
+			var rui = AddOverheadIcon( ent, isMobile ? MOBILE_RESPAWN_BEACON_ICON : RESPAWN_BEACON_ICON, false, $"ui/overhead_icon_respawn_beacon.rpak" )
 			RuiSetFloat2( rui, "iconSize", <80,80,0> )
 			RuiSetFloat( rui, "distanceFade", RESPAWN_CHAMBER_ICON_FADE_DIST_NEAR )
 			RuiSetBool( rui, "adsFade", true )
@@ -299,7 +302,7 @@ void function RespawnEntitySpawned( entity ent )
 
 			thread ManageRespawnChamberData( ent, rui )
 
-			if ( GetCurrentPlaylistVarBool( "enable_radar_on_respawn_beacons", true ) )
+			if ( !isMobile && GetCurrentPlaylistVarBool( "enable_radar_on_respawn_beacons", true ) )
 				thread AddRadarToRespawnStation( ent )
 #endif
 
@@ -585,8 +588,9 @@ void function RespawnDNA_SetCharacterIcon( entity ent, var rui, string argName )
 
 void function MinimapPackage_RespawnChamber( entity ent, var rui )
 {
-	RuiSetImage( rui, "defaultIcon", RESPAWN_BEACON_ICON )
-	RuiSetImage( rui, "smallIcon", RESPAWN_BEACON_ICON_SMALL )
+	bool isMobile = ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME
+	RuiSetImage( rui, "defaultIcon", isMobile ? MOBILE_RESPAWN_BEACON_ICON : RESPAWN_BEACON_ICON )
+	RuiSetImage( rui, "smallIcon", isMobile ? MOBILE_RESPAWN_BEACON_ICON : RESPAWN_BEACON_ICON_SMALL )
 	RuiSetBool( rui, "hasSmallIcon", true )
 	RuiSetImage( rui, "clampedDefaultIcon", $"" )
 	RuiSetBool( rui, "useTeamColor", false )
@@ -618,6 +622,9 @@ string function RespawnDNA_TextOverride( entity ent )
 
 float function GetRespawnStationUseTime( entity ent )
 {
+	if ( ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME )
+		return MOBILE_RESPAWN_BEACON_USE_TIME
+
 	return RESPAWN_BEACON_RESPAWN_TIME
 }
 
@@ -638,11 +645,11 @@ void function RespawnChamberOnUse( entity pickup, entity player, int pickupFlags
 	settings.successSound = RESPAWN_BEACON_SUCCESS_SOUND
 	#if CLIENT
 		settings.loopSound = RESPAWN_BEACON_LOOP_SOUND
-		settings.displayRui = $"ui/s25/health_use_progress.rpak"
+		settings.displayRui = $"ui/health_use_progress.rpak"
 		settings.displayRuiFunc = DisplayRuiForRespawnChamber
 		settings.icon = $""
 		settings.hint = "#HINT_RESPAWNING"
-		settings.icon = RESPAWN_BEACON_ICON
+		settings.icon = pickup.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME ? MOBILE_RESPAWN_BEACON_ICON : RESPAWN_BEACON_ICON
 	#elseif SERVER
 		settings.startFunc = RespawnBeaconStartUse
 		settings.endFunc = RespawnBeaconStopUse
@@ -680,6 +687,15 @@ void function RespawnUserTeam( entity ent, entity playerUser, ExtendedUseSetting
 	if ( !TeammatesWaitingToBeRespawned( playerUser.GetTeam() ) )
 		return
 
+	if ( ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME )
+	{
+		MobileRespawnBeacon_OnStopUse( ent )
+		MobileRespawnBeacon_PlayDestruction( ent )
+		thread RespawnTeamPlayers( ent, playerUser.GetTeam(), playerUser )
+		ent.Destroy()
+		return
+	}
+
 	int fxId = GetParticleSystemIndex( RESPAWN_BEACON_SCAN_FX )
 
 	asset model = ent.GetModelName()
@@ -705,6 +721,7 @@ void function RespawnTeamPlayers( entity ent, int team, entity respawnCaller )
 		{
 			playersToSpawn.append( p )
 			Survival_PlayerRespawnedTeammate( respawnCaller, p )
+			UpgradeCore_OnTeammateRespawned( respawnCaller, p )
 		}
 	}
 
@@ -975,6 +992,7 @@ void function DeathBoxOnUse( entity box, entity playerUser, int useFlags )
 		owner.SetPlayerNetInt( "respawnStatus", eRespawnStatus.WAITING_FOR_DELIVERY )
 		owner.SetPlayerNetTime( "respawnStatusEndTime", 0 )
 		owner.SetPlayerNetTime( "respawnBannerPickedUpTime", Time() )
+		UpgradeCore_OnBannerPickup( playerUser, owner )
 		owner.p.respawnBeacon = null
 		Remote_CallFunction_Replay( playerUser, "ServerCallback_RespawnDNAHint" )
 		SetTeam( box, TEAM_UNASSIGNED )
@@ -1093,10 +1111,18 @@ void function RespawnBeacon_PutPlayerInDropship( entity player, entity ship, int
 	if ( !IsAlive( player ) )
 		DecideRespawnPlayer( player )
 
-	// S21 QoL: grant basic starter kit on respawn (level 1 armor/helmet/knockdown + small heals)
+	// QoL: grant basic starter kit on respawn (level 1 armor/helmet/knockdown + small heals)
 	if ( GetCurrentPlaylistVarBool( "survival_respawn_starter_kit", true ) )
 	{
-		Inventory_SetPlayerEquipment( player, "armor_pickup_lv1", "armor" )
+		if ( UpgradeCore_IsEnabled() )
+		{
+			int armorTier = UpgradeCore_GetPlayerArmorTier( player )
+			Inventory_SetPlayerEquipment( player, UpgradeCore_GetShieldCoreRefForTier( armorTier ), "armor", SURVIVAL_GetArmorShieldCapacity( armorTier ) )
+		}
+		else
+		{
+			Inventory_SetPlayerEquipment( player, "armor_pickup_lv1", "armor" )
+		}
 		Inventory_SetPlayerEquipment( player, "helmet_pickup_lv1", "helmet" )
 		Inventory_SetPlayerEquipment( player, "incapshield_pickup_lv1", "incapshield" )
 		SURVIVAL_AddToPlayerInventory( player, "health_pickup_health_small", 2 )
@@ -1283,11 +1309,15 @@ void function RespawnBeaconStartUse( entity ent, entity player, ExtendedUseSetti
 {
 	if ( Time() + settings.duration < 5000 )
 	Remote_CallFunction_Replay( player, "ServerCallback_RespawnBeaconStart", Time(), Time() + settings.duration )
+
+	if ( ent.GetTargetName() == MOBILE_RESPAWN_BEACON_TARGETNAME )
+		MobileRespawnBeacon_OnStartUse( ent )
 }
 
 void function RespawnBeaconStopUse( entity ent, entity player, ExtendedUseSettings settings )
 {
 	Remote_CallFunction_Replay( player, "ServerCallback_RespawnBeaconStop" )
+	MobileRespawnBeacon_OnStopUse( ent )
 }
 #endif
 
@@ -1387,7 +1417,7 @@ void function SpectatorShowRespawnRui( float startTime, float endTime )
 	player.EndSignal( "OnDeath" )
 	clGlobal.levelEnt.EndSignal( "SpectatorShowRespawnRui" )
 
-	var rui = CreateFullscreenRui( $"ui/s25/health_use_progress.rpak" )
+	var rui = CreateFullscreenRui( $"ui/health_use_progress.rpak" )
 	DisplayRuiForRespawnChamber_Internal( rui, RESPAWN_BEACON_ICON, startTime, endTime, "#HINT_RESPAWNING" )
 
 	EmitSoundOnEntity( player, RESPAWN_BEACON_LOOP_SOUND )
@@ -1424,6 +1454,7 @@ bool function IsRespawnStationEnt( entity ent )
 	switch( ent.GetTargetName() )
 	{
 		case RESPAWN_CHAMBER_TARGETNAME:
+		case MOBILE_RESPAWN_BEACON_TARGETNAME:
 			return true
 
 #if false

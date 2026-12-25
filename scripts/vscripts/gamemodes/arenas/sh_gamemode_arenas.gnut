@@ -520,9 +520,6 @@ void function ShGamemodeArenas_Init()
 		AddLocalPlayerTookDamageTypeCallback( eDamageSourceId.deathField, Arenas_AuditClientRingDamage )
 	#endif
 	AddCallback_OnTeamUnitFrameCreated( Arenas_UseTeamUnitFrame )
-	RuiSetLocalizationAlias( "unitframe_survival_inventory", "#STATUS_PICKUP_DESTROYED", "#STATUS_PLAYER_ELIMINATED" )
-	RuiSetLocalizationAlias( "recharged_s21_inventory_unitframe_survival_inventory", "#STATUS_PICKUP_DESTROYED", "#STATUS_PLAYER_ELIMINATED" )
-	RuiSetLocalizationAlias( "death_screen_header", "#STATUS_PICKUP_DESTROYED", "#STATUS_PLAYER_ELIMINATED" )
 	// The stock transition's obsolete Season3 icon shadow is a760px square
 	// with Flowstate's blank icon provider. Keep every native fade/curtain and
 	// disable only that decoration, guarded by the exact native30-layer layout.
@@ -2199,7 +2196,7 @@ void function Arenas_SetWaitingBannerImages()
 	{
 		var topology = RuiTopology_CreatePlane( <0,0,0>, <1,0,0>, <0,1,0>, false )
 		topologies.append( topology )
-		var rui = RuiCreate( i == 2 ? $"ui/arenas_waiting_credit.rpak" : $"ui/s25/basic_image.rpak", topology,
+		var rui = RuiCreate( i == 2 ? $"ui/arenas_waiting_credit.rpak" : $"ui/basic_image.rpak", topology,
 			RUI_DRAW_POSTEFFECTS, RUI_SORT_SCREENFADE + 1 + (i == 0 ? 0 : 1) )
 		ruis.append( rui )
 	}
@@ -2268,7 +2265,7 @@ void function Arenas_SetWaitingBannerImages()
 		float textHeight = float( Hud_GetHeight( mapName ) )
 		if ( IsArenaDuelsMode() )
 		{
-			// S25 owns the title/map rows. The hidden legacy map label can
+			// The HUD layout owns the title/map rows. The hidden legacy map label can
 			// retain an old pinned Y, so center this label in its own strip.
 			top = 160.0 * float( size.height ) / 720.0
 			textHeight = 30.0 * scale
@@ -2836,7 +2833,7 @@ void function ServerCallback_DisplayRoundLost()
 {
 	file.roundResultAnnounced = true
 	Arenas_SetMatchPointVisible( false )
-	RunUIScript( "Arenas_UI_CloseBlackMarket" )
+	RunUIScript( "UI_CloseBlackMarket" )
 	if ( IsViewingDeathScreen() )
 		SwitchDeathScreenTab( eDeathScreenPanel.SPECTATE )
 
@@ -2869,7 +2866,7 @@ void function ServerCallback_DisplayRoundWon( int roundWonDesc )
 {
 	file.roundResultAnnounced = true
 	Arenas_SetMatchPointVisible( false )
-	RunUIScript( "Arenas_UI_CloseBlackMarket" )
+	RunUIScript( "UI_CloseBlackMarket" )
 	if ( IsViewingDeathScreen() )
 		SwitchDeathScreenTab( eDeathScreenPanel.SPECTATE )
 
@@ -2879,7 +2876,7 @@ void function ServerCallback_DisplayRoundWon( int roundWonDesc )
 void function ServerCallback_Arenas_AnnounceResourcesCollected( int amount )
 {
 	string message = Localize( "#CRAFTING_HARVESTER_AWARD", amount )
-	message = StringReplace( message, "rui/arenas/icons/crafting_currency", "rui/arenas/materials_collected_currency" )
+	message = StringReplace( message, "rui/icons/crafting_currency", "rui/materials_collected_currency" )
 	AnnouncementMessageRight( GetLocalClientPlayer(), message, "", <214,214,214>, $"", 2 )
 }
 
@@ -3267,7 +3264,7 @@ void function Arenas_SetMatchPointVisible( bool show )
 	if ( file.matchPointRui != null )
 		return
 
-	var rui = RuiCreate( $"ui/s25/cockpit_console_text_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, MINIMAP_Z_BASE )
+	var rui = RuiCreate( $"ui/cockpit_console_text_center.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, MINIMAP_Z_BASE )
 	file.matchPointRui = rui
 	RuiSetResolutionToScreenSize( rui )
 	RuiSetInt( rui, "maxLines", 1 )

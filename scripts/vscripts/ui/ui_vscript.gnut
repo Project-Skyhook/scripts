@@ -18,6 +18,7 @@ global function IsShowingMap
 
 global struct TabDef
 {
+	int baseWidth = -1
 	var                                                    button
 	var                                                    panel
 	var                                                    parentPanel

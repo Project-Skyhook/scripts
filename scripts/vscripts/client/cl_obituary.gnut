@@ -300,7 +300,7 @@ void function Obituary_Print_Localized( string localizedPrint, vector altColor1 
 	if ( !file.obituariesEnabled )
 		return
 
-	var rui = CreatePermanentCockpitPostFXRui( $"ui/s25/obituary_crawl_localized.rpak" )
+	var rui = CreatePermanentCockpitPostFXRui( $"ui/obituary_crawl_localized.rpak" )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetGameTime( rui, "updateTime", Time() )
 	RuiSetFloat( rui, "duration", OBITUARY_DURATION )
@@ -325,7 +325,7 @@ void function Obituary_Print_PlayerDeath( string attackerString, asset weaponIco
 	if ( !file.obituariesEnabled )
 		return
 
-	var rui = CreatePermanentCockpitPostFXRui( $"ui/s25/obituary_crawl_player_death.rpak" )
+	var rui = CreatePermanentCockpitPostFXRui( $"ui/obituary_crawl_player_death.rpak" )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetGameTime( rui, "updateTime", Time() )
 	RuiSetFloat( rui, "duration", OBITUARY_DURATION )

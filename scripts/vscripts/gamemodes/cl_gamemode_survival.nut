@@ -49,6 +49,11 @@ global function FullMap_PingEntity
 global function FullMap_SetDeathFieldRadius
 global function FullMap_UpdateTopologies
 global function FullMap_UpdateAimPos
+global function FullMap_AddEnemyLocation
+global function FullMap_PlayCryptoPulseSequence
+global function AddCallback_OnFindFullMapAimEntity
+global function RemoveCallback_OnFindFullMapAimEntity
+global function HasCallback_OnFindFullMapAimEntity
 
 global function PlayerHudSetWeaponInspect
 global function UpdateDpadHud
@@ -145,7 +150,7 @@ struct VictoryCameraPackage
 	float camera_fov
 }
 
-global const FULLMAP_OBJECT_RUI = $"ui/s25/in_world_minimap_object.rpak"
+global const FULLMAP_OBJECT_RUI = $"ui/in_world_minimap_object.rpak"
 const FULLMAP_ZOOM_SPEED_MOUSE = 0.5
 const FULLMAP_ZOOM_SPEED_CONTROLLER = 0.1
 
@@ -257,6 +262,9 @@ struct
 	var inWorldMinimapDeathFieldRui
 
 	vector fullmapAimPos = <0.5, 0.5, 0>
+	table<entity functionref( vector, float ), bool functionref( entity )> aimTargetCallbacks
+	entity aimTarget
+	bool functionref( entity ) aimTargetAction
 	vector fullmapZoomPos = <0.5, 0.5, 0>
 	float  fullmapZoomFactor = 1.0
 	float  moveInputPrevTime = 0.0
@@ -326,8 +334,8 @@ void function ClGamemodeSurvival_Init()
 		//
 		if ( IsFallLTM() )
 		{
-			ClGameState_RegisterGameStateAsset( $"ui/s25/gamestate_info_shadow_squad.rpak" )
-			ClGameState_RegisterGameStateFullmapAsset( $"ui/s25/gamestate_info_fullmap_shadow_squad.rpak" )
+			ClGameState_RegisterGameStateAsset( $"ui/gamestate_info_shadow_squad.rpak" )
+			ClGameState_RegisterGameStateFullmapAsset( $"ui/gamestate_info_fullmap_shadow_squad.rpak" )
 		}
 	#endif
 
@@ -372,7 +380,7 @@ void function ClGamemodeSurvival_Init()
 	float threatDistFar  = Minimap_GetFloatForKey( "threatFarDist" )
 	file.threatMaxDist = Minimap_GetFloatForKey( "threatMaxDist" )
 
-	file.inventoryCountRui = CreateFullscreenRui( $"ui/s25/inventory_count_meter.rpak", 0 )
+	file.inventoryCountRui = CreateFullscreenRui( $"ui/inventory_count_meter.rpak", 0 )
 
 	AddScoreboardShowCallback( Sur_OnScoreboardShow )
 	AddScoreboardHideCallback( Sur_OnScoreboardHide )
@@ -466,10 +474,10 @@ void function InitInWorldScreens()
 
 	foreach ( screen in topos )
 	{
-		var rui2 = RuiCreate( $"ui/s25/basic_image.rpak", screen, RUI_DRAW_WORLD, FULLMAP_Z_BASE )
+		var rui2 = RuiCreate( $"ui/basic_image.rpak", screen, RUI_DRAW_WORLD, FULLMAP_Z_BASE )
 		RuiSetFloat3( rui2, "basicImageColor", <0, 0, 0> )
 
-		var rui = RuiCreate( $"ui/s25/in_world_minimap_base.rpak", screen, RUI_DRAW_WORLD, FULLMAP_Z_BASE )
+		var rui = RuiCreate( $"ui/in_world_minimap_base.rpak", screen, RUI_DRAW_WORLD, FULLMAP_Z_BASE )
 		RuiSetFloat3( rui, "mapCorner", <file.mapCornerX, file.mapCornerY, 0> )
 		RuiSetFloat( rui, "mapScale", file.mapScale )
 		RuiSetImage( rui, "mapImage", mapImage )
@@ -625,7 +633,7 @@ void function Cl_Survival_AddClient( entity player )
 	file.mapCornerY = Minimap_GetFloatForKey( "pos_y" )
 	file.mapScale = max( Minimap_GetFloatForKey( "scale" ), 1.0 )
 
-	var rui = RuiCreate( $"ui/s25/in_world_minimap_base.rpak", file.mapTopo, FULLMAP_RUI_DRAW_LAYER, FULLMAP_Z_BASE )
+	var rui = RuiCreate( $"ui/in_world_minimap_base.rpak", file.mapTopo, FULLMAP_RUI_DRAW_LAYER, FULLMAP_Z_BASE )
 	RuiSetFloat3( rui, "mapCorner", <file.mapCornerX, file.mapCornerY, 0> )
 	RuiSetFloat( rui, "mapScale", file.mapScale )
 	RuiTrackFloat2( rui, "zoomPos", null, RUI_TRACK_BIG_MAP_ZOOM_ANCHOR )
@@ -646,7 +654,7 @@ void function Cl_Survival_AddClient( entity player )
 
 	RuiSetBool( file.pilotRui, "isVisible", GetHudDefaultVisibility() )
 	RuiSetBool( file.pilotRui, "useShields", true )
-	RuiSetBool( file.pilotRui, "showProgressMeter", false )
+	UpgradeCore_InitPlayerRui( file.pilotRui )
 
 	#if(false)
 
@@ -656,7 +664,7 @@ void function Cl_Survival_AddClient( entity player )
 
 #endif
 
-	file.compassRui = CreatePermanentCockpitRui( $"ui/s25/compass_flat.rpak", HUD_Z_BASE )
+	file.compassRui = CreatePermanentCockpitRui( $"ui/compass_flat.rpak", HUD_Z_BASE )
 	RuiTrackFloat3( file.compassRui, "playerAngles", player, RUI_TRACK_CAMANGLES_FOLLOW )
 	RuiTrackInt( file.compassRui, "gameState", null, RUI_TRACK_SCRIPT_NETWORK_VAR_GLOBAL_INT, GetNetworkedVariableIndex( "gameState" ) )
 
@@ -1131,6 +1139,21 @@ void function UpdateDpadHud( entity player )
 	RuiSetImage( file.dpadMenuRui, "ordnanceIcon", ordnanceIcon )
 	RuiSetInt( file.dpadMenuRui, "ordnanceCount", ammo )
 	RuiSetInt( file.dpadMenuRui, "ordnanceTypeCount", GetCountForLootType( eLootType.ORDNANCE ) )
+
+	bool hasGadgetSlot = GadgetSlot_IsEnabled()
+	RuiSetBool( file.dpadMenuRui, "gadgetUIEnabled", hasGadgetSlot )
+	RuiSetBool( file.dpadMenuRui, "gadgetChargeUIEnabled", false )
+	if ( hasGadgetSlot )
+	{
+		LootData gadgetData = EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT )
+		bool isEmpty        = gadgetData.ref == ""
+		RuiSetImage( file.dpadMenuRui, "gadgetIcon", isEmpty ? $"rui/hud/dpad/empty_slot" : gadgetData.hudIcon )
+		RuiSetBool( file.dpadMenuRui, "isGadgetEmpty", isEmpty )
+		RuiSetInt( file.dpadMenuRui, "gadgetCount", isEmpty ? 0 : 1 )
+		RuiSetInt( file.dpadMenuRui, "maxGadgetCount", 1 )
+		RuiSetBool( file.dpadMenuRui, "gadgetHint", false )
+		RuiSetBool( file.dpadMenuRui, "showGadgetButtonText", true )
+	}
 }
 
 array<void functionref( bool )> s_callbacks_OnUpdateShowButtonHints
@@ -1384,6 +1407,7 @@ asset function GetArmorIconForTypeIndex( int typeIndex )
 			return $"rui/hud/gametype_icons/survival/sur_armor_icon_l2"
 
 		case 3:
+		case 5:
 			return $"rui/hud/gametype_icons/survival/sur_armor_icon_l3"
 
 		default:
@@ -1426,10 +1450,17 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 
 	if ( player == GetLocalViewPlayer() )
 	{
-		RuiSetInt( file.pilotRui, es.unitFrameTierVar, tier )
-		RuiSetImage( file.pilotRui, es.unitFrameImageVar, hudIcon )
+		if ( es.unitFrameTierVar != "" )
+		{
+			RuiSetInt( file.pilotRui, es.unitFrameTierVar, tier )
+			RuiSetImage( file.pilotRui, es.unitFrameImageVar, hudIcon )
+		}
+		else if ( equipSlot == GADGET_SLOT )
+		{
+			UpdateDpadHud( player )
+		}
 		if ( equipSlot == "armor" )
-			RuiSetInt( file.pilotRui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
+			UpgradeCore_SetArmorRui( file.pilotRui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
 
 		#if(false)
 
@@ -1726,7 +1757,7 @@ void function CreateFullmap()
 	file.mapTopo = RuiTopology_CreatePlane( fp.org, fp.right, fp.down, true )
 	file.minimapTopos.append( file.mapTopo )
 
-	file.mapAimRui = RuiCreate( $"ui/s25/survival_map_selector.rpak", file.mapTopoBG, FULLMAP_RUI_DRAW_LAYER, RUI_SORT_SCREENFADE - 2 )
+	file.mapAimRui = RuiCreate( $"ui/survival_map_selector.rpak", file.mapTopoBG, FULLMAP_RUI_DRAW_LAYER, RUI_SORT_SCREENFADE - 2 )
 	Fullmap_AddRui( file.mapAimRui )
 }
 
@@ -2118,7 +2149,7 @@ void function AddInWorldMinimapPlaneLine( var screen )
 
 	printt( "======================= added line ========================" )
 
-	var rui = RuiCreate( $"ui/s25/in_world_minimap_line.rpak", screen, drawType, FULLMAP_Z_BASE + 10 )
+	var rui = RuiCreate( $"ui/in_world_minimap_line.rpak", screen, drawType, FULLMAP_Z_BASE + 10 )
 	RuiSetFloat3( rui, "mapCorner", <file.mapCornerX, file.mapCornerY, 0.0> )
 	RuiSetFloat( rui, "mapScale", file.mapScale )
 	RuiTrackFloat3( rui, "startPos", file.planeStart, RUI_TRACK_ABSORIGIN_FOLLOW )
@@ -2148,7 +2179,7 @@ void function AddInWorldMinimapObjectiveInternal( entity ent, var screen )
 		return
 
 	int customState    = ent.Minimap_GetCustomState()
-	asset minimapAsset = $"ui/s25/in_world_minimap_objective_area.rpak"
+	asset minimapAsset = $"ui/in_world_minimap_objective_area.rpak"
 	int zOrder         = ent.Minimap_GetZOrder()
 	entity viewPlayer  = GetLocalViewPlayer()
 
@@ -2207,7 +2238,7 @@ void function AddInWorldMinimapDeathFieldInternal( entity ent, var screen )
 		return
 
 	int customState    = ent.Minimap_GetCustomState()
-	asset minimapAsset = $"ui/s25/in_world_minimap_death_field.rpak"
+	asset minimapAsset = $"ui/in_world_minimap_death_field.rpak"
 	int zOrder         = ent.Minimap_GetZOrder()
 	entity viewPlayer  = GetLocalViewPlayer()
 
@@ -2273,7 +2304,7 @@ void function AddInWorldMinimapObjectInternal( entity ent, var screen, asset def
 	asset minimapAsset = FULLMAP_OBJECT_RUI
 	if ( ent.IsPlayer() )
 	{
-		minimapAsset = $"ui/s25/in_world_minimap_player.rpak"
+		minimapAsset = $"ui/in_world_minimap_player.rpak"
 	}
 
 	int zOrder = ent.Minimap_GetZOrder()
@@ -2390,7 +2421,7 @@ void function AddMinimapLabel( string title, float xPos, float yPos, float width
 			sort = FULLMAP_Z_BASE + 20
 		}
 
-		var rui = RuiCreate( $"ui/s25/in_world_minimap_label.rpak", topo, drawType, sort )
+		var rui = RuiCreate( $"ui/in_world_minimap_label.rpak", topo, drawType, sort )
 		RuiSetString( rui, "title", title )
 		RuiSetFloat2( rui, "pos", <xPos, yPos, 0> )
 		RuiTrackFloat2( rui, "zoomPos", null, RUI_TRACK_BIG_MAP_ZOOM_ANCHOR )
@@ -2425,7 +2456,7 @@ void function AddInWorldMinimapTeslaTrap( entity trapEnt, var screen )
 	if ( screen == file.mapTopo )
 		drawType = FULLMAP_RUI_DRAW_LAYER
 
-	var rui = RuiCreate( $"ui/s25/in_world_minimap_tesla_trap.rpak", screen, drawType, FULLMAP_Z_BASE + zOrder )
+	var rui = RuiCreate( $"ui/in_world_minimap_tesla_trap.rpak", screen, drawType, FULLMAP_Z_BASE + zOrder )
 	RegisterTeslaTrapMinimapRui( trapEnt, rui )
 
 	RuiSetFloat3( rui, "mapCorner", <file.mapCornerX, file.mapCornerY, 0.0> )
@@ -2876,8 +2907,11 @@ bool function Survival_HandleKeyInput( int key )
 
 	if ( (!IsControllerModeActive() && ButtonIsBoundToPing( key )) || pressedPing )
 	{
-		vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
-		Ping_SetMapWaypoint( GetLocalClientPlayer(), worldPos )
+		if ( !IsValid( file.aimTarget ) || !file.aimTargetAction( file.aimTarget ) )
+		{
+			vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
+			Ping_SetMapWaypoint( GetLocalClientPlayer(), worldPos )
+		}
 		swallowInput = true
 	}
 
@@ -2895,6 +2929,50 @@ vector function SmoothInput( vector vecIn )
 
 	float factor = (len * len)
 	return (vecIn * factor)
+}
+
+
+// Things on the map a legend can aim at and ping, such as deathboxes for Ash.
+void function AddCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback, bool functionref( entity ) actionCallback )
+{
+	file.aimTargetCallbacks[ targetCallback ] <- actionCallback
+}
+
+
+void function RemoveCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback )
+{
+	if ( targetCallback in file.aimTargetCallbacks )
+		delete file.aimTargetCallbacks[ targetCallback ]
+	file.aimTarget = null
+}
+
+
+bool function HasCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback )
+{
+	return targetCallback in file.aimTargetCallbacks
+}
+
+
+void function FullMap_UpdateAimTarget()
+{
+	const float AIM_RANGE = 0.02
+
+	file.aimTarget = null
+	if ( file.aimTargetCallbacks.len() == 0 )
+		return
+
+	vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
+	float range = AIM_RANGE * max( file.mapScale * OVERVIEW_MAP_SIZE, 1 ) / file.fullmapZoomFactor
+	foreach ( find, action in file.aimTargetCallbacks )
+	{
+		entity target = find( worldPos, range )
+		if ( IsValid( target ) )
+		{
+			file.aimTarget = target
+			file.aimTargetAction = action
+			return
+		}
+	}
 }
 
 
@@ -2943,6 +3021,7 @@ bool function Survival_HandleViewInput( float x, float y )
 
 	if ( IsValid( file.mapAimRui ) )
 		RuiSetFloat2( file.mapAimRui, "pos", file.fullmapAimPos )
+	FullMap_UpdateAimTarget()
 
 	return true
 }
@@ -2977,6 +3056,7 @@ bool function Survival_HandleMoveInput( float x, float y )
 	file.fullmapZoomPos = file.fullmapAimPos
 	RuiSetFloat2( file.mapAimRui, "pos", file.fullmapAimPos )
 	SetBigMapZoomAnchor( file.fullmapZoomPos.x, file.fullmapZoomPos.y )
+	FullMap_UpdateAimTarget()
 	return true
 }
 
@@ -3049,7 +3129,7 @@ void function WaitingForPlayersOverlay_Setup( entity player )
 	if ( !GetWaitingForPlayersOverlayEnabled( player ) )
 		return
 
-	s_overlayRui = CreatePermanentCockpitRui( $"ui/s25/waiting_for_players_blackscreen.rpak", -1 )
+	s_overlayRui = CreatePermanentCockpitRui( $"ui/waiting_for_players_blackscreen.rpak", -1 )
 	RuiSetResolutionToScreenSize( s_overlayRui )
 
 	bool showingMap = GetGameState() <= eGameState.WaitingForPlayers && PregameCamera_Start( player )
@@ -3384,7 +3464,7 @@ void function FullMap_CommonTrackEntOrigin( var rui, entity ent, bool doTrackAng
 
 var function FullMap_Ping_( float radius, vector color, float pulseDuration, float lifeTime, bool reverse )
 {
-	var rui = FullMap_CommonAdd( $"ui/s25/in_world_minimap_ping.rpak" )
+	var rui = FullMap_CommonAdd( $"ui/in_world_minimap_ping.rpak" )
 
 	RuiSetFloat3( rui, "objColor", SrgbToLinear( color ) )
 	RuiSetFloat( rui, "objectRadius", max( radius, 1000 ) )
@@ -3402,6 +3482,30 @@ var function FullMap_Ping_( float radius, vector color, float pulseDuration, flo
 	}
 
 	return rui
+}
+
+
+var function FullMap_AddEnemyLocation( entity enemy, asset enemyIconOverride = $"", float sizeOverride = -1.0 )
+{
+	var rui = FullMap_CommonAdd( $"ui/in_world_minimap_square_simple.rpak" )
+
+	RuiSetFloat3( rui, "objectPos", enemy.GetOrigin() )
+	RuiSetFloat3( rui, "objectAngles", enemy.GetAngles() + <0, -90, 0> )
+	RuiSetFloat( rui, "objectSize", sizeOverride <= 0 ? 5.0 : sizeOverride )
+	RuiSetBool( rui, "doAnnounceEffect", true )
+	RuiSetImage( rui, "iconImage", enemyIconOverride == $"" ? $"rui/hud/minimap/compass_icon_player" : enemyIconOverride )
+	RuiSetFloat3( rui, "objColor", SrgbToLinear( <255, 60, 40> / 255.0 ) )
+
+	Fullmap_AddRui( rui )
+	return rui
+}
+
+
+// A ring spreads out over the map from pulseOrigin.
+void function FullMap_PlayCryptoPulseSequence( vector pulseOrigin, bool tintMap, float tintDuration, float rangeOverride = -1 )
+{
+	float radius = rangeOverride > 0 ? rangeOverride : 20000.0
+	FullMap_PingLocation( pulseOrigin, radius, <255, 60, 40> / 255.0, 2.0, 2.0 )
 }
 
 
@@ -3626,7 +3730,7 @@ void function ShowPlaneTube( entity ent, var topo )
 	if ( topo == file.mapTopo )
 		drawMode = FULLMAP_RUI_DRAW_LAYER
 
-	var rui = RuiCreate( $"ui/s25/in_world_minimap_plane_path.rpak", topo, drawMode, FULLMAP_Z_BASE )
+	var rui = RuiCreate( $"ui/in_world_minimap_plane_path.rpak", topo, drawMode, FULLMAP_Z_BASE )
 	RuiSetFloat3( rui, "mapCorner", <file.mapCornerX, file.mapCornerY, 0> )
 	RuiSetFloat( rui, "mapScale", file.mapScale )
 	RuiTrackFloat2( rui, "zoomPos", null, RUI_TRACK_BIG_MAP_ZOOM_ANCHOR )
@@ -3668,7 +3772,7 @@ void function UpdateFallbackMatchmaking( string fallbackPlaylistName, string fal
 
 	if ( file.fallbackMMRui == null )
 	{
-		file.fallbackMMRui = RuiCreate( $"ui/s25/fallback_status_text.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 100 )
+		file.fallbackMMRui = RuiCreate( $"ui/fallback_status_text.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 100 )
 		RuiSetGameTime( file.fallbackMMRui, "queueStartTime", Time() )
 	}
 
@@ -3740,7 +3844,7 @@ asset function GetChampionScreenRuiAsset()
 	if ( file.customChampionScreenRuiAsset != $"" )
 		return file.customChampionScreenRuiAsset
 
-	return $"ui/s25/champion_screen.rpak"
+	return $"ui/champion_screen.rpak"
 }
 
 
@@ -4061,7 +4165,7 @@ void function ShowVictorySequence( bool placementMode = false )
 
 				entity overheadEnt = CreateClientSidePropDynamic( pos + (AnglesToUp( file.victorySequenceAngles ) * offset), <0, 0, 0>, $"mdl/dev/empty_model.rmdl" )
 				overheadEnt.Hide()
-				var overheadRui = RuiCreate( $"ui/s25/winning_squad_member_overhead_name.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+				var overheadRui = RuiCreate( $"ui/winning_squad_member_overhead_name.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 				RuiSetString( overheadRui, "playerName", playerName )
 				RuiTrackFloat3( overheadRui, "position", overheadEnt, RUI_TRACK_ABSORIGIN_FOLLOW )
 				overHeadRuis.append( overheadRui )

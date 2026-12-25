@@ -5,8 +5,8 @@ global function PlayerCanUseDecoy
 global const int DECOY_FADE_DISTANCE = 16000 //Really just an arbitrarily large number
 global const float DECOY_DURATION = 60.0
 const float ULTIMATE_DECOY_DURATION = 5.0
-const string DECOY_SCRIPTNAME = "controllable_decoy"
-const string CONTROLLED_DECOY_SCRIPTNAME = "controlled_decoy"
+global const string DECOY_SCRIPTNAME = "controllable_decoy"
+global const string CONTROLLED_DECOY_SCRIPTNAME = "controlled_decoy"
 const string SOUND_DECOY_CONTROL = "Mirage_PsycheOut_ModeSwitch"
 
 global const vector HOLOPILOT_ANGLE_SEGMENT = <0,60,0>
@@ -252,6 +252,9 @@ var function OnWeaponPrimaryAttack_holopilot( entity weapon, WeaponPrimaryAttack
 		chargeLevel *= 2 // We want to send  out 6, but the charge visual is tied to the level being 3
 	//chargeLevel = int( min( chargeLevel, weapon.GetWeaponPrimaryClipCount() / weapon.GetWeaponSettingInt( eWeaponVar.ammo_min_to_fire ) ) )
 #if SERVER
+	if ( chargeLevel > 1 && weaponOwner.HasPassive( ePassives.PAS_ULT_UPGRADE_TWO ) )
+		chargeLevel++
+
 	CreateHoloPilotDecoys( weaponOwner, chargeLevel )
 	if ( chargeLevel <= 1 )
 	{
@@ -319,7 +322,7 @@ void function CreateHoloPilotDecoys( entity player, int numberOfDecoysToMake = 1
 		entity decoy
 		if ( setOriginAndAngles )
 		{
-			vector angleToAdd = angleOverride != <-1,-1,-1> ? angleOverride : CalculateAngleSegmentForDecoy( i, HOLOPILOT_ANGLE_SEGMENT )
+			vector angleToAdd = angleOverride != <-1,-1,-1> ? angleOverride : CalculateAngleSegmentForDecoy( i, numberOfDecoysToMake > 6 ? < 0, 360.0 / numberOfDecoysToMake, 0 > : HOLOPILOT_ANGLE_SEGMENT )
 			vector normalizedAngle = player.GetAngles() +  angleToAdd
 			normalizedAngle.y = AngleNormalize( normalizedAngle.y ) //Only care about changing the yaw
 			vector forwardVector = AnglesToForward( normalizedAngle )
@@ -338,15 +341,14 @@ void function CreateHoloPilotDecoys( entity player, int numberOfDecoysToMake = 1
 		}
 		else
 		{
-			// Replace previous tactical decoy so Mirage has 1 clean controllable tactical decoy at a time
+			// Replace the oldest tactical decoy when Mirage already has as many as allowed (two with the upgrade)
 			if ( player in file.playerTacticalDecoys )
 			{
-				foreach ( entity oldDecoy in file.playerTacticalDecoys[ player ] )
-				{
-					if ( IsValid( oldDecoy ) )
-						CleanupExistingDecoy( oldDecoy )
-				}
-				file.playerTacticalDecoys[ player ].clear()
+				array<entity> activeDecoys = file.playerTacticalDecoys[ player ]
+				ArrayRemoveInvalid( activeDecoys )
+				int maxDecoys = player.HasPassive( ePassives.PAS_TAC_UPGRADE_ONE ) ? 2 : 1
+				while ( activeDecoys.len() >= maxDecoys )
+					CleanupExistingDecoy( activeDecoys.remove( 0 ) )
 			}
 			else
 			{
@@ -436,6 +438,13 @@ void function HoloPiliot_OnDecoyDamaged( entity decoy, entity owner, var damageI
 	decoy.e.attachedEnts.append( attacker )
 
 	PingForDecoyTriggered( owner, attacker )
+
+	if ( owner.HasPassive( ePassives.PAS_MIRAGE ) && owner.HasPassive( ePassives.PAS_TAC_UPGRADE_TWO ) )
+	{
+		entity tactical = owner.GetOffhandWeapon( OFFHAND_TACTICAL )
+		if ( IsValid( tactical ) )
+			tactical.SetWeaponPrimaryClipCount( tactical.GetWeaponPrimaryClipCountMax() )
+	}
 }
 
 entity function PingForDecoyTriggered( entity playerOwner, entity targetEnt )

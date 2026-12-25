@@ -31,7 +31,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/s25/card_tracker_button.rpak"
+            rui                     "ui/card_tracker_button.rpak"
             clipRui                 1
             wide					470
             tall					70

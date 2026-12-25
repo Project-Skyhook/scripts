@@ -62,7 +62,7 @@ void function PassiveAdrenaline_StopVisualEffect( entity ent, int statusEffect, 
 void function CreatePassiveAdrenalineRUI()
 {
 	// this rui will self destruct once it's done animating
-	var rui = CreateTransientCockpitRui( $"ui/s25/passive_bangalore_triggered.rpak", HUD_Z_BASE )
+	var rui = CreateTransientCockpitRui( $"ui/passive_bangalore_triggered.rpak", HUD_Z_BASE )
 }
 
 void function PassiveAdrenaline_UpdatePlayerScreenColorCorrection( entity player )

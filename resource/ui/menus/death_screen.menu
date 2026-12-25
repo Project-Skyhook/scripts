@@ -39,7 +39,7 @@ resource/ui/menus/death_screen.menu
 			ypos					0
 			wide 					%100
 			tall					%100
-			rui 					"ui/s25/death_screen_header.rpak"
+			rui 					"ui/death_screen_header.rpak"
 			visible					1
 			zpos					3
 
@@ -180,7 +180,7 @@ resource/ui/menus/death_screen.menu
 			visible					0
 			enabled 				1
 			scaleImage				1
-			rui                     "ui/s25/extended_use_hint_menu.rpak"
+			rui                     "ui/extended_use_hint_menu.rpak"
 			zpos                    2000
 		}
 	}

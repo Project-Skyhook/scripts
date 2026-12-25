@@ -1,6 +1,7 @@
 global const DEPLOYABLE_THROW_POWER = 500.0
 
 global function ThrowDeployable
+global function GetDeployableThrowVelocity
 global function OnProjectileCollision_weapon_deployable
 
 entity function ThrowDeployable( entity weapon, WeaponPrimaryAttackParams attackParams, float throwPower, void functionref(entity) deployFunc, vector ornull angularVelocity = null )

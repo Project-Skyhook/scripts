@@ -42,7 +42,7 @@
         wide					1056
 		tall					822
 
-        rui                     "ui/s25/themed_shop_item_group.rpak"
+        rui                     "ui/themed_shop_item_group.rpak"
 	}
 
 	OfferButton1
@@ -135,7 +135,7 @@
         wide					732
 		tall					822
 
-        rui                     "ui/s25/themed_shop_item_group.rpak"
+        rui                     "ui/themed_shop_item_group.rpak"
 	}
 
 	OfferButton5

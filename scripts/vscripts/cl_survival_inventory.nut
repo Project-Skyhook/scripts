@@ -328,6 +328,10 @@ void function EquipmentAction( int lootAction, string equipmentSlot )
 					int slot         = es.weaponSlot
 					player.ClientCommand( "weaponSelectPrimary" + slot )
 				}
+				else if ( equipmentSlot == GADGET_SLOT )
+				{
+					GadgetSlot_Equip( player )
+				}
 			}
 			break
 
@@ -389,6 +393,8 @@ void function GroundAction( int lootAction, string guid, bool isAltAction, bool 
 		case eLootAction.PICKUP:
 		case eLootAction.EQUIP:
 		case eLootAction.SWAP:
+		case eLootAction.EQUIP_AKIMBO:
+		case eLootAction.EQUIP_TO_SLING:
 			RunUIScript( "SurvivalMenu_AckAction" )
 			GetLocalClientPlayer().ClientCommand( "PickupSurvivalItem " + guid + " " + extraFlags + " " + boxString )
 			break
@@ -2691,13 +2697,13 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 	RuiSetImage( rui, "playerIcon", classIcon )
 
 	RuiSetInt( rui, "micStatus", player.HasMic() ? 3 : -1 ) //
-	RuiSetBool( rui, "showProgressMeter", false )
+	UpgradeCore_InitPlayerRui( rui )
 
 	while ( 1 )
 	{
 		foreach ( equipSlot, es in EquipmentSlot_GetAllEquipmentSlots() )
 		{
-			if ( es.trackingNetInt != "" )
+			if ( es.unitFrameTierVar != "" )
 			{
 				LootData data = EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot )
 				int tier      = data.tier
@@ -2715,10 +2721,11 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
 				if ( equipSlot == "armor" )
-					RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
+					UpgradeCore_SetArmorRui( rui, player, data, false )
 			}
 		}
 
+		UpgradeCore_UpdateInventoryRui( rui, player )
 		RuiSetString( rui, "name", player.GetPlayerName() )
 		RuiSetFloat( rui, "playerHealthFrac", GetHealthFrac( player ) )
 		RuiSetFloat( rui, "playerShieldFrac", GetShieldHealthFrac( player ) )
@@ -2755,7 +2762,7 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 	RuiSetImage( rui, "icon", classIcon )
 
 	RuiSetInt( rui, "micStatus", ent.HasMic() ? 3 : -1 ) //
-	RuiSetBool( rui, "showProgressMeter", false )
+	UpgradeCore_InitPlayerRui( rui )
 
 	bool weaponDrivenConsumables = WeaponDrivenConsumablesEnabled()
 
@@ -2763,7 +2770,7 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 	{
 		foreach ( equipSlot, es in EquipmentSlot_GetAllEquipmentSlots() )
 		{
-			if ( es.trackingNetInt != "" )
+			if ( es.unitFrameTierVar != "" )
 			{
 				LootData data = EquipmentSlot_GetEquippedLootDataForSlot( ent, equipSlot )
 				int tier      = data.tier
@@ -2772,10 +2779,11 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
 				if ( equipSlot == "armor" )
-					RuiSetInt( rui, "armorShieldCapacity", SURVIVAL_GetArmorShieldCapacity( tier ) )
+					UpgradeCore_SetArmorRui( rui, ent, data )
 			}
 		}
 
+		UpgradeCore_UpdateInventoryRui( rui, ent )
 		RuiSetString( rui, "name", ent.GetPlayerName() )
 		RuiSetFloat( rui, "healthFrac", GetHealthFrac( ent ) )
 		RuiSetFloat( rui, "shieldFrac", GetShieldHealthFrac( ent ) )

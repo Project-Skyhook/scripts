@@ -24,7 +24,6 @@ global function CharacterSelect_AssignCharacter
 global function UI_InitCharacterSelectNewMenu
 global function UI_RunCharacterSelect
 global function UI_CloseCharacterSelect
-global function CharacterSelect_RegisterMenuOverride
 global function ClientToUI_UpdateSquadMute
 #endif
 
@@ -66,6 +65,7 @@ const string LIGHT_RIML_NAME = "char_sel_light_rim_l"
 const string LIGHT_RIMR_NAME = "char_sel_light_rim_r"
 
 const CAMERA_FOV = 35.5
+const float CAMERA_YAW_OFFSET = 8.751
 const CAMERA_TRANSITION_DURATION = 0.25
 const MAIN_DOF_NEAR_START = 7.5
 const MAIN_DOF_NEAR_END = 7.7
@@ -98,9 +98,6 @@ global function CharacterSelectNewMenu_Init
 struct FileForeverStruct
 {
 	var menu
-	var defaultMenu
-	var playlistMenu
-	asset playlistMenuResource = $""
 }
 FileForeverStruct& fileForever
 #endif
@@ -150,7 +147,7 @@ struct FileLevelStruct
 
 		var                              backgroundRuiTopo
 		var                              backgroundRui
-		var                              countdownRui
+		var                              scrollingBGRui
 		array<var>                       ruiPlayerBarRuis
 		array<var>                       gCardRuiHandles
 		array<NestedGladiatorCardHandle> nestedGladiatorCardHandles
@@ -197,16 +194,9 @@ struct {
 //  ╚═╝╚═╝  ╚═══╝╚═╝   ╚═╝
 
 #if UI
-void function CharacterSelect_RegisterMenuOverride( asset resource )
-{
-	fileForever.playlistMenuResource = resource
-}
-
 void function UI_InitCharacterSelectNewMenu( var newMenuArg )
 {
 	fileForever.menu = newMenuArg
-	if ( fileForever.defaultMenu == null )
-		fileForever.defaultMenu = newMenuArg
 
 	AddMenuEventHandler( fileForever.menu, eUIEvent.MENU_NAVIGATE_BACK, UI_OnCharacterSelectMenu_NavBack )
 
@@ -400,7 +390,7 @@ void function DoSquadCardsPresentation()
 			break
 
 		// Gladiator Card
-		var gladCardsRui = CreateFullscreenRui( $"ui/s25/round_end_squad_member_gcard.rpak", -100 )
+		var gladCardsRui = CreateFullscreenRui( $"ui/round_end_squad_member_gcard.rpak", -100 )
 		fileLevel.gCardRuiHandles.append( gladCardsRui )
 		NestedGladiatorCardHandle nestedGCHandle = CreateNestedGladiatorCard( gladCardsRui, "card", eGladCardDisplaySituation.GAME_INTRO_MY_SQUAD_ANIMATED, eGladCardPresentation.FULL_BOX )
 		ChangeNestedGladiatorCardOwner( nestedGCHandle, ToEHI( teammate ), null, eGladCardLifestateOverride.ALIVE )
@@ -408,7 +398,7 @@ void function DoSquadCardsPresentation()
 		fileLevel.nestedGladiatorCardHandles.append( nestedGCHandle )
 
 		// Name
-		var playerStatsRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squad_member_stats.rpak", 2 )
+		var playerStatsRui = CreateFullscreenPostFXRui( $"ui/round_end_squad_member_stats.rpak", 2 )
 		fileLevel.gCardRuiHandles.append( playerStatsRui )
 		RuiSetFloat( playerStatsRui, "offset", offsets[index] )
 		RuiSetBool( playerStatsRui, "showStats", false )
@@ -426,7 +416,7 @@ void function DoSquadCardsPresentation()
 	}
 
 	// Border around screen
-	var borderRui = CreateFullscreenPostFXRui( $"ui/s25/round_end_squads_border.rpak", 3 )
+	var borderRui = CreateFullscreenPostFXRui( $"ui/round_end_squads_border.rpak", 3 )
 	RuiSetInt( borderRui, "placementNum", -1 )
 	RuiSetInt( borderRui, "placementOutOf", -1 )
 	RuiSetInt( borderRui, "squadKills", -1 )
@@ -493,7 +483,7 @@ void function DoChampionSquadCardsPresentation()
 	EmitSoundOnEntity( GetLocalClientPlayer(), "UI_Survival_Intro_GladiatorCard_Appear" )
 
 	// Show cards
-	var rui = CreateFullscreenRui( $"ui/s25/gladiator_card_intro_screen.rpak", RUI_SORT_SCREENFADE - 1 )
+	var rui = CreateFullscreenRui( $"ui/gladiator_card_intro_screen.rpak", RUI_SORT_SCREENFADE - 1 )
 	string topHeader
 	if ( IsSoloMode() )
 		topHeader = "#GLADIATOR_CARD_INTRO_CHAMPION_SOLO"
@@ -590,57 +580,70 @@ bool function ShouldPlayIntroQuip()
 #if CLIENT || UI
 asset function CharacterSelect_GetModernPortrait( ItemFlavor character )
 {
-	// This screen owns the genuine S25 portrait image providers, including the
+	// This screen owns the genuine portrait image providers, including the
 	// four post-S3 legends whose gallery images are absent from the base atlas.
 	asset portrait = CharacterClass_GetGalleryPortrait( character )
 	switch ( portrait )
 	{
-		case $"rui/menu/buttons/lobby_character_select/bloodhound": return $"rui/arenas/select/4638c90d336c32a2"
-		case $"rui/menu/buttons/lobby_character_select/gibraltar": return $"rui/arenas/select/996f5e7d4ef76549"
+		case $"rui/menu/buttons/lobby_character_select/bloodhound": return $"rui/select/4638c90d336c32a2"
+		case $"rui/menu/buttons/lobby_character_select/gibraltar": return $"rui/select/996f5e7d4ef76549"
 		case $"rui/menu/buttons/lobby_character_select/lifeline": return portrait // Use the original S3 gallery art.
-		case $"rui/menu/buttons/lobby_character_select/pathfinder": return $"rui/arenas/select/d886a10fc565299c"
-		case $"rui/menu/buttons/lobby_character_select/wraith": return $"rui/arenas/select/29ad1c902140f77d"
-		case $"rui/menu/buttons/lobby_character_select/bangalore": return $"rui/arenas/select/a0249c4d16d0f616"
-		case $"rui/menu/buttons/lobby_character_select/caustic": return $"rui/arenas/select/8cde8e9bcaff7b87"
-		case $"rui/menu/buttons/lobby_character_select/mirage": return $"rui/arenas/select/6fbb1a503c513803"
-		case $"rui/menu/buttons/lobby_character_select/octane": return $"rui/arenas/select/e2f630593163a629"
-		case $"rui/menu/buttons/lobby_character_select/wattson": return $"rui/arenas/select/014dc29862724e8e"
-		case $"rui/menu/buttons/lobby_character_select/crypto": return $"rui/arenas/select/597b07d110ce0939"
-		case $"rui/menu/buttons/lobby_character_select/revenant": return $"rui/arenas/select/a824e9b81e05488f"
-		case $"rui/menu/buttons/lobby_character_select/loba": return $"rui/arenas/select/a6b4bf0b9354b3cd"
-		case $"rui/menu/buttons/lobby_character_select/rampart": return $"rui/arenas/select/1b7dc7fe98ff9cae"
-		case $"rui/menu/buttons/lobby_character_select/alter": return $"rui/arenas/select/b8bc47c9eb32a4d4"
+		case $"rui/menu/buttons/lobby_character_select/pathfinder": return $"rui/select/d886a10fc565299c"
+		case $"rui/menu/buttons/lobby_character_select/wraith": return $"rui/select/29ad1c902140f77d"
+		case $"rui/menu/buttons/lobby_character_select/bangalore": return $"rui/select/a0249c4d16d0f616"
+		case $"rui/menu/buttons/lobby_character_select/caustic": return $"rui/select/8cde8e9bcaff7b87"
+		case $"rui/menu/buttons/lobby_character_select/mirage": return $"rui/select/6fbb1a503c513803"
+		case $"rui/menu/buttons/lobby_character_select/octane": return $"rui/select/e2f630593163a629"
+		case $"rui/menu/buttons/lobby_character_select/wattson": return $"rui/select/014dc29862724e8e"
+		case $"rui/menu/buttons/lobby_character_select/crypto": return $"rui/select/597b07d110ce0939"
+		case $"rui/menu/buttons/lobby_character_select/revenant": return $"rui/select/a824e9b81e05488f"
+		case $"rui/menu/buttons/lobby_character_select/loba": return $"rui/select/a6b4bf0b9354b3cd"
+		case $"rui/menu/buttons/lobby_character_select/rampart": return $"rui/select/1b7dc7fe98ff9cae"
+		case $"rui/menu/buttons/lobby_character_select/alter": return $"rui/select/b8bc47c9eb32a4d4"
 	}
 	return portrait
 }
 
 int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
 {
-	// S25 display groups for the ported roster. S3 gameplay role/passive data
+	// Display groups for the ported roster. S3 gameplay role/passive data
 	// remains owned by its character settings; this only arranges this menu.
 	switch ( ItemFlavor_GetAsset( character ) )
 	{
+		case $"settings/itemflav/character/bangalore.rpak":
+		case $"settings/itemflav/character/fuse.rpak":
+		case $"settings/itemflav/character/ash.rpak":
+		case $"settings/itemflav/character/madmaggie.rpak":
+		case $"settings/itemflav/character/ballistic.rpak":
+			return 0
 		case $"settings/itemflav/character/pathfinder.rpak":
 		case $"settings/itemflav/character/wraith.rpak":
 		case $"settings/itemflav/character/octane.rpak":
 		case $"settings/itemflav/character/revenant.rpak":
 		case $"settings/itemflav/character/alter.rpak":
+		case $"settings/itemflav/character/horizon.rpak":
+		case $"settings/itemflav/character/valkyrie.rpak":
 			return 1
 		case $"settings/itemflav/character/bloodhound.rpak":
 		case $"settings/itemflav/character/crypto.rpak":
+		case $"settings/itemflav/character/seer.rpak":
+		case $"settings/itemflav/character/vantage.rpak":
 			return 2
 		case $"settings/itemflav/character/gibraltar.rpak":
 		case $"settings/itemflav/character/lifeline.rpak":
 		case $"settings/itemflav/character/mirage.rpak":
 		case $"settings/itemflav/character/loba.rpak":
+		case $"settings/itemflav/character/newcastle.rpak":
+		case $"settings/itemflav/character/conduit.rpak":
 			return 3
 		case $"settings/itemflav/character/caustic.rpak":
 		case $"settings/itemflav/character/wattson.rpak":
 		case $"settings/itemflav/character/rampart.rpak":
+		case $"settings/itemflav/character/catalyst.rpak":
 			return 4
 	}
 
-	// Legends added by mods go with the closest S25 class.
+	// Legends added by mods go with the closest class.
 	switch ( CharacterClass_GetRole( character ) )
 	{
 		case eCharacterClassRole.RECON:
@@ -655,7 +658,7 @@ int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
 
 asset function CharacterSelect_GetModernRoleIcon( int displayRole )
 {
-	array<asset> icons = [$"rui/arenas/select/45cd3cf1f03d1f17", $"rui/arenas/select/3fbaf7ff8943939a", $"rui/arenas/select/dd126d1d275eeacb", $"rui/arenas/select/1bb3320f5e0af90f", $"rui/arenas/select/03f3eb40e116e303"]
+	array<asset> icons = [$"rui/select/45cd3cf1f03d1f17", $"rui/select/3fbaf7ff8943939a", $"rui/select/dd126d1d275eeacb", $"rui/select/1bb3320f5e0af90f", $"rui/select/03f3eb40e116e303"]
 	return icons[displayRole]
 }
 
@@ -676,17 +679,6 @@ void function CharacterSelect_SetupClassShelf( var shelfRui, int displayRole, in
 void function UI_RunCharacterSelect( bool isBrowseMode, bool menuEntsExist )
 {
 	CloseAllMenus()
-
-	fileForever.menu = fileForever.defaultMenu
-	if ( GetCurrentPlaylistVarBool( "character_select_menu_override", false ) && fileForever.playlistMenuResource != $"" )
-	{
-		if ( fileForever.playlistMenu == null )
-		{
-			fileForever.playlistMenu = AddMenu( "PlaylistCharacterSelectMenu", fileForever.playlistMenuResource )
-			UI_InitCharacterSelectNewMenu( fileForever.playlistMenu )
-		}
-		fileForever.menu = fileForever.playlistMenu
-	}
 
 	fileLevel.isBrowseMode = isBrowseMode
 	fileLevel.isBrowseModeStartTime = Time()
@@ -772,12 +764,6 @@ void function _OpenCharacterSelectNewMenu( var menu )
 			UpdateForFocusOnButtonIndex( buttonIndex )
 		}
 	}
-}
-
-asset function CharacterSelect_GetPlaylistAsset( string name, asset fallback )
-{
-	string value = GetCurrentPlaylistVarString( name, "" )
-	return value == "" ? fallback : GetAssetFromString( value )
 }
 
 void function UpdateMenuElementHandles( var menu )
@@ -879,7 +865,7 @@ void function UpdateMenuButtons()
 		fileLevel.buttonIndexUsed.append( buttonIndex )
 
 		//
-		RuiSetImage( buttonRui, "portraitImage", GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) ? CharacterSelect_GetModernPortrait( itemFlav ) : CharacterClass_GetGalleryPortrait( itemFlav ) )
+		RuiSetImage( buttonRui, "portraitImage", CharacterSelect_GetModernPortrait( itemFlav ) )
 		RuiSetImage( buttonRui, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( itemFlav ) )
 		RuiSetString( buttonRui, "portraitName", Localize( ItemFlavor_GetLongName( itemFlav ) ) )
 		RuiSetImage( buttonRui, "roleImage", CharacterClass_GetCharacterRoleImage( itemFlav ) )
@@ -887,27 +873,7 @@ void function UpdateMenuButtons()
 
 	// Lay out the actual mapped buttons, including sparse mod character indices.
 	fileLevel.buttonIndexUsed.sort()
-	array<int> rowSizes = GetCharacterButtonRowSizes( allCharacters.len() )
-	array< array<var> > buttonRows
-
-	int buttonIndex = 0
-	foreach ( rowSize in rowSizes )
-	{
-		array<var> buttons
-		int last = buttonIndex + rowSize
-
-		while ( buttonIndex < last )
-		{
-			buttons.append( fileLevel.characterButtons[fileLevel.buttonIndexUsed[buttonIndex]] )
-			buttonIndex++
-		}
-
-		buttonRows.append( buttons )
-	}
-	if ( GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) )
-		LayoutCompactCharacterButtons()
-	else
-		LayoutCharacterButtons( buttonRows )
+	LayoutCompactCharacterButtons()
 	UpdateButtonStates()
 }
 
@@ -929,7 +895,7 @@ void function LayoutCompactCharacterButtons()
 	int minimumShelfWidth = 268
 	int groupGap = 32
 	int rowPitch = 139
-	int top = 686
+	int top = 710
 	UISize screen = GetScreenSize()
 	float scale = float( screen.height ) / 1080.0
 	array<array<var> > rows = [[], []]
@@ -1088,16 +1054,13 @@ void function CreateCharacterSelectClientEnts()
 	entity targetCamera = GetEntByScriptName( CAMERA_ENT_NAME )
 	vector cameraOrigin = targetCamera.GetOrigin()
 
+	// The map's marker frames the old left slot. Turning the view puts the legend
+	// in the middle; the backdrop turns with it.
+	vector cameraTurn = <0, CAMERA_YAW_OFFSET, 0>
+
 	entity targetPilot = GetEntByScriptName( CHARACTER_ENT_NAME )
 
-	// Keep the map's height, distance and authored animation. The compact
-	// picker uses the center of the camera instead of the legacy left slot.
-	if ( GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) )
-	{
-		vector right = targetCamera.GetRightVector()
-		cameraOrigin += right * DotProduct( targetPilot.GetOrigin() - cameraOrigin, right )
-	}
-	fileLevel.camera = CreateClientSidePointCamera( cameraOrigin, targetCamera.GetAngles(), CAMERA_FOV )
+	fileLevel.camera = CreateClientSidePointCamera( cameraOrigin, targetCamera.GetAngles() + cameraTurn, CAMERA_FOV )
 
 	fileLevel.characterNode = CreateScriptRef( targetPilot.GetOrigin(), targetPilot.GetAngles() )
 
@@ -1110,13 +1073,16 @@ void function CreateCharacterSelectClientEnts()
 
 		entity targetBackground = GetEntByScriptName( BACKGROUND_ENT_NAME )
 
-		fileLevel.backgroundModelGeo = CreateClientSidePropDynamic( targetBackground.GetOrigin() - <0, 0, 24>, targetBackground.GetAngles(), BACKGROUND_GEO_MODEL )
+		vector backgroundOrigin = cameraOrigin + RotateVector( targetBackground.GetOrigin() - cameraOrigin, cameraTurn ) - <0, 0, 24>
+		vector backgroundAngles = targetBackground.GetAngles() + cameraTurn
+
+		fileLevel.backgroundModelGeo = CreateClientSidePropDynamic( backgroundOrigin, backgroundAngles, BACKGROUND_GEO_MODEL )
 		fileLevel.backgroundModelGeo.kv.solid = 0
 		fileLevel.backgroundModelGeo.kv.disableshadows = 1
 		fileLevel.backgroundModelGeo.kv.fadedist = -1
 		fileLevel.backgroundModelGeo.MakeSafeForUIScriptHack()
 
-		fileLevel.backgroundModelSmoke = CreateClientSidePropDynamic( targetBackground.GetOrigin() - <0, 0, 24>, targetBackground.GetAngles(), BACKGROUND_SMOKE_MODEL )
+		fileLevel.backgroundModelSmoke = CreateClientSidePropDynamic( backgroundOrigin, backgroundAngles, BACKGROUND_SMOKE_MODEL )
 		fileLevel.backgroundModelSmoke.kv.solid = 0
 		fileLevel.backgroundModelSmoke.kv.disableshadows = 1
 		fileLevel.backgroundModelSmoke.kv.fadedist = -1
@@ -1142,50 +1108,15 @@ void function CreateCharacterSelectClientEnts()
 		fileLevel.rimLightR.SetTweakLightUpdateShadowsEveryFrame( true )
 	}
 
-	// In-World RUI for name
+	// Large scrolling name behind the legend
 	vector backgroundRuiOrigin = cameraOrigin + (targetCamera.GetForwardVector() * 200)
-	if ( GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) )
-		backgroundRuiOrigin += targetCamera.GetRightVector() * 9
-	vector backgroundRuiAngles = targetPilot.GetAngles()
+	vector backgroundRuiAngles = targetPilot.GetAngles() - cameraTurn
 
 	fileLevel.backgroundRuiTopo = CreateRUITopology_Worldspace( backgroundRuiOrigin, backgroundRuiAngles * -1, RUI_NAME_PLATE_WIDTH, RUI_NAME_PLATE_HEIGHT )
-	fileLevel.backgroundRui = RuiCreate( CharacterSelect_GetPlaylistAsset( "character_select_name_plate_rui", $"ui/s25/character_select_name_plate_new.rpak" ), fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
+	fileLevel.scrollingBGRui = RuiCreate( $"ui/character_select_scrolling_bg.rpak", fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
+	fileLevel.backgroundRui = CreateFullscreenRui( $"ui/character_select_class_name_plate.rpak", 300 )
 
 	Chroma_BeginCharacterSelect()
-
-	if ( !fileLevel.isBrowseMode )
-	{
-		fileLevel.countdownRui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_timer_rui", $"ui/s25/character_select_timer_new.rpak" ) )
-		RuiSetResolutionToScreenSize( fileLevel.countdownRui )
-		float pickStartTime = GetGlobalNetTime( "pickLoadoutGamestateStartTime" )
-		Assert( pickStartTime > -1 )
-		RuiSetGameTime( fileLevel.countdownRui, "countdownEndTime", pickStartTime )
-		RuiSetInt( fileLevel.countdownRui, "yourPick", fileLevel.localClientLockstepIndex + 1 )
-		thread CountdownTimerSounds()
-	}
-}
-
-void function CountdownTimerSounds()
-{
-	entity player = GetLocalClientPlayer()
-	EndSignal( player, "OnDestroy" )
-
-	wait max( 0.0, SCREEN_COVER_TRANSITION_IN_DURATION + SCREEN_COVER_TRANSITION_OUT_DURATION - 1.0 )
-
-	float timeRemaining = GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) - Time()
-
-	if ( timeRemaining <= 1.0 )
-		return
-
-	wait max( 0.0, timeRemaining % 1.0 )
-	wait 0.5
-
-	while( Time() < GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) )
-	{
-		timeRemaining = GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) - Time()
-		EmitSoundOnEntity( player, "UI_Survival_Intro_PreLegendSelect_Countdown" )
-		wait 1.0
-	}
 }
 
 void function UpdateCamera()
@@ -1212,13 +1143,12 @@ void function FooterRui()
 	int NUM_PLAYERS = MAX_TEAM_PLAYERS
 	UISize screenSize = GetScreenSize()
 	float aspectRatio = float( screenSize.width ) / float( screenSize.height )
-	// Leave the bottom class labels clear of the picking timer.
-	float virtualHeight = GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) ? 1440.0 : 1080.0
+	float virtualHeight = 1080.0
 	float virtualWidth = virtualHeight * aspectRatio
 
 	for ( int i = 0 ; i < NUM_PLAYERS ; i++ )
 	{
-		var rui = CreateFullscreenRui( CharacterSelect_GetPlaylistAsset( "character_select_footer_rui", $"ui/s25/character_select_footer_bars.rpak" ), 300 )
+		var rui = CreateFullscreenRui( $"ui/character_select_perk_footer_bars.rpak", 300 )
 		RuiSetResolution( rui, virtualWidth, virtualHeight )
 		RuiSetFloat2( rui, "virtualRes", <virtualWidth, virtualHeight, 0> )
 
@@ -1269,15 +1199,15 @@ void function DeleteMenuEntities()
 		RuiDestroyIfAlive( fileLevel.backgroundRui )
 		fileLevel.backgroundRui = null
 	}
+	if ( fileLevel.scrollingBGRui != null )
+	{
+		RuiDestroyIfAlive( fileLevel.scrollingBGRui )
+		fileLevel.scrollingBGRui = null
+	}
 	if ( fileLevel.backgroundRuiTopo != null )
 	{
 		RuiTopology_Destroy( fileLevel.backgroundRuiTopo )
 		fileLevel.backgroundRuiTopo = null
-	}
-	if ( fileLevel.countdownRui != null )
-	{
-		RuiDestroyIfAlive( fileLevel.countdownRui )
-		fileLevel.countdownRui = null
 	}
 
 	foreach( var rui in fileLevel.gCardRuiHandles )
@@ -1720,12 +1650,6 @@ void function OnLockStepPlayerIndexChanged( entity player, int oldValue, int new
 	if ( !actuallyChanged )
 		return
 
-	if ( player == GetLocalClientPlayer() )
-	{
-		if ( fileLevel.countdownRui != null )
-			RuiSetInt( fileLevel.countdownRui, "yourPick", newValue + 1 )
-	}
-
 	// Update Button States
 	UpdateButtonStates()
 }
@@ -1952,6 +1876,7 @@ void function UpdateButtonStates()
 				RuiSetString( playerRui, "playerName", player.GetPlayerName() )
 				RuiTrackInt( playerRui, "micStatus", player, RUI_TRACK_MIC_STATUS )
 				RuiSetImage( playerRui, "lockedPortraitImage", lockedPortrait )
+				RuiSetImage( playerRui, "lockedClassIcon", CharacterSelect_GetModernRoleIcon( CharacterSelect_GetModernDisplayRole( character ) ) )
 				RuiSetBool( playerRui, "statusTextVisible", true )
 				RuiSetBool( playerRui, "isDisconnected", false )
 				RuiSetBool( playerRui, "isJumpmaster", isJumpmaster )
@@ -1964,6 +1889,7 @@ void function UpdateButtonStates()
 				RuiSetString( playerRui, "playerName", player.GetPlayerName() )
 				RuiTrackInt( playerRui, "micStatus", player, RUI_TRACK_MIC_STATUS )
 				RuiSetImage( playerRui, "lockedPortraitImage", $"" )
+				RuiSetImage( playerRui, "lockedClassIcon", $"" )
 				RuiSetBool( playerRui, "statusTextVisible", true )
 				RuiSetBool( playerRui, "isDisconnected", false )
 				RuiSetBool( playerRui, "isJumpmaster", isJumpmaster )
@@ -1974,6 +1900,7 @@ void function UpdateButtonStates()
 			// Player disconnected or never existed
 			RuiSetBool( playerRui, "lockedCharacter", false )
 			RuiSetImage( playerRui, "lockedPortraitImage", $"" )
+			RuiSetImage( playerRui, "lockedClassIcon", $"" )
 			RuiSetInt( playerRui, "playerTeamColorIndex", -1 )
 
 			if ( i in fileLevel.connectedPlayerNames )
@@ -2039,8 +1966,6 @@ void function UpdateButtonStates()
 	}
 
 	// Update Footer Text
-	if ( !GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) )
-		RuiSetBool( fileLevel.buttonHintRui, "showingCharacterDetails", fileLevel.detailsPanelVisible )
 
 	string topString    = ""
 	string bottomString = ""
@@ -2067,19 +1992,6 @@ void function UpdateButtonStates()
 			bottomString = Localize( IsSquadMuted() ? "#CHAR_SEL_BUTTON_UNMUTE" : "#CHAR_SEL_BUTTON_MUTE" )
 		else
 			bottomString = ""
-	}
-
-	if ( GetCurrentPlaylistVarBool( "character_select_compact_grid", false ) )
-	{
-		// The native menu footer owns the squad mute binding. Keep the modern
-		// selection hints above the player cards, with one copy of each label.
-		topString = ""
-		if ( currentLockStepIndex < 0 || currentLockStepIndex >= MAX_TEAM_PLAYERS )
-			bottomString = ""
-		UISize screen = GetScreenSize()
-		float scale = float( screen.height ) / 1080.0
-		Hud_SetX( fileLevel.buttonHintPanel, int( screen.width - 565 * scale ) )
-		Hud_SetY( fileLevel.buttonHintPanel, int( screen.height - 532 * scale ) )
 	}
 
 	string finalString = Localize( "#CHAR_SEL_BUTTON_HINT_N_N", topString, bottomString )
@@ -2290,6 +2202,15 @@ void function UpdatePlayerModel( ItemFlavor character )
 	RuiSetString( fileLevel.backgroundRui, "nameString", Localize( ItemFlavor_GetLongName( character ) ) )
 	RuiSetString( fileLevel.backgroundRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
 	RuiSetFloat( fileLevel.backgroundRui, "startTime", Time() )
+	RuiSetBool( fileLevel.backgroundRui, "higherTitle", true )
+	RuiSetBool( fileLevel.backgroundRui, "showPerkInfo", false )
+	RuiSetBool( fileLevel.backgroundRui, "showLegendInfo", false )
+
+	UISize screenSize = GetScreenSize()
+	RuiSetString( fileLevel.scrollingBGRui, "nameString", Localize( ItemFlavor_GetLongName( character ) ) )
+	RuiSetString( fileLevel.scrollingBGRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
+	RuiSetFloat( fileLevel.scrollingBGRui, "startTime", Time() )
+	RuiSetBool( fileLevel.scrollingBGRui, "is16x10", GetNearestAspectRatio( screenSize.width, screenSize.height ) == 1.6 )
 }
 
 void function UpdatePlayerAnim( ItemFlavor character, int currentMenuState )
@@ -2659,7 +2580,12 @@ void function CharacterSelect_OnClientConnected( entity player )
 		if ( validLockstepIndexies.contains( squadPlayerIndex ) )
 			validLockstepIndexies.removebyvalue( squadPlayerIndex )
 	}
-	Assert( validLockstepIndexies.len() > 0, "Player joined lock-step late, and the team was full. Couldn't assign the late player a lockstep index" )
+	// The team can be over-full when bots or admins are put on it. Everyone has a turn already, so this player just doesn't get one.
+	if ( validLockstepIndexies.len() == 0 )
+	{
+		player.SetPlayerNetInt( "characterSelectLockstepPlayerIndex", -1 )
+		return
+	}
 
 	// Give the player the last available lockstep index that isn't used. We want to give them the last one possible in hopes they will get to pick a character. If we give them the FIRST available they're more likely to miss their turn.
 	int pickIndex = validLockstepIndexies.pop()

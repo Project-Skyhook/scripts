@@ -178,8 +178,8 @@ void function ArenaDuels_DrawHud( entity player )
 {
 	EndSignal( player, "OnDestroy" )
 	WaitFrame()
-	var header = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/gamestate_info_arenaduels.rpak", MINIMAP_Z_BASE - 1 )
-	var standings = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_leaderboard.rpak", MINIMAP_Z_BASE + 10 )
+	var header = CreatePermanentCockpitPostFXRui( $"ui/gamestate_info_arenaduels.rpak", MINIMAP_Z_BASE - 1 )
+	var standings = CreatePermanentCockpitPostFXRui( $"ui/arenaduels_leaderboard.rpak", MINIMAP_Z_BASE + 10 )
 	array<var> countdown = [null]
 	array<var> score = [null]
 	array<var> intro = [null]
@@ -218,7 +218,7 @@ void function ArenaDuels_DrawHud( entity player )
 	for ( ;; )
 	{
 		// Keep the engine's common tracker alive for its callers. This private
-		// S25 layout has a different damage field and owns the visible header.
+		// This layout has a different damage field and owns the visible header.
 		var stockHeader = ClGameState_GetRui()
 		if ( stockHeader != null )
 			RuiSetVisible( stockHeader, false )
@@ -258,7 +258,7 @@ void function ArenaDuels_DrawHud( entity player )
 		}
 		if ( !introPlayed && GetGameState() == eGameState.Prematch )
 		{
-			intro[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/waiting_arena_duels.rpak", RUI_SORT_SCREENFADE + 1 )
+			intro[0] = CreatePermanentCockpitPostFXRui( $"ui/waiting_arena_duels.rpak", RUI_SORT_SCREENFADE + 1 )
 			RuiSetGameTime( intro[0], "startTime", Time() )
 			introEnd = Time() + 3.0
 			introPlayed = true
@@ -294,7 +294,7 @@ void function ArenaDuels_DrawHud( entity player )
 			if ( score[0] == null || opponent != previousOpponent || endTime != previousEnd )
 			{
 				ArenaDuels_DestroyRui( score[0] )
-				score[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_score_tracker.rpak", MINIMAP_Z_BASE + 10 )
+				score[0] = CreatePermanentCockpitPostFXRui( $"ui/arenaduels_score_tracker.rpak", MINIMAP_Z_BASE + 10 )
 				ArenaDuels_BindPlayer( score[0], player, 1 )
 				ArenaDuels_BindPlayer( score[0], opponent, 2 )
 				playerPortraitReady = false
@@ -319,7 +319,7 @@ void function ArenaDuels_DrawHud( entity player )
 		if ( gettingReady && readyEnd != previousReadyEnd )
 		{
 			ArenaDuels_DestroyRui( countdown[0] )
-			countdown[0] = CreatePermanentCockpitPostFXRui( $"ui/arenas/duels/arenaduels_countdown_timer.rpak", MINIMAP_Z_BASE + 11 )
+			countdown[0] = CreatePermanentCockpitPostFXRui( $"ui/arenaduels_countdown_timer.rpak", MINIMAP_Z_BASE + 11 )
 			var timer = countdown[0]
 			RuiSetString( timer, "timerTitle", "Get Ready..." )
 			RuiSetGameTime( timer, "timerStartTime", readyEnd - 3.0 )
@@ -339,7 +339,7 @@ void function ArenaDuels_DrawHud( entity player )
 			ArenaDuels_DestroyRui( resultRui[0] )
 			int result = player.GetPlayerNetInt( DUELS_RESULT )
 			bool won = result == eArenaDuelResult.WIN
-			var banner = RuiCreate( won ? $"ui/arenas/s25/generic_freedm_round_won.rpak" : $"ui/arenas/s25/announcement_center_sweep.rpak",
+			var banner = RuiCreate( won ? $"ui/generic_freedm_round_won.rpak" : $"ui/announcement_center_sweep.rpak",
 				clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, RUI_SORT_SCREENFADE + 1 )
 			resultRui[0] = banner
 			RuiSetString( banner, "messageText", won ? "VICTORY" : (result == eArenaDuelResult.DRAW ? "DRAW" : "DEFEAT") )
@@ -348,7 +348,7 @@ void function ArenaDuels_DrawHud( entity player )
 				RuiSetFloat( banner, "startTime", Time() )
 				RuiSetString( banner, "subText", "" )
 				RuiSetBool( banner, "useSubText", false )
-				RuiSetImage( banner, "iconImage", $"rui/arenas/s25_duels/d4f2548fdd2bf45b" )
+				RuiSetImage( banner, "iconImage", $"rui/duels/d4f2548fdd2bf45b" )
 			}
 			else
 			{

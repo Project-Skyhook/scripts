@@ -113,12 +113,12 @@ void function DroneFireEMP( entity weapon )
 	if ( IsValid( chargeFX ) )
 		SetTeam( chargeFX, camera.GetTeam() )
 
-	// Backported S21 control point 5 so the EMP sphere radius ring renders accurately
+	// Backported control point 5 so the EMP sphere radius ring renders accurately
 	entity radiusFX = StartParticleEffectOnEntity_ReturnEntity( camera, GetParticleSystemIndex( EMP_RADIUS_FX ), fxAttachType, attachIndex )
 	if ( IsValid( radiusFX ) )
 	{
 		SetTeam( radiusFX, camera.GetTeam() )
-		EffectSetControlPointVector( radiusFX, 5, < 0.49, 0, 0 > )
+		EffectSetControlPointVector( radiusFX, 5, < 0.49 * EMP_GetRadius( owner ) / EMP_RADIUS, 0, 0 > )
 	}
 
 	entity triggerWarning = CreateEMPWarningNotifier( camera )
@@ -133,10 +133,11 @@ entity function CreateEMPWarningNotifier(entity camera)
 {
 	entity trigger = CreateEntity( "trigger_cylinder" )
 	trigger.SetOwner( camera.GetOwner() )
-	trigger.SetRadius( EMP_RADIUS )
+	float empRadius = EMP_GetRadius( camera.GetOwner() )
+	trigger.SetRadius( empRadius )
 	trigger.SetOrigin( camera.GetOrigin() )
-	trigger.SetAboveHeight( EMP_RADIUS/2 )
-	trigger.SetBelowHeight( EMP_RADIUS/2 )
+	trigger.SetAboveHeight( empRadius / 2 )
+	trigger.SetBelowHeight( empRadius / 2 )
 	trigger.SetOrigin( camera.GetOrigin() )
 	trigger.SetPhaseShiftCanTouch( false )
 	DispatchSpawn( trigger )
@@ -184,7 +185,7 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 			if ( IsValid( camera ) )
 				StopSoundOnEntity( camera, EMP_CHARGING_3P )
 
-			// Restore ultimate charge if the drone was destroyed during charge-up (authentic S21 rule)
+			// Restore ultimate charge if the drone was destroyed during charge-up (authentic rule)
 			if ( !completed && IsValid( weapon ) && IsValid( owner ) )
 				weapon.SetWeaponPrimaryClipCount( weapon.GetWeaponPrimaryClipCountMax() )
 		}
@@ -202,11 +203,12 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 	owner = camera.GetOwner()
 	vector pos = camera.GetOrigin()
 	int cameraTeam = camera.GetTeam()
+	float empRadius = EMP_GetRadius( owner )
 
 	StartParticleEffectOnEntity( camera, GetParticleSystemIndex( FX_EMP_SUPPORT_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
 	PlayImpactFXTable( pos, owner, CAMERA_EMP_EXPLOSION )
 
-	foreach ( entity target in GetPlayersNpcsInRadius( pos, EMP_RADIUS ) )
+	foreach ( entity target in GetPlayersNpcsInRadius( pos, empRadius ) )
 	{
 		StatusEffect_StopAllOfType( target, eStatusEffect.crypto_emp_warning )
 
@@ -224,7 +226,7 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 		})
 	}
 
-	foreach ( entity target in GetTargets( pos, EMP_RADIUS ) )
+	foreach ( entity target in GetTargets( pos, empRadius ) )
 	{
 		if ( IsFriendlyTeam( target.GetTeam(), cameraTeam ) )
 			continue
@@ -240,6 +242,8 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 	}
 
 	EMP_HitRegisteredDevices( owner, weapon, pos, cameraTeam, camera )
+
+	CryptoDrone_GiveExplosionSpeedBoost( owner )
 
 	camera.Anim_Play( "drone_active_twitch" )
 }
@@ -262,21 +266,26 @@ void function AddEMPDisableDevice( entity device, void functionref( entity ) dis
 	file.empDisableCallbacks[ device ] <- disableCallback
 }
 
+float function EMP_GetRadius( entity owner )
+{
+	return IsValid( owner ) ? EMP_RADIUS * CryptoDrone_GetRangeScale( owner ) : EMP_RADIUS
+}
+
 void function EMP_HitRegisteredDevices( entity owner, entity weapon, vector origin, int team, entity camera )
 {
-	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDestroyArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDestroyArrayID, TEAM_ANY, origin, EMP_GetRadius( owner ) ) )
 	{
 		if ( EMP_CanHitDevice( device, team, camera ) )
 			device.Signal( "EMP_Destroy", { owner = owner, source = camera } )
 	}
 
-	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDamageArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDamageArrayID, TEAM_ANY, origin, EMP_GetRadius( owner ) ) )
 	{
 		if ( EMP_CanHitDevice( device, team, camera ) )
 			device.TakeDamage( 100, owner, weapon, { damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp } )
 	}
 
-	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDisableArrayID, TEAM_ANY, origin, EMP_RADIUS ) )
+	foreach ( entity device in GetScriptManagedEntArrayWithinCenter( file.empDisableArrayID, TEAM_ANY, origin, EMP_GetRadius( owner ) ) )
 	{
 		if ( EMP_CanHitDevice( device, team, camera ) && device in file.empDisableCallbacks )
 			file.empDisableCallbacks[ device ]( device )

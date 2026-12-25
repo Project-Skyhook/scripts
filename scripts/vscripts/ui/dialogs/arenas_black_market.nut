@@ -1,9 +1,9 @@
 global function InitArenasBlackMarket
-global function Arenas_UI_BlackMarketPage
+global function UI_BlackMarketPage
 global function Arenas_UI_BlackMarketItem
-global function Arenas_UI_BlackMarketUser
-global function Arenas_UI_BlackMarketTaken
-global function Arenas_UI_CloseBlackMarket
+global function UI_BlackMarketUser
+global function UI_BlackMarketTaken
+global function UI_CloseBlackMarket
 
 struct
 {
@@ -51,7 +51,7 @@ void function InitArenasBlackMarket( var menu )
 	}
 	AddMenuEventHandler( menu, eUIEvent.MENU_OPEN, BlackMarket_OnOpen )
 	AddMenuEventHandler( menu, eUIEvent.MENU_CLOSE, BlackMarket_OnClose )
-	AddMenuEventHandler( menu, eUIEvent.MENU_NAVIGATE_BACK, Arenas_UI_CloseBlackMarket )
+	AddMenuEventHandler( menu, eUIEvent.MENU_NAVIGATE_BACK, UI_CloseBlackMarket )
 	AddMenuEventHandler( menu, eUIEvent.MENU_INPUT_MODE_CHANGED, BlackMarket_UpdateInput )
 	AddMenuFooterOption( menu, LEFT, BUTTON_B, true, "#B_BUTTON_CLOSE", "#CLOSE" )
 	AddMenuFooterOption( menu, LEFT, KEY_TAB, true, "", "", BlackMarket_OnCloseInput, PROTO_ShouldInventoryFooterHack )
@@ -100,7 +100,7 @@ bool function BlackMarket_IsHeader( var panel, int index )
 	return index >= 0 && index < file.displayRows.len() && file.displayRows[index] < 0
 }
 
-void function Arenas_UI_BlackMarketPage( int page, int remaining, int limit, bool hasNext, bool hasItems, bool ownTeam, string name, asset portrait, asset background )
+void function UI_BlackMarketPage( int page, int remaining, int limit, bool hasNext, bool hasItems, bool ownTeam, string name, asset portrait, asset background )
 {
 	ArenasUI_EnsureMenusInitialized()
 	if ( !IsFullyConnected() )
@@ -242,7 +242,7 @@ void function BlackMarket_BindItem( var panel, var button, int index )
 	Hud_SetToolTipData( button, tooltip )
 }
 
-void function Arenas_UI_BlackMarketUser( int slot, string name, int used, float lastUse, asset portrait, asset background )
+void function UI_BlackMarketUser( int slot, string name, int used, float lastUse, asset portrait, asset background )
 {
 	ArenasUI_EnsureMenusInitialized()
 	if ( slot < 0 || slot >= 3 )
@@ -255,7 +255,7 @@ void function Arenas_UI_BlackMarketUser( int slot, string name, int used, float 
 	RuiSetAsset( file.quota, prefix + "CharBGImage", background )
 }
 
-void function Arenas_UI_BlackMarketTaken( int playerSlot, int itemSlot, int lootIndex, int count )
+void function UI_BlackMarketTaken( int playerSlot, int itemSlot, int lootIndex, int count )
 {
 	if ( playerSlot < 0 || playerSlot >= 3 || itemSlot < 0 || itemSlot >= 3 )
 		return
@@ -303,7 +303,7 @@ void function BlackMarket_OnOpen()
 
 void function BlackMarket_OnCloseInput( var button )
 {
-	Arenas_UI_CloseBlackMarket()
+	UI_CloseBlackMarket()
 }
 
 void function BlackMarket_UpdateInput()
@@ -313,7 +313,7 @@ void function BlackMarket_UpdateInput()
 	SetMenuReceivesCommands( file.menu, false )
 }
 
-void function Arenas_UI_CloseBlackMarket()
+void function UI_CloseBlackMarket()
 {
 	if ( file.menu != null && GetActiveMenu() == file.menu )
 		CloseActiveMenu()
@@ -329,8 +329,8 @@ void function BlackMarket_OnClose()
 	if ( IsFullyConnected() )
 	{
 		RunClientScript( "Arenas_SetWeaponHudMarketOpen", false )
-		RunClientScript( "Arenas_CloseMarketUI" )
-		ClientCommand( "Arenas_ClientCallback_CloseBlackMarket" )
+		RunClientScript( "CloseMarketUI" )
+		ClientCommand( "ClientCallback_CloseBlackMarket" )
 	}
 }
 

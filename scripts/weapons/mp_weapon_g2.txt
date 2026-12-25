@@ -411,7 +411,7 @@
 
 	"UiData1"
 	{
-		"ui"    "ui/s25/g2a4_sights"
+		"ui"    "ui/g2a4_sights"
 		"mesh"  "models/weapons/attachments/g2a4_rui_upper"
 
 		"Args"

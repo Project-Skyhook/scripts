@@ -20,7 +20,7 @@ const asset TROPHY_START_FX = $"P_wpn_trophy_loop_st"
 const asset TROPHY_ELECTRICITY_FX = $"P_wpn_trophy_loop_1"
 const asset TROPHY_INTERCEPT_PROJECTILE_SMALL_FX = $"P_wpn_trophy_imp_sm"//
 const asset TROPHY_INTERCEPT_PROJECTILE_LARGE_FX = $"P_wpn_trophy_imp_lg"
-const asset TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX = $"P_wpn_trophy_imp_lite"
+global const asset TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX = $"P_wpn_trophy_imp_lite"
 const asset TROPHY_DAMAGE_SPARK_FX = $"P_trophy_sys_dmg"
 const asset TROPHY_DESTROY_FX = $"P_trophy_sys_exp"
 const asset TROPHY_COIL_ON_FX = $"P_wpn_trophy_coil_spin"
@@ -50,7 +50,7 @@ const string TROPHY_TACTICAL_CHARGE_SOUND = "Wattson_Ultimate_G"
 
 const string TROPHY_INTERCEPT_BEAM_SOUND 	= "Wattson_Ultimate_H"
 const string TROPHY_INTERCEPT_LARGE			= "Wattson_Ultimate_I"
-const string TROPHY_INTERCEPT_SMALL			= "Wattson_Ultimate_J"
+global const string TROPHY_INTERCEPT_SMALL			= "Wattson_Ultimate_J"
 const string TROPHY_DESTROY_SOUND			= "Wattson_Ultimate_K"
 const string TROPHY_SHIELD_REPAIR_START     = "Wattson_Ultimate_L"
 const string TROPHY_SHIELD_REPAIR_END       = "Wattson_Ultimate_N"
@@ -79,7 +79,7 @@ const int TROPHY_HEALTH_AMOUNT = 150
 const float TROPHY_DAMAGE_FX_INTERVAL = 0.25
 
 // Projectile
-const float TROPHY_INTERCEPT_PROJECTILE_RANGE = 512.0
+global const float TROPHY_INTERCEPT_PROJECTILE_RANGE = 512.0
 const float TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN = 256.0 //
 const float TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN_SQR = TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN * TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN
 
@@ -95,6 +95,8 @@ const asset TACTICAL_CHARGE_FX = $"P_player_boost_screen"//
 
 // Max
 const int TROPHY_MAX_COUNT = 1
+const int TROPHY_MAX_COUNT_UPGRADE = 2
+const float TROPHY_ARC_STAR_COOLDOWN = 0.5
 
 // Trigger
 const float TROPHY_REMINDER_TRIGGER_RADIUS = 300.0
@@ -137,6 +139,8 @@ struct
 	#if SERVER
 	array<entity>	trophyDefenseSystems
 	int				numActiveTrophyDefenseSystems
+	table< entity, array<entity> > playerPylons
+	table< entity, float > nextArcStarTime
 	#else
 	int tacticalChargeFXHandle
 	#endif
@@ -473,7 +477,7 @@ void function Trophy_PlacementProxy( entity player, asset model )
 	int fxHandle = StartParticleEffectOnEntity( proxy, GetParticleSystemIndex( TROPHY_PLACEMENT_RADIUS_FX ), FX_PATTACH_POINT_FOLLOW, proxy.LookupAttachment( "REF" ) )
 	printl("particle " + fxHandle)
 
-	var placementRui        = CreateCockpitPostFXRui( $"ui/s25/trophy_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), proxy.GetOrigin() ) )
+	var placementRui        = CreateCockpitPostFXRui( $"ui/trophy_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), proxy.GetOrigin() ) )
 
 	int placementAttachment = proxy.LookupAttachment( "REF" )
 	RuiTrackFloat3( placementRui, "trophyPos", proxy, RUI_TRACK_POINT_FOLLOW, placementAttachment )
@@ -537,7 +541,7 @@ void function SCB_WattsonRechargeHint()
 	if ( !IsAlive( GetLocalClientPlayer() ) )
 		return
 
-	CreateTransientCockpitRui( $"ui/s25/wattson_ult_charge_tactical.rpak", HUD_Z_BASE )
+	CreateTransientCockpitRui( $"ui/wattson_ult_charge_tactical.rpak", HUD_Z_BASE )
 }
 
 #endif //
@@ -566,13 +570,16 @@ void function WeaponMakesDefenseSystem( entity weapon, asset model, TrophyPlacem
 	// sets up the pylon and its information
 	entity pylon = CreatePropDynamic(model, placementInfo.origin, placementInfo.angles, 6)
 
-	pylon.SetMaxHealth( TROPHY_HEALTH_AMOUNT )
-	pylon.SetHealth( TROPHY_HEALTH_AMOUNT )
+	int pylonHealth = owner.HasPassive( ePassives.PAS_ULT_UPGRADE_TWO ) ? TROPHY_HEALTH_AMOUNT * 2 : TROPHY_HEALTH_AMOUNT
+	pylon.SetMaxHealth( pylonHealth )
+	pylon.SetHealth( pylonHealth )
 	pylon.SetTakeDamageType( DAMAGE_EVENTS_ONLY )
 	pylon.SetDamageNotifications( true )
 	pylon.SetCanBeMeleed( true )
 	pylon.SetOwner(owner)
-	pylon.e.pylonhealth = TROPHY_HEALTH_AMOUNT
+	pylon.e.pylonhealth = float( pylonHealth )
+	SetTeam( pylon, owner.GetTeam() )
+	Trophy_EnforcePylonLimit( owner, pylon )
 	pylon.EndSignal( "OnDestroy" )
 	pylon.SetScriptName("pylon")
 
@@ -590,6 +597,46 @@ void function WeaponMakesDefenseSystem( entity weapon, asset model, TrophyPlacem
 
 }
 
+
+// A new pylon replaces the oldest one once the owner is at the limit.
+void function Trophy_EnforcePylonLimit( entity owner, entity newPylon )
+{
+	if ( !( owner in file.playerPylons ) )
+		file.playerPylons[ owner ] <- []
+
+	array<entity> pylons = file.playerPylons[ owner ]
+	ArrayRemoveInvalid( pylons )
+
+	int maxPylons = owner.HasPassive( ePassives.PAS_ULT_UPGRADE_ONE ) ? TROPHY_MAX_COUNT_UPGRADE : TROPHY_MAX_COUNT
+	while ( pylons.len() >= maxPylons )
+	{
+		entity oldPylon = pylons.remove( 0 )
+		StartParticleEffectInWorld( GetParticleSystemIndex( TROPHY_DESTROY_FX ), oldPylon.GetOrigin(), VectorToAngles( oldPylon.GetForwardVector() ) )
+		EmitSoundAtPosition( TEAM_ANY, oldPylon.GetOrigin(), TROPHY_DESTROY_SOUND )
+		oldPylon.Destroy()
+	}
+
+	pylons.append( newPylon )
+}
+
+// Upgrade: an intercepted enemy projectile leaves an Arc Star behind.
+void function Trophy_TryCreateArcStar( entity pylon, entity projectile )
+{
+	entity owner = pylon.GetOwner()
+	if ( !IsValid( owner ) || !owner.HasPassive( ePassives.PAS_ULT_UPGRADE_THREE ) )
+		return
+
+	if ( projectile.GetTeam() == owner.GetTeam() )
+		return
+
+	if ( pylon in file.nextArcStarTime && Time() < file.nextArcStarTime[ pylon ] )
+		return
+	file.nextArcStarTime[ pylon ] <- Time() + TROPHY_ARC_STAR_COOLDOWN
+
+	entity arcStar = SpawnGenericLoot( "mp_weapon_grenade_emp", pylon.GetOrigin() + <0, 0, 60>, <0, 0, 0>, 1 )
+	vector throwDir = VectorRotateAxis( AnglesToUp( < 30, 0, 0 > ), <0, 0, 1>, RandomFloatRange( 0, 360 ) )
+	FakePhysicsThrow( pylon, arcStar, throwDir * RandomFloatRange( 100, 300 ) )
+}
 
 // spins and makes particles
 void function Trophy_Anims( entity pylon ) {
@@ -867,6 +914,8 @@ void function ProjectileTrigger(entity pylon, entity trigger)
 					vector pyloncenter = pylon.GetOrigin() + <0, 0, 60>
 					EffectSetControlPointVector( zap, 1, pyloncenter )
 
+					Trophy_TryCreateArcStar( pylon, ent )
+
 					//Destroy ent
 					ent.Destroy()
 					break
@@ -998,7 +1047,7 @@ void function Trophy_CreateHUDMarker( entity trophy )
 		return
 
 	vector pos = trophy.GetOrigin() + ( trophy.GetUpVector() * TROPHY_ICON_HEIGHT )
-	var rui = CreateCockpitRui( $"ui/s25/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui = CreateCockpitRui( $"ui/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiTrackFloat3( rui, "pos", trophy, RUI_TRACK_OVERHEAD_FOLLOW )
 	RuiKeepSortKeyUpdated( rui, true, "pos" )

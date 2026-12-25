@@ -321,7 +321,7 @@ void function ShowBPSummary( ItemFlavor activeBattlePass ) // TODO: IMPLEMENT
 	// RuiDestroyNestedIfAlive( passProgressRUI, "reward1Handle" )
 	// if ( passRewardArray.len() >= 1 )
 	// {
-	// 	var reward1NestedRui = RuiCreateNested( passProgressRUI, "reward1Handle", $"ui/s25/battle_pass_reward_button_v2.rpak" )
+	// 	var reward1NestedRui = RuiCreateNested( passProgressRUI, "reward1Handle", $"ui/battle_pass_reward_button_v2.rpak" )
 	// 	RuiSetBool( reward1NestedRui, "isRewardBar", true )
 
 	// 	bool isOwned = (!passRewardArray[0].isPremium || hasPremiumPass) && passRewardArray[0].level < battlePassLevel
@@ -331,7 +331,7 @@ void function ShowBPSummary( ItemFlavor activeBattlePass ) // TODO: IMPLEMENT
 	// RuiDestroyNestedIfAlive( passProgressRUI, "reward2Handle" )
 	// if ( passRewardArray.len() >= 2 )
 	// {
-	// 	var reward2NestedRui = RuiCreateNested( passProgressRUI, "reward2Handle", $"ui/s25/battle_pass_reward_button_v2.rpak" )
+	// 	var reward2NestedRui = RuiCreateNested( passProgressRUI, "reward2Handle", $"ui/battle_pass_reward_button_v2.rpak" )
 	// 	RuiSetBool( reward2NestedRui, "isRewardBar", true )
 	// 	bool isOwned = (!passRewardArray[1].isPremium || hasPremiumPass) && passRewardArray[1].level < battlePassLevel
 	// 	BattlePass_PopulateRewardButton( passRewardArray[1], null, isOwned, false, reward2NestedRui )
@@ -524,7 +524,7 @@ void function ShowBPSummary( ItemFlavor activeBattlePass ) // TODO: IMPLEMENT
 	// 			RuiDestroyNestedIfAlive( passProgressRUI, "reward1Handle" )
 	// 			if ( nextPassRewardArray.len() >= 1 )
 	// 			{
-	// 				var reward1NestedRui = RuiCreateNested( passProgressRUI, "reward1Handle", $"ui/s25/battle_pass_reward_button_v2.rpak" )
+	// 				var reward1NestedRui = RuiCreateNested( passProgressRUI, "reward1Handle", $"ui/battle_pass_reward_button_v2.rpak" )
 	// 				RuiSetBool( reward1NestedRui, "isRewardBar", true )
 	// 				RuiSetBool( reward1NestedRui, "isFocused", false )
 
@@ -535,7 +535,7 @@ void function ShowBPSummary( ItemFlavor activeBattlePass ) // TODO: IMPLEMENT
 	// 			RuiDestroyNestedIfAlive( passProgressRUI, "reward2Handle" )
 	// 			if ( nextPassRewardArray.len() >= 2 )
 	// 			{
-	// 				var reward2NestedRui = RuiCreateNested( passProgressRUI, "reward2Handle", $"ui/s25/battle_pass_reward_button_v2.rpak" )
+	// 				var reward2NestedRui = RuiCreateNested( passProgressRUI, "reward2Handle", $"ui/battle_pass_reward_button_v2.rpak" )
 	// 				RuiSetBool( reward2NestedRui, "isRewardBar", true )
 	// 				bool isOwned = (!nextPassRewardArray[1].isPremium || hasPremiumPass) && nextPassRewardArray[1].level < battlePassLevel
 	// 				BattlePass_PopulateRewardButton( nextPassRewardArray[1], null, isOwned, false, reward2NestedRui )

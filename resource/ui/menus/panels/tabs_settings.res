@@ -12,17 +12,6 @@ resource/ui/menus/panels/tabs_settings.res
         paintbackground         1
     }
 
-    Background
-    {
-        ControlName				RuiPanel
-		wide					%100
-		tall					%100
-        visible					1
-        enabled					1
-        proportionalToParent    1
-        rui 					"ui/s25/tall_tabs_background.rpak"
-    }
-
 	LeftNavButton
 	{
 		ControlName				RuiPanel
@@ -30,7 +19,7 @@ resource/ui/menus/panels/tabs_settings.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab0
@@ -147,7 +136,7 @@ resource/ui/menus/panels/tabs_settings.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab7

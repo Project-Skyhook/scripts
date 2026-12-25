@@ -229,7 +229,7 @@ scripts/resource/ui/menus/about_game_mode.menu
 			tall					25
 			labelText				"discord.com/invite/jqMkUdXrBr"
 			font					TitleFont
-			rui                     "ui/s25/generic_left_icon_button.rpak"
+			rui                     "ui/generic_left_icon_button.rpak"
 			fontHeight				25
 			allcaps					1
 			fgcolor_override		"255 255 255 255"
@@ -285,7 +285,7 @@ scripts/resource/ui/menus/about_game_mode.menu
 			tall					25
 			labelText				""
 			font					TitleFont
-			rui                     "ui/s25/generic_left_icon_button.rpak"
+			rui                     "ui/generic_left_icon_button.rpak"
 			fontHeight				25
 			allcaps					1
 			fgcolor_override		"255 255 255 255"
@@ -305,7 +305,7 @@ scripts/resource/ui/menus/about_game_mode.menu
 			tall					25
 			labelText				""
 			font					TitleFont
-			rui                     "ui/s25/generic_left_icon_button.rpak"
+			rui                     "ui/generic_left_icon_button.rpak"
 			fontHeight				25
 			allcaps					1
 			fgcolor_override		"255 255 255 255"
@@ -361,7 +361,7 @@ scripts/resource/ui/menus/about_game_mode.menu
 			tall					25
 			labelText				""
 			font					TitleFont
-			rui                     "ui/s25/generic_left_icon_button.rpak"
+			rui                     "ui/generic_left_icon_button.rpak"
 			fontHeight				25
 			allcaps					1
 			fgcolor_override		"255 255 255 255"
@@ -417,7 +417,7 @@ scripts/resource/ui/menus/about_game_mode.menu
 			tall					25
 			labelText				""
 			font					TitleFont
-			rui                     "ui/s25/generic_left_icon_button.rpak"
+			rui                     "ui/generic_left_icon_button.rpak"
 			fontHeight				25
 			allcaps					1
 			fgcolor_override		"255 255 255 255"

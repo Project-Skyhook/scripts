@@ -74,6 +74,9 @@ global enum eMinimapObject_prop_script
 	RESPAWN_CHAMBER,
 	RESPAWN_DNA,
 	TRAIN,
+	UPGRADE_CORE_BIN,
+	REDEPLOY_BALLOON,
+	SPIKE_STRIP,
 	COUNT
 }
 

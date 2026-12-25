@@ -1,6 +1,6 @@
 //=========================================================
 //	sh_gamemode_winterexpress.nut
-//	Season 21 Winter Express Train Capture LTM backported for Skyhook
+//	Winter Express Train Capture LTM backported for Skyhook
 //	Runs on mp_rr_desertlands_holiday (or World's Edge with train enabled)
 //=========================================================
 

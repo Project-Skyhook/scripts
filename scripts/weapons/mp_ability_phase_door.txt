@@ -8,8 +8,8 @@ WeaponData
 	"description"                                  "Create a phase passage through a surface."
 	"longdesc"                                     "Creates a temporary bidirectional portal through solid geometry."
 
-	// The S21 depth meter and icon use the private Alter depth-meter callback.
-	// Base-skin S21 tail and toss activities supplied by the Alter asset component.
+	// The depth meter and icon use the private Alter depth-meter callback.
+	// Base-skin tail and toss activities supplied by the Alter asset component.
 	"menu_icon"                                    "rui/alter/ee20d0ae9b760b64"
 	"hud_icon"                                     "rui/alter/ee20d0ae9b760b64"
 	"sound_deploy_1p" "Alter_Tac_Tail_Draw_1p"

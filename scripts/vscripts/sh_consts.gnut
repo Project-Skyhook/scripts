@@ -43,8 +43,8 @@ global enum eLossForgivenessReason
 global enum eDeathScreenPanel
 {
 	NONE = -1,
-	DEATH_RECAP,
 	SPECTATE,
+	DEATH_RECAP,
 	SQUAD_SUMMARY
 }
 
@@ -530,14 +530,17 @@ global enum eFlyerPathScale
 	x1000
 }
 
+// The interface layouts depend on these numbers
 global enum eRespawnStatus
 {
 	NONE,
 	WAITING_FOR_PICKUP,
 	WAITING_FOR_DELIVERY,
 	WAITING_FOR_DROPPOD,
+	WAITING_FOR_RESPAWN,
 	PICKUP_DESTROYED,
-	SQUAD_ELIMINATED
+	PLAYER_ELIMINATED,
+	SQUAD_ELIMINATED,
 	_COUNT,
 }
 
@@ -1287,7 +1290,8 @@ global enum ePresentationType
 	BATTLE_PASS,
 	BATTLE_PASS_3,
 	COLLECTION_EVENT,
-	
+	CHARACTER_SIDE,
+
 	COUNT
 }
 
@@ -2069,10 +2073,41 @@ global enum eCommsAction
 	FLAVOR_EQUIPMENT_BACKPACK_3,
 	FLAVOR_EQUIPMENT_BACKPACK_4,
 
+	PING_LOOT_RESPAWN_MOBILE,
+	PING_LOOT_REDEPLOY_BALLOON,
+	INVENTORY_NEED_GADGET,
+
+	// Sniper ammo
+	PING_WEAPON_SENTINEL,
+	PING_AMMO_SNIPER,
+	PING_ATTACHMENT_MAG_SNIPER_1,
+	PING_ATTACHMENT_MAG_SNIPER_2,
+	PING_ATTACHMENT_MAG_SNIPER_3,
+	PING_ATTACHMENT_MAG_SNIPER_4,
+	INVENTORY_NEED_AMMO_SNIPER,
+	INVENTORY_NEED_ATTACHMENT_MAG_SNIPER,
+
+	// Legends added after Season 3
+	PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE,
+	PING_ENEMY_MARKED_BY_DATAKNIFE,
+	PING_DEATHBOX_MARKED_BY_DATAKNIFE,
+	SPAWN_BREACH,
+	PING_ENEMY_TETHERED,
+	PING_MAGGIE_WRECKING_BALL,
+	ABILITY_BLACK_MARKET_NEUTRAL,
+	PING_ABILITY_ECHO_LOCATOR,
+	HEARTBEAT_SENSOR_DETECT_ENEMY,
+	HEARTBEAT_SENSOR_NO_ENEMY,
+
 	QUIP,
 
 	_count
 }
+
+global const float METERS_TO_INCHES = 39.3701
+
+// The engine names the first normal weapon slots, this one holds the survival item.
+global const int WEAPON_INVENTORY_SLOT_GADGET            = 6
 
 global const string BUBBLE_SHIELD_SCRIPTNAME            = "bubble_shield"
 global const string CARE_PACKAGE_SCRIPTNAME             = "care_package"
@@ -2143,20 +2178,20 @@ global struct ToolTipData
 
 global const bool HAS_TOOLTIPS = true
 
-global const MINIMAP_UID_COORDS_RUI		= $"ui/s25/minimap_square_coords.rpak"					// north facing implemented
-global const MINIMAP_BASE_RUI			= $"ui/s25/minimap_square_base.rpak"					// north facing implemented
-global const MINIMAP_FRAME_RUI			= $"ui/s25/minimap_square_frame.rpak"
-global const MINIMAP_YOU_RUI			= $"ui/s25/minimap_square_you.rpak"						// north facing implemented
-global const MINIMAP_JAMMER_LAYER_RUI	= $"ui/s25/minimap_square_jammer_layer.rpak"			// north facing implemented
-global const MINIMAP_OBJECT_RUI			= $"ui/s25/minimap_square_object.rpak"					// north facing implemented
-global const MINIMAP_PLAYER_RUI			= $"ui/s25/minimap_square_player.rpak"					// north facing implemented
-global const MINIMAP_RING_PULSE_RUI		= $"ui/s25/minimap_square_ring_pulse.rpak"				// north facing implemented
-global const MINIMAP_SQUARE_SIMPLE_RUI	= $"ui/s25/minimap_square_simple.rpak"					// north facing implemented
+global const MINIMAP_UID_COORDS_RUI		= $"ui/minimap_square_coords.rpak"					// north facing implemented
+global const MINIMAP_BASE_RUI			= $"ui/minimap_square_base.rpak"					// north facing implemented
+global const MINIMAP_FRAME_RUI			= $"ui/minimap_square_frame.rpak"
+global const MINIMAP_YOU_RUI			= $"ui/minimap_square_you.rpak"						// north facing implemented
+global const MINIMAP_JAMMER_LAYER_RUI	= $"ui/minimap_square_jammer_layer.rpak"			// north facing implemented
+global const MINIMAP_OBJECT_RUI			= $"ui/minimap_square_object.rpak"					// north facing implemented
+global const MINIMAP_PLAYER_RUI			= $"ui/minimap_square_player.rpak"					// north facing implemented
+global const MINIMAP_RING_PULSE_RUI		= $"ui/minimap_square_ring_pulse.rpak"				// north facing implemented
+global const MINIMAP_SQUARE_SIMPLE_RUI	= $"ui/minimap_square_simple.rpak"					// north facing implemented
 global const MINIMAP_OBJ_AREA_RUI		= $"ui/minimap_square_obj_area.rpak"				// north facing implemented
-global const MINIMAP_ARC_TRAP_RUI		= $"ui/s25/minimap_square_arc_trap.rpak"				// north facing implemented
+global const MINIMAP_ARC_TRAP_RUI		= $"ui/minimap_square_arc_trap.rpak"				// north facing implemented
 global const MINIMAP_OBJECTIVE_AREA_RUI	= $"ui/minimap_square_objective_area.rpak"			// north facing implemented
 #if MP_PVEMODE
-global const MINIMAP_PVE_TARGETNPC_RUI	= $"ui/s25/minimap_square_pve_targetnpc.rpak"			// north facing implemented
+global const MINIMAP_PVE_TARGETNPC_RUI	= $"ui/minimap_square_pve_targetnpc.rpak"			// north facing implemented
 #endif
 
 global enum eAllegiance
@@ -2201,9 +2236,9 @@ global const bool HAS_FIRST_PERSON_SPECTATE = true
 global const bool HAS_ENEMY_NAMES_OVERHEAD = false
 global const bool HAS_HUD_V2 = true
 
-global const asset SURVIVAL_HUD_DPAD_RUI	= $"ui/s25/survival_dpad_hud_v2.rpak"
+global const asset SURVIVAL_HUD_DPAD_RUI	= $"ui/survival_dpad_hud_v2.rpak"
 global const asset SURVIVAL_HUD_WEAPON_RUI	= $"ui/weapon_hud_v2.rpak"
-global const asset SURVIVAL_HUD_PLAYER		= $"ui/s25/survival_player_hud_v2.rpak"
+global const asset SURVIVAL_HUD_PLAYER		= $"ui/survival_player_hud_v2.rpak"
 
 global const string HUD_SETTING_LOOTPROMPTSTYLE = "hud_setting_showMedals" // TODO: get a real convar for this
 
@@ -2214,10 +2249,10 @@ global enum eLootPromptStyle
 	_COUNT
 }
 
-global const asset LOOT_PICKUP_HINT_DEFAULT_RUI		= $"ui/s25/loot_pickup_hint_v2.rpak"
-global const asset LOOT_PICKUP_HINT_COMPACT_RUI		= $"ui/s25/loot_pickup_hint_compact.rpak"
-global const asset WEAPON_PICKUP_HINT_DEFAULT_RUI	= $"ui/s25/loot_pickup_hint_weapon.rpak"
-global const asset WEAPON_PICKUP_HINT_COMPACT_RUI	= $"ui/s25/loot_pickup_hint_weapon_compact.rpak"
+global const asset LOOT_PICKUP_HINT_DEFAULT_RUI		= $"ui/loot_pickup_hint_v2.rpak"
+global const asset LOOT_PICKUP_HINT_COMPACT_RUI		= $"ui/loot_pickup_hint_compact.rpak"
+global const asset WEAPON_PICKUP_HINT_DEFAULT_RUI	= $"ui/loot_pickup_hint_weapon.rpak"
+global const asset WEAPON_PICKUP_HINT_COMPACT_RUI	= $"ui/loot_pickup_hint_weapon_compact.rpak"
 
 global const int SURVIVAL_BACKPACK_LIMIT = 8
 global const int SURVIVAL_BACKPACK_LIMIT_SMALL = 10
@@ -2257,6 +2292,8 @@ global const vector AMMO_ENERGY_COLOR 		= <132, 160, 61> / 255.0
 global const vector AMMO_SMALL_COLOR 		= <180, 123, 68> / 255.0
 global const vector AMMO_LARGE_COLOR 		= <84, 155, 131> / 255.0
 
+global const vector AMMO_SNIPER_COLOR 		= <75, 62, 156> / 255.0
+
 global const vector AMMO_LEGENDARY_COLOR 	= <255, 215, 30> / 255.0
 
 global const table<string, vector> ammoColors = {
@@ -2264,6 +2301,7 @@ global const table<string, vector> ammoColors = {
 	special = AMMO_ENERGY_COLOR
 	shotgun = AMMO_SHOTGUN_COLOR
 	highcal = AMMO_LARGE_COLOR
+	sniper = AMMO_SNIPER_COLOR
 }
 
 global struct BurnDamageSettings
@@ -2377,3 +2415,18 @@ global const FULLMAP_RUI_DRAW_LAYER	= RUI_DRAW_POSTEFFECTS
 // that are defined in code and are referenced by preprocessor defines above the
 // "don't put anything referenced by preprocessor defines after this block" block
 // ===============================================================================
+
+#if SERVER || CLIENT
+global struct DeployableCollisionParams
+{
+	vector pos
+	vector normal
+	entity hitEnt
+	int    hitBox
+	bool   isCritical
+	int    deployableFlags
+	bool   highDetailTrace
+	bool   ignoreHullSize
+	float  traceLength = 16.0
+}
+#endif

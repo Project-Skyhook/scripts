@@ -137,6 +137,7 @@ global enum eLootType
 		DATAKNIFE
 	#endif
 	RESOURCE
+	GADGET
 
 	_count
 }
@@ -303,13 +304,30 @@ void function SURVIVAL_Loot_All_InitShared()
 	string disabledRefs = GetCurrentPlaylistVarString( "survival_disabled_loot", " " )
 	file.disabledRefs = split( disabledRefs, " " )
 
+	// Shield cores replace every other body shield.
+	if ( UpgradeCore_IsEnabled() )
+		file.disabledRefs.extend( split( UPGRADE_CORE_REPLACED_ARMOR, " " ) )
+
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( $"datatable/survival_loot.rpak" ), false )
 
-	if ( Arenas_IsContentEnabled() )
+	if ( UpgradeCore_IsEnabled() )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( UPGRADE_CORE_LOOT_DATATABLE ), true )
+
+	if ( GadgetSlot_IsEnabled() )
 	{
-		foreach ( asset datatable in ARENAS_LOOT_DATATABLES )
-			SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( GADGET_LOOT_DATATABLE ), true )
+		#if SERVER || CLIENT
+			GadgetSlot_AddToLootPools()
+		#endif
 	}
+
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( SNIPER_AMMO_LOOT_DATATABLE ), true )
+	#if SERVER || CLIENT
+		SniperAmmo_AddToLootPools()
+	#endif
+
+	foreach ( asset datatable in ADDED_WEAPON_LOOT_DATATABLES )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
 
 	// Datatables registered by mods in ModPreInit
 	foreach ( asset datatable in file.registeredLootDataTables )
@@ -368,8 +386,6 @@ void function RegisterScriptedAttachment( CustomHopupData attachment )
 
 void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
 {
-	var attachmentTable = GetDataTable( $"datatable/survival_weapon_mods.rpak" )
-
 	int numRows = GetDatatableRowCount( dt )
 	for ( int i = 0; i < numRows; i++ )
 	{
@@ -519,6 +535,10 @@ void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
 				}
 				break
 
+			case eLootType.GADGET:
+				RegisterWeaponForUse( data.baseWeapon )
+				break
+
 			case eLootType.ORDNANCE:
 				RegisterWeaponForUse( data.baseWeapon )
 				data.pickupString = GetWeaponInfoFileKeyField_GlobalString( data.baseWeapon, "printName" )
@@ -532,6 +552,7 @@ void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
 				break
 
 			case eLootType.ATTACHMENT:
+				var attachmentTable = SniperAmmo_GetAttachmentTable( data.ref )
 				int row = GetDataTableRowMatchingStringValue( attachmentTable, GetDataTableColumnByName( attachmentTable, "mod" ), data.ref )
 				data.pickupString = GetDataTableString( attachmentTable, row, GetDataTableColumnByName( attachmentTable, "name" ) )
 				data.desc = GetDataTableString( attachmentTable, row, GetDataTableColumnByName( attachmentTable, "description" ) )
@@ -1033,6 +1054,9 @@ int function SURVIVAL_Loot_GetLootTypeFromString( string lootTypeString )
 
 		case "resource":
 			return eLootType.RESOURCE
+
+		case "gadget":
+			return eLootType.GADGET
 
 #if SERVER
 

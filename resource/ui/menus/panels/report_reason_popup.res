@@ -29,7 +29,7 @@
         visible					1
         ButtonSettings
         {
-            rui                     "ui/s25/generic_popup_button.rpak"
+            rui                     "ui/generic_popup_button.rpak"
             clipRui                 1
             wide					680
             tall					60

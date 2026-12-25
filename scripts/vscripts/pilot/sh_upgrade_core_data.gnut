@@ -1,0 +1,189 @@
+// Legend upgrade definitions: two choices for level 1, then two for level 2.
+// Legends are looked up by the name part of their character reference.
+
+global function UpgradeCoreData_Init
+
+void function UpgradeCoreData_Init()
+{
+	UpgradeCore_RegisterUpgradesForCharacter( "alter", [
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_core_ult_cooldown_reduction", "#UPGRADE_ALTER_ULT_COODOWN_NAME", "#UPGRADE_ALTER_ULT_COODOWN_LONG_DESC", "#UPGRADE_ALTER_ULT_COODOWN_SHORT_DESC", $"rui/hud/legend_upgrades/alter_ult_cooldown_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ALTER_UPGRADE_TAC_SCAN, "", "#UPGRADE_ALTER_TAC_SCAN_NAME", "#UPGRADE_ALTER_TAC_SCAN_LONG_DESC", "#UPGRADE_ALTER_TAC_SCAN_SHORT_DESC", $"rui/hud/legend_upgrades/alter_tac_highlight_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ALTER_UPGRADE_ULT_DURATION, "", "#UPGRADE_ALTER_ULT_DURATION_NAME", "#UPGRADE_ALTER_ULT_DURATION_LONG_DESC", "#UPGRADE_ALTER_ULT_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/alter_ult_extension_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_ALTER_TAC_COOLDOWN_NAME", "#UPGRADE_ALTER_TAC_COOLDOWN_LONG_DESC", "#UPGRADE_ALTER_TAC_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/alter_tac_cooldown_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "ash", [
+		UpgradeCore_CreateChoice( ePassives.PAS_SQUADWIPE_SQUAD_COUNT, "", "#UPGRADE_ASH_PASSIVE_NEARBY_SQUADS_NAME", "#UPGRADE_ASH_PASSIVE_NEARBY_SQUADS_LONG_DESC", "#UPGRADE_ASH_PASSIVE_NEARBY_SQUADS_SHORT_DESC", $"rui/hud/legend_upgrades/ash_murdermachine_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_ASH_PASSIVE_ENEMY_TRACKING_NAME", "#UPGRADE_ASH_PASSIVE_ENEMY_TRACKING_LONG_DESC", "#UPGRADE_ASH_PASSIVE_ENEMY_TRACKING_SHORT_DESC", $"rui/hud/legend_upgrades/ash_persistence_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_ASH_TAC_EXTRA_DURATION_NAME", "#UPGRADE_ASH_TAC_EXTRA_DURATION_LONG_DESC", "#UPGRADE_ASH_TAC_EXTRA_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/ash_lastingsnare_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "upgrade_tac_one", "#UPGRADE_ASH_TAC_EXTRA_CHARGE_NAME", "#UPGRADE_ASH_TAC_EXTRA_CHARGE_LONG_DESC", "#UPGRADE_ASH_TAC_EXTRA_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/ash_twinsnares_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "ballistic", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_BALLISTIC_TAC_LASTING_BULLET_NAME", "#UPGRADE_BALLISTIC_TAC_LASTING_BULLET_LONG_DESC", "#UPGRADE_BALLISTIC_TAC_LASTING_BULLET_SHORT_DESC", $"rui/hud/legend_upgrades/ballistic_lastingbullet_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_BALLISTIC_TIER_UP_SLING", "#UPGRADE_BALLISTIC_TIER_UP_SLING_LONG_DESC", "#UPGRADE_BALLISTIC_TIER_UP_SLING_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_ballistic_sling" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_tac_one", "#UPGRADE_BALLISTIC_TAC_EXTRA_CHARGE_NAME", "#UPGRADE_BALLISTIC_TAC_EXTRA_CHARGE_LONG_DESC", "#UPGRADE_BALLISTIC_TAC_EXTRA_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/ballistic_fastbullet_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_THREE, "", "#UPGRADE_BALLISTIC_WHISTLER_SPEED_BOOST_NAME", "#UPGRADE_BALLISTIC_WHISTLER_SPEED_BOOST_LONG_DESC", "#UPGRADE_BALLISTIC_WHISTLER_SPEED_BOOST_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_ballistic_move_speed" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "bangalore", [
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "upgrade_core_ult_cooldown_reduction", "#UPGRADE_BANGALORE_ULT_COOLDOWN_NAME", "#UPGRADE_BANGALORE_ULT_COOLDOWN_LONG_DESC", "#UPGRADE_BANGALORE_ULT_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/bangalore_ultimateartillery_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_tactical_cooldown_reduction_bangalore" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_TWO, "", "#UPGRADE_BANGALORE_PAS_PING_ENEMY_NAME", "#UPGRADE_BANGALORE_PAS_PING_ENEMY_LONG_DESC", "#UPGRADE_BANGALORE_PAS_PING_ENEMY_SHORT_DESC", $"rui/hud/legend_upgrades/bangalore_coverme_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_BANGALORE_TAC_SMOKE_HEAL_NAME", "#UPGRADE_BANGALORE_TAC_SMOKE_HEAL_LONG_DESC", "#UPGRADE_BANGALORE_TAC_SMOKE_HEAL_SHORT_DESC", $"rui/hud/legend_upgrades/bangalore_refuge_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "bloodhound", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_BLOODHOUND_TAC_SCAN_DURATION_NAME", "#UPGRADE_BLOODHOUND_TAC_SCAN_DURATION_LONG_DESC", "#UPGRADE_BLOODHOUND_TAC_SCAN_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/bloodhound_fullcoverage_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_TWO, "", "#UPGRADE_BLOODHOUND_PAS_RAVENS_CHARGE_ULT_NAME", "#UPGRADE_BLOODHOUND_PAS_RAVENS_CHARGE_ULT_LONG_DESC", "#UPGRADE_BLOODHOUND_PAS_RAVENS_CHARGE_ULT_SHORT_DESC", $"rui/hud/legend_upgrades/bloodhound_huntingravens_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_COOLDOWN_REDUCTION, "", "#UPGRADE_BLOODHOUND_ULT_TAC_COOLDOWN_NAME", "#UPGRADE_BLOODHOUND_ULT_TAC_COOLDOWN_LONG_DESC", "#UPGRADE_BLOODHOUND_ULT_TAC_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/bloodhound_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_BLOODHOUND_PAS_RAVEN_SPAWN_RANGE_NAME", "#UPGRADE_BLOODHOUND_PAS_RAVEN_SPAWN_RANGE_LONG_DESC", "#UPGRADE_BLOODHOUND_PAS_RAVEN_SPAWN_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/bloodhound_raven_spawn_range" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "catalyst", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "", "#UPGRADE_CATALYST_TAC_EXTRA_CHARGE_NAME", "#UPGRADE_CATALYST_TAC_EXTRA_CHARGE_LONG_DESC", "#UPGRADE_CATALYST_TAC_EXTRA_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/catalyst_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_THREE, "", "#UPGRADE_CATALYST_ULT_LENGTH_NAME", "#UPGRADE_CATALYST_ULT_LENGTH_LONG_DESC", "#UPGRADE_CATALYST_ULT_LENGTH_SHORT_DESC", $"rui/hud/legend_upgrades/catalyst_longform_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_CATALYST_PAS_REBUILD_DOOR_NAME", "#UPGRADE_CATALYST_PAS_REBUILD_DOOR_LONG_DESC", "#UPGRADE_CATALYST_PAS_REBUILD_DOOR_SHORT_DESC", $"rui/hud/legend_upgrades/catalyst_str_eqp_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "upgrade_catalyst_ult_length", "#UPGRADE_CATALYST_ULT_DURATION_NAME", "#UPGRADE_CATALYST_ULT_DURATION_LONG_DESC", "#UPGRADE_CATALYST_ULT_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/catalyst_noshow_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "caustic", [
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_trap_throw_range", "#UPGRADE_CAUSTIC_TAC_THROW_RANGE_NAME", "#UPGRADE_CAUSTIC_TAC_THROW_RANGE_LONG_DESC", "#UPGRADE_CAUSTIC_TAC_THROW_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/caustic_lightweight_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_GAS_HIGHLIGHT, "", "#UPGRADE_CAUSTIC_PAS_GAS_HIGHLIGHT_NAME", "#UPGRADE_CAUSTIC_PAS_GAS_HIGHLIGHT_LONG_DESC", "#UPGRADE_CAUSTIC_PAS_GAS_HIGHLIGHT_SHORT_DESC", $"rui/hud/legend_upgrades/caustic_residualtoxins_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_CAUSTIC_ULT_RANGE_NAME", "#UPGRADE_CAUSTIC_ULT_RANGE_LONG_DESC", "#UPGRADE_CAUSTIC_ULT_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/caustic_diffuse_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_GAS_HP_REGEN, "", "#UPGRADE_CAUSTIC_PAS_GAS_HEALTH_REGEN_NAME", "#UPGRADE_CAUSTIC_PAS_GAS_HEALTH_REGEN_LONG_DESC", "#UPGRADE_CAUSTIC_PAS_GAS_HEALTH_REGEN_SHORT_DESC", $"rui/hud/legend_upgrades/caustic_breatheitin_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "conduit", [
+		UpgradeCore_CreateChoice( ePassives.PAS_BATTERY_STACK, "", "#UPGRADE_BATTERY_STACK_NAME", "#UPGRADE_BATTERY_STACK_LONG_DESC", "#UPGRADE_BATTERY_STACK_SHORT_DESC", $"rui/hud/legend_upgrades/conduit_bat_charge_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_CONDUIT_ULT_MINE_RANGE_NAME", "#UPGRADE_CONDUIT_ULT_MINE_RANGE_LONG_DESC", "#UPGRADE_CONDUIT_ULT_MINE_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/conduit_accessdenied_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "upgrade_tac_one", "#UPGRADE_CONDUIT_TAC_EXTRA_CHARGE_NAME", "#UPGRADE_CONDUIT_TAC_EXTRA_CHARGE_LONG_DESC", "#UPGRADE_CONDUIT_TAC_EXTRA_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/conduit_splitcharge_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_CONDUIT_TAC_RANGE_NAME", "#UPGRADE_CONDUIT_TAC_RANGE_LONG_DESC", "#UPGRADE_CONDUIT_TAC_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/conduit_rangedhealer_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "crypto", [
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_CRYPTO_EMP_RANGE_INCREASE_NAME", "#UPGRADE_CRYPTO_EMP_RANGE_INCREASE_LONG_DESC", "#UPGRADE_CRYPTO_EMP_RANGE_INCREASE_SHORT_DESC", $"rui/hud/legend_upgrades/crypto_widernetwork_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "", "#UPGRADE_CRYPTO_DRONE_HANDLING_NAME", "#UPGRADE_CRYPTO_DRONE_HANDLING_LONG_DESC", "#UPGRADE_CRYPTO_DRONE_HANDLING_SHORT_DESC", $"rui/hud/legend_upgrades/crypto_tac_speed_boost_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_CRYPTO_DRONE_SCAN_DURATION_NAME", "#UPGRADE_CRYPTO_DRONE_SCAN_DURATION_LONG_DESC", "#UPGRADE_CRYPTO_DRONE_SCAN_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/crypto_pas_duration_increase_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_THREE, "", "#UPGRADE_CRYPTO_DRONE_DESTROY_SPEED_BOOST_NAME", "#UPGRADE_CRYPTO_DRONE_DESTROY_SPEED_BOOST_LONG_DESC", "#UPGRADE_CRYPTO_DRONE_DESTROY_SPEED_BOOST_SHORT_DESC", $"rui/hud/legend_upgrades/crypto_tac_cooldown_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "fuse", [
+		UpgradeCore_CreateChoice( ePassives.PAS_UPGRADE_CONSOLE_SCAN, "", "#UPGRADE_RING_CONSOLE_SCAN_NAME", "#UPGRADE_RING_CONSOLE_SCAN_LONG_DESC", "#UPGRADE_RING_CONSOLE_SCAN_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_insiderknowledge_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOTHERLODE_RESISTANCE, "", "#UPGRADE_FUSE_MOTHERLOAD_RESISTANCE_NAME", "#UPGRADE_FUSE_MOTHERLOAD_RESISTANCE_LONG_DESC", "#UPGRADE_FUSE_MOTHERLOAD_RESISTANCE_SHORT_DESC", $"rui/hud/legend_upgrades/fuse_thickskin_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_FUSE_TAC_SPEED_BOOST_NAME", "#UPGRADE_FUSE_TAC_SPEED_BOOST_LONG_DESC", "#UPGRADE_FUSE_TAC_SPEED_BOOST_SHORT_DESC", $"rui/hud/legend_upgrades/fuse_explosive_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_EXPLOSIVE_DAMAGE_RESIST, "", "#UPGRADE_REDUCED_EXPLOSIVE_DAMAGE_NAME", "#UPGRADE_REDUCED_EXPLOSIVE_DAMAGE_LONG_DESC", "#UPGRADE_REDUCED_EXPLOSIVE_DAMAGE_SHORT_DESC", $"rui/hud/legend_upgrades/common_wreckless_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "gibraltar", [
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_GIBRALTAR_PAS_REVIVE_HEALTH_NAME", "#UPGRADE_GIBRALTAR_PAS_REVIVE_HEALTH_LONG_DESC", "#UPGRADE_GIBRALTAR_PAS_REVIVE_HEALTH_SHORT_DESC", $"rui/hud/legend_upgrades/gibraltar_bigups_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_SHOTGUN_KNOCK_AUTO_RELOAD, "", "#UPGRADE_SHOTGUN_AUTO_RELOAD_NAME", "#UPGRADE_SHOTGUN_AUTO_RELOAD_LONG_DESC", "#UPGRADE_SHOTGUN_AUTO_RELOAD_SHORT_DESC", $"rui/hud/legend_upgrades/common_killerhandling_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "upgrade_dome_small", "#UPGRADE_GIBRALTAR_TACTICAL_SMALL_NAME", "#UPGRADE_GIBRALTAR_TACTICAL_SMALL_LONG_DESC", "#UPGRADE_GIBRALTAR_TACTICAL_SMALL_SHORT_DESC", $"rui/hud/legend_upgrades/gibraltar_babybubble_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "upgrade_dome_duration", "#UPGRADE_GIBRALTAR_TACTICAL_FAST_HEAL_NAME", "#UPGRADE_GIBRALTAR_TACTICAL_FAST_HEAL_LONG_DESC", "#UPGRADE_GIBRALTAR_TACTICAL_FAST_HEAL_SHORT_DESC", $"rui/hud/legend_upgrades/gibraltar_bubblebunker_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "horizon", [
+		UpgradeCore_CreateChoice( ePassives.PAS_DEATHBOX_BATTERY_COUNT, "", "#UPGRADE_CONDUIT_PASSIVE_BATTERY_COUNT_NAME", "#UPGRADE_CONDUIT_PASSIVE_BATTERY_COUNT_LONG_DESC", "#UPGRADE_CONDUIT_PASSIVE_BATTERY_COUNT_SHORT_DESC", $"rui/hud/legend_upgrades/common_shieldinclined_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ORDNANCE_HIGHLIGHT, "", "#UPGRADE_HORIZON_PAS_ORDNANCE_VIS_NAME", "#UPGRADE_HORIZON_PAS_ORDNANCE_VIS_LONG_DESC", "#UPGRADE_HORIZON_PAS_ORDNANCE_VIS_SHORT_DESC", $"rui/hud/legend_upgrades/common_bigbang_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_COOLDOWN_REDUCTION, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/horizon_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "upgrade_ult_one", "#UPGRADE_HORIZON_ULT_COOLDOWN_NAME", "#UPGRADE_HORIZON_ULT_COOLDOWN_LONG_DESC", "#UPGRADE_HORIZON_ULT_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/horizon_ultimatecooldown_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "lifeline", [
+		UpgradeCore_CreateChoice( ePassives.PAS_FASTER_REVIVES, "", "#UPGRADE_LIFELINE_PASSIVE_FAST_RES_NAME", "#UPGRADE_LIFELINE_PASSIVE_FAST_RES_LONG_DESC", "#UPGRADE_LIFELINE_PASSIVE_FAST_RES_SHORT_DESC", $"rui/hud/legend_upgrades/lifeline_quickresponse_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_COOLDOWN_REDUCTION, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_LIFELINE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_LIFELINE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_LIFELINE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/lifeline_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_SELF_REVIVE, "", "#UPGRADE_LIFELINE_PASSIVE_SELF_REVIVE_NAME", "#UPGRADE_LIFELINE_PASSIVE_SELF_REVIVE_LONG_DESC", "#UPGRADE_LIFELINE_PASSIVE_SELF_REVIVE_SHORT_DESC", $"rui/hud/legend_upgrades/lifeline_laststand_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "", "#UPGRADE_LIFELINE_ULT_CARE_PACKAGE_NAME", "#UPGRADE_LIFELINE_ULT_CARE_PACKAGE_LONG_DESC", "#UPGRADE_LIFELINE_ULT_CARE_PACKAGE_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_lifeline_carepackage" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "loba", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "upgrade_tac_one", "#UPGRADE_LOBA_TAC_RANGE_NAME", "#UPGRADE_LOBA_TAC_RANGE_LONG_DESC", "#UPGRADE_LOBA_TAC_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/loba_highvalue_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_LOBA_ULT_RANGE_NAME", "#UPGRADE_LOBA_ULT_RANGE_LONG_DESC", "#UPGRADE_LOBA_ULT_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/loba_marketexpansion_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_COOLDOWN_REDUCTION, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/common_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "", "#UPGRADE_LOBA_ULT_ITEM_AMOUNT_NAME", "#UPGRADE_LOBA_ULT_ITEM_AMOUNT_LONG_DESC", "#UPGRADE_LOBA_ULT_ITEM_AMOUNT_SHORT_DESC", $"rui/hud/legend_upgrades/loba_shoppingspree_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "madmaggie", [
+		UpgradeCore_CreateChoice( ePassives.PAS_SHOTGUN_KNOCK_AUTO_RELOAD, "", "#UPGRADE_SHOTGUN_AUTO_RELOAD_NAME", "#UPGRADE_SHOTGUN_AUTO_RELOAD_LONG_DESC", "#UPGRADE_SHOTGUN_AUTO_RELOAD_SHORT_DESC", $"rui/hud/legend_upgrades/common_killerhandling_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_MAGGIE_ULT_FIRE_BALL_NAME", "#UPGRADE_MAGGIE_ULT_FIRE_BALL_LONG_DESC", "#UPGRADE_MAGGIE_ULT_FIRE_BALL_SHORT_DESC", $"rui/hud/legend_upgrades/madmaggie_fireball_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "upgrade_tac_one", "#UPGRADE_MAGGIE_TAC_TWO_DRILL_NAME", "#UPGRADE_MAGGIE_TAC_TWO_DRILL_LONG_DESC", "#UPGRADE_MAGGIE_TAC_TWO_DRILL_SHORT_DESC", $"rui/hud/legend_upgrades/madmaggie_rowdycrowd_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "upgrade_tac_two", "#UPGRADE_MAGGIE_TAC_BIG_DRILL_NAME", "#UPGRADE_MAGGIE_TAC_BIG_DRILL_LONG_DESC", "#UPGRADE_MAGGIE_TAC_BIG_DRILL_SHORT_DESC", $"rui/hud/legend_upgrades/madmaggie_bigguns_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "mirage", [
+		UpgradeCore_CreateChoice( ePassives.PAS_REVIVE_HEAL, "", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_NAME", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_LONG_DESC", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_SHORT_DESC", $"rui/hud/legend_upgrades/common_revivemaster_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "upgrade_extra_ultimate_mod", "#UPGRADE_MIRAGE_ULTIMATE_EXTRA_DECOY_NAME", "#UPGRADE_MIRAGE_ULTIMATE_EXTRA_DECOY_LONG_DESC", "#UPGRADE_MIRAGE_ULTIMATE_EXTRA_DECOY_SHORT_DESC", $"rui/hud/legend_upgrades/mirage_moreofme_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "upgrade_mirage_tactical_mod", "#UPGRADE_MIRAGE_TACTICAL_NAME", "#UPGRADE_MIRAGE_TACTICAL_LONG_DESC", "#UPGRADE_MIRAGE_TACTICAL_SHORT_DESC", $"rui/hud/legend_upgrades/mirage_metwo_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "", "#UPGRADE_MIRAGE_BAMBOOZLE_REFRESH_NAME", "#UPGRADE_MIRAGE_BAMBOOZLE_REFRESH_LONG_DESC", "#UPGRADE_MIRAGE_BAMBOOZLE_REFRESH_SHORT_DESC", $"rui/hud/legend_upgrades/mirage_bamboozlebonus_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "newcastle", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "", "#UPGRADE_NEWCASTLE_SHIELD_EXTRA_HEALTH_NAME", "#UPGRADE_NEWCASTLE_SHIELD_EXTRA_HEALTH_LONG_DESC", "#UPGRADE_NEWCASTLE_SHIELD_EXTRA_HEALTH_SHORT_DESC", $"rui/hud/legend_upgrades/newcastle_consolidator_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_NEWCASTLE_MOBILE_SHIELD_SPEED_NAME", "#UPGRADE_NEWCASTLE_MOBILE_SHIELD_SPEED_LONG_DESC", "#UPGRADE_NEWCASTLE_MOBILE_SHIELD_SPEED_SHORT_DESC", $"rui/hud/legend_upgrades/newcastle_mobilesupport_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_REVIVE_HEAL, "", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_NAME", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_LONG_DESC", "#UPGRADE_NEWCASTLE_REVIVE_HEAL_SHORT_DESC", $"rui/hud/legend_upgrades/common_revivemaster_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_NEWCASTLE_CASTLE_WALL_STRONGHOLD_NAME", "#UPGRADE_NEWCASTLE_CASTLE_WALL_STRONGHOLD_LONG_DESC", "#UPGRADE_NEWCASTLE_CASTLE_WALL_STRONGHOLD_SHORT_DESC", $"rui/hud/legend_upgrades/newcastle_stronghold_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "octane", [
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_OCTANE_TAC_HEALTH_COST_NAME", "#UPGRADE_OCTANE_TAC_HEALTH_COST_LONG_DESC", "#UPGRADE_OCTANE_TAC_HEALTH_COST_SHORT_DESC", $"rui/hud/legend_upgrades/octane_stim_health_cost_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_EXTRA_ULT_CHARGE, "upgrade_ult_one", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_EXTRA_CHARGE_NAME", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_EXTRA_CHARGE_LONG_DESC", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_EXTRA_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/octane_madhops_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_TWO, "", "#UPGRADE_OCTANE_TAC_HEALTH_COST_NAME", "#UPGRADE_OCTANE_TAC_HEALTH_COST_LONG_DESC", "#UPGRADE_OCTANE_TAC_HEALTH_COST_SHORT_DESC", $"rui/hud/legend_upgrades/octane_stim_health_cost_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_THREE, "", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_AGILITY_NAME", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_AGILITY_LONG_DESC", "#UPGRADE_OCTANE_ULT_LAUNCHPAD_AGILITY_SHORT_DESC", $"rui/hud/legend_upgrades/octane_aerialagility_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "pathfinder", [
+		UpgradeCore_CreateChoice( ePassives.PAS_UPGRADE_BEACON_SCAN, "", "#UPGRADE_PATHFINDER_PASSIVE_BEACON_SCAN_NAME", "#UPGRADE_PATHFINDER_PASSIVE_BEACON_SCAN_LONG_DESC", "#UPGRADE_PATHFINDER_PASSIVE_BEACON_SCAN_SHORT_DESC", $"rui/hud/legend_upgrades/pathfinder_forwardscout_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_UPGRADE_CONSOLE_SCAN, "", "#UPGRADE_RING_CONSOLE_SCAN_NAME", "#UPGRADE_RING_CONSOLE_SCAN_LONG_DESC", "#UPGRADE_RING_CONSOLE_SCAN_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_insiderknowledge_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_KNOCK_TAC_RESET, "", "#UPGRADE_PATHFINDER_TAC_KNOCK_RESET_NAME", "#UPGRADE_PATHFINDER_TAC_KNOCK_RESET_LONG_DESC", "#UPGRADE_PATHFINDER_TAC_KNOCK_RESET_SHORT_DESC", $"rui/hud/legend_upgrades/pathfinder_grapplegrimreaper_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "", "#UPGRADE_PATHFINDER_ULT_SHIELD_NAME", "#UPGRADE_PATHFINDER_ULT_SHIELD_LONG_DESC", "#UPGRADE_PATHFINDER_ULT_SHIELD_SHORT_DESC", $"rui/hud/legend_upgrades/pathfinder_ziplinezen_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "rampart", [
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "upgrade_core_ult_cooldown_reduction", "#UPGRADE_RAMPART_ULT_COOLDOWN_NAME", "#UPGRADE_RAMPART_ULT_COOLDOWN_LONG_DESC", "#UPGRADE_RAMPART_ULT_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/rampart_ultimateupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_LARGE_AMMO_STACKS, "", "#UPGRADE_EXTRA_AMMO_NAME", "#UPGRADE_EXTRA_AMMO_DESC", "#UPGRADE_EXTRA_AMMO_DESC", $"rui/hud/legend_upgrades/common_bandolier_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "upgrade_core_modify_spinup_time", "#UPGRADE_RAMPART_ULT_HANDLING_NAME", "#UPGRADE_RAMPART_ULT_HANDLING_LONG_DESC", "#UPGRADE_RAMPART_ULT_HANDLING_SHORT_DESC", $"rui/hud/legend_upgrades/rampart_runninghot_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_TWO, "", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_NAME", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_LONG_DESC", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_SHORT_DESC", $"rui/hud/legend_upgrades/rampart_ampedreloads_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "revenant", [
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_ult_one", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_NAME", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_LONG_30S_DESC", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_revenant_ult_cooldown" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_SQUADWIPE_SQUAD_COUNT, "", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_NAME", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_LONG_DESC", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_SHORT_DESC", $"rui/hud/legend_upgrades/ash_murdermachine_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_tac_one", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_tacticalupgrade_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_KNOCK_TAC_RESET, "", "#UPGRADE_REVENANT_TAC_KNOCK_REFRESH_NAME", "#UPGRADE_REVENANT_TAC_KNOCK_REFRESH_LONG_DESC", "#UPGRADE_REVENANT_TAC_KNOCK_REFRESH_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_killthrill_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "seer", [
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "extended_throw_range", "#UPGRADE_SEER_ULT_LONGER_RANGE_NAME", "#UPGRADE_SEER_ULT_LONGER_RANGE_LONG_DESC", "#UPGRADE_SEER_ULT_LONGER_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/seer_backstageentry_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_core_ult_cooldown_reduction", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_NAME", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_seer_ult_cooldown" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_SEER_PAS_LONGER_RANGE_NAME", "#UPGRADE_SEER_PAS_LONGER_RANGE_LONG_DESC", "#UPGRADE_SEER_PAS_LONGER_RANGE_SHORT_DESC", $"rui/hud/legend_upgrades/seer_sensefromafar_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_SEER_TAC_SCAN_DURATION_NAME", "#UPGRADE_SEER_TAC_SCAN_DURATION_LONG_DESC", "#UPGRADE_SEER_TAC_SCAN_DURATION_SHORT_DESC", $"rui/hud/legend_upgrades/seer_eyesonme_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "valkyrie", [
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_VALKYRIE_ULT_HEIGHT_NAME", "#UPGRADE_VALKYRIE_ULT_HEIGHT_LONG_DESC", "#UPGRADE_VALKYRIE_ULT_HEIGHT_SHORT_DESC", $"rui/hud/legend_upgrades/valkyrie_extrathrusters_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_BOOSTED_JETPACK, "", "#UPGRADE_VALKYRIE_PAS_HANDLING_NAME", "#UPGRADE_VALKYRIE_PAS_HANDLING_LONG_DESC", "#UPGRADE_VALKYRIE_PAS_HANDLING_SHORT_DESC", $"rui/hud/legend_upgrades/valkyrie_aerialexpert_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_EXTRA_SWARM_MISSILE, "", "#UPGRADE_VALKYRIE_TAC_MISSILE_LAYOUT_NAME", "#UPGRADE_VALKYRIE_TAC_MISSILE_LAYOUT_LONG_DESC", "#UPGRADE_VALKYRIE_TAC_MISSILE_LAYOUT_SHORT_DESC", $"rui/hud/legend_upgrades/valkyrie_fullcoverage_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_EXTRA_JETPACK_FUEL, "", "#UPGRADE_VALKYRIE_PAS_FUEL_NAME", "#UPGRADE_VALKYRIE_PAS_FUEL_LONG_DESC", "#UPGRADE_VALKYRIE_PAS_FUEL_SHORT_DESC", $"rui/hud/legend_upgrades/valkyrie_fueldepot_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "vantage", [
+		UpgradeCore_CreateChoice( ePassives.PAS_UPGRADE_CONSOLE_SCAN, "", "#UPGRADE_RING_CONSOLE_SCAN_NAME", "#UPGRADE_RING_CONSOLE_SCAN_LONG_DESC", "#UPGRADE_RING_CONSOLE_SCAN_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_insiderknowledge_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_ACCEL_CHARGE, "", "#UPGRADE_VANTAGE_PASSIVE_ULT_ACCEL_CHARGE_NAME", "#UPGRADE_VANTAGE_PASSIVE_ULT_ACCEL_CHARGE_LONG_DESC", "#UPGRADE_VANTAGE_PASSIVE_ULT_ACCEL_CHARGE_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_ultimateefficiency_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_UPGRADE_ONE, "", "#UPGRADE_VANTAGE_TAC_ECHO_JUMP_NAME", "#UPGRADE_VANTAGE_TAC_ECHO_JUMP_LONG_DESC", "#UPGRADE_VANTAGE_TAC_ECHO_JUMP_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_echoassist_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "", "#UPGRADE_VANTAGE_ULT_TAC_REFRESH_NAME", "#UPGRADE_VANTAGE_ULT_TAC_REFRESH_LONG_DESC", "#UPGRADE_VANTAGE_ULT_TAC_REFRESH_SHORT_DESC", $"rui/hud/legend_upgrades/vantage_sharpshooter_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "wattson", [
+		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_ONE, "", "#UPGRADE_WATTSON_PAS_AMPED_REVIVE_NAME", "#UPGRADE_WATTSON_PAS_AMPED_REVIVE_LONG_DESC", "#UPGRADE_WATTSON_PAS_AMPED_REVIVE_SHORT_DESC", $"rui/hud/legend_upgrades/wattson_ampedrevive_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_THREE, "", "#UPGRADE_WATTSON_ULT_SPAWN_ARCSTAR_NAME", "#UPGRADE_WATTSON_ULT_SPAWN_ARCSTAR_LONG_DESC", "#UPGRADE_WATTSON_ULT_SPAWN_ARCSTAR_SHORT_DESC", $"rui/hud/legend_upgrades/wattson_renewableenergy_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_TWO, "", "#UPGRADE_WATTSON_ULT_MAX_PYLON_HP_NAME", "#UPGRADE_WATTSON_ULT_MAX_PYLON_HP_LONG_DESC", "#UPGRADE_WATTSON_ULT_MAX_PYLON_HP_SHORT_DESC", $"rui/hud/legend_upgrades/wattson_powerpylon_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ULT_UPGRADE_ONE, "upgrade_wattson_ultaccel_fast_charge", "#UPGRADE_WATTSON_ULT_MAX_PYLONS_INC_NAME", "#UPGRADE_WATTSON_ULT_MAX_PYLONS_INC_LONG_DESC", "#UPGRADE_WATTSON_ULT_MAX_PYLONS_INC_SHORT_DESC", $"rui/hud/legend_upgrades/wattson_fullcoverage_icon" )
+	] )
+
+	UpgradeCore_RegisterUpgradesForCharacter( "wraith", [
+		UpgradeCore_CreateChoice( ePassives.PAS_NEARBY_TEAMS, "", "#UPGRADE_WRAITH_PAS_SQUAD_COUNT_NAME", "#UPGRADE_WRAITH_PAS_SQUAD_COUNT_LONG_DESC", "#UPGRADE_WRAITH_PAS_SQUAD_COUNT_SHORT_DESC", $"rui/hud/legend_upgrades/wraith_sixthsense_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_core_ult_cooldown_reduction", "#UPGRADE_WRAITH_ULT_COOLDOWN_NAME", "#UPGRADE_WRAITH_ULT_COOLDOWN_LONG_DESC", "#UPGRADE_WRAITH_ULT_COOLDOWN_SHORT_DESC", $"rui/hud/legend_upgrades/wraith_ultimate_cooldown_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_FASTER_TAC_WINDUP, "", "#UPGRADE_WRAITH_TAC_SPEED_NAME", "#UPGRADE_WRAITH_TAC_SPEED_LONG_DESC", "#UPGRADE_WRAITH_TAC_SPEED_SHORT_DESC", $"rui/hud/legend_upgrades/wraith_quickshift_icon" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_TAC_COOLDOWN_REDUCTION, "upgrade_core_tac_cooldown_reduction", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_NAME", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_LONG_DESC", "#UPGRADE_TACTICAL_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/wraith_tacticalupgrade_icon" )
+	] )
+}

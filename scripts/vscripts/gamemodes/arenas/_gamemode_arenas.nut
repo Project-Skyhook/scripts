@@ -1059,7 +1059,7 @@ bool function Arenas_PrepareDuelPlayer( entity player, string primary, string se
 		return false
 	array<float> abilityCharge
 	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
-	array<string> abilityClasses = ArenasAlter_GetAbilityClasses( character )
+	array<string> abilityClasses = Alter_GetAbilityClasses( character )
 	foreach ( int index, int slot in [OFFHAND_TACTICAL, OFFHAND_ULTIMATE] )
 	{
 		entity ability = player.GetOffhandWeapon( slot )
@@ -1126,7 +1126,7 @@ void function Arenas_ResetPlayerForRound( entity player, bool deployMelee = true
 	#endif
 	if ( EquipmentSlot_IsValidEquipmentSlot( "gadgetslot" ) )
 		Inventory_SetPlayerEquipment( player, "", "gadgetslot" )
-	Arenas_AkimboClearPlayer( player )
+	Akimbo_ClearPlayer( player )
 	TakeAllWeapons( player )
 	#if DEVELOPER
 		if ( GetDeveloperLevel() > 0 )
@@ -1335,7 +1335,7 @@ void function Arenas_ApplyFreeLegendPassives( entity player, ItemFlavor characte
 {
 	if ( !Arenas_AreAbilitiesEnabled() )
 	{
-		Arenas_RemoveLegendPassives( player )
+		RemoveLegendPassives( player )
 		return
 	}
 	ItemFlavor passive = CharacterClass_GetPassiveAbility( character )
@@ -1363,10 +1363,10 @@ void function Arenas_GiveLegendAbilities( entity player )
 	ItemFlavor character = LoadoutSlot_WaitForItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	ItemFlavor tacticalAbility = CharacterClass_GetTacticalAbility( character )
 
-	string tacticalClass = Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( tacticalAbility ) )
-	player.GiveOffhandWeapon( tacticalClass, OFFHAND_TACTICAL, Arenas_GetLegendAbilityMods( tacticalClass ) )
+	string tacticalClass = CharacterAbility_GetWeaponClassname( tacticalAbility )
+	player.GiveOffhandWeapon( tacticalClass, OFFHAND_TACTICAL, GetLegendAbilityMods( tacticalClass ) )
 	if ( CharacterClass_HasUltimateAbility( character ) )
-		player.GiveOffhandWeapon( Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ) ), OFFHAND_ULTIMATE, [] )
+		player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ), OFFHAND_ULTIMATE, [] )
 }
 
 void function Arenas_GiveEmptyLegendAbilities( entity player )
@@ -1375,7 +1375,7 @@ void function Arenas_GiveEmptyLegendAbilities( entity player )
 		return
 	ItemFlavor character = LoadoutSlot_WaitForItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	array<int> slots = [OFFHAND_TACTICAL, OFFHAND_ULTIMATE]
-	array<string> abilityClasses = ArenasAlter_GetAbilityClasses( character )
+	array<string> abilityClasses = Alter_GetAbilityClasses( character )
 	foreach ( int index, int slot in slots )
 	{
 		string weaponClass = abilityClasses[index]
@@ -1383,7 +1383,7 @@ void function Arenas_GiveEmptyLegendAbilities( entity player )
 			continue
 		string finiteMod = slot == OFFHAND_TACTICAL ? ARENAS_FINITE_TACTICAL_MOD : "arenas_ultimate_finite"
 		bool supportsFiniteMod = GetWeaponMods_Global( weaponClass ).contains( finiteMod )
-		array<string> mods = Arenas_GetLegendAbilityMods( weaponClass )
+		array<string> mods = GetLegendAbilityMods( weaponClass )
 		if ( supportsFiniteMod )
 			mods.append( finiteMod )
 		player.GiveOffhandWeapon( weaponClass, slot, mods )
@@ -2084,7 +2084,7 @@ void function Arenas_CanisterCollectedAnim( entity canister )
 // Follows the same pattern as TakeLoadoutRelatedWeapons + TakeAllWeapons.
 void function Arenas_StripPlayerLoadout( entity player )
 {
-	Arenas_AkimboClearPlayer( player )
+	Akimbo_ClearPlayer( player )
 	// Strip primary weapon slots
 	if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) )
 		player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
@@ -2175,7 +2175,7 @@ void function Arenas_SetGrantedWeaponTier( entity weapon, string ref )
 {
 	// GiveWeapon creates the base class. Replicate the purchased locked-set tier separately.
 	InitEntityVars( weapon )
-	SetEntityVar( weapon, "weaponLockedSet", Arenas_IsAkimboRef( ref ) ? eWeaponLockedSet.INVALID : GetLockedSetFromName( ref ) )
+	SetEntityVar( weapon, "weaponLockedSet", IsAkimboRef( ref ) ? eWeaponLockedSet.INVALID : GetLockedSetFromName( ref ) )
 }
 
 // Main loadout granting function. Called at the end of each buy phase.
@@ -2214,7 +2214,7 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 	// Save unspent materials as carryover for next round
 	data.materialsCarryover = data.materials
 
-	Arenas_AkimboClearPlayer( player )
+	Akimbo_ClearPlayer( player )
 
 	// Strip primary weapon slots only (melee, abilities, consumable already set by ResetPlayerForRound)
 	#if DEVELOPER
@@ -2249,8 +2249,8 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 		LootData wData = SURVIVAL_Loot_GetLootDataByRef( ref )
 		if ( wData.lootType != eLootType.MAINWEAPON )
 			continue
-		string baseRef = Arenas_GetWeaponFamily( ref )
-		if ( !(baseRef in highestWeaponByBase) || Arenas_GetWeaponUpgradeLevel( ref ) >= Arenas_GetWeaponUpgradeLevel( highestWeaponByBase[baseRef] ) )
+		string baseRef = GetWeaponFamily( ref )
+		if ( !(baseRef in highestWeaponByBase) || GetWeaponUpgradeLevel( ref ) >= GetWeaponUpgradeLevel( highestWeaponByBase[baseRef] ) )
 			highestWeaponByBase[baseRef] <- ref
 	}
 
@@ -2275,8 +2275,8 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 			{
 				ItemFlavor character = LoadoutSlot_WaitForItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 				ItemFlavor tacticalAbility = CharacterClass_GetTacticalAbility( character )
-				string tacticalClass = Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( tacticalAbility ) )
-				player.GiveOffhandWeapon( tacticalClass, OFFHAND_TACTICAL, Arenas_GetLegendAbilityMods( tacticalClass ) )
+				string tacticalClass = CharacterAbility_GetWeaponClassname( tacticalAbility )
+				player.GiveOffhandWeapon( tacticalClass, OFFHAND_TACTICAL, GetLegendAbilityMods( tacticalClass ) )
 				#if DEVELOPER
 					if ( GetDeveloperLevel() > 0 )
 						printt( "[Arenas Grant] Tactical weapon given" )
@@ -2300,7 +2300,7 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 				if ( !CharacterClass_HasUltimateAbility( character ) )
 					continue
 				ItemFlavor ultimateAbility = CharacterClass_GetUltimateAbility( character )
-				player.GiveOffhandWeapon( Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( ultimateAbility ) ), OFFHAND_ULTIMATE, [] )
+				player.GiveOffhandWeapon( CharacterAbility_GetWeaponClassname( ultimateAbility ), OFFHAND_ULTIMATE, [] )
 				#if DEVELOPER
 					if ( GetDeveloperLevel() > 0 )
 						printt( "[Arenas Grant] Ultimate weapon given" )
@@ -2339,7 +2339,7 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 			if ( SURVIVAL_Loot_IsRefValid( ref ) )
 			{
 				LootData skipCheck = SURVIVAL_Loot_GetLootDataByRef( ref )
-				string skipBase = Arenas_GetWeaponFamily( ref )
+				string skipBase = GetWeaponFamily( ref )
 				if ( skipBase in highestWeaponByBase && highestWeaponByBase[skipBase] != ref )
 				{
 					#if DEVELOPER
@@ -2369,15 +2369,15 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 			// Build every bought pair before the single final slot selection.
 			// Activating each grant creates an immediate reversal at round start.
 			entity weapon = Arenas_GiveWeaponAtSlot( player, ref, slot, false )
-            if ( Arenas_IsAkimboRef( ref ) && !IsValid( weapon ) )
+            if ( IsAkimboRef( ref ) && !IsValid( weapon ) )
             {
-                string fallback = Arenas_GetWeaponFamily( ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+                string fallback = GetWeaponFamily( ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
                 weapon = Arenas_GiveWeaponAtSlot( player, fallback, slot )
                 data.materials = minint( ARENAS_MAX_CASH, data.materials + data.selectedItems[i].cost )
                 data.materialsCarryover = data.materials
                 data.selectedItems.remove( i )
                 --i
-                Arenas_AkimboRejectPurchase( player, ref, false )
+                Akimbo_RejectPurchase( player, ref, false )
                 ref = fallback
             }
 
@@ -2471,8 +2471,8 @@ void function Arenas_GrantPurchasedLoadout( entity player )
 // This path has no script yield between capacity validation, grant and commit.
 entity function Arenas_GiveWeaponAtSlot( entity player, string ref, int slot, bool activate = true )
 {
-    if ( Arenas_IsAkimboRef( ref ) )
-        return Arenas_AkimboGivePair( player, ref, slot, activate )
+    if ( IsAkimboRef( ref ) )
+        return Akimbo_GivePair( player, ref, slot, activate )
     entity weapon
     try
     {
@@ -2499,14 +2499,14 @@ entity function Arenas_GiveWeaponAtSlot( entity player, string ref, int slot, bo
 void function Arenas_SelectLoadoutSlot( entity player, int slot )
 {
 	entity main = player.GetNormalWeapon( slot )
-	bool paired = IsValid( main ) && Arenas_IsAkimboRef( main.GetWeaponClassName() )
+	bool paired = IsValid( main ) && IsAkimboRef( main.GetWeaponClassName() )
 		&& main.GetScriptInt0() == 0 && IsValid( player.GetNormalWeapon( slot + 5 ) )
 	entity outgoing = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
 	if ( paired && (!IsValid( outgoing ) || outgoing == main) )
-		Arenas_AkimboNativePrepareActivation( main.GetEntIndex(), main.GetEncodedEHandle() )
+		Akimbo_NativePrepareActivation( main.GetEntIndex(), main.GetEncodedEHandle() )
 	player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, slot )
 	if ( paired && IsValid( main ) && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == main )
-		Arenas_AkimboNativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), true )
+		Akimbo_NativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), true )
 }
 
 bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string targetRef, bool activate = true )
@@ -2514,19 +2514,19 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
     entity previous = player.GetNormalWeapon( slot )
     // Catalog purchases are canonical. Replacing an equipped light-ammo CAR
     // keeps that engine-owned native class and its correct static ammo pool.
-    if ( IsValid( previous ) && previous.GetWeaponClassName() == "mp_weapon_arenas_car_light" )
-        targetRef = Arenas_GetCarLightWeaponRef( targetRef )
+    if ( IsValid( previous ) && previous.GetWeaponClassName() == "mp_weapon_car_light" )
+        targetRef = GetCarLightWeaponRef( targetRef )
     entity oldAlt = player.GetNormalWeapon( slot + 5 )
-    if ( Arenas_IsAkimboRef( targetRef ) && (!Arenas_AkimboNativeAvailable()
-        || (IsValid( oldAlt ) && !Arenas_IsAkimboRef( oldAlt.GetWeaponClassName() ))) )
+    if ( IsAkimboRef( targetRef ) && (!Akimbo_NativeAvailable()
+        || (IsValid( oldAlt ) && !IsAkimboRef( oldAlt.GetWeaponClassName() ))) )
         return false
     string previousRef = IsValid( previous ) ? GetWeaponClassNameWithLockedSet( previous ) : ""
     array<string> previousMods
     if ( IsValid( previous ) )
         previousMods = previous.GetMods()
     int previousClip = IsValid( previous ) ? previous.GetWeaponPrimaryClipCount() : 0
-    int previousAltClip = IsValid( oldAlt ) && Arenas_IsAkimboRef( oldAlt.GetWeaponClassName() ) ? oldAlt.GetWeaponPrimaryClipCount() : 0
-    Arenas_AkimboClearSlot( player, slot )
+    int previousAltClip = IsValid( oldAlt ) && IsAkimboRef( oldAlt.GetWeaponClassName() ) ? oldAlt.GetWeaponPrimaryClipCount() : 0
+    Akimbo_ClearSlot( player, slot )
     if ( IsValid( previous ) )
         player.TakeNormalWeaponByIndexNow( slot )
     entity weapon = targetRef == "" ? null : Arenas_GiveWeaponAtSlot( player, targetRef, slot, activate )
@@ -2535,8 +2535,8 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
         // No yield, cash deduction or selection commit occurs before this
         // replacement succeeds. Restore the exact prior tier/ammunition.
         entity restored
-        if ( Arenas_IsAkimboRef( previousRef ) )
-            restored = Arenas_AkimboGivePair( player, previousRef, slot, activate )
+        if ( IsAkimboRef( previousRef ) )
+            restored = Akimbo_GivePair( player, previousRef, slot, activate )
         else if ( previousRef != "" )
         {
             try
@@ -2553,9 +2553,9 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
             Arenas_SetGrantedWeaponTier( restored, previousRef )
             restored.SetWeaponPrimaryClipCount( minint( previousClip, restored.GetWeaponPrimaryClipCountMax() ) )
             entity restoredAlt = player.GetNormalWeapon( slot + 5 )
-            if ( IsValid( restoredAlt ) && Arenas_IsAkimboRef( restoredAlt.GetWeaponClassName() ) )
+            if ( IsValid( restoredAlt ) && IsAkimboRef( restoredAlt.GetWeaponClassName() ) )
                 restoredAlt.SetWeaponPrimaryClipCount( minint( previousAltClip, restoredAlt.GetWeaponPrimaryClipCountMax() ) )
-            if ( activate && !Arenas_IsAkimboRef( previousRef ) ) Arenas_SelectLoadoutSlot( player, slot )
+            if ( activate && !IsAkimboRef( previousRef ) ) Arenas_SelectLoadoutSlot( player, slot )
         }
         return false
     }
@@ -2570,7 +2570,7 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
     }
     // A newly granted pair has already queued both hands. A second main
     // selection here can interrupt its first draw during the same frame.
-    if ( activate && !(activeSlot == slot && Arenas_IsAkimboRef( targetRef )) )
+    if ( activate && !(activeSlot == slot && IsAkimboRef( targetRef )) )
         Arenas_SelectLoadoutSlot( player, activeSlot )
     return true
 }
@@ -2579,18 +2579,18 @@ bool function Arenas_GrantWeaponItem( entity player, string ref, bool activate =
 {
     if ( !IsValid( player ) || !IsAlive( player ) )
         return false
-    string family = Arenas_GetWeaponFamily( ref )
+    string family = GetWeaponFamily( ref )
     for ( int slot = 0; slot < 2; ++slot )
     {
         entity previous = player.GetNormalWeapon( slot )
-        if ( !IsValid( previous ) || Arenas_GetWeaponFamily( previous.GetWeaponClassName() ) != family )
+        if ( !IsValid( previous ) || GetWeaponFamily( previous.GetWeaponClassName() ) != family )
             continue
-        if ( Arenas_IsAkimboUpgradeRef( ref ) && GetWeaponClassNameWithLockedSet( previous ) != family + WEAPON_LOCKEDSET_SUFFIX_PURPLESET )
+        if ( IsAkimboUpgradeRef( ref ) && GetWeaponClassNameWithLockedSet( previous ) != family + WEAPON_LOCKEDSET_SUFFIX_PURPLESET )
             return false
         return Arenas_ReplaceWeaponAtSlot( player, slot, ref, activate )
     }
     // Akimbo is an extra upgrade of an owned purple gun, never a base buy.
-    if ( Arenas_IsAkimboUpgradeRef( ref ) )
+    if ( IsAkimboUpgradeRef( ref ) )
         return false
     for ( int slot = 0; slot < 2; ++slot )
         if ( !IsValid( player.GetNormalWeapon( slot ) ) )
@@ -2600,14 +2600,14 @@ bool function Arenas_GrantWeaponItem( entity player, string ref, bool activate =
 
 bool function Arenas_RevokeWeaponItem( entity player, string ref, ArenaPlayerData data )
 {
-    string family = Arenas_GetWeaponFamily( ref )
+    string family = GetWeaponFamily( ref )
     for ( int slot = 0; slot < 2; ++slot )
     {
         entity previous = player.GetNormalWeapon( slot )
-        if ( !IsValid( previous ) || Arenas_GetWeaponFamily( previous.GetWeaponClassName() ) != family )
+        if ( !IsValid( previous ) || GetWeaponFamily( previous.GetWeaponClassName() ) != family )
             continue
         string remainingRef = Arenas_GetHighestRemainingTier( data, family, ref )
-        if ( Arenas_GetCanonicalWeaponRef( remainingRef ) == Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( previous ) ) )
+        if ( GetCanonicalWeaponRef( remainingRef ) == GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( previous ) ) )
             return true
         return Arenas_ReplaceWeaponAtSlot( player, slot, remainingRef )
     }
@@ -2789,7 +2789,7 @@ string function Arenas_GetHighestRemainingTier( ArenaPlayerData data, string bas
 		if ( !Arenas_IsWeaponRef( item.ref ) )
 			continue
 
-		string itemBase = Arenas_GetWeaponFamily( item.ref )
+		string itemBase = GetWeaponFamily( item.ref )
 		if ( itemBase != baseWeapon )
 			continue
 
@@ -2831,14 +2831,14 @@ void function Arenas_GiveRoundAmmo( entity player )
 		if ( !GetWeaponInfoFileKeyField_GlobalBool( weapon.GetWeaponClassName(), "uses_ammo_pool" ) )
 			continue
 
-		string weaponRef = Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
-        weapons = ArenasRetailPistols_WeaponDataTable( weaponRef )
+		string weaponRef = GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
+        weapons = AutopistolFusion_WeaponDataTable( weaponRef )
 		int row = GetDataTableRowMatchingStringValue( weapons, refColumn, weaponRef )
 		array<int> ammoTypes = [weapon.GetWeaponAmmoPoolType()]
 		// CAR's two native definitions share one purchase. Supply both real
 		// pools so the alternate mode works without buying a second weapon.
-		if ( ArenasCar_IsWeapon( weapon ) )
-			ammoTypes.append( eAmmoPoolType[ArenasCar_GetAlternateAmmoRef( weapon )] )
+		if ( Car_IsWeapon( weapon ) )
+			ammoTypes.append( eAmmoPoolType[Car_GetAlternateAmmoRef( weapon )] )
 		foreach ( int ammoType in ammoTypes )
 		{
 			string ammoRef = AmmoType_GetRefFromIndex( ammoType )
@@ -2977,8 +2977,8 @@ void function Arenas_RoundEnd( int winningTeam )
 	Arenas_CleanupCanisters()
 	Arenas_CleanupLootBins()
 	Arenas_CleanupAirdrops()
-	Arenas_ClearCoverWalls()
-	Arenas_ClearPlacedTurrets()
+	ClearCoverWalls()
+	ClearPlacedTurrets()
 
 	// Freeze ring in place (stays visible during round-end celebration)
 	Arenas_FreezeDeathfield()
@@ -3326,7 +3326,7 @@ void function Arenas_OnPlayerKilled( entity victim, entity attacker, var damageI
 
 	if ( !IsValid( victim ) )
 		return
-	victim.SetPlayerNetInt( "respawnStatus", eRespawnStatus.PICKUP_DESTROYED )
+	victim.SetPlayerNetInt( "respawnStatus", eRespawnStatus.PLAYER_ELIMINATED )
 	if ( !victim.IsBot() )
 		thread Arenas_SpectateAfterDeath( victim )
 
@@ -3388,6 +3388,7 @@ void function Arenas_SpectateAfterDeath( entity player )
 			player.SetObserverTarget( teammates[0] )
 		if ( player.GetObserverMode() != OBS_MODE_IN_EYE )
 		{
+			player.SetSpecReplayDelay( Spectator_GetReplayDelay() )
 			player.StartObserverMode( OBS_MODE_IN_EYE )
 			player.UnfreezeControlsOnServer()
 		}
@@ -3556,7 +3557,7 @@ bool function Arenas_CanPurchaseWeaponTier( entity player, string ref )
 	array<string> disabledWeapons = split( GetCurrentPlaylistVarString( "survival_disabled_weapons", "" ).tolower(), " " )
 	if ( !Arenas_IsShopWeaponEligible( ref, SURVIVAL_Loot_GetLootDataByRef( ref ), disabledWeapons ) )
 		return false
-	string family = Arenas_GetWeaponFamily( ref )
+	string family = GetWeaponFamily( ref )
 	array<string> chain = Arenas_GetShopWeaponChain( ref )
 	int requestedTier = Arenas_GetShopWeaponTier( ref )
 	if ( requestedTier < 0 )
@@ -3564,10 +3565,10 @@ bool function Arenas_CanPurchaseWeaponTier( entity player, string ref )
 	array<int> selectedTiers
 	foreach ( ArenasSelectedItem purchase in file.playerData[player].selectedItems )
 	{
-		if ( !Arenas_IsWeaponRef( purchase.ref ) || Arenas_GetWeaponFamily( purchase.ref ) != family )
+		if ( !Arenas_IsWeaponRef( purchase.ref ) || GetWeaponFamily( purchase.ref ) != family )
 			continue
 		for ( int i = 0; i < chain.len(); ++i )
-			if ( chain[i] == Arenas_GetCanonicalWeaponRef( purchase.ref ) )
+			if ( chain[i] == GetCanonicalWeaponRef( purchase.ref ) )
 			{
 				if ( i >= requestedTier )
 					return false // Duplicate and downward buys must use the sale path.
@@ -3619,14 +3620,14 @@ ArenasPurchaseSpec function Arenas_GetPurchaseSpec( entity player, string reques
 {
 	ArenasPurchaseSpec spec
 	spec.ref = requestedRef == "fullUltimate" ? "arenas_full_ultimate" : requestedRef
-	if ( Arenas_GetCanonicalWeaponRef( spec.ref ) != spec.ref )
+	if ( GetCanonicalWeaponRef( spec.ref ) != spec.ref )
 		return spec // Internal native ammo variants are never direct purchases.
 
-    if ( Arenas_IsAkimboUpgradeRef( spec.ref ) )
+    if ( IsAkimboUpgradeRef( spec.ref ) )
     {
-        if ( !Arenas_AkimboNativeAvailable() || !SURVIVAL_Loot_IsRefValid( spec.ref ) || !(player in file.playerData) )
+        if ( !Akimbo_NativeAvailable() || !SURVIVAL_Loot_IsRefValid( spec.ref ) || !(player in file.playerData) )
             return spec
-        string prerequisite = Arenas_GetWeaponFamily( spec.ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+        string prerequisite = GetWeaponFamily( spec.ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
         bool hasPurple = false
         foreach ( ArenasSelectedItem purchase in file.playerData[player].selectedItems )
         {
@@ -3697,7 +3698,7 @@ ArenasPurchaseSpec function Arenas_GetPurchaseSpec( entity player, string reques
 	if ( !Arenas_IsWeaponRef( spec.ref ) )
 		return spec
 	var weapons = GetDataTable( $"datatable/arenas/arenas_weapon_data.rpak" )
-	weapons = ArenasRetailPistols_WeaponDataTable( spec.ref )
+	weapons = AutopistolFusion_WeaponDataTable( spec.ref )
 	row = GetDataTableRowMatchingStringValue( weapons, GetDataTableColumnByName( weapons, "weaponRef" ), spec.ref )
 	if ( row < 0 )
 		return spec
@@ -3851,7 +3852,7 @@ bool function ClientCommand_Arenas_Unselect( entity player, array<string> args )
 
     if ( Arenas_IsWeaponRef( ref ) )
         foreach ( ArenasSelectedItem purchase in data.selectedItems )
-            if ( Arenas_IsWeaponRef( purchase.ref ) && Arenas_GetWeaponFamily( purchase.ref ) == Arenas_GetWeaponFamily( ref )
+            if ( Arenas_IsWeaponRef( purchase.ref ) && GetWeaponFamily( purchase.ref ) == GetWeaponFamily( ref )
                 && Arenas_GetShopWeaponTier( purchase.ref ) > Arenas_GetShopWeaponTier( ref ) )
             {
                 Arenas_FinishShopRequest( player, args[2] )
@@ -3934,12 +3935,12 @@ bool function ClientCommand_Arenas_SetOptic( entity player, array<string> args )
 	LootData weaponData = SURVIVAL_Loot_GetLootDataByIndex( weaponIndex )
 	if ( weaponData.lootType != eLootType.MAINWEAPON )
 		return false
-	string canonicalWeaponRef = Arenas_GetCanonicalWeaponRef( weaponData.ref )
+	string canonicalWeaponRef = GetCanonicalWeaponRef( weaponData.ref )
 	entity weapon = null
 	for ( int slot = WEAPON_INVENTORY_SLOT_PRIMARY_0; slot <= WEAPON_INVENTORY_SLOT_PRIMARY_1; slot++ )
 	{
 		entity candidate = player.GetNormalWeapon( slot )
-		if ( IsValid( candidate ) && Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( candidate ) ) == canonicalWeaponRef )
+		if ( IsValid( candidate ) && GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( candidate ) ) == canonicalWeaponRef )
 		{
 			weapon = candidate
 			break
@@ -3954,11 +3955,11 @@ bool function ClientCommand_Arenas_SetOptic( entity player, array<string> args )
 		opticRef = opticData.ref
 		if ( !CanAttachmentEquipToAttachPoint( opticData.ref, "sight" ) || !CanAttachToWeapon( opticRef, weapon.GetWeaponClassName() ) )
 			return false
-		var tableData = ArenasRetailPistols_WeaponDataTable( canonicalWeaponRef )
+		var tableData = AutopistolFusion_WeaponDataTable( canonicalWeaponRef )
 		array<string> allowedOptics
 		foreach ( string suffix in ["", WEAPON_LOCKEDSET_SUFFIX_WHITESET, WEAPON_LOCKEDSET_SUFFIX_BLUESET, WEAPON_LOCKEDSET_SUFFIX_PURPLESET] )
 		{
-			string tierRef = Arenas_GetWeaponFamily( canonicalWeaponRef ) + suffix
+			string tierRef = GetWeaponFamily( canonicalWeaponRef ) + suffix
 			int row = GetDataTableRowMatchingStringValue( tableData, GetDataTableColumnByName( tableData, "weaponRef" ), tierRef )
 			if ( row >= 0 )
 				allowedOptics.extend( split( GetDataTableString( tableData, row, GetDataTableColumnByName( tableData, "availableOptics" ) ), " " ) )
@@ -3968,8 +3969,8 @@ bool function ClientCommand_Arenas_SetOptic( entity player, array<string> args )
 		if ( !allowedOptics.contains( opticRef ) )
 			return false
 	}
-	if ( Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) )
-		return Arenas_AkimboSetOptic( weapon, opticRef )
+	if ( IsAkimboRef( weapon.GetWeaponClassName() ) )
+		return Akimbo_SetOptic( weapon, opticRef )
 	array<entity> opticWeapons = [weapon]
 	foreach ( entity target in opticWeapons )
 	{
@@ -4196,7 +4197,7 @@ void function Arenas_DebugPrintState()
 	}
 }
 
-// S3 lacks S9/S21 ammo_regen_takes_from_stockpile. Keep native clip and
+// S3 lacks S9/ammo_regen_takes_from_stockpile. Keep native clip and
 // stockpile counts, and transfer paid reserve at the original weapon rate.
 int function Arenas_TacticalAmmoPerCharge( entity weapon )
 {
@@ -4219,8 +4220,8 @@ bool function Arenas_AddTacticalCharge( entity player )
 		// GetPurchaseSpec already established that the character slot is ready.
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 		ItemFlavor tactical = CharacterClass_GetTacticalAbility( character )
-		string weaponClass = Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( tactical ) )
-		array<string> mods = Arenas_GetLegendAbilityMods( weaponClass )
+		string weaponClass = CharacterAbility_GetWeaponClassname( tactical )
+		array<string> mods = GetLegendAbilityMods( weaponClass )
 		if ( GetWeaponMods_Global( weaponClass ).contains( ARENAS_FINITE_TACTICAL_MOD ) )
 			mods.append( ARENAS_FINITE_TACTICAL_MOD )
 		player.GiveOffhandWeapon( weaponClass, OFFHAND_TACTICAL, mods )
@@ -4285,7 +4286,7 @@ bool function Arenas_GrantUltimate( entity player )
 	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	if ( !CharacterClass_HasUltimateAbility( character ) )
 		return false
-	string weaponClass = Arenas_GetLegendAbilityWeapon( CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) ) )
+	string weaponClass = CharacterAbility_GetWeaponClassname( CharacterClass_GetUltimateAbility( character ) )
 	bool supportsFiniteMod = GetWeaponMods_Global( weaponClass ).contains( finiteMod )
 	entity weapon = player.GetOffhandWeapon( OFFHAND_ULTIMATE )
 	if ( !IsValid( weapon ) )

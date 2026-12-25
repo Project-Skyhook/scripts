@@ -1309,14 +1309,14 @@ var function GetToolTipField( var menuPanel, string category )
 
 var function CreateNestedProgressBar( var parentRui, string argName )
 {
-	var nestedRui = RuiCreateNested( parentRui, argName, $"ui/s25/xp_progress_bars_stats_card.rpak" )
+	var nestedRui = RuiCreateNested( parentRui, argName, $"ui/xp_progress_bars_stats_card.rpak" )
 
 	return nestedRui
 }
 
 var function CreateNestedRankedBadge( var parentRui, string argName )
 {
-	var nestedRui = RuiCreateNested( parentRui, argName, $"ui/s25/ranked_badge.rpak" )
+	var nestedRui = RuiCreateNested( parentRui, argName, $"ui/ranked_badge.rpak" )
 
 	return nestedRui
 }

@@ -34,7 +34,7 @@ resource/ui/menus/panels/serverbrowser.res
 	"ServersBG"
 	{
 		ControlName				RuiPanel
-		rui                     "ui/s25/basic_image.rpak"
+		rui                     "ui/basic_image.rpak"
 		"xpos"					"0"
 		"ypos"					"-20"
 		"tall"					"622"
@@ -644,7 +644,7 @@ resource/ui/menus/panels/serverbrowser.res
 		"wide"					"450"
 		"tall"            		"250"
 		"visible"				"1"
-		rui                     "ui/s25/gamemode_select_button.rpak"
+		rui                     "ui/gamemode_select_button.rpak"
 		"xpos"					"40"
 		"zpos" 					"4"
 		polyShape               "5.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0"
@@ -666,7 +666,7 @@ resource/ui/menus/panels/serverbrowser.res
 	"ServerInfoBG"
 	{
 		ControlName				RuiPanel
-		rui                     "ui/s25/basic_image.rpak"
+		rui                     "ui/basic_image.rpak"
 		ypos					15
         "tall"					"508"
 		"wide" 					"450"
@@ -807,7 +807,7 @@ resource/ui/menus/panels/serverbrowser.res
 		ControlName				RuiButton
 		wide					450
         tall					112
-        rui                     "ui/s25/generic_ready_button.rpak"
+        rui                     "ui/generic_ready_button.rpak"
 		xpos 0
 		ypos 15
 		zpos 6

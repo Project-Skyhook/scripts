@@ -259,6 +259,11 @@ WeaponData
 
 	Mods
 	{
+		upgrade_core_ult_cooldown_reduction
+		{
+			"regen_ammo_refill_rate"		"*1.6667"
+		}
+
 		survival_armor_cooldown_mod
 		{
 			"regen_ammo_refill_rate"    "*1.25"

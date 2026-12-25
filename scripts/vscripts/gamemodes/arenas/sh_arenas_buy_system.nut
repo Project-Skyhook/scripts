@@ -201,22 +201,22 @@ bool function Arenas_IsShopWeaponEligible( string ref, LootData data, array<stri
 {
 	// Both the client catalog and server equipment offset must count the same
 	// native loot rows. CAR's internal ammo variants share one shop identity.
-	if ( Arenas_GetCanonicalWeaponRef( ref ) != ref )
+	if ( GetCanonicalWeaponRef( ref ) != ref )
 		return false
 	if ( data.lootType != eLootType.MAINWEAPON || ref.find( WEAPON_LOCKEDSET_SUFFIX_GOLD ) >= 0 )
 		return false
 	if ( data.baseMods.contains( WEAPON_LOCKEDSET_MOD_CRATE ) )
 		return false
-	return !disabledWeapons.contains( Arenas_GetWeaponFamily( ref ) )
+	return !disabledWeapons.contains( GetWeaponFamily( ref ) )
 }
 
 array<string> function Arenas_GetShopWeaponChain( string ref )
 {
-	if ( ref == ARENAS_RETAIL_FUSION ) return [ref]
-	string family = Arenas_GetWeaponFamily( ref )
+	if ( ref == AUTOPISTOL_FUSION ) return [ref]
+	string family = GetWeaponFamily( ref )
 	array<string> chain = [family, family + WEAPON_LOCKEDSET_SUFFIX_WHITESET,
 		family + WEAPON_LOCKEDSET_SUFFIX_BLUESET, family + WEAPON_LOCKEDSET_SUFFIX_PURPLESET]
-	string akimbo = Arenas_AkimboUpgradeRef( chain[3] )
+	string akimbo = Akimbo_UpgradeRef( chain[3] )
 	if ( akimbo != chain[3] )
 		chain.append( akimbo )
 	return chain
@@ -224,7 +224,7 @@ array<string> function Arenas_GetShopWeaponChain( string ref )
 
 int function Arenas_GetShopWeaponTier( string ref )
 {
-	ref = Arenas_GetCanonicalWeaponRef( ref )
+	ref = GetCanonicalWeaponRef( ref )
 	array<string> chain = Arenas_GetShopWeaponChain( ref )
 	for ( int i = 0; i < chain.len(); ++i )
 		if ( chain[i] == ref )
@@ -315,7 +315,7 @@ void function Arenas_InitStoreData()
 		item.desc = data.desc
 		item.icon = data.hudIcon
 
-		if ( WeaponLootRefIsLockedSet( ref ) || Arenas_IsAkimboUpgradeRef( ref ) )
+		if ( WeaponLootRefIsLockedSet( ref ) || IsAkimboUpgradeRef( ref ) )
 			item.category = "upgrade"
 		else
 			item.category = "weapon"
@@ -382,12 +382,12 @@ void function Arenas_InitStoreData()
 
 string function GetNextUpgradedWeaponRef( string weaponRef )
 {
-	if ( weaponRef == ARENAS_RETAIL_FUSION ) return weaponRef
-	weaponRef = Arenas_GetCanonicalWeaponRef( weaponRef )
-	if ( Arenas_IsAkimboRef( weaponRef ) )
+	if ( weaponRef == AUTOPISTOL_FUSION ) return weaponRef
+	weaponRef = GetCanonicalWeaponRef( weaponRef )
+	if ( IsAkimboRef( weaponRef ) )
 		return weaponRef
-	string akimboRef = Arenas_AkimboUpgradeRef( weaponRef )
-	if ( akimboRef != weaponRef && Arenas_AkimboNativeAvailable() && akimboRef in file.storeData )
+	string akimboRef = Akimbo_UpgradeRef( weaponRef )
+	if ( akimboRef != weaponRef && Akimbo_NativeAvailable() && akimboRef in file.storeData )
 		return akimboRef
 	if ( weaponRef.find( WEAPON_LOCKEDSET_SUFFIX_GOLD ) != -1 )
 		return GetBaseWeaponRef( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
@@ -403,10 +403,10 @@ string function GetNextUpgradedWeaponRef( string weaponRef )
 
 string function GetPrevUpgradedWeaponRef( string weaponRef )
 {
-	if ( weaponRef == ARENAS_RETAIL_FUSION ) return weaponRef
-	weaponRef = Arenas_GetCanonicalWeaponRef( weaponRef )
-	if ( Arenas_IsAkimboRef( weaponRef ) )
-		return Arenas_GetWeaponFamily( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+	if ( weaponRef == AUTOPISTOL_FUSION ) return weaponRef
+	weaponRef = GetCanonicalWeaponRef( weaponRef )
+	if ( IsAkimboRef( weaponRef ) )
+		return GetWeaponFamily( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 	if ( weaponRef.find( WEAPON_LOCKEDSET_SUFFIX_GOLD ) != -1 )
 		return GetBaseWeaponRef( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 	else if( weaponRef.find( WEAPON_LOCKEDSET_SUFFIX_PURPLESET ) != -1 )
@@ -422,14 +422,14 @@ const asset ARENAS_WEAPON_DATA_DATATABLE = $"datatable/arenas/arenas_weapon_data
 void function Arenas_InitWeaponData()
 {
     Arenas_InitWeaponDataFromTable( GetDataTable( ARENAS_WEAPON_DATA_DATATABLE ) )
-    Arenas_InitWeaponDataFromTable( ArenasRetailPistols_WeaponDataTable( ARENAS_RETAIL_FUSION ) )
+    Arenas_InitWeaponDataFromTable( AutopistolFusion_WeaponDataTable( AUTOPISTOL_FUSION ) )
 	// The final pair is a separate upgrade after purple and retains its optics.
-	foreach ( string ref in [ARENAS_AKIMBO_P2020, ARENAS_AKIMBO_MOZAMBIQUE, ARENAS_RETAIL_WINGMAN] )
+	foreach ( string ref in [WPN_AKIMBO_P2020, WPN_AKIMBO_MOZAMBIQUE, AKIMBO_WINGMAN] )
 	{
 		if ( !(ref in file.storeData) || !SURVIVAL_Loot_IsRefValid( ref ) )
 			continue
 		file.weaponUpgrades[ref] <- Arenas_GetResolvedWeaponSetMods( ref )
-		string purpleRef = Arenas_GetWeaponFamily( ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+		string purpleRef = GetWeaponFamily( ref ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 		file.weaponOptics[ref] <- purpleRef in file.weaponOptics ? clone file.weaponOptics[purpleRef] : [""]
 		file.storeData[ref].cost = GetCurrentPlaylistVarInt( "arenas_" + ref + "_cost_override", 300 )
 	}
@@ -586,26 +586,26 @@ void function Arenas_InitWeaponTabs( bool useDevWeaponTabs )
 
 	// Only the burst RE-45 is a separate purchase. Pairs upgrade on their base card.
 	foreach ( ArenasWeaponTab tab in file.weaponTabs )
-		if ( ARENAS_RETAIL_FUSION in file.storeData && tab.weaponRefs.contains( "mp_weapon_autopistol" )
-			&& !tab.weaponRefs.contains( ARENAS_RETAIL_FUSION )
+		if ( AUTOPISTOL_FUSION in file.storeData && tab.weaponRefs.contains( "mp_weapon_autopistol" )
+			&& !tab.weaponRefs.contains( AUTOPISTOL_FUSION )
 			&& tab.weaponRefs.len() < GetAvailableWeaponColumns() * GetAvailableWeaponRows() )
-			tab.weaponRefs.append( ARENAS_RETAIL_FUSION )
+			tab.weaponRefs.append( AUTOPISTOL_FUSION )
 
 	// Playlist overrides belong to the real Arenas shop.  The dev browser uses
 	// its own sdk_testing catalog verbatim so testing playlists cannot regroup it.
 	if ( !useDevWeaponTabs )
 	{
-		if ( "mp_weapon_arenas_car" in file.storeData )
+		if ( "mp_weapon_car" in file.storeData )
 			foreach ( ArenasWeaponTab tab in file.weaponTabs )
 			{
 				int donorIndex = -1
 				for ( int index = 0; index < tab.weaponRefs.len(); ++index )
 					if ( tab.weaponRefs[index] == "mp_weapon_r97" )
 						donorIndex = index
-				if ( donorIndex < 0 || tab.weaponRefs.contains( "mp_weapon_arenas_car" ) )
+				if ( donorIndex < 0 || tab.weaponRefs.contains( "mp_weapon_car" ) )
 					continue
 				if ( tab.weaponRefs.len() < GetAvailableWeaponColumns() * GetAvailableWeaponRows() )
-					tab.weaponRefs.insert( donorIndex + 1, "mp_weapon_arenas_car" )
+					tab.weaponRefs.insert( donorIndex + 1, "mp_weapon_car" )
 				break
 			}
 		const string ARENAS_NO_TAB_OVERRIDE = "no_override"
@@ -763,7 +763,7 @@ int function GetPlayerWeapon( entity player, string entVar )
 	entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + weaponIndex )
 	if( IsValid( weapon ) )
 	{
-		string weaponRef = GetNextUpgradedWeaponRef( Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) )
+		string weaponRef = GetNextUpgradedWeaponRef( GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) )
 		if( weaponRef in file.storeData )
 			return file.storeData[ weaponRef ].index
 	}
@@ -830,7 +830,7 @@ ArenasStoreItem ornull function GetWeaponDataForButtonIndex( entity player, int 
 	for( int i = 0; i < weapons.len(); ++i )
 	{
 		if( IsValid( weapons[ i ] ) )
-			baseWeaponRefs[i] = Arenas_GetWeaponFamily( weapons[ i ].GetWeaponClassName() )
+			baseWeaponRefs[i] = GetWeaponFamily( weapons[ i ].GetWeaponClassName() )
 	}
 
 	// Build map of base weapon -> highest selected tier from buy phase selections.
@@ -846,7 +846,7 @@ ArenasStoreItem ornull function GetWeaponDataForButtonIndex( entity player, int 
 		LootData selData = SURVIVAL_Loot_GetLootDataByRef( selectedItem.ref )
 		if( selData.lootType != eLootType.MAINWEAPON )
 			continue
-		string selBase = Arenas_GetWeaponFamily( selectedItem.ref )
+		string selBase = GetWeaponFamily( selectedItem.ref )
 		if ( !(selBase in selectedHighestByBase) || Arenas_GetShopWeaponTier( selectedItem.ref ) >= Arenas_GetShopWeaponTier( selectedHighestByBase[selBase] ) )
 			selectedHighestByBase[selBase] <- selectedItem.ref
 	}
@@ -880,7 +880,7 @@ ArenasStoreItem ornull function GetWeaponDataForButtonIndex( entity player, int 
 			{
 				if ( baseWeaponRefs[i] == ref )
 				{
-					string newRef = GetNextUpgradedWeaponRef( Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapons[ i ] ) ) )
+					string newRef = GetNextUpgradedWeaponRef( GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapons[ i ] ) ) )
 					if( newRef in file.storeData )
 						item = file.storeData[ newRef ]
 					break
@@ -998,7 +998,7 @@ void function _Arenas_BindWeaponButton( entity player, var button, var rui, int 
 				entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
 				if( IsValid( weapon ) )
 				{
-					string weaponRef = Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
+					string weaponRef = GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
 					if( weapon.HasMod( WEAPON_LOCKEDSET_MOD_GOLD ) )
 						weaponRef = GetBaseWeaponRef( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 
@@ -1049,13 +1049,13 @@ void function _Arenas_BindWeaponButton( entity player, var button, var rui, int 
 	{
 		LootData data = SURVIVAL_Loot_GetLootDataByRef( item.lootOrPerkRef )
 		LootData prevData = SURVIVAL_Loot_GetLootDataByRef( prevRef )
-		bool offersAkimbo = Arenas_IsAkimboUpgradeRef( item.lootOrPerkRef ) && !wasOwned && !file.devPreviewMode
+		bool offersAkimbo = IsAkimboUpgradeRef( item.lootOrPerkRef ) && !wasOwned && !file.devPreviewMode
 		RuiSetBool( rui, "arenasAkimboUpgrade", offersAkimbo )
 		// The S9 card subtracts one from an unowned upgrade's input tier.
 		// Akimbo is step4 after purple3, while its actual loot rarity stays3.
 		int cardTier = offersAkimbo ? Arenas_GetShopWeaponTier( item.lootOrPerkRef ) : data.tier
-		RuiSetInt( rui, "lootTier", (WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || Arenas_IsAkimboUpgradeRef( item.lootOrPerkRef )) ? cardTier : 0 )
-		RuiSetBool( rui, "isLockedSet", WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || Arenas_IsAkimboUpgradeRef( item.lootOrPerkRef ) )
+		RuiSetInt( rui, "lootTier", (WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || IsAkimboUpgradeRef( item.lootOrPerkRef )) ? cardTier : 0 )
+		RuiSetBool( rui, "isLockedSet", WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || IsAkimboUpgradeRef( item.lootOrPerkRef ) )
 
 		if ( data.lootType == eLootType.MAINWEAPON )
 		{
@@ -1321,7 +1321,7 @@ void function UICallback_DEV_Arenas_OpenOpticSelector( int storeItemIndex )
 	for ( int slot = 0; slot < 2; ++slot )
 	{
 		entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + slot )
-		if ( !IsValid( weapon ) || Arenas_GetWeaponFamily( weapon.GetWeaponClassName() ) != Arenas_GetWeaponFamily( baseWeaponClass ) )
+		if ( !IsValid( weapon ) || GetWeaponFamily( weapon.GetWeaponClassName() ) != GetWeaponFamily( baseWeaponClass ) )
 			continue
 
 		foreach ( string mod in weapon.GetMods() )
@@ -1353,7 +1353,7 @@ array<string> function GetAvailableOptics( int index, bool unlockedOnly = false 
 	if ( !SURVIVAL_Loot_IsRefValid( weaponItem.ref ) )
 		return availableOptics
 
-	string baseWeapon = Arenas_GetWeaponFamily( weaponItem.ref )
+	string baseWeapon = GetWeaponFamily( weaponItem.ref )
 
 	array<string> suffixes = [ "", WEAPON_LOCKEDSET_SUFFIX_WHITESET, WEAPON_LOCKEDSET_SUFFIX_BLUESET, WEAPON_LOCKEDSET_SUFFIX_PURPLESET ]
 	foreach ( suffix in suffixes )
@@ -1949,7 +1949,7 @@ void function UICallback_Arenas_OnBuyButtonRightClick( var button )
 				entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
 				if ( IsValid( weapon ) )
 				{
-					if ( item.lootOrPerkRef == Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) )
+					if ( item.lootOrPerkRef == GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) )
 					{
 						owned = true
 						break
@@ -2009,9 +2009,9 @@ void function UICallback_Arenas_OnBuyButtonRightClick( var button )
 		for( int i = 0; i < 2; ++i )
 		{
 			entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
-			if( IsValid( weapon ) && Arenas_GetWeaponFamily( weapon.GetWeaponClassName() ) == Arenas_GetWeaponFamily( item.ref ) )
+			if( IsValid( weapon ) && GetWeaponFamily( weapon.GetWeaponClassName() ) == GetWeaponFamily( item.ref ) )
 			{
-				if( Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) == item.ref )
+				if( GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) == item.ref )
 					unselectRef = item.ref
 				else
 					unselectRef = GetPrevUpgradedWeaponRef( item.ref )
@@ -2041,7 +2041,7 @@ void function UICallback_Arenas_OnBuyButtonMiddleClick( var button )
 		return
 
 	ArenasStoreItem item = GetStoreDataByIndex( idx )
-	if ( Arenas_IsAkimboRef( item.ref ) )
+	if ( IsAkimboRef( item.ref ) )
 		return // A dual-hand pair cannot equip an optic.
 	if ( file.devPreviewMode )
 	{
@@ -2064,7 +2064,7 @@ void function UICallback_Arenas_OnBuyButtonMiddleClick( var button )
 	for ( int i = 0; i < 2; ++i )
 	{
 		entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
-		if ( IsValid( weapon ) && Arenas_GetWeaponFamily( weapon.GetWeaponClassName() ) == Arenas_GetWeaponFamily( baseWeapon ) )
+		if ( IsValid( weapon ) && GetWeaponFamily( weapon.GetWeaponClassName() ) == GetWeaponFamily( baseWeapon ) )
 		{
 			equippedWeapon = weapon
 			break
@@ -2074,7 +2074,7 @@ void function UICallback_Arenas_OnBuyButtonMiddleClick( var button )
 	if ( !IsValid( equippedWeapon ) )
 		return
 
-	string equippedRef = Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( equippedWeapon ) )
+	string equippedRef = GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( equippedWeapon ) )
 	if ( !(equippedRef in file.storeData) || !(equippedRef in file.weaponUpgrades) )
 		return
 
@@ -2125,7 +2125,7 @@ void function UICallback_Arenas_OnOpticSlotButtonClick( var button )
 		for ( int i = 0; i < 2; ++i )
 		{
 			entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
-			if ( IsValid( weapon ) && Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) == currentWeaponData.ref )
+			if ( IsValid( weapon ) && GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) ) == currentWeaponData.ref )
 			{
 				ownsSelectedTier = true
 				break
@@ -2196,7 +2196,7 @@ bool function PlayerHasRequiredWeapon( entity player, string ref )
 	LootData data = SURVIVAL_Loot_GetLootDataByRef( lootRef )
 	if( data.lootType == eLootType.MAINWEAPON )
 	{
-		if ( WeaponLootRefIsLockedSet( lootRef ) || Arenas_IsAkimboUpgradeRef( lootRef ) )
+		if ( WeaponLootRefIsLockedSet( lootRef ) || IsAkimboUpgradeRef( lootRef ) )
 		{
 			string prevRef = GetPrevUpgradedWeaponRef( lootRef )
 
@@ -2207,7 +2207,7 @@ bool function PlayerHasRequiredWeapon( entity player, string ref )
 				if ( !IsValid( w ) )
 					continue
 
-				if ( Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( w ) ) == prevRef )
+				if ( GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( w ) ) == prevRef )
 					return true
 			}
 
@@ -2393,15 +2393,8 @@ string function GetOffhandWeaponRef( entity player, string ref )
 		}
 		entity ability = player.GetOffhandWeapon( slot )
 		if ( IsValid( ability ) )
-		{
-			string weaponRef = ability.GetWeaponClassName()
-			if ( weaponRef.find( "mp_ability_arenas_" ) != 0 && weaponRef.find( "mp_weapon_arenas_" ) != 0 )
-				return weaponRef
-		}
+			return ability.GetWeaponClassName()
 
-		// The store and server price the original character ability. Private
-		// Arenas weapon names are implementation details, not catalog aliases.
-		// Use the same character metadata for private or unequipped offhands.
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 		if ( ref == "arenas_full_ultimate" && !CharacterClass_HasUltimateAbility( character ) )
 			return ""
@@ -2422,7 +2415,7 @@ bool function CanPlayerBuy( entity player, string ref )
 		return false
 	if ( ref == "tactical_upgrade" && GetOffhandWeaponRef( player, ref ) == "mp_ability_phase_door" && !PhaseDoor_HasTeleportBackend() )
 		return false
-	if ( Arenas_IsAkimboRef( ref ) && !Arenas_AkimboNativeAvailable() )
+	if ( IsAkimboRef( ref ) && !Akimbo_NativeAvailable() )
 		return false
 	if ( !Arenas_AreAbilitiesEnabled() && ref in file.storeData && file.storeData[ref].category == "skills" )
 		return false
@@ -2681,8 +2674,8 @@ void function OnUpdateTooltip( int style, ToolTipData dt )
 		LootData data     = SURVIVAL_Loot_GetLootDataByRef( item.lootOrPerkRef )
 		LootData baseWeaponData = SURVIVAL_Loot_GetLootDataByRef( data.baseWeapon )
 
-		RuiSetInt( rui, "lootTier", (WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || Arenas_IsAkimboUpgradeRef( item.lootOrPerkRef )) ? data.tier : 0 )
-		RuiSetBool( rui, "isLockedSet", WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || Arenas_IsAkimboUpgradeRef( item.lootOrPerkRef ) )
+		RuiSetInt( rui, "lootTier", (WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || IsAkimboUpgradeRef( item.lootOrPerkRef )) ? data.tier : 0 )
+		RuiSetBool( rui, "isLockedSet", WeaponLootRefIsLockedSet( item.lootOrPerkRef ) || IsAkimboUpgradeRef( item.lootOrPerkRef ) )
 
 		string prevRef = GetPrevUpgradedWeaponRef( item.lootOrPerkRef )
 
@@ -2691,7 +2684,7 @@ void function OnUpdateTooltip( int style, ToolTipData dt )
 			entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 + i )
 			if( IsValid( weapon ) )
 			{
-				string weaponRef = Arenas_GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
+				string weaponRef = GetCanonicalWeaponRef( GetWeaponClassNameWithLockedSet( weapon ) )
 				if( weapon.HasMod( WEAPON_LOCKEDSET_MOD_GOLD ) )
 					weaponRef = GetBaseWeaponRef( weaponRef ) + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 
@@ -2873,19 +2866,19 @@ void function OnBuyScreenVarUpdate( entity player, int oldVal, int newVal, bool 
 asset function Arenas_GetPrivateSprite( asset image )
 {
 	if ( image == $"rui/hud/gametype_icons/survival/crafting_currency" )
-		return $"rui/arenas/icons/crafting_currency"
+		return $"rui/icons/crafting_currency"
 	if ( image == $"rui/hud/revenant_shadow_effects/player_info_shadow_mode" )
-		return $"rui/arenas/death_protection/player_info_shadow_mode"
+		return $"rui/death_protection/player_info_shadow_mode"
 	if ( image == $"rui/weapon_icons/r5/weapon_rampart_turret" )
-		return $"rui/arenas/weapon_icons/weapon_rampart_turret"
+		return $"rui/weapon_icons/weapon_rampart_turret"
 	if ( image == $"rui/pilot_loadout/mods/empty_mag_sniper" )
-		return $"rui/arenas/s25_duels/60ab0fbdf400f1dc"
+		return $"rui/duels/60ab0fbdf400f1dc"
 	if ( image == $"rui/pilot_loadout/mods/sniper_mag" )
-		return $"rui/arenas/s25_duels/a83d6a4f9470df9c"
+		return $"rui/duels/a83d6a4f9470df9c"
 	if ( image == $"rui/pilot_loadout/mods/empty_laser_sight" )
-		return $"rui/arenas/s25_duels/d18934bc4afdab27"
+		return $"rui/duels/d18934bc4afdab27"
 	if ( image == $"rui/pilot_loadout/mods/laser_sight" )
-		return $"rui/arenas/s25_duels/d7cc27146d5e902e"
+		return $"rui/duels/d7cc27146d5e902e"
 	return image
 }
 

@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/levels/sh_pathfinder_tt_common.nut
 //	Olympus Fight Night Boxing Ring (Melee-Only Arena)
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function PathTT_Init

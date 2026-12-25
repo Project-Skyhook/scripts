@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/sh_warp_gates.gnut
 //	Singh Labs Giant Phase Portal & Olympus Phase Runner
-//	Backported from real Season 21 Respawn server logic for Skyhook
+//	Backported from Respawn server logic for Skyhook
 //=========================================================
 
 global function ShWarpGates_Init

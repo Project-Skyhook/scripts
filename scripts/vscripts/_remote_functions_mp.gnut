@@ -247,6 +247,7 @@ void function RemoteFunctions_Init_Begin()
 			Remote_RegisterClientFunction( "ServerCallback_SetCommsDialogueEnabled", "int", 0, 2 )
 
 			Inventory_RegisterNetworking()
+			UpgradeCore_RegisterNetworking()
 			PlayerMatchState_RegisterNetworking()
 			Waypoints_RegisterNetworking()
 			RespawnBeacons_RegisterNetworking()
@@ -488,6 +489,9 @@ void function RemoteFunctions_Init_Begin()
 	Remote_RegisterUntypedFunction_deprecated( "Dev_DestroyTextInfoPanelWithID" )
 
 	Remote_RegisterClientFunction( "ServerToClient_ScreenCoverTransition", "float", 0.0, 5000.0, 32 )
+
+	Remote_RegisterClientFunction( "ServerToClient_OnRedeployBalloonZiplineStart", "entity" )
+	Remote_RegisterClientFunction( "ServerToClient_OnRedeployBalloonZiplineStop" )
 
 	//
 	Remote_RegisterClientFunction( "ServerCallback_WatchForSyncedMeleeCancelPeriod", "float", 0.0, 10.0 )

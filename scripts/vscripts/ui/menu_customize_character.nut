@@ -7,8 +7,6 @@ global function CustomizeCharacterMenu_SetCharacter
 struct
 {
 	var menu
-	var titleRui
-	var decorationRui
 
 	var prevButton
 	var nextButton
@@ -28,9 +26,6 @@ void function InitCustomizeCharacterMenu( var newMenuArg )
 
 	SetTabRightSound( menu, "UI_Menu_LegendTab_Select" )
 	SetTabLeftSound( menu, "UI_Menu_LegendTab_Select" )
-
-	file.titleRui = Hud_GetRui( Hud_GetChild( menu, "Title" ) )
-	file.decorationRui = Hud_GetRui( Hud_GetChild( menu, "Decoration" ) )
 
 	file.prevButton = Hud_GetChild( menu, "PrevButton" )
 	HudElem_SetRuiArg( file.prevButton, "flipHorizontal", true )
@@ -59,6 +54,8 @@ void function CustomizeCharacterMenu_OnOpen()
 		foreach ( panel in panels )
 			AddTab( file.menu, panel, GetPanelTabTitle( panel ) )
 
+		CharacterCardsPanel_CreateTabs()
+
 		file.tabsInitialized = true
 	}
 
@@ -74,8 +71,7 @@ void function CustomizeCharacterMenu_OnOpen()
 	//else
 	//	ActivateTab( file.menu, GetMenuActiveTabIndex( file.menu ) )
 
-	RuiSetString( file.titleRui, "title", Localize( ItemFlavor_GetLongName( character ) ).toupper() )
-	RuiSetGameTime( file.decorationRui, "initTime", Time() )
+	CustomizeCharacterMenu_UpdateBanner( character )
 
 	RegisterNewnessCallbacks( character )
 
@@ -163,7 +159,13 @@ void function SwitchCharacters( bool direction )
 	RegisterNewnessCallbacks( nextCharacter )
 	file.characterOrNull = nextCharacter
 	SetTopLevelCustomizeContext( nextCharacter )
-	RuiSetString( file.titleRui, "title", Localize( ItemFlavor_GetLongName( nextCharacter ) ).toupper() )
+	CustomizeCharacterMenu_UpdateBanner( nextCharacter )
+}
+
+
+void function CustomizeCharacterMenu_UpdateBanner( ItemFlavor character )
+{
+	SetTabBanner( file.menu, Localize( ItemFlavor_GetLongName( character ) ).toupper(), ItemFlavor_GetIcon( character ), 0.7 )
 }
 
 

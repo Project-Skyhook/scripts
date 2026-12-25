@@ -8,6 +8,10 @@ global function GetMenuActiveTabIndex
 global function GetTabDataForPanel
 global function GetMenuNumTabs
 global function UpdateMenuTabs
+global function SetTabBanner
+global function SetTabBaseWidth
+global function HideVisibleTabBodies
+global function GetRuiLayoutBaseName
 global function RegisterTabNavigationInput
 global function DeregisterTabNavigationInput
 global function ShowPanel
@@ -61,6 +65,10 @@ global struct TabData
 	int initialFirstTabButtonWidth = -1
 	int initialFirstTabButtonXPos = -1
 	int initialSecondTabButtonXPos = -1
+
+	string bannerTitle = ""
+	asset  bannerLogo = $""
+	float  bannerLogoScale = 1.0
 }
 
 struct
@@ -367,6 +375,50 @@ void function ShutdownAllPanels()
 }
 
 
+// Layouts ported from Season 25 carry an "s25_" prefix in their internal name.
+string function GetRuiLayoutBaseName( var panel )
+{
+	string name = Hud_GetRuiLayoutName( panel )
+	return name.find( "s25_" ) == 0 ? name.slice( 4 ) : name
+}
+
+
+void function SetTabBaseWidth( TabDef tabDef, int width )
+{
+	tabDef.baseWidth = width
+}
+
+
+void function SetTabBanner( var menu, string title, asset logo, float logoScale = 1.0 )
+{
+	TabData tabData = GetTabDataForPanel( menu )
+	tabData.bannerTitle = title
+	tabData.bannerLogo = logo
+	tabData.bannerLogoScale = logoScale
+	UpdateTabBanner( menu, tabData, 0 )
+}
+
+
+void function UpdateTabBanner( var menu, TabData tabData, int totalWidth )
+{
+	if ( !Hud_HasChild( menu, "TabsBackground" ) )
+		return
+
+	var banner = Hud_GetRui( Hud_GetChild( menu, "TabsBackground" ) )
+	RuiSetImage( banner, "smallLogo", tabData.bannerLogo )
+	RuiSetFloat( banner, "smallLogoScale", tabData.bannerLogoScale )
+	RuiSetFloat2( banner, "smallLogoSize", <96.0, 96.0, 1.0> )
+	RuiSetImage( banner, "smallLogoBg", $"rui/events/s25bp/season_lobby_diamond" )
+	RuiSetImage( banner, "bannerLeftImage", $"rui/events/s25bp/season_lobby_bg" )
+	RuiSetImage( banner, "bannerRightImage", $"rui/events/s25bp/season_lobby_rightside_bg" )
+	RuiSetString( banner, "title", tabData.bannerTitle )
+	RuiSetColorAlpha( banner, "titleTextColor", <1.0, 1.0, 1.0>, 1.0 )
+	RuiSetFloat( banner, "callToActionWidth", 190.0 )
+	if ( totalWidth > 0 )
+		RuiSetInt( banner, "totalWidth", totalWidth )
+}
+
+
 void function UpdateMenuTabs()
 {
 	var menu = GetActiveMenu()
@@ -454,12 +506,14 @@ void function UpdateMenuTabs()
 				Hud_SetSelected( tabButton, false )
 
 			RuiSetString( tabButtonRUI, "buttonText", tabDef.title )
-			bool isTallTab = Hud_GetRuiLayoutName( tabButton ) == "tab_button_tall"
-			if ( isTallTab )
+			string layoutName = GetRuiLayoutBaseName( tabButton )
+			bool isTallTab = layoutName == "tab_button_tall"
+			bool isFlatTab = isTallTab || layoutName == "tab_button_short"
+			if ( isFlatTab )
 				RuiSetInt( tabButtonRUI, "subTabActive", -1 )
 
-			RuiSetBool( tabButtonRUI, "useCustomColors", tabDef.useCustomColors && !isTallTab )
-			if ( tabDef.useCustomColors && !isTallTab )
+			RuiSetBool( tabButtonRUI, "useCustomColors", tabDef.useCustomColors && !isFlatTab )
+			if ( tabDef.useCustomColors && !isFlatTab )
 			{
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBGCol", SrgbToLinear( tabDef.customDefaultBGCol ), 1.0 )
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBarCol", SrgbToLinear( tabDef.customDefaultBarCol ), 1.0 )
@@ -471,7 +525,7 @@ void function UpdateMenuTabs()
 
 			Hud_SetEnabled( tabButton, tabDef.enabled )
 			Hud_SetNew( tabButton, tabDef.new )
-			Hud_SetWidth( tabButton, tabData.initialFirstTabButtonWidth )
+			Hud_SetWidth( tabButton, tabDef.baseWidth > 0 ? ContentScaledXAsInt( tabDef.baseWidth ) : tabData.initialFirstTabButtonWidth )
 
 			if ( Tab_IsRootLevel( tabData ) && isNestedTabActive )
 				RuiSetBool( tabButtonRUI, "isInactive", true )
@@ -489,7 +543,7 @@ void function UpdateMenuTabs()
 			}
 
 			firstTabXOffset -= int(tabDef.tabBarLeftOffsetFracIfVisible * float(Hud_GetWidth( tabButton )))
-			totalWidth += REPLACEHud_GetBasePos( tabButton ).x + Hud_GetWidth( tabButton )
+			totalWidth += (isFlatTab ? 0 : REPLACEHud_GetBasePos( tabButton ).x) + Hud_GetWidth( tabButton )
 		}
 
 		foreach ( var remainingTabDivider in availableTabDividers )
@@ -536,7 +590,16 @@ void function UpdateMenuTabs()
 			Hud_SetVisible( rightShoulder, false )
 		}
 
-		if ( Hud_GetRuiLayoutName( leftMostTabButton ) == "tab_button_tall" )
+		string firstLayoutName = GetRuiLayoutBaseName( leftMostTabButton )
+		if ( firstLayoutName == "tab_button_short" )
+		{
+			Hud_SetX( tabButtons[0], -totalWidth / 2 )
+			if ( Hud_HasChild( parentPanel, "TabsBackground" ) )
+				RuiSetInt( Hud_GetRui( Hud_GetChild( parentPanel, "TabsBackground" ) ), "totalWidth", int( totalWidth * 1080.0 / GetScreenSize().height ) )
+			continue
+		}
+
+		if ( firstLayoutName == "tab_button_tall" )
 		{
 			Hud_SetX( tabButtons[0], -totalWidth / 2 )
 			if ( Hud_HasChild( tabsPanel, "Background" ) )
@@ -546,7 +609,9 @@ void function UpdateMenuTabs()
 				RuiSetColorAlpha( background, "gradientColor", <0, 0, 0>, 0.0 )
 				RuiSetFloat( background, "darkenAlpha", 0.65 )
 			}
-			return
+			if ( Tab_IsRootLevel( tabData ) )
+				UpdateTabBanner( menu, tabData, int( totalWidth * 1080.0 / GetScreenSize().height ) )
+			continue
 		}
 
 		if ( tabData.centerTabs )

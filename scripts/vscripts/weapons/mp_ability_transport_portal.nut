@@ -905,8 +905,8 @@ void function Nexus_MarkerThink( entity player, entity receiver )
 {
     player.EndSignal( "OnDestroy" )
     receiver.EndSignal( "OnDestroy" )
-    var marker = CreateCockpitPostFXRui( $"ui/arenas/alter_ultimate/in_world_alter_recall_icon.rpak", 1 )
-    var hint = CreateCockpitPostFXRui( $"ui/arenas/alter_ultimate/alter_ult_hint_display.rpak", 2 )
+    var marker = CreateCockpitPostFXRui( $"ui/in_world_alter_recall_icon.rpak", 1 )
+    var hint = CreateCockpitPostFXRui( $"ui/alter_ult_hint_display.rpak", 2 )
     file.markerRuis[receiver] <- marker
     OnThreadEnd( void function() : (receiver, marker, hint) {
         RuiDestroyIfAlive( marker )

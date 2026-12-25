@@ -21,159 +21,44 @@
         zpos                    4
         wide                    550
         tall                    33
-        rui                     "ui/s25/character_items_header.rpak"
+        rui                     "ui/character_items_header.rpak"
     }
 
-	SectionButton0
-	{
-		ControlName			RuiButton
-		xpos			    123
-		ypos			    96
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-	}
+    TabsBackground
+    {
+        ControlName				RuiPanel
+        InheritProperties		TabsBackgroundShort
+        zpos					5
 
-	SectionButton1
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    3
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
+        pin_to_sibling			PanelFrame
+        pin_corner_to_sibling	TOP
+        pin_to_sibling_corner	TOP
+    }
 
-        pin_to_sibling			SectionButton0
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
+    TabsCommon
+    {
+        ControlName				CNestedPanel
+        classname				"TabsCommonClass"
+        zpos					6
+        wide					%100
+        tall					44
+        visible					1
+        controlSettingsFile		"resource/ui/menus/panels/common_tabs_short.res"
 
-	SectionButton2
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    45
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton1
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-	SectionButton3
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    3
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton2
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-	SectionButton4
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    45
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton3
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-	SectionButton5
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    3
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton4
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-	SectionButton6
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    3
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton5
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-	SectionButton7
-	{
-		ControlName			RuiButton
-		xpos			    0
-		ypos			    3
-		zpos			    3
-		wide			    296
-		tall			    56
-		visible			    0
-		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			SectionButton6
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-	}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        pin_to_sibling			PanelFrame
+        pin_corner_to_sibling	TOP
+        pin_to_sibling_corner	TOP
+    }
 
     CardFramesPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/card_frames.res"
     }
@@ -181,11 +66,12 @@
     CardPosesPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/card_poses.res"
     }
@@ -193,11 +79,12 @@
     CardBadgesPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/card_badges.res"
     }
@@ -205,11 +92,12 @@
     CardTrackersPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/card_trackers.res"
     }
@@ -217,11 +105,12 @@
     IntroQuipsPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/quips.res"
     }
@@ -229,11 +118,12 @@
     KillQuipsPanel
     {
         ControlName				CNestedPanel
-        xpos					491
-        ypos					96
+        classname				"TabPanelClass"
+        xpos					399
+        ypos					125
         wide					1408
         tall					840
-        visible					1
+        visible					0
         tabPosition             1
         controlSettingsFile		"resource/ui/menus/panels/quips.res"
     }
@@ -257,11 +147,11 @@
     CombinedCard
     {
         ControlName				RuiPanel
-        xpos                    -930
-        ypos                    -16
+        xpos                    -820
+        ypos                    -44
         wide					850 //800
         tall					850 //800
-        rui                     "ui/s25/combined_card.rpak"
+        rui                     "ui/combined_card.rpak"
         visible					1
 
         pin_to_sibling			PanelFrame

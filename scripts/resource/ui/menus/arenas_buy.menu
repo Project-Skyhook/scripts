@@ -421,7 +421,7 @@ scripts/resource/ui/menus/arenas_buy.menu
 
 			ruiArgs
 			{
-				basicImage "rui/arenas/arenas_store_purchase_frame_l"
+				basicImage "rui/arenas_store_purchase_frame_l"
 			}
 
 			pin_to_sibling          Weapon_Tab_0
@@ -447,7 +447,7 @@ scripts/resource/ui/menus/arenas_buy.menu
 
             ruiArgs
             {
-                basicImage "rui/arenas/arenas_store_purchase_frame_r"
+                basicImage "rui/arenas_store_purchase_frame_r"
             }
 
             pin_to_sibling          Weapon_Tab_2

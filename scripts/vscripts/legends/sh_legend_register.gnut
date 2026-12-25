@@ -1,0 +1,91 @@
+// Legends added after Season 3: starts their ability scripts.
+
+global function Legends_InitAbilities
+global function Legends_InitPassives
+
+void function Legends_InitAbilities()
+{
+	LegendSupport_Init()
+
+	// Horizon
+	MpSpaceElevatorAbility_Init()
+	MpSpaceElevator_Init()
+	MpWeaponBlackHole_Init()
+
+	// Fuse
+	MpWeaponClusterBombLauncher_Init()
+	MpWeapon_Mortar_Ring_Init()
+	MpWeapon_Mortar_Ring_Missile_Init()
+
+	// Ash
+	MpWeaponAshDataknife_Init()
+	MpWeaponArcBolt_Init()
+	MpWeaponPhaseBreach_Init()
+
+	// Mad Maggie
+	MpMaggieCommon_Init()
+	ShPassiveWarlordsIre_Init()
+	MpWeaponRiotDrill_Init()
+	MpAbilityWreckingBall_Init()
+
+	// Seer
+	PassiveHeartbeatSensor_Init()
+	MpAbilitySonicBlast_Init()
+	MpWeaponEchoLocator_Init()
+
+	// Catalyst
+	ShResin_Init()
+	MpAbilityReinforce_Init()
+	PassiveReinforce_Init()
+	MpAbilitySpikeStrip_Init()
+	MpWeaponFerroWall_Init()
+
+	// Ballistic
+	ShPassiveSling_Init()
+	MpWeaponDebuffZone_Init()
+	MpAbilityPortableAutoLoader_Init()
+
+	// Conduit
+	ShPassiveConduit_Init()
+	MpAbilityConduitArcFlash_Init()
+
+	// Valkyrie
+	MpAbilityValkJets_Init()
+	MpAbilityValkClusterMissile_Init()
+	MpAbilityValkSkyward_Init()
+	UpgradedClusterMissile_Init()
+	UpgradedJets_Init()
+
+	// Vantage
+	PassiveVantage_Init()
+	SniperRecon_Init()
+	Companion_Launch_Init()
+	VantageCompanion_Init()
+	MpWeaponVantageRecall_Init()
+	SniperUlt_Init()
+
+	// Newcastle
+	MpWeaponReviveShield_Init()
+	MpAbilityShieldThrow_Init()
+	MpAbilityArmoredLeap_Init()
+
+	// Revenant (reborn)
+	MpAbilityExectioner_Init()
+	MpAbilityShadowPounceFree_Init()
+	MpAbilityShadowForm_Init()
+
+	// Loba, Rampart
+	ShLobaPassiveEyeForQuality_LevelInit()
+	PassiveGunner_Init()
+}
+
+void function Legends_InitPassives()
+{
+	#if SERVER
+		PassiveSoftLandings_Init()
+		PassiveGrenadier_Init()
+	#endif
+	#if CLIENT
+		CLPassiveSoftLandings_Init()
+	#endif
+}

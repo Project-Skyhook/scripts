@@ -1,4 +1,4 @@
-// Threat Detection System (Backported from S21 Respawn server logic for Wraith Passive & Squad Callouts)
+// Threat Detection System (Backported from Respawn server logic for Wraith Passive & Squad Callouts)
 global function ThreatDetection_Init
 global function ThreatDetection_StartForPlayer
 global function ThreatDetection_StopForPlayer

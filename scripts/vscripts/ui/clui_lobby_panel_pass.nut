@@ -3005,7 +3005,7 @@ void function ShowBattlePassItem_Banner( ItemFlavor item, float scale )
 	float height = scale * BATTLEPASS_BANNER_HEIGHT * BATTLEPASS_BANNER_SCALE
 
 	var topo = CreateRUITopology_Worldspace( origin + <0, 0, height * 0.5>, angles, width, height )
-	var rui  = RuiCreate( $"ui/s25/loot_ceremony_glad_card.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
+	var rui  = RuiCreate( $"ui/loot_ceremony_glad_card.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
 
 	int gcardPresentation
 	if ( itemType == eItemType.gladiator_card_frame )
@@ -3073,7 +3073,7 @@ void function ShowBattlePassItem_Quip( ItemFlavor item, float scale, bool should
 	if ( itemType == eItemType.gladiator_card_intro_quip )
 	{
 		//
-		rui = RuiCreate( $"ui/s25/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
+		rui = RuiCreate( $"ui/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
 		quipCharacter = CharacterIntroQuip_GetCharacterFlavor( item )
 		labelText = "#LOOT_QUIP_INTRO"
 		quipAlias = CharacterIntroQuip_GetVoiceSoundEvent( item )
@@ -3081,7 +3081,7 @@ void function ShowBattlePassItem_Quip( ItemFlavor item, float scale, bool should
 	else
 	{
 		//
-		rui = RuiCreate( $"ui/s25/loot_reward_kill_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
+		rui = RuiCreate( $"ui/loot_reward_kill_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
 		quipCharacter = CharacterKillQuip_GetCharacterFlavor( item )
 		labelText = "#LOOT_QUIP_KILL"
 		quipAlias = CharacterKillQuip_GetVictimVoiceSoundEvent( item )
@@ -3161,7 +3161,7 @@ void function ShowBattlePassItem_Badge( ItemFlavor item, float scale, int level 
 	float height = scale * BATTLEPASS_BADGE_HEIGHT * BATTLEPASS_BADGE_SCALE
 
 	var topo = CreateRUITopology_Worldspace( origin, placardAngles, width, height )
-	var rui  = RuiCreate( $"ui/s25/world_space_badge.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
+	var rui  = RuiCreate( $"ui/world_space_badge.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
 	ItemFlavor dummy
 	CreateNestedGladiatorCardBadge( rui, "badge", LocalClientEHI(), item, 0, dummy, level == -1 ? 0 : level + 2 )
 	RuiSetBool( rui, "isVisible", true )
@@ -3283,7 +3283,7 @@ void function ShowBattlePassItem_WeaponSkinVideo( ItemFlavor item, float scale, 
 	float height = scale * BATTLEPASS_VIDEO_HEIGHT / 14.0
 
 	var topo = CreateRUITopology_Worldspace( origin, angles, width, height )
-	var rui  = RuiCreate( $"ui/s25/finisher_video.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
+	var rui  = RuiCreate( $"ui/finisher_video.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
 
 	fileLevel.videoChannel = ReserveVideoChannel( BattlePassVideoOnFinished )
 	RuiSetInt( rui, "channel", fileLevel.videoChannel )
@@ -3318,7 +3318,7 @@ void function ShowBattlePassItem_MusicPack( ItemFlavor item, float scale, bool s
 	model.SetModelScale( scale * BATTLEPASS_QUIP_SCALE )
 
 	var topo = CreateRUITopology_Worldspace( origin + <0, 0, (height * 0.5)>, placardAngles, width, height )
-	var rui  = RuiCreate( $"ui/s25/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var rui  = RuiCreate( $"ui/loot_reward_intro_quip.rpak", topo, RUI_DRAW_WORLD, 0 )
 
 	string previewAlias = MusicPack_GetPreviewMusic( item )
 
@@ -3361,7 +3361,7 @@ void function ShowBattlePassItem_SkydiveEmote( ItemFlavor item, float scale )
 	float height = scale * BATTLEPASS_VIDEO_HEIGHT / 14.0
 
 	var topo = CreateRUITopology_Worldspace( origin, angles, width, height )
-	var rui  = RuiCreate( $"ui/s25/finisher_video.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
+	var rui  = RuiCreate( $"ui/finisher_video.rpak", topo, RUI_DRAW_VIEW_MODEL, 0 )
 
 	fileLevel.videoChannel = ReserveVideoChannel( BattlePassVideoOnFinished )
 	RuiSetInt( rui, "channel", fileLevel.videoChannel )
@@ -3384,7 +3384,7 @@ void function ShowBattlePassItem_Unknown( ItemFlavor item, float scale )
 	float height = scale * BATTLEPASS_VIDEO_HEIGHT / 16.0
 
 	var topo = CreateRUITopology_Worldspace( origin, angles, width, height )
-	var rui  = RuiCreate( $"ui/s25/loot_reward_temp.rpak", topo, RUI_DRAW_WORLD, 0 )
+	var rui  = RuiCreate( $"ui/loot_reward_temp.rpak", topo, RUI_DRAW_WORLD, 0 )
 
 	RuiSetString( rui, "bodyText", Localize( ItemFlavor_GetLongName( item ) ) )
 

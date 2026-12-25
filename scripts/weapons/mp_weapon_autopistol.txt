@@ -285,7 +285,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/s25/autopistol_rui_upper"
+		"ui"							"ui/autopistol_rui_upper"
 		"mesh"							"models/weapons/attachments/re45_rui_upper"
 		Args
 		{

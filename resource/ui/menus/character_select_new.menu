@@ -83,7 +83,7 @@ resource/ui/menus/character_select_new.menu
         ButtonHintRuiPanel
         {
             ControlName             RuiPanel
-            rui                     "ui/s25/character_select_button_hints.rpak"
+            rui                     "ui/character_select_button_hints.rpak"
             wide			        %100
             tall			        %100
             xpos                    0

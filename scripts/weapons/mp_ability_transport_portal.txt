@@ -10,7 +10,7 @@
 	"weapon_type_flags" "WPT_ULTIMATE"
 	"minimap_reveal_distance" "32000"
 	"dev_menu_type" "offhand"
-	"hud_icon" "rui/arenas/alter_ultimate/222890a420e49ea8"
+	"hud_icon" "rui/alter_ultimate/222890a420e49ea8"
 
 
 	"OnWeaponAttemptOffhandSwitch" "OnWeaponAttemptOffhandSwitch_ability_transport_portal"

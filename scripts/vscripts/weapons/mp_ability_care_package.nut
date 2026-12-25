@@ -1,9 +1,13 @@
 //=========================================================
 //	weapons/mp_ability_care_package.nut
-//	Lifeline Care Package with S21 Smart Squad-Upgrade Loot
+//	Lifeline Care Package with Smart Squad-Upgrade Loot
 //=========================================================
 
 global function OnWeaponPrimaryAttack_care_package_medic
+
+#if SERVER
+const array<string> GOLD_PACKAGE_CONTENTS = [ "helmet_pickup_lv4_abilities", "backpack_pickup_lv4_revive_boost", "incapshield_pickup_lv4_selfrevive" ]
+#endif
 
 struct
 {
@@ -13,6 +17,10 @@ struct
 		"incapshield",
 		"backpack",
 	]
+
+	#if SERVER
+	table< entity, bool > usedGoldPackage
+	#endif
 } file
 
 var function OnWeaponPrimaryAttack_care_package_medic( entity weapon, WeaponPrimaryAttackParams attackParams )
@@ -34,6 +42,13 @@ var function OnWeaponPrimaryAttack_care_package_medic( entity weapon, WeaponPrim
 
 		entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( DROPPOD_SPAWN_FX ), origin, angles )
 		array<string> smartContents = GenerateSmartCarePackageContents( ownerPlayer )
+
+		// Upgrade: the first package after picking it holds gold gear only.
+		if ( ownerPlayer.HasPassive( ePassives.PAS_ULT_UPGRADE_ONE ) && !( ownerPlayer in file.usedGoldPackage ) )
+		{
+			file.usedGoldPackage[ ownerPlayer ] <- true
+			smartContents = GOLD_PACKAGE_CONTENTS
+		}
 
 		thread CreateCarePackageAirdrop(
 			origin, angles,

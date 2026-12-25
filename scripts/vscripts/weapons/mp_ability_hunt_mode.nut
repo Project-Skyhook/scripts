@@ -111,6 +111,10 @@ void function HuntMode_Start( entity player )
 	StatusEffect_AddTimed( player, eStatusEffect.hunt_mode_visuals, 1.0, HUNT_MODE_DURATION, 5.0 )
 	StatusEffect_AddTimed( player, eStatusEffect.speed_boost, 0.15, HUNT_MODE_DURATION, 5.0 )
 
+	// Upgrade: scans come back twice as fast during the hunt.
+	if ( player.HasPassive( ePassives.PAS_TAC_COOLDOWN_REDUCTION ) )
+		UpgradeCore_GiveTacticalMod( player, "tac_cd_in_ult" )
+
 	thread HuntMode_PlayLoopingBodyFx( player )
 
 	OnThreadEnd(
@@ -118,6 +122,7 @@ void function HuntMode_Start( entity player )
 		{
 			if ( IsValid( player ) )
 			{
+				UpgradeCore_TakeTacticalMod( player, "tac_cd_in_ult" )
 				StatusEffect_StopAllOfType( player, eStatusEffect.threat_vision )
 				StatusEffect_StopAllOfType( player, eStatusEffect.hunt_mode )
 				StatusEffect_StopAllOfType( player, eStatusEffect.hunt_mode_visuals )

@@ -110,7 +110,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             tall					365
             xpos                    48
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -139,7 +139,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             tall					365
             xpos                    48
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -162,7 +162,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             tall					365
             xpos                    48
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -185,7 +185,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             tall					365
             xpos                    48
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7
@@ -208,7 +208,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             tall					365
             xpos                    48
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             cursorVelocityModifier  0.7

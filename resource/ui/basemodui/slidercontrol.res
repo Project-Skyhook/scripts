@@ -8,7 +8,7 @@ Resource/UI/SliderControl.res
         visible					1
         enabled					1
         style					SliderButton
-        rui						"ui/s25/settings_base_button.rpak"
+        rui						"ui/settings_base_button.rpak"
         clipRui					1
         autoResize				1
         pinCorner				0
@@ -18,7 +18,7 @@ Resource/UI/SliderControl.res
 	LblSliderText
 	{
 		ControlName				RuiPanel
-        rui						"ui/s25/settings_slider_label.rpak"
+        rui						"ui/settings_slider_label.rpak"
 		fieldName				LblSliderText
 		xpos                    0
 		wide					60
@@ -44,7 +44,7 @@ Resource/UI/SliderControl.res
 		visible					1
 		enabled					1
 		tabPosition				0
-		rui                     "ui/s25/settings_slider.rpak"
+		rui                     "ui/settings_slider.rpak"
 	}
 
 	PnlDefaultMark
@@ -54,7 +54,7 @@ Resource/UI/SliderControl.res
 		zpos					10
 		wide					2
 		tall					60
-		rui                     "ui/s25/settings_slider_default.rpak"
+		rui                     "ui/settings_slider_default.rpak"
 		visible					1
 
 		pin_corner_to_sibling	CENTER

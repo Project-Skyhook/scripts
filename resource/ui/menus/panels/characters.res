@@ -23,7 +23,7 @@
         wide                    1920
         tall                    %100
         visible			        1
-        rui                     "ui/arenas/select/lobby_character_screen_name_plate.rpak"
+        rui                     "ui/lobby_character_screen_name_plate.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP
@@ -39,12 +39,12 @@
         labelText				"This is a Label"
         fgcolor_override		"220 220 220 255"
         fontHeight              30
-        xpos                    0
-        ypos                    -50
+        xpos                    -27
+        ypos                    -540
 
         pin_to_sibling			PanelFrame
-        pin_corner_to_sibling	CENTER
-        pin_to_sibling_corner	BOTTOM
+        pin_corner_to_sibling	TOP_LEFT
+        pin_to_sibling_corner	TOP_LEFT
     }
 
     TopRowAnchor
@@ -87,7 +87,7 @@
         visible                 0
         enabled                 0
         zpos                    -1
-        rui                     "ui/arenas/select/character_button_shelf.rpak"
+        rui                     "ui/character_button_shelf.rpak"
 
         pin_to_sibling			TopRowAnchor
         pin_corner_to_sibling	CENTER
@@ -104,7 +104,7 @@
         visible                 0
         enabled                 0
         zpos                    -1
-        rui                     "ui/arenas/select/character_button_shelf.rpak"
+        rui                     "ui/character_button_shelf.rpak"
 
         pin_to_sibling			TopRowAnchor
         pin_corner_to_sibling	CENTER
@@ -121,7 +121,7 @@
         visible                 0
         enabled                 0
         zpos                    -1
-        rui                     "ui/arenas/select/character_button_shelf.rpak"
+        rui                     "ui/character_button_shelf.rpak"
 
         pin_to_sibling			BottomRowAnchor
         pin_corner_to_sibling	CENTER
@@ -138,7 +138,7 @@
         visible                 0
         enabled                 0
         zpos                    -1
-        rui                     "ui/arenas/select/character_button_shelf.rpak"
+        rui                     "ui/character_button_shelf.rpak"
 
         pin_to_sibling			BottomRowAnchor
         pin_corner_to_sibling	CENTER
@@ -155,7 +155,7 @@
         visible                 0
         enabled                 0
         zpos                    -1
-        rui                     "ui/arenas/select/character_button_shelf.rpak"
+        rui                     "ui/character_button_shelf.rpak"
 
         pin_to_sibling			BottomRowAnchor
         pin_corner_to_sibling	CENTER

@@ -132,6 +132,11 @@ WeaponData
 
 	Mods
 	{
+		tac_cd_in_ult
+		{
+			"regen_ammo_refill_rate"		"*2.0"
+		}
+
 		survival_armor_cooldown_mod
 		{
 			"regen_ammo_refill_rate"    "*1.25"

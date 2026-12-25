@@ -1,0 +1,32 @@
+global function InitLegendPassives
+global function RemoveLegendPassives
+
+void function InitLegendPassives()
+{
+	if ( !IsArenaMode() )
+		return
+
+	// Character assignment and standing up after a revive can grant passives
+	// after the round loadout. Enforce the playlist at that grant point too.
+	for ( int passive = 0; passive < ePassives._count; ++passive )
+		if ( !IsEquipmentPassive( passive ) )
+			AddCallback_OnPassiveChanged( passive, OnDisabledLegendPassiveChanged )
+}
+
+bool function IsEquipmentPassive( int passive )
+{
+	return passive == ePassives.PAS_SELF_REVIVE || passive == ePassives.PAS_GUARDIAN_ANGEL
+}
+
+void function RemoveLegendPassives( entity player )
+{
+	for ( int passive = 0; passive < ePassives._count; ++passive )
+		if ( player.HasPassive( passive ) && !IsEquipmentPassive( passive ) )
+			TakePassive( player, passive )
+}
+
+void function OnDisabledLegendPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	if ( nowHas && IsValid( player ) && IsArenaMode() && !Arenas_AreAbilitiesEnabled() )
+		TakePassive( player, passive )
+}

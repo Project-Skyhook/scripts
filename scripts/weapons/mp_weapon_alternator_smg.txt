@@ -384,7 +384,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/s25/alternator_reticle"
+		"ui"							"ui/alternator_reticle"
 		"mesh"							"models/weapons/attachments/alternator_rui_upper"
 		Args
 		{

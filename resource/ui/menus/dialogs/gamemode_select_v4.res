@@ -57,7 +57,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
         BG
 		{
 			ControlName				RuiPanel
-			rui                     "ui/s25/basic_image.rpak"
+			rui                     "ui/basic_image.rpak"
             wide			        %110
             tall			        %110
 			visible					1
@@ -84,7 +84,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             enabled					1
             proportionalToParent    1
             visible                 1
-            rui 					"ui/s25/generic_menu_header.rpak"
+            rui 					"ui/generic_menu_header.rpak"
 
             ruiArgs
             {
@@ -104,7 +104,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    -50
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -135,7 +135,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    0
             zpos                    10
-            rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+            rui                     "ui/gamemode_select_lobby_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -165,7 +165,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    -80
             xpos                    0
             zpos                    90
-            rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+            rui                     "ui/gamemode_select_lobby_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -241,7 +241,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    15
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -316,7 +316,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    15
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -391,7 +391,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    15
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -517,7 +517,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    15
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -642,7 +642,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             xpos                    15
             zpos                    10
-            rui                     "ui/s25/gamemode_select_button.rpak"
+            rui                     "ui/gamemode_select_button.rpak"
             labelText               ""
             visible					1
             tabPosition             1
@@ -767,7 +767,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             wide					500
             tall					48
             visible					0
-            rui					    "ui/s25/battle_pass_footer_bar_v2.rpak"
+            rui					    "ui/battle_pass_footer_bar_v2.rpak"
             //proportionalToParent    1
 
             ruiArgs
@@ -788,7 +788,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             wide					64
             tall					64
-            rui                     "ui/s25/arrow_button_square.rpak"
+            rui                     "ui/arrow_button_square.rpak"
             labelText               ""
             visible					0
             cursorVelocityModifier  0.7
@@ -812,7 +812,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
             ypos                    0
             wide					64
             tall					64
-            rui                     "ui/s25/arrow_button_square.rpak"
+            rui                     "ui/arrow_button_square.rpak"
             labelText               ""
             visible					0
             cursorVelocityModifier  0.7

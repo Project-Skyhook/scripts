@@ -182,6 +182,13 @@ void function ChatMenuButton_Down( entity player )
 	if ( TryPingBlockingFunction( player, "quickchat" ) )
 		return
 
+	// The chat wheel button opens the upgrade menu instead while there is an upgrade to pick.
+	if ( UpgradeCore_GetUnspentUpgradePoints( player ) > 0 )
+	{
+		UpgradeSelectionMenu_Open()
+		return
+	}
+
 	int ms = PlayerMatchState_GetFor( player )
 
 	if ( !IsFiringRangeGameMode() )
@@ -301,7 +308,7 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 		file.menuRuiLastShutdown = null
 	}
 
-	asset menuAsset = $"ui/s25/comms_menu.rpak"
+	asset menuAsset = $"ui/comms_menu.rpak"
 	file.menuOptionRuiAsset = $""
 	if ( commsMenuStyle in file.menuRuiOverrides )
 	{
@@ -1772,7 +1779,7 @@ bool function CommsMenu_CanUseMenu( entity player )
 
 #endif
 
-	if ( IsCommsMenuActive() )
+	if ( IsCommsMenuActive() || UpgradeSelectionMenu_IsActive() )
 		return false
 
 	#if(true)

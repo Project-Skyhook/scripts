@@ -31,7 +31,7 @@ playlists
 
 				enable_report                                  2
 				enable_three_weapons                           0
-				charselect_intro_countdown_duration            5
+				charselect_intro_countdown_duration            0
 				wait_for_players_forever                       0
 
 
@@ -331,6 +331,7 @@ playlists
 			inherit survival
 			vars
 			{
+				passive_upgrade_core_harvester_delay           0.0
 				name                                           "survival_staging_baseline"
 				visible                                        0
 				max_teams                                      20
@@ -375,6 +376,10 @@ playlists
 			inherit survival_staging_baseline
 			vars
 			{
+				match_ending_enabled                           0
+				passive_upgrade_core_enabled                   0
+				survival_gadget_slot_enabled                     0
+
 				visible                                        0
 				ui_slot                                        training
 				video                                          _temp
@@ -449,6 +454,14 @@ playlists
 			inherit defaults
 			vars
 			{
+				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
+				passive_upgrade_core_enabled                   1
+				survival_gadget_slot_enabled                     1
+				// EVO needed for each level.
+				passive_upgrade_core_xp_thresholds             "450 1350 2000"
+				passive_upgrade_core_harvester_count           20
+				passive_upgrade_core_harvester_delay           100.0 // Seconds into the match
+
 				visible                                        1
 				battlechatter_enabled                          1
 				name                                           "Survival"
@@ -493,6 +506,14 @@ playlists
 			inherit defaults
 			vars
 			{
+				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
+				passive_upgrade_core_enabled                   1
+				survival_gadget_slot_enabled                     1
+				// EVO needed for each level.
+				passive_upgrade_core_xp_thresholds             "450 1350 2000"
+				passive_upgrade_core_harvester_count           20
+				passive_upgrade_core_harvester_delay           100.0 // Seconds into the match
+
 				panel_image                                    panel_worlds_edge
 				visible                                        0
 				battlechatter_enabled                          1
@@ -564,6 +585,14 @@ playlists
 			inherit defaults
 			vars
 			{
+				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
+				passive_upgrade_core_enabled                   1
+				survival_gadget_slot_enabled                     1
+				// EVO needed for each level.
+				passive_upgrade_core_xp_thresholds             "400 1100 1700"
+				passive_upgrade_core_harvester_count           20
+				passive_upgrade_core_harvester_delay           100.0 // Seconds into the match
+
 				name                                           "Survival Duos"
 				description                                    #PL_DES_DUO_SHORT
 				abbreviation                                   #PL_DES_DUO_LONG
@@ -753,6 +782,9 @@ playlists
 			inherit survival
 			vars
 			{
+				passive_upgrade_core_enabled                   0
+				survival_gadget_slot_enabled                     0
+
 				name                                           "Hardcore Royale"
 				description                                    "No minimap, Lv1 White Armor cap, and lethal ring damage that burns through shields."
 				abbreviation                                   "Hardcore Royale"
@@ -875,6 +907,9 @@ playlists
 			inherit survival
 			vars
 			{
+				passive_upgrade_core_enabled                   0
+				survival_gadget_slot_enabled                     0
+
 				name                                           "Winter Express"
 				description                                    "Three squads battle to capture the World's Edge Holiday Train. First squad to 3 captures wins!"
 				abbreviation                                   "Winter Express"
@@ -907,6 +942,9 @@ playlists
 			inherit survival
 			vars
 			{
+				passive_upgrade_core_enabled                   0
+				survival_gadget_slot_enabled                     0
+
 				name                                           "Shadow Royale"
 				description                                    "Fallen squadmates return as wall-running Shadows as long as one living Legend in your squad survives."
 				abbreviation                                   "Shadow Royale"
@@ -1339,11 +1377,7 @@ playlists
 				character_passives_enabled                     1
 				// Tactical, ultimate and legend passives; set 0 to disable.
 				arenas_abilities_enabled                       1
-				arenas_s21_inventory                           1
-				character_select_menu_override                 1
-				character_select_name_plate_rui                "ui/arenas/select/character_select_name_plate_new.rpak"
-				character_select_timer_rui                     "ui/arenas/select/character_select_timer_new.rpak"
-				character_select_compact_grid                  1
+				arenas_inventory_menu                           1
 				arenas_ground_attachments                      1
 				loot_show_installed_attachments                1
 				weapon_pickup_hint_rui                         "ui/arenas_loot_weapon.rpak"
@@ -1499,7 +1533,7 @@ playlists
 				character_dummie                               lock
 				character_random                               lock
 				r5reloaded_AnimatedCharacterSelect             0
-				charselect_intro_countdown_duration            3.0
+				charselect_intro_countdown_duration            0
 				character_select_time_max                      6.0
 				character_select_time_min                      4.0
 				charselect_picking_delay_on_first              0.5
@@ -1581,13 +1615,9 @@ playlists
 				arena_duels_match_duration                     300.0
 				arena_duels_round_duration                     30.0
 				// Space-separated weapon loot refs; both opponents get the same roll.
-				arena_duels_primary                            "mp_weapon_rspn101_purpleset mp_weapon_vinson_purpleset mp_weapon_r97_purpleset mp_weapon_arenas_car_purpleset"
-				arena_duels_secondary                          "mp_weapon_wingman_purpleset mp_weapon_autopistol_purpleset mp_weapon_arenas_wingman"
-				arenas_s21_inventory                           1
-				character_select_menu_override                 1
-				character_select_name_plate_rui                "ui/arenas/select/character_select_name_plate_new.rpak"
-				character_select_timer_rui                     "ui/arenas/select/character_select_timer_new.rpak"
-				character_select_compact_grid                  1
+				arena_duels_primary                            "mp_weapon_rspn101_purpleset mp_weapon_vinson_purpleset mp_weapon_r97_purpleset mp_weapon_car_purpleset"
+				arena_duels_secondary                          "mp_weapon_wingman_purpleset mp_weapon_autopistol_purpleset mp_weapon_wingman_akimbo"
+				arenas_inventory_menu                           1
 				arenas_ground_attachments                      1
 				loot_show_installed_attachments                1
 				weapon_pickup_hint_rui                         "ui/arenas_loot_weapon.rpak"

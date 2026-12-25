@@ -133,6 +133,14 @@ Scripts:
 	mp/sh_player_stats_cards.nut
 	sh_loot_ceremony.gnut
 
+	pilot/sh_extra_shields.gnut
+	pilot/sh_pilot_passive_upgrade_core.gnut
+	pilot/sh_upgrade_core_data.gnut
+	pilot/sh_upgrade_core_effects.gnut
+	pilot/sh_gadget_slot.gnut
+	pilot/sh_sniper_ammo.gnut
+	mp/sh_upgrade_selection_menu.nut
+
 	sh_xp.gnut
 	sh_ranked.gnut
 ]
@@ -270,19 +278,6 @@ Scripts:
 	weapons/mp_weapon_vinson.nut
 	weapons/mp_weapon_mastiff.nut
 	weapons/mp_weapon_melee_primary.nut
-
-	weapons/mp_weapon_wraith_kunai_primary.nut
-	weapons/melee_wraith_kunai.nut
-
-	weapons/mp_weapon_bloodhound_axe_primary.nut
-	weapons/melee_bloodhound_axe.nut
-
-	weapons/mp_weapon_lifeline_baton_primary.nut
-	weapons/melee_lifeline_baton.nut
-
-	weapons/mp_weapon_bolo_sword_primary.nut
-	weapons/melee_bolo_sword.nut
-
 
 	weapons/mp_weapon_shadow_squad_hands_primary.nut
 	weapons/melee_shadowsquad_hands.nut
@@ -501,6 +496,7 @@ Scripts:
 	conversation/_survival_commentary.gnut
 
 	gamemodes/_gamemode_tdm.nut
+	gamemodes/_death_recap.nut
 	gamemodes/_gamemode_survival.nut
 	mp/_base_gametype_mp.gnut
 	mp/_playlist.gnut
@@ -515,6 +511,8 @@ Scripts:
 	mp/_loot_ticks.nut
 	pilot/_pilot_tracking_vision.gnut
 	pilot/_pilot_passive_gas_gear.gnut
+	pilot/_pilot_passive_soft_landings.gnut
+	pilot/_pilot_passive_grenadier.gnut
 	pilot/_pilot_passive_medic.gnut
 	pilot/_pilot_passive_adrenaline.gnut
 	mp/_jump_pads.gnut
@@ -600,6 +598,7 @@ Scripts:
 	cl_survival_ship.gnut
 
 	pilot/cl_pilot_tracking_vision.gnut
+	pilot/cl_pilot_passive_soft_landings.gnut
 	pilot/cl_pilot_passive_adrenaline.gnut
 	client/cl_bleedout.gnut
 	mp/cl_jump_pads.gnut
@@ -861,6 +860,82 @@ Scripts:
 	weapons/mp_ability_crypto_drone.nut
 	weapons/mp_ability_crypto_drone_emp.nut
 
+	// Legends added after Season 3
+	weapons/sh_akimbo_native.gnut
+	weapons/sh_ability_native.gnut
+	weapons/mp_ability_phase_door.nut
+	weapons/mp_ability_transport_portal.nut
+	pilot/sh_pilot_passive_remote_deathbox_interact.gnut
+	weapons/sh_akimbo.gnut
+	weapons/mp_weapon_autopistol_fusion.nut
+	weapons/mp_weapon_car.nut
+	weapons/mp_weapon_nemesis.nut
+	weapons/mp_weapon_3030.nut
+	weapons/sh_silence.gnut
+	weapons/mp_ability_silence.nut
+	weapons/mp_ability_revenant_death_totem.nut
+	weapons/mp_ability_shadow_pounce.nut
+	weapons/mp_ability_translocation.nut
+	weapons/mp_ability_black_market.nut
+	weapons/mp_weapon_cover_wall.nut
+	weapons/mp_weapon_mounted_turret_placeable.nut
+	weapons/mp_weapon_mounted_turret_weapon.nut
+	weapons/mp_weapon_mobile_hmg.nut
+	legends/sh_legend_abilities.gnut
+	legends/sh_alter_abilities.gnut
+	legends/sh_legend_support.gnut
+	weapons/mp_ability_space_elevator_tac.nut
+	mp/sh_space_elevator.gnut
+	weapons/mp_ability_horizon_black_hole.nut
+	legends/sh_portal_tunnel.gnut
+	weapons/mp_weapon_cluster_bomb_launcher.nut
+	weapons/mp_weapon_mortar_ring.nut
+	weapons/mp_weapon_mortar_ring_missile.nut
+	weapons/mp_weapon_ash_dataknife.nut
+	weapons/mp_weapon_arc_bolt.nut
+	weapons/mp_weapon_phase_breach.nut
+	weapons/mp_weapon_maggie_common.nut
+	weapons/mp_weapon_riot_drill.nut
+	weapons/mp_ability_wrecking_ball.nut
+	pilot/sh_pilot_passive_warlords_ire.gnut
+	weapons/mp_ability_heartbeat_sensor.nut
+	weapons/mp_ability_sonic_blast.nut
+	weapons/mp_ability_echo_locator.nut
+	pilot/sh_pilot_passive_conduit.gnut
+	weapons/mp_ability_conduit_arc_flash.nut
+	weapons/mp_ability_conduit_shield_mines.nut
+	weapons/mp_ability_conduit_shield_mines_line.nut
+	weapons/mp_ability_debuff_zone.nut
+	weapons/mp_ability_portable_auto_loader.nut
+	pilot/sh_pilot_passive_sling.gnut
+	mp/sh_resin.gnut
+	weapons/mp_ability_spike_strip.nut
+	weapons/mp_weapon_ferro_wall.nut
+	weapons/mp_ability_revenant_shadow_pounce_free.nut
+	weapons/mp_ability_shadow_form.nut
+	weapons/mp_ability_executioner.nut
+	abilities/loba_passive_eye_for_quality.nut
+	pilot/sh_pilot_passive_gunner.gnut
+	weapons/mp_ability_valk_jets.nut
+	weapons/mp_ability_valk_cluster_missile.nut
+	weapons/mp_ability_valk_skyward.nut
+	weapons/mp_ability_companion_launch.nut
+	weapons/mp_ability_companion_launch_entry.nut
+	sh_companion_pathfinding.gnut
+	weapons/sh_vantage_companion.nut
+	weapons/mp_ability_sniper_ult.nut
+	weapons/mp_weapon_vantage_recall.nut
+	pilot/_pilot_passive_sniper.gnut
+	weapons/sniper_recon_info.nut
+	weapons/mp_weapon_revive_shield.nut
+	weapons/mp_ability_shield_throw.nut
+	weapons/mp_ability_armored_leap.nut
+	weapons/mp_ability_valk_jets_upgraded.nut
+	weapons/mp_ability_valk_cluster_missile_upgraded.nut
+	weapons/mp_ability_reinforce.nut
+	pilot/sh_pilot_passive_reinforce.gnut
+	legends/sh_legend_register.gnut
+
 
 	sh_clientmusic.gnut
 
@@ -870,6 +945,8 @@ Scripts:
 	mp/sh_gas.gnut
 	mp/sh_shellshock.gnut
 	weapons/sh_care_package.nut
+	weapons/mp_ability_mobile_respawn_beacon.nut
+	weapons/mp_ability_redeploy_balloon.nut
 
 	mp/sh_weapon_inspect.gnut
 ]
@@ -943,29 +1020,6 @@ Scripts:
 [
 	gamemodes/arenas/sh_arenas_utility.gnut
 	gamemodes/arenas/sh_arenas_helpers.gnut
-	gamemodes/arenas/weapons/arenas_akimbo_native.gnut
-	gamemodes/arenas/abilities/arenas_ability_native.gnut
-	weapons/mp_ability_phase_door.nut
-	weapons/mp_ability_transport_portal.nut
-	pilot/sh_pilot_passive_remote_deathbox_interact.gnut
-	gamemodes/arenas/weapons/arenas_akimbo.gnut
-	gamemodes/arenas/weapons/arenas_retail_pistols.nut
-	gamemodes/arenas/weapons/arenas_car.nut
-	gamemodes/arenas/weapons/arenas_nemesis.nut
-	gamemodes/arenas/weapons/arenas_3030.nut
-	gamemodes/arenas/abilities/revenant_silence_shared.gnut
-	gamemodes/arenas/abilities/revenant_silence.nut
-	gamemodes/arenas/abilities/revenant_death_totem.nut
-	gamemodes/arenas/abilities/revenant_shadow_pounce.nut
-	gamemodes/arenas/abilities/loba_translocation.nut
-	gamemodes/arenas/abilities/loba_black_market.nut
-	gamemodes/arenas/abilities/rampart_cover_wall.nut
-	gamemodes/arenas/abilities/rampart_turret_placeable.nut
-	gamemodes/arenas/abilities/rampart_turret_weapon.nut
-	gamemodes/arenas/abilities/rampart_mobile_hmg.nut
-	gamemodes/arenas/abilities/arenas_passives.gnut
-	gamemodes/arenas/abilities/sh_arenas_legends.gnut
-	gamemodes/arenas/abilities/sh_arenas_alter.gnut
 	gamemodes/arenas/sh_gamemode_arenas.gnut
 	gamemodes/arenas/sh_arenas_buy_system.nut
 	gamemodes/arenas/sh_arenas_common.nut
@@ -973,6 +1027,7 @@ Scripts:
 	gamemodes/arenas/sh_cash_station.gnut
 	gamemodes/arenas/arenas_care_package_ammo.nut
 	gamemodes/arenas/arenas_doors.nut
+	legends/sh_legend_passives.gnut
 	gamemodes/arenas/_gamemode_arenas.nut
 	gamemodes/arenas/sh_arena_duels_locations.gnut
 	gamemodes/arenas/sh_arena_duels.gnut
@@ -985,28 +1040,6 @@ Scripts:
 [
 	gamemodes/arenas/sh_arenas_utility.gnut
 	gamemodes/arenas/sh_arenas_helpers.gnut
-	gamemodes/arenas/weapons/arenas_akimbo_native.gnut
-	gamemodes/arenas/abilities/arenas_ability_native.gnut
-	weapons/mp_ability_phase_door.nut
-	weapons/mp_ability_transport_portal.nut
-	pilot/sh_pilot_passive_remote_deathbox_interact.gnut
-	gamemodes/arenas/weapons/arenas_akimbo.gnut
-	gamemodes/arenas/weapons/arenas_retail_pistols.nut
-	gamemodes/arenas/weapons/arenas_car.nut
-	gamemodes/arenas/weapons/arenas_nemesis.nut
-	gamemodes/arenas/weapons/arenas_3030.nut
-	gamemodes/arenas/abilities/revenant_silence_shared.gnut
-	gamemodes/arenas/abilities/revenant_silence.nut
-	gamemodes/arenas/abilities/revenant_death_totem.nut
-	gamemodes/arenas/abilities/revenant_shadow_pounce.nut
-	gamemodes/arenas/abilities/loba_translocation.nut
-	gamemodes/arenas/abilities/loba_black_market.nut
-	gamemodes/arenas/abilities/rampart_cover_wall.nut
-	gamemodes/arenas/abilities/rampart_turret_placeable.nut
-	gamemodes/arenas/abilities/rampart_turret_weapon.nut
-	gamemodes/arenas/abilities/rampart_mobile_hmg.nut
-	gamemodes/arenas/abilities/sh_arenas_legends.gnut
-	gamemodes/arenas/abilities/sh_arenas_alter.gnut
 	gamemodes/arenas/sh_gamemode_arenas.gnut
 	gamemodes/arenas/sh_arenas_buy_system.nut
 	gamemodes/arenas/sh_arenas_common.nut

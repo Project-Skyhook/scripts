@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/spawn.nut
 //	Smart LOS / Enemy-Distance / Teammate-Proximity Spawn Scoring
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function Spawn_Init

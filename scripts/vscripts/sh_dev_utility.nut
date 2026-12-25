@@ -38,38 +38,6 @@ void function ShDevUtility_Init()
 }
 #endif
 
-#if SERVER
-void function SetupHeirloom( bool allplayers = false)
-{
-	if ( allplayers )
-	{
-		foreach( entity player in GetPlayerArray() )
-		{
-			if ( !IsValid( player ) )
-				return
-
-			player.TakeOffhandWeapon(OFFHAND_MELEE)
-			player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_2 )
-			player.GiveWeapon( "mp_weapon_bolo_sword_primary", WEAPON_INVENTORY_SLOT_PRIMARY_2 )
-			player.GiveOffhandWeapon( "melee_bolo_sword", OFFHAND_MELEE )
-			Dev_PrintMessage( player, "R5RELOADED CUSTOM HEIRLOOM", "Ported by @KralRindo, Textured by @Aetheon_ & @KralRindo. Powered by REPAK", 4, "LootCeremony_LootHologram_Appear_Heirloom" )
-		}
-	}
-	else
-	{
-		entity player = gp()[0]
-		if ( !IsValid( player ) )
-			return
-
-		player.TakeOffhandWeapon(OFFHAND_MELEE)
-		player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_2 )
-		player.GiveWeapon( "mp_weapon_bolo_sword_primary", WEAPON_INVENTORY_SLOT_PRIMARY_2 )
-		player.GiveOffhandWeapon( "melee_bolo_sword", OFFHAND_MELEE )
-		Dev_PrintMessage( player, "R5RELOADED CUSTOM HEIRLOOM", "Ported by @KralRindo, Textured by @Aetheon_ & @KralRindo. Powered by REPAK", 4, "LootCeremony_LootHologram_Appear_Heirloom" )
-	}
-}
-#endif
-
 #if SERVER || CLIENT || UI
 void function ShDevConsole_Init()
 {
@@ -665,7 +633,7 @@ var function DEV_ToggleScreenAlignmentTool()
 
 	UISize screenSize = GetScreenSize()
 	DEV_screenAlignmentTopo = RuiTopology_CreatePlane( <0, 0, 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ), 0>, false )
-	DEV_screenAlignmentRui = RuiCreate( $"ui/s25/dev_screen_alignment.rpak", DEV_screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9001 )
+	DEV_screenAlignmentRui = RuiCreate( $"ui/dev_screen_alignment.rpak", DEV_screenAlignmentTopo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9001 )
 	RuiSetResolution( DEV_screenAlignmentRui, float( screenSize.width ), float( screenSize.height ) )
 	return DEV_screenAlignmentRui
 }
@@ -700,7 +668,7 @@ void function DEV_PreviewScreenRUI( asset ruiAsset, array<int> bgCol )
 
 	UISize screenSize = GetScreenSize()
 	var topo          = RuiTopology_CreatePlane( <0, 0, 0>, <float( screenSize.width ), 0, 0>, <0, float( screenSize.height ), 0>, false )
-	var rui           = RuiCreate( $"ui/s25/preview_screen_rui.rpak", topo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9002 )
+	var rui           = RuiCreate( $"ui/preview_screen_rui.rpak", topo, RUI_DRAW_HUD, RUI_SORT_SCREENFADE + 9002 )
 	RuiSetColorAlpha( rui, "bgCol", <bgCol[0] / 255.0, bgCol[1] / 255.0, bgCol[2] / 255.0>, bgCol[3] / 255.0 )
 	var nestedRui
 	try
@@ -821,7 +789,7 @@ void function DEV_PreviewCurvedRUI( asset ruiAsset )
 				TITAN_COCKPIT_RUI_SCREEN_WIDTH / 1.7665,
 		TITAN_COCKPIT_RUI_SUBDIV
 	)
-	var rui           = RuiCreate( $"ui/s25/preview_screen_rui.rpak", topo, RUI_DRAW_COCKPIT, RUI_SORT_SCREENFADE + 9002 )
+	var rui           = RuiCreate( $"ui/preview_screen_rui.rpak", topo, RUI_DRAW_COCKPIT, RUI_SORT_SCREENFADE + 9002 )
 	RuiSetColorAlpha( rui, "bgCol", <0.0, 0.0, 0.0>, 0.0 )
 	var nestedRui
 	try

@@ -593,6 +593,9 @@ void function OnWeaponRaise_Consumable( entity weapon )
 	{
 		if ( ShouldPlayUltimateSuperchargedFX( weaponOwner ) )
 			weapon.AddMod( "ultimate_battery_supercharged_fx" )
+
+		if ( PlayerHasPassive( weaponOwner, ePassives.PAS_BATTERY_POWERED ) && PlayerHasPassive( weaponOwner, ePassives.PAS_ULT_UPGRADE_ONE ) )
+			weapon.AddMod( "ultimate_battery_fast_charge" )
 	}
 }
 
@@ -609,7 +612,7 @@ void function Consumable_DisplayProgressBar( entity player, entity weapon, int c
 	float raiseTime = weapon.GetWeaponSettingFloat( eWeaponVar.raise_time )
 	float chargeTime = weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )
 
-	var rui = CreateCockpitPostFXRui( $"ui/s25/consumable_progress.rpak" )
+	var rui = CreateCockpitPostFXRui( $"ui/consumable_progress.rpak" )
 
 	RuiSetGameTime( rui, "healStartTime", Time() )
 	RuiSetString( rui, "consumableName", consumableName )

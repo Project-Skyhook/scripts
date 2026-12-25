@@ -590,7 +590,7 @@ void function TDM_GunGameInit()
 	file.weapons.append( Taketake )
 	
 	//	Longbow
-	GunGameWeapon lbow = { weapon = "mp_weapon_dmr", mods = [ "optic_ranged_aog_variable", "highcal_mag_l3", "barrel_stabilizer_l4_flash_hider", "stock_sniper_l3" ], ... }
+	GunGameWeapon lbow = { weapon = "mp_weapon_dmr", mods = [ "optic_ranged_aog_variable", "sniper_mag_l3", "barrel_stabilizer_l4_flash_hider", "stock_sniper_l3" ], ... }
 	file.weapons.append( lbow )
 	
 	//	Charge Rifle

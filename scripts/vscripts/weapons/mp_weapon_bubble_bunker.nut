@@ -19,6 +19,10 @@ global const asset BUBBLE_BUNKER_BEAM_FX = $"P_wpn_BBunker_beam"
 global const asset BUBBLE_BUNKER_BEAM_END_FX = $"P_wpn_BBunker_beam_end"
 global const asset BUBBLE_BUNKER_SHIELD_FX = $"P_wpn_BBunker_shield"
 global const asset BUBBLE_BUNKER_SHIELD_COLLISION_MODEL = $"mdl/fx/bb_shield.rmdl"
+const asset BUBBLE_BUNKER_SMALL_BEAM_FX = $"P_wpn_BBunker_beam_small"
+const asset BUBBLE_BUNKER_SMALL_BEAM_END_FX = $"P_wpn_BBunker_beam_small_end"
+const asset BUBBLE_BUNKER_SMALL_SHIELD_FX = $"P_wpn_BBunker_shield_small"
+const asset BUBBLE_BUNKER_SMALL_SHIELD_COLLISION_MODEL = $"mdl/fx/bb_shield_small.rmdl"
 global const asset BUBBLE_BUNKER_SHIELD_PROJECTILE = $"mdl/props/gibraltar_bubbleshield/gibraltar_bubbleshield.rmdl"
 
 global const string BUBBLE_BUNKER_SOUND_ENDING = "Gibraltar_BubbleShield_Ending"
@@ -48,6 +52,10 @@ void function MpWeaponBubbleBunker_Init()
 	PrecacheParticleSystem( BUBBLE_BUNKER_BEAM_FX )
 	PrecacheParticleSystem( BUBBLE_BUNKER_SHIELD_FX )
 	PrecacheModel( BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
+	PrecacheParticleSystem( BUBBLE_BUNKER_SMALL_BEAM_FX )
+	PrecacheParticleSystem( BUBBLE_BUNKER_SMALL_BEAM_END_FX )
+	PrecacheParticleSystem( BUBBLE_BUNKER_SMALL_SHIELD_FX )
+	PrecacheModel( BUBBLE_BUNKER_SMALL_SHIELD_COLLISION_MODEL )
 	PrecacheModel( BUBBLE_BUNKER_SHIELD_PROJECTILE )
 
 	#if SERVER
@@ -258,7 +266,7 @@ void function DeployBubbleBunker( entity projectile, float duration )
 		}
 	)
 
-	FriendlyEnemyFXStruct effects = CreateFriendlyEnemyFX( projectile, BUBBLE_BUNKER_BEAM_FX, beamFXOrigin, <-90,0,0>, team)
+	FriendlyEnemyFXStruct effects = CreateFriendlyEnemyFX( projectile, owner.HasPassive( ePassives.PAS_TAC_UPGRADE_TWO ) ? BUBBLE_BUNKER_SMALL_BEAM_FX : BUBBLE_BUNKER_BEAM_FX, beamFXOrigin, <-90,0,0>, team)
 
 	waitthread CreateBubbleShieldAroundProjectile( projectile, team, duration, effects )
 }
@@ -283,7 +291,8 @@ void function CreateBubbleShieldAroundProjectile( entity projectile, int team, f
 
 	owner.EndSignal( "CleanupPlayerPermanents" )
 
-	entity bubbleShield = CreateBubbleShieldWithSettings( owner.GetTeam(), projectile.GetOrigin(), <0,0,0>/*projectile.GetAngles()*/, owner, duration, BUBBLE_BUNKER_DAMAGE_ENEMIES, BUBBLE_BUNKER_SHIELD_FX, BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
+	bool isSmall = owner.HasPassive( ePassives.PAS_TAC_UPGRADE_TWO )
+	entity bubbleShield = CreateBubbleShieldWithSettings( owner.GetTeam(), projectile.GetOrigin(), <0,0,0>/*projectile.GetAngles()*/, owner, duration, BUBBLE_BUNKER_DAMAGE_ENEMIES, isSmall ? BUBBLE_BUNKER_SMALL_SHIELD_FX : BUBBLE_BUNKER_SHIELD_FX, isSmall ? BUBBLE_BUNKER_SMALL_SHIELD_COLLISION_MODEL : BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
 	bubbleShield.RemoveFromAllRealms()
 	bubbleShield.AddToOtherEntitysRealms( projectile )
 
@@ -319,7 +328,7 @@ void function CreateBubbleShieldAroundProjectile( entity projectile, int team, f
 	int startAttachID = projectile.LookupAttachment( "fx_beam" )
 	vector beamFXOrigin = projectile.GetAttachmentOrigin( startAttachID )
 
-	FriendlyEnemyFXStruct effects = CreateFriendlyEnemyFX( projectile, BUBBLE_BUNKER_BEAM_END_FX, beamFXOrigin, <-90,0,0>, team)
+	FriendlyEnemyFXStruct effects = CreateFriendlyEnemyFX( projectile, isSmall ? BUBBLE_BUNKER_SMALL_BEAM_END_FX : BUBBLE_BUNKER_BEAM_END_FX, beamFXOrigin, <-90,0,0>, team)
 
 	OnThreadEnd(
 		function() : ( effects, projectile )
@@ -405,7 +414,7 @@ void function BubbleBunker_EnterDome( entity player, int statusEffect, bool actu
 	if ( player != GetLocalViewPlayer() )
 		return
 
-	file.bubbleBunkerRui = CreateCockpitRui( $"ui/s25/bubble_bunker.rpak", HUD_Z_BASE )
+	file.bubbleBunkerRui = CreateCockpitRui( $"ui/bubble_bunker.rpak", HUD_Z_BASE )
 	RuiTrackFloat( file.bubbleBunkerRui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 	RuiTrackFloat( file.bubbleBunkerRui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
 }

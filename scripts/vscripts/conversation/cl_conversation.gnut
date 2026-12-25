@@ -1435,7 +1435,7 @@ var function CreateWaveformVideo( string title, int team, float duration, entity
 			DestroyWaveform( file.waveformVideoRUI, false )
 		}
 
-		waveformVideoRUI = RuiCreate( $"ui/s25/waveform_video.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+		waveformVideoRUI = RuiCreate( $"ui/waveform_video.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 		timeExtension = 0.0
 
 		entity player = GetLocalClientPlayer()
@@ -1502,7 +1502,7 @@ var function CreateWaveform( string title, float duration, asset specificImage =
 			DestroyWaveform( file.waveformRUI, false )
 		}
 
-		waveformRUI = RuiCreate( $"ui/s25/waveform.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 500 )
+		waveformRUI = RuiCreate( $"ui/waveform.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 500 )
 		timeExtension = 0.0
 
 		entity player = GetLocalClientPlayer()

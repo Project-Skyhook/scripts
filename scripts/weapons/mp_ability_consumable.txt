@@ -103,6 +103,11 @@ WeaponData
 
 	Mods
 	{
+		ultimate_battery_fast_charge
+		{
+			"charge_time"		"*0.5"
+		}
+
 		health_small
 		{
 			"viewmodel" 							"mdl/weapons/health_injector/ptpov_health_injector.rmdl"

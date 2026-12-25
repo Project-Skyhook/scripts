@@ -24,7 +24,7 @@
         zpos                    4
         wide                    550
         tall                    33
-        rui                     "ui/s25/character_items_header.rpak"
+        rui                     "ui/character_items_header.rpak"
     }
 
     SkinBlurb
@@ -35,7 +35,7 @@
         zpos                    0
         wide                    390
         tall                    180
-        rui                     "ui/s25/generic_popup_button.rpak"
+        rui                     "ui/generic_popup_button.rpak"
         visible                 0
 
         pin_to_sibling			PanelFrame
@@ -58,7 +58,7 @@
 
         ButtonSettings
         {
-            rui                     "ui/s25/generic_item_button.rpak"
+            rui                     "ui/generic_item_button.rpak"
             clipRui                 1
             wide					350
             tall					50
@@ -90,7 +90,7 @@
         tall					110
         xpos                    -28
         ypos                    -25
-        rui                     "ui/s25/generic_loot_button.rpak"
+        rui                     "ui/generic_loot_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -107,7 +107,7 @@
         wide                    280
         tall                    110
         ypos                    6
-        rui                     "ui/s25/generic_loot_button.rpak"
+        rui                     "ui/generic_loot_button.rpak"
         labelText               ""
         visible                 1
         cursorVelocityModifier  0.7

@@ -336,15 +336,6 @@ WeaponData
 			"ammo_clip_size"   							"++12"
 		}
 
-		legendary1
-		{
-			"viewmodel"   									"mdl/weapons/m1a1_hemlok/ptpov_hemlok_legendary_01.rmdl"
-			"playermodel" 									"mdl/weapons/m1a1_hemlok/w_hemlok_legendary_01.rmdl"
-
-			// Temporarily disabled so we can equip the optics without error spam
-			//"dof_zoom_nearDepthStart"						"4.750"
-			//"dof_zoom_nearDepthEnd"							"8.000"
-		}
 
 		npc_rifleman
 		{
@@ -358,7 +349,7 @@ WeaponData
 	"ui1_enable"		"1"
 	UiData1
 	{
-		"ui"							"ui/s25/hemlok_bfr_reticle_sight"
+		"ui"							"ui/hemlok_bfr_reticle_sight"
 		"mesh"							"models/weapons/attachments/hemlok_bfr_rui_upper"
 		Args
 		{

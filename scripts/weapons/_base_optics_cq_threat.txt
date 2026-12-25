@@ -42,7 +42,7 @@ WeaponData
 	"ui10_draw_cloaked"	"1"
 	UiData10
 	{
-		"ui"							"ui/s25/cro_threat_sights"
+		"ui"							"ui/cro_threat_sights"
 		"mesh"							"models/weapons/attachments/cro_rui_upper"
 		Args
 		{

@@ -25,6 +25,8 @@ global enum eLootAction
 	USE
 	DISMANTLE
 	WEAPON_TRANSFER
+	EQUIP_AKIMBO
+	EQUIP_TO_SLING
 	IGNORE
 
 	_count
@@ -96,6 +98,14 @@ void function SURVIVAL_LootActions_InitShared()
 
 	action = RegisterLootAction( eLootAction.WEAPON_TRANSFER )
 	action.title = "#LOOT_ACTION_WEAPON_TRANSFER"
+
+	action = RegisterLootAction( eLootAction.EQUIP_AKIMBO )
+	action.title = "#LOOT_ACTION_EQUIP_AKIMBO"
+	action.func = TryEquipAkimbo
+
+	action = RegisterLootAction( eLootAction.EQUIP_TO_SLING )
+	action.title = "#LOOT_ACTION_EQUIP_TO_SLING"
+	action.func = TryEquipToSling
 
 	action = RegisterLootAction( eLootAction.IGNORE )
 	action.title = ""
@@ -217,6 +227,27 @@ bool function TryEquipItem( int action, entity pickup, entity player, int pickup
 
 
 	return pickedUp
+}
+
+// A second identical pistol goes into the other hand.
+bool function TryEquipAkimbo( int action, entity pickup, entity player, int pickupFlags = 0, entity deathBox = null )
+{
+	#if SERVER
+		return Akimbo_PairUp( player, pickup )
+	#else
+		return IsValid( Akimbo_GetHeldSingle( player, SURVIVAL_Loot_GetLootDataByIndex( pickup.GetSurvivalInt() ) ) )
+	#endif
+}
+
+// Ballistic's third weapon slot
+bool function TryEquipToSling( int action, entity pickup, entity player, int pickupFlags = 0, entity deathBox = null )
+{
+	if ( !CanPlayerEquipLootEntToSling( player, pickup ) )
+		return false
+	#if SERVER
+		Sling_PickupWeapon( player, pickup )
+	#endif
+	return true
 }
 
 bool function TrySwapEquipment( int action, entity pickup, entity player, int pickupFlags = 0, entity deathBox = null )
@@ -578,15 +609,15 @@ bool function EquipEquipment( entity pickup, entity player, string equipSlot, en
 		if ( es.trackingVisionExchangePOI != -1 )
 			TrackingVision_CreatePOI( es.trackingVisionExchangePOI, player, pickup.GetOrigin(), player.GetTeam(), player )
 
-		entity drop = SpawnGenericLoot( oldEquipData.ref, origin, <0,0,0>, 1 )
+		int oldShields = player.GetShieldHealth() + GetPlayerExtraShields( player )
+		entity drop = SpawnGenericLoot( UpgradeCore_GetRefForDroppedArmor( oldEquipData.ref, oldShields ), origin, <0,0,0>, 1 )
 		SetItemSpawnSource( drop, eSpawnSource.PLAYER_DROP, player )
 
 		if ( oldEquipData.lootType == eLootType.ARMOR  )
 		{
 			if ( GetCurrentPlaylistVarInt( "survival_shields", 1 ) == 1 )
 			{
-				int dropShieldHealth = player.GetShieldHealth()
-				drop.SetSurvivalProperty( dropShieldHealth )
+				drop.SetSurvivalProperty( oldShields )
 			}
 			else if ( GetCurrentPlaylistVarInt( "survival_shields", 1 ) == 4 )
 			{
@@ -632,7 +663,7 @@ bool function ExtendedSwap( entity pickup, entity player, void functionref( enti
 			settings.loopSound = "UI_Survival_PickupTicker"
 			settings.successSound = data.pickupSound_1p
 			settings.successPlayPickupEffect = true
-			settings.displayRui = $"ui/s25/extended_use_hint.rpak"
+			settings.displayRui = $"ui/extended_use_hint.rpak"
 			settings.displayRuiFunc = DisplayRuiForMainWeaponSwap
 			settings.icon = $""
 			settings.hint = SURVIVAL_GetStringForLootAction( eLootAction.SWAP )
@@ -668,7 +699,7 @@ void function ExtendedTrySwapEquipment( entity ent, entity player, ExtendedUseSe
 {
 #if SERVER
 	entity deathBox = settings.entityArg
-	if ( SwapMainWeapon( ent, player, 0, deathBox ) )
+	if ( PickupGroundEquipment( ent, player, 0, deathBox ) )
 		SURVIVAL_PlayerPickedupItem( ent, player, eLootAction.EQUIP, 0 )
 #else
 		LootData data = SURVIVAL_Loot_GetLootDataByIndex( ent.GetSurvivalInt() )

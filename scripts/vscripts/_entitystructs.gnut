@@ -1,3 +1,10 @@
+global struct WeaponMissileMultipleTargetData
+{
+	vector pos
+	vector normal
+	float delay
+}
+
 global struct BeamEffect
 {
 	entity effect
@@ -406,6 +413,31 @@ global struct ServerEntityStruct
 	//Trophy Structs
 	float pylonhealth
 	array<entity> coverWalls
+
+	// Legends added after Season 3
+	array<entity> activeCopycatTraps
+	asset altModel
+	asset baseModel
+	bool blocksThermite = false
+	bool canBeDamagedFromGas = false
+	bool canBurn = false
+	bool castleWallIsEnergized = false
+	bool destroyIfBubbleShieldParentDestroyed
+	bool ignoreJumpPad = false
+	bool ignoreSafePushMode = false
+	bool isInWarpTrigger
+	float lastDeathTime
+	entity lastOwner
+	bool lastWallSegment
+	bool lockdownBuff = false
+	array<entity> mortarRingBurnInflictors
+	array<entity> mortarRingPreburnInflictors
+	bool noFriendlyFireProtection = false
+	entity oppositeDoorForReinforcement
+	float phaseTunnelExitTime
+	bool preventStickyEnts = false
+	array< entity > spikeCoreTriggers
+	void functionref( entity trap, int newTeam ) trapSetTeamFunc
 }
 
 global struct MeritData
@@ -678,6 +710,16 @@ global struct ServerPlayerStruct
 	float lastJumpPadChatterTime = -30
 	int savedTotemHealth = 50
 	float totemRecallTime
+
+	// Legends added after Season 3
+	bool infiniteGameModeAmmo = false
+	float lastShieldMineDamageTime = 0
+	float lastTimeDeactivatedJetpack
+	float nextAllowUseValkUltTime
+	table<entity, float> playerToTimeThatAssistCreditLastsTable
+	array<entity> realmLinkedEntities
+	entity sonarRoundsAttacker
+	entity valkUltProxyEnt
 }
 
 global struct ServerPlayerWaypoint
@@ -816,6 +858,15 @@ global struct ServerWeaponStruct
 	int ornull translocate_wallClimbBlockStatusEffectID = null
 	int ornull translocate_doubleJumpBlockStatusEffectID = null
 	int ornull translocate_wallHangBlockStatusEffectID = null
+
+	// Legends added after Season 3
+	bool fromWall
+	array<string> modsToRemoveOnDrop
+	array<entity> valkAlliesWaitingForLaunch
+	array<entity> valkLaunchedTeammates
+	array<WeaponMissileMultipleTargetData> valkTac_targetData
+	float valkUltStartTime
+	float voDebounceTime = -1.0
 }
 
 
@@ -875,6 +926,22 @@ global struct ServerProjectileStruct
 	vector ownerLocationDebug
 	vector savedSurfaceNormal
 	float lastTeleportTime
+
+	// legends added after Season 3
+	void functionref( entity, DeployableCollisionParams ) deployFunc
+	void functionref( entity, DeployableCollisionParams ) bounceFunc
+	vector savedVel
+	int refundAmount
+
+	// Legends added after Season 3
+	bool bombletFireLinked = false
+	bool bombletIgnited = false
+	bool bombletLanded = false
+	vector mortarRingDirForFireEffect
+	vector mortarRingDirFromCenter
+	vector trackingPosition
+	int valkTacGrenadeHandle
+	vector valkTacMissileStartPos
 }
 
 // hooked up to entity.soul in code

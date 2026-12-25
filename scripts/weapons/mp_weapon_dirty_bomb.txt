@@ -280,6 +280,11 @@ WeaponData
 
 	Mods
 	{
+		upgrade_trap_throw_range
+		{
+			"projectile_launch_speed"		"*1.75"
+		}
+
 		survival_armor_cooldown_mod
 		{
 		    "regen_ammo_refill_rate"    "*1.25"

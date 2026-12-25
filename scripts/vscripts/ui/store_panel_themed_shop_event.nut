@@ -169,12 +169,12 @@ void function ThemedShopPanel_UpdateGRXDependantElements()
 			bool isOwned = false
 			if ( ItemFlavor_GetGRXMode( singleOutputFlav ) == eItemFlavorGRXMode.REGULAR )
 				isOwned = GRX_IsItemOwnedByPlayer_AllowOutOfDateData( singleOutputFlav )
-			else if ( singleOutputFlav == TEMP_GetVoidwalkerBundle() )
-				isOwned = GRX_IsItemOwnedByPlayer_AllowOutOfDateData( GetItemFlavorByAsset( $"settings/itemflav/character_skin/wraith/season02_event02_legendary_01.rpak" ) )
+			else if ( singleOutputFlav == TEMP_GetVoidwalkerBundle() && IsValidItemFlavorSettingsAsset( VOIDWALKER_BUNDLE_SKIN ) )
+				isOwned = GRX_IsItemOwnedByPlayer_AllowOutOfDateData( GetItemFlavorByAsset( VOIDWALKER_BUNDLE_SKIN ) )
 			RuiSetBool( rui, "isOwned", isOwned )
 
 			RuiSetImage( rui, "sourceIcon", ItemFlavor_HasSourceTag( singleOutputFlav ) ? ItemFlavor_GetSourceIcon( singleOutputFlav ) : $"" )
-			RuiSetImage( rui, "plusUpIcon", singleOutputFlav == GetItemFlavorByAsset( $"settings/itemflav/character_skin/wraith/season02_event02_legendary_01.rpak" ) ? $"rui/events/themed_shop_events/bonus_features_icon" : $"" )
+			RuiSetImage( rui, "plusUpIcon", ItemFlavor_GetAsset( singleOutputFlav ) == VOIDWALKER_BUNDLE_SKIN ? $"rui/events/themed_shop_events/bonus_features_icon" : $"" )
 		}
 	}
 	else

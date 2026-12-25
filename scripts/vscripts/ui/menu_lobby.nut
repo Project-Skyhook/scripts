@@ -75,7 +75,7 @@ void function InitLobbyMenu( var newMenuArg )
 
 	RegisterSignal( "LobbyMenuUpdate" )
 
-	RuiSetImage( Hud_GetRui( Hud_GetChild( file.menu, "Logo" ) ), "basicImage", $"rui/menu/lobby/logo" )
+	SetTabBanner( file.menu, "", $"rui/rui_screens/apex_logo" )
 
 	AddMenuEventHandler( menu, eUIEvent.MENU_OPEN, OnLobbyMenu_Open )
 	AddMenuEventHandler( menu, eUIEvent.MENU_CLOSE, OnLobbyMenu_Close )

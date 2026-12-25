@@ -30,6 +30,8 @@ global function GetPingedEntForLocWaypoint
 
 #if SERVER
 global function CreateWaypoint_Custom
+global function CreatePlayerWaypoint_Wrapper
+global function Waypoint_SetQuantityForWaypoint
 
 global function CreateWaypoint_BasicEnt
 global function CreateWaypoint_BasicPos
@@ -97,6 +99,12 @@ global enum eWaypoint
 	//
 
 	BASIC_POI,
+
+	REDEPLOY_BALLOON_LIFE,
+
+	DEATHBOX_NETWORK,
+	NEWCASTLE_MOBILE_SHIELD_LOCATOR,
+	DEVICE_DISABLED,
 
 	_count
 }
@@ -583,7 +591,7 @@ entity function Waypoint_FindPingByTicketID( entity owner, int ticketID )
 #if CLIENT
 void function InstanceWP_Basic( entity wp )
 {
-	var newRui = CreateWaypointRui( $"ui/s25/waypoint_basic_entpos.rpak", 200 )
+	var newRui = CreateWaypointRui( $"ui/waypoint_basic_entpos.rpak", 200 )
 	SetWaypointRui_HUD( wp, newRui )
 
 	RuiKeepSortKeyUpdated( newRui, true, "targetPos" )
@@ -618,7 +626,7 @@ void function InstanceWP_Basic( entity wp )
 			//wp.wp.ruiFullmap = AddLocationPingToFullmap( wp, bigmapIcon, FULLMAP_SIZE_BIG )
 			//	RuiTrackImage( newRui, "iconImage", wp, RUI_TRACK_WAYPOINT_IMAGE, 0 )
 
-			var rui = FullMap_CommonAdd( $"ui/s25/in_world_minimap_square_simple.rpak" )
+			var rui = FullMap_CommonAdd( $"ui/in_world_minimap_square_simple.rpak" )
 			if ( rui == null )
 			{
 				Warning( "Couldn't add ping icon to fullmap." )
@@ -688,7 +696,7 @@ entity function CreateWaypoint_BasicPos( vector position, string promptText, ass
 #if CLIENT
 void function InstanceWP_BasicArea( entity wp )
 {
-	var newRui = CreateWaypointRui( $"ui/s25/waypoint_basic_area.rpak", 200 )
+	var newRui = CreateWaypointRui( $"ui/waypoint_basic_area.rpak", 200 )
 	SetWaypointRui_HUD( wp, newRui )
 
 	RuiTrackFloat3( newRui, "targetCenter", wp, RUI_TRACK_WAYPOINT_VECTOR, 0 )
@@ -720,7 +728,7 @@ entity function CreateWaypoint_BasicArea( vector targetCenter, float areaRadius2
 #if CLIENT
 void function InstanceWP_HubAreaOfInterest( entity wp )
 {
-	var newRui = CreateWaypointRui( $"ui/s25/waypoint_hub_areaofinterest.rpak", 200 )
+	var newRui = CreateWaypointRui( $"ui/waypoint_hub_areaofinterest.rpak", 200 )
 	SetWaypointRui_HUD( wp, newRui )
 
 	RuiTrackFloat3( newRui, "targetCenter", wp, RUI_TRACK_WAYPOINT_VECTOR, 0 )
@@ -798,7 +806,7 @@ void function TriggerUpdateTouchingPlayers_THREAD( entity trigger, entity wp )
 #if CLIENT
 void function InstanceWP_BreadcrumbTrail( entity wp )
 {
-	var newRui = CreateWaypointRui( $"ui/s25/waypoint_basic_entpos.rpak", 200 )
+	var newRui = CreateWaypointRui( $"ui/waypoint_basic_entpos.rpak", 200 )
 	SetWaypointRui_HUD( wp, newRui )
 
 	RuiKeepSortKeyUpdated( newRui, true, "targetPos" )
@@ -1164,7 +1172,7 @@ var function AddLocationPingToFullmap( entity trackEnt, asset icon, float iconSi
 
 var function AddLocationPingToFullmapInternal( asset icon, float iconSize, vector objectScale )
 {
-	var rui = FullMap_CommonAdd( $"ui/s25/in_world_minimap_square_simple.rpak" )
+	var rui = FullMap_CommonAdd( $"ui/in_world_minimap_square_simple.rpak" )
 	if ( rui == null )
 	{
 		Warning( "Couldn't add ping icon to fullmap." )
@@ -1569,6 +1577,13 @@ array<entity> function Waypoints_GetActiveLootPings()
 #endif // CLIENT
 
 #if SERVER
+// How many of something a ping stands for, such as the age of a deathbox.
+void function Waypoint_SetQuantityForWaypoint( entity wp, int val )
+{
+	const int INT_INDEX_PING_COMMON_QUANTITY = 4
+	wp.SetWaypointInt( INT_INDEX_PING_COMMON_QUANTITY, val )
+}
+
 entity function CreatePlayerWaypoint_Wrapper( int waypointType )
 {
 	entity wp = CreatePlayerWaypoint( waypointType )
@@ -1838,6 +1853,7 @@ float function GetDefaultTimeoutForPingType( entity player, int pingType )
 			return 3600.0
 
 		case ePingType.ENEMY_SPECIFIC:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
 			return 8.0
 
 		case ePingType.ENEMY_TRAP:

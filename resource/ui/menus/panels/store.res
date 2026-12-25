@@ -32,7 +32,7 @@
     BusyPanel
     {
         ControlName				RuiPanel
-        rui                     "ui/s25/store_busy.rpak"
+        rui                     "ui/store_busy.rpak"
         ypos					-64
         wide					1728
         tall					864

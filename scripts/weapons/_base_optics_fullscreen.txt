@@ -134,7 +134,7 @@ WeaponData
 	"ui30_draw_cloaked" "1"
 	UiData30
 	{
-		"ui"			"ui/s25/sniper_optic_sights"
+		"ui"			"ui/sniper_optic_sights"
 		"mesh"			"models/weapons/attachments/sniper_optic_sights"
 
 		Args
@@ -160,7 +160,7 @@ WeaponData
 	"ui31_draw_cloaked" "1"
 	UiData31
 	{
-		"ui"			"ui/s25/sniper_optic_variable_sights"
+		"ui"			"ui/sniper_optic_variable_sights"
 		"mesh"			"models/weapons/attachments/sniper_optic_sights"
 
 		Args
@@ -186,7 +186,7 @@ WeaponData
 	"ui32_draw_cloaked" "1"
 	UiData32
 	{
-		"ui" 		"ui/s25/sniper_threat_optic_sights"
+		"ui" 		"ui/sniper_threat_optic_sights"
 		"mesh" 		"models/weapons/attachments/sniper_threat_optic_sights"
 
 		Args

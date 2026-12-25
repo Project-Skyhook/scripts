@@ -50,7 +50,7 @@ bool function Arenas_IsFiniteLaserSightVector( vector value )
 
 int function Arenas_GetLaserSightAttachment( entity weapon, entity viewmodel )
 {
-    if ( weapon.GetWeaponClassName() == ARENAS_AKIMBO_P2020 || weapon.GetWeaponClassName() == "mp_weapon_arenas_wingman" )
+    if ( weapon.GetWeaponClassName() == WPN_AKIMBO_P2020 || weapon.GetWeaponClassName() == "mp_weapon_wingman_akimbo" )
     {
         // The rendered model is authoritative while replicated mode and model
         // changes arrive separately. Native single P2020 lacks this emitter.
@@ -63,7 +63,7 @@ int function Arenas_GetLaserSightAttachment( entity weapon, entity viewmodel )
 
 bool function Arenas_IsLaserSightContextCurrent( entity player, entity weapon, entity viewmodel, asset model, int attachment, int hand, int mode )
 {
-    if ( ArenasRetailPistols_IsLaserSuppressed( weapon, viewmodel ) )
+    if ( AutopistolFusion_IsLaserSuppressed( weapon, viewmodel ) )
         return false
     if ( !Arenas_IsLaserSightPlayerReady( player ) || GetLocalViewPlayer() != player
         || !IsValid( weapon ) || weapon.GetWeaponOwner() != player
@@ -71,13 +71,13 @@ bool function Arenas_IsLaserSightContextCurrent( entity player, entity weapon, e
         || weapon.GetWeaponViewmodel() != viewmodel || viewmodel.GetModelName() != model
         || Arenas_GetLaserSightAttachment( weapon, viewmodel ) != attachment )
         return false
-    if ( Arenas_IsAkimboRef( weapon.GetWeaponClassName() )
+    if ( IsAkimboRef( weapon.GetWeaponClassName() )
         && (mode < 0 || mode > 1 || weapon.GetScriptInt0() != mode) )
         return false
     if ( hand == eActiveInventorySlot.altHand )
     {
         entity main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-        if ( !IsValid( main ) || !Arenas_IsAkimboRef( main.GetWeaponClassName() )
+        if ( !IsValid( main ) || !IsAkimboRef( main.GetWeaponClassName() )
             || main.GetScriptInt0() != 0 || main.GetWeaponClassName() != weapon.GetWeaponClassName() )
             return false
     }
@@ -166,7 +166,7 @@ void function Arenas_LaserSightThink()
             continue
         }
         asset model = viewmodel.GetModelName()
-        int mode = Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+        int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
         if ( model == $"" || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
         {
             Arenas_StopLaserSight()
@@ -296,8 +296,8 @@ void function Arenas_AkimboMateLaserSightThink()
         if ( show )
         {
             main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-            show = IsValid( main ) && Arenas_IsAkimboRef( main.GetWeaponClassName() )
-                && main.HasMod( "arenas_akimbo_active" ) && main.GetScriptInt0() == 0
+            show = IsValid( main ) && IsAkimboRef( main.GetWeaponClassName() )
+                && main.HasMod( "akimbo_active" ) && main.GetScriptInt0() == 0
                 && (main == player.GetNormalWeapon( 0 ) || main == player.GetNormalWeapon( 1 ))
                 && !main.IsWeaponAdsButtonPressed() && !main.IsDiscarding() && !main.IsReloading()
                 && main.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
@@ -310,7 +310,7 @@ void function Arenas_AkimboMateLaserSightThink()
             show = IsValid( weapon ) && player.GetActiveWeapon( eActiveInventorySlot.altHand ) == weapon
                 && weapon.GetWeaponOwner() == player
                 && weapon.GetWeaponClassName() == main.GetWeaponClassName()
-                && weapon.HasMod( "arenas_akimbo_offhand" )
+                && weapon.HasMod( "akimbo_offhand" )
                 && !weapon.IsDiscarding() && !weapon.IsReloading()
                 && weapon.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
         }
@@ -338,7 +338,7 @@ void function Arenas_AkimboMateLaserSightThink()
             continue
         }
         asset model = viewmodel.GetModelName()
-        int mode = Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+        int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
         if ( model == $"" || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
         {
             Arenas_StopAkimboMateLaserSight()
@@ -440,7 +440,7 @@ void function Arenas_DebugLaserSight()
         return
     int attachment = Arenas_GetLaserSightAttachment( weapon, viewmodel )
     asset model = viewmodel.GetModelName()
-    int mode = Arenas_IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+    int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
     if ( attachment > 0 && model != $""
         && Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
     {

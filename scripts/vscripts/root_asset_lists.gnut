@@ -134,11 +134,28 @@ global const array<asset> WEAPON_ASSETS =
 // their saved ItemFlavor IDs before the persistence schema is loaded.
 global function GetCustomCharacterAssets
 
+// Legends that came after Season 3.
+global const array<asset> LATER_CHARACTER_ASSETS = [
+	$"settings/itemflav/character/loba.rpak",
+	$"settings/itemflav/character/rampart.rpak",
+	$"settings/itemflav/character/horizon.rpak",
+	$"settings/itemflav/character/fuse.rpak",
+	$"settings/itemflav/character/valkyrie.rpak",
+	$"settings/itemflav/character/seer.rpak",
+	$"settings/itemflav/character/ash.rpak",
+	$"settings/itemflav/character/madmaggie.rpak",
+	$"settings/itemflav/character/newcastle.rpak",
+	$"settings/itemflav/character/vantage.rpak",
+	$"settings/itemflav/character/catalyst.rpak",
+	$"settings/itemflav/character/ballistic.rpak",
+	$"settings/itemflav/character/conduit.rpak",
+	$"settings/itemflav/character/alter.rpak",
+	$"settings/itemflav/character/revenant.rpak",
+]
+
 array<asset> function GetCustomCharacterAssets()
 {
-	array<asset> result = []
-	if ( Arenas_IsContentEnabled() )
-		result.append( $"settings/itemflav/character/alter.rpak" )
+	array<asset> result = clone LATER_CHARACTER_ASSETS
 
 	foreach ( string assetPath in ModSystem_GetCustomCharacterAssets() )
 	{

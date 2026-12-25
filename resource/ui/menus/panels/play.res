@@ -60,7 +60,7 @@
         tall                    40
         visible                 1
 
-        rui                     "ui/s25/accessibility_hint.rpak"
+        rui                     "ui/accessibility_hint.rpak"
 
         ruiArgs
         {
@@ -81,7 +81,7 @@
         wide					367
         tall					38
         ypos                    16
-        rui                     "ui/s25/generic_button.rpak"
+        rui                     "ui/generic_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -105,7 +105,7 @@
         tall					76
         ypos                    16
         zpos                    10
-        rui                     "ui/s25/generic_dropdown_button.rpak"
+        rui                     "ui/generic_dropdown_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -130,7 +130,7 @@
         tall					168
         ypos                    13
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -156,7 +156,7 @@
         ypos                    0
         xpos                    0
         zpos                    20
-        rui                     "ui/s25/elite_badge_lobby.rpak"
+        rui                     "ui/elite_badge_lobby.rpak"
         labelText               ""
         visible					1
 
@@ -174,7 +174,7 @@
         tall					139
         ypos                    0
         xpos                    0
-        rui                     "ui/s25/ranked_badge_lobby.rpak"
+        rui                     "ui/ranked_badge_lobby.rpak"
         labelText               ""
         visible					0
 
@@ -193,7 +193,7 @@
         ypos                    5
         xpos                    0
         zpos                    20
-        rui                     "ui/s25/about_ltm_button.rpak"
+        rui                     "ui/about_ltm_button.rpak"
 
         labelText               ""
         visible					1
@@ -217,7 +217,7 @@
         xpos                    0
         zpos					3
 
-        rui						"ui/s25/menu_button_small.rpak"
+        rui						"ui/menu_button_small.rpak"
         labelText               ""
         visible					0
 
@@ -248,7 +248,7 @@
         classname               "MenuButton MatchmakingStatusRui"
         wide					367
         tall					112
-        rui                     "ui/s25/generic_ready_button.rpak"
+        rui                     "ui/generic_ready_button.rpak"
         labelText               ""
         visible					1
 		cursorVelocityModifier  0.7
@@ -303,7 +303,7 @@
 		wide					245
 		tall					24
 		visible					1
-        rui					    "ui/s25/invite_last_squad_header.rpak"
+        rui					    "ui/invite_last_squad_header.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP_LEFT
@@ -329,7 +329,7 @@
         wide                    245
         tall                    47
 
-        rui					    "ui/s25/unitframe_lobby_invite_last_squad.rpak"
+        rui					    "ui/unitframe_lobby_invite_last_squad.rpak"
     }
 
     InviteLastPlayedUnitframe1
@@ -352,7 +352,7 @@
         wide                    245
         tall                    47
 
-        rui					    "ui/s25/unitframe_lobby_invite_last_squad.rpak"
+        rui					    "ui/unitframe_lobby_invite_last_squad.rpak"
     }
 
     SelfButton
@@ -440,7 +440,7 @@
 		tall					24
 		visible					1
 		proportionalToParent    1
-		rui 					"ui/s25/lobby_hd_progress.rpak"
+		rui 					"ui/lobby_hd_progress.rpak"
 
 		pin_to_sibling			TabsCommon
 		pin_corner_to_sibling	TOP_LEFT
@@ -468,7 +468,7 @@
         wide					308
         tall					86
         visible					0
-        rui					    "ui/s25/lobby_challenge_box.rpak"
+        rui					    "ui/lobby_challenge_box.rpak"
 
         pin_to_sibling			TopRightContentAnchor
         pin_corner_to_sibling	TOP_LEFT
@@ -481,7 +481,7 @@
         wide					400
         tall					86
         visible					0
-        rui					    "ui/s25/basic_image.rpak"
+        rui					    "ui/basic_image.rpak"
         ruiArgs
         {
             basicImageColor     "0 0 0"
@@ -582,7 +582,7 @@
         tall			        64
         visible			        0
         labelText               ""
-        rui					    "ui/s25/lobby_all_challenges_button.rpak"
+        rui					    "ui/lobby_all_challenges_button.rpak"
         proportionalToParent    1
         sound_focus             "UI_Menu_Focus_Small"
         cursorVelocityModifier  0.7
@@ -597,7 +597,7 @@
         wide                    308
         tall                    106
         ypos                    -310
-        rui                     "ui/s25/mini_promo.rpak"
+        rui                     "ui/mini_promo.rpak"
         visible					0
         cursorVelocityModifier  0.7
 
@@ -648,7 +648,7 @@
     //    tall					80
     //    ypos                    16
     //    zpos                    3
-    //    rui                     "ui/s25/prototype_generic_button.rpak"
+    //    rui                     "ui/prototype_generic_button.rpak"
     //    labelText               ""
     //    visible					1
 	//
@@ -693,7 +693,7 @@
         wide        650
         tall        170
         ypos        -25
-        rui         "ui/s25/bp_popup_widget.rpak"
+        rui         "ui/bp_popup_widget.rpak"
 
         visible     0
         enabled     1

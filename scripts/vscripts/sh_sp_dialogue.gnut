@@ -1480,7 +1480,7 @@ void function DevDialogueWithoutSoundAlias( string speaker, string text, float d
 {
 	if ( IsValid( file.devTextDialogueRUI ) )
 		RuiDestroyIfAlive( file.devTextDialogueRUI )
-	file.devTextDialogueRUI = RuiCreate( $"ui/s25/id_dev_text.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+	file.devTextDialogueRUI = RuiCreate( $"ui/id_dev_text.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 	RuiSetFloat( file.devTextDialogueRUI, "startTime", Time() )
 	RuiSetString( file.devTextDialogueRUI, "speaker", speaker )
 	RuiSetString( file.devTextDialogueRUI, "text", text )

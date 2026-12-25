@@ -116,8 +116,8 @@ void function ArenaDuels_ReturnToQueue( entity player )
 	player.SetPlayerNetInt( DUELS_STATE, eArenaDuelState.WAITING )
 	Highlight_ClearEnemyHighlight( player )
 	player.Signal( "CleanUpPlayerAbilities" )
-	Arenas_ClearCoverWalls( player )
-	Arenas_ClearPlacedTurrets( player )
+	ClearCoverWalls( player )
+	ClearPlacedTurrets( player )
 	PROTO_CleanupTrackedProjectiles( player )
 	// Mounted abilities must release their parent/view state before realm changes.
 	foreach ( entity trap in clone player.e.activeUltimateTraps )
@@ -146,7 +146,7 @@ void function ArenaDuels_ReturnToQueue( entity player )
 	// The next Arenas reset preserves their charge before rebuilding the loadout.
 	// Unbind/remove owned mates before enumerating mains: removing a bound main
 	// can also remove its mate, invalidating a previously captured weapon array.
-	Arenas_AkimboClearPlayer( player )
+	Akimbo_ClearPlayer( player )
 	foreach ( entity weapon in player.GetMainWeapons() )
 		if ( IsValid( weapon ) && weapon.GetWeaponOwner() == player )
 			player.TakeWeaponByEnt( weapon )
@@ -272,8 +272,8 @@ void function ArenaDuels_Match()
 		player.SetPlayerNetInt( DUELS_STATE, eArenaDuelState.WAITING )
 		player.SetPlayerNetEnt( DUELS_OPPONENT, null )
 		player.Signal( "CleanUpPlayerAbilities" )
-		Arenas_ClearCoverWalls( player )
-		Arenas_ClearPlacedTurrets( player )
+		ClearCoverWalls( player )
+		ClearPlacedTurrets( player )
 		PROTO_CleanupTrackedProjectiles( player )
 		Highlight_ClearEnemyHighlight( player )
 		player.RemoveFromAllRealms()
@@ -341,12 +341,12 @@ array<string> function ArenaDuels_GetLoadoutChoices( string variable, string def
 	string configured = GetCurrentPlaylistVarString( variable, defaults )
 	foreach ( string entry in split( configured, " \t\r\n," ) )
 	{
-		string ref = Arenas_GetCanonicalWeaponRef( entry )
+		string ref = GetCanonicalWeaponRef( entry )
 		bool valid = SURVIVAL_Loot_IsRefValid( ref )
 		if ( valid )
 			valid = SURVIVAL_Loot_GetLootDataByRef( ref ).lootType == eLootType.MAINWEAPON
-		if ( valid && Arenas_IsAkimboRef( ref ) )
-			valid = Arenas_AkimboNativeAvailable()
+		if ( valid && IsAkimboRef( ref ) )
+			valid = Akimbo_NativeAvailable()
 		if ( !valid )
 		{
 			string warningKey = variable + ":" + entry
@@ -406,7 +406,7 @@ void function ArenaDuels_StartFight( entity first, entity second, float matchEnd
 		TakeAllPassives( player )
 		CharacterSelect_AssignCharacter( player, selectedLegend, true )
 	}
-	array<string> primaries = ArenaDuels_GetLoadoutChoices( "arena_duels_primary", "mp_weapon_rspn101_purpleset mp_weapon_vinson_purpleset mp_weapon_r97_purpleset mp_weapon_arenas_car_purpleset" )
+	array<string> primaries = ArenaDuels_GetLoadoutChoices( "arena_duels_primary", "mp_weapon_rspn101_purpleset mp_weapon_vinson_purpleset mp_weapon_r97_purpleset mp_weapon_car_purpleset" )
 	array<string> secondaries = ArenaDuels_GetLoadoutChoices( "arena_duels_secondary", "mp_weapon_wingman_purpleset mp_weapon_autopistol_purpleset" )
 	string primary = primaries.getrandom()
 	string secondary = secondaries.getrandom()

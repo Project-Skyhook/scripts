@@ -41,7 +41,7 @@
 		wide                    600
 		tall					92
 		visible					1
-		rui                     "ui/s25/titlemenu_status.rpak"
+		rui                     "ui/titlemenu_status.rpak"
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	CENTER
@@ -54,7 +54,7 @@
         ypos					-126
         wide					940
         tall					90
-        rui                     "ui/s25/titlemenu_status_details.rpak"
+        rui                     "ui/titlemenu_status_details.rpak"
         visible					1
 
         pin_to_sibling			PanelFrame

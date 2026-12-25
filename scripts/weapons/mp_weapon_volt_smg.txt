@@ -426,7 +426,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"						"ui/s25/volt_sights"
+		"ui"						"ui/volt_sights"
 		"mesh"						"models/weapons/attachments/volt_rui_upper"
 		Args
 		{

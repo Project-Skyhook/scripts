@@ -13,11 +13,14 @@ global function ShGas_Init
 
 #if CLIENT
 	global function UpdatePlayerScreenColorCorrection
+	global function GasCloud_IsHighlightLingering
 #endif //CLIENT
 
 global function PlayerHasGasProtection
 
 const float GAS_TEAMMATE_PROTECTION_RADIUS = 200.0
+const float GAS_CLOUD_UPGRADE_SIZE_SCALE = 1.225
+const float GAS_HIGHLIGHT_UPGRADE_TIME = 5.0
 const bool GAS_CLOUD_DEBUG_DRAW = false
 
 const asset FX_GAS_SMOKE_LARGE = $"P_smokescreen_poison"
@@ -75,6 +78,9 @@ struct
 	int gasEmitterEntArrayID
 	#endif
 
+	#if CLIENT
+	table<entity, float> highlightEndTimes
+	#endif
 } file
 
 void function ShGas_Init()
@@ -113,6 +119,7 @@ void function ShGas_Init()
 	file.colorCorrectionGas = ColorCorrection_Register( "materials/correction/gas_cloud.raw_hdr" )
 	StatusEffect_RegisterEnabledCallback( eStatusEffect.gas_cloud, GasCloud_StartVisualEffect )
 	StatusEffect_RegisterDisabledCallback( eStatusEffect.gas_cloud, GasCloud_StopVisualEffect )
+	RegisterSignal( "GasCloud_ExtendHighlight" )
 	AddCallback_OnPassiveChanged( ePassives.PAS_GAS_GEAR, ShowPassiveGasProtectionOnHUD )
 	AddCallback_OnPassiveChanged( ePassives.PAS_GAS_PROTECTION, ShowPassiveGasProtectionOnHUD )
 	#endif //CLIENT
@@ -246,6 +253,9 @@ void function GasCloud_HandleGasExposure( entity target, var damageInfo )
 	//If gas exposure has already been handled for this target don't handle it again this frame.
 	if ( target.e.gasLastExpoTime == Time() )
 		return
+
+	if ( target.IsPlayer() && target.HasPassive( ePassives.PAS_GAS_HP_REGEN ) )
+		UpgradeCore_HealInZone( target, 2.0, 2.0 )
 
 	//If the target was not previously touching gas. Note the time at which they entered the gas.
 	bool newGasExposure = false
@@ -477,7 +487,9 @@ void function CreateGasCloudLarge( entity projectile, float duration, vector off
 	if ( !IsValid( owner ) )
 		return
 
-	float radius = GAS_CLOUD_RADIUS_LARGE
+	// Upgrade: half as much area again.
+	float sizeScale = owner.IsPlayer() && owner.HasPassive( ePassives.PAS_ULT_UPGRADE_TWO ) ? GAS_CLOUD_UPGRADE_SIZE_SCALE : 1.0
+	float radius = GAS_CLOUD_RADIUS_LARGE * sizeScale
 
 	SmokescreenStruct smokescreen
 	smokescreen.isElectric 		= false //Note: Gas has an independent damage update from the electric smoke logic.
@@ -506,7 +518,7 @@ void function CreateGasCloudLarge( entity projectile, float duration, vector off
 	smokescreen.traceBlockerTeam = owner.GetTeam()
 	smokescreen.traceBlockerScriptName = POISON_SMOKESCREEN_SCRIPTNAME
 
-	float fxOffset = 275.0
+	float fxOffset = 275.0 * sizeScale
 
 	smokescreen.fxOffsets = [ <0.0, fxOffset, 40.0>,
 							  <fxOffset, 0.0, 40.0>,
@@ -987,8 +999,42 @@ void function GasCloud_StartVisualEffect( entity ent, int statusEffect, bool act
 	}
 }
 
+// Upgrade: Nox Vision keeps showing enemies for a while after they leave the gas.
+bool function GasCloud_IsHighlightLingering( entity ent )
+{
+	return ent in file.highlightEndTimes && Time() < file.highlightEndTimes[ ent ]
+}
+
+void function GasCloud_EndHighlightAfterDelay( entity ent )
+{
+	ent.EndSignal( "OnDestroy" )
+	ent.Signal( "GasCloud_ExtendHighlight" )
+	ent.EndSignal( "GasCloud_ExtendHighlight" )
+
+	OnThreadEnd(
+		function() : ( ent )
+		{
+			if ( !IsValid( ent ) && ent in file.highlightEndTimes )
+				delete file.highlightEndTimes[ ent ]
+		}
+	)
+
+	wait GAS_HIGHLIGHT_UPGRADE_TIME + 0.1
+
+	if ( ent in file.highlightEndTimes )
+		delete file.highlightEndTimes[ ent ]
+	ManageHighlightEntity( ent )
+}
+
 void function GasCloud_StopVisualEffect( entity ent, int statusEffect, bool actuallyChanged )
 {
+	entity localPlayer = GetLocalViewPlayer()
+	if ( IsValid( localPlayer ) && ent != localPlayer && localPlayer.HasPassive( ePassives.PAS_GAS_HIGHLIGHT ) )
+	{
+		file.highlightEndTimes[ ent ] <- Time() + GAS_HIGHLIGHT_UPGRADE_TIME
+		thread GasCloud_EndHighlightAfterDelay( ent )
+	}
+
 	ManageHighlightEntity( ent )
 
 	if ( !actuallyChanged && GetLocalViewPlayer() == GetLocalClientPlayer() )
@@ -1068,7 +1114,7 @@ void function ShowPassiveGasProtectionOnHUD_Internal( entity player )
 	player.EndSignal( "OnDeath" )
 	player.EndSignal( "StopPassiveGasProtectionOnHUD" )
 
-	var rui = CreateCockpitRui( $"ui/s25/gas_protection_icon.rpak" )
+	var rui = CreateCockpitRui( $"ui/gas_protection_icon.rpak" )
 	RuiSetImage( rui, "icon", $"rui/hud/passive_icons/passive_caustic" )
 	RuiTrackBool( rui, "playerInPlane", player, RUI_TRACK_SCRIPT_NETWORK_VAR_BOOL, GetNetworkedVariableIndex( "playerInPlane" ) )
 	RuiTrackBool( rui, "freefallActive", player, RUI_TRACK_SCRIPT_NETWORK_VAR_BOOL, GetNetworkedVariableIndex( "freefallActive" ) )

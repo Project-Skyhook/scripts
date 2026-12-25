@@ -22,7 +22,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -47
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                0
@@ -43,7 +43,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -255
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                1
@@ -64,7 +64,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -458
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                2
@@ -85,7 +85,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -766
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                3
@@ -106,7 +106,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -1075
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                4
@@ -127,7 +127,7 @@ resource/ui/menus/panels/ranked_rewards.res
         zpos                    10
         ypos                    0
         xpos                    -1486
-        rui                     "ui/s25/ranked_info_box.rpak"
+        rui                     "ui/ranked_info_box.rpak"
         labelText               ""
         visible					1
         scriptID                5

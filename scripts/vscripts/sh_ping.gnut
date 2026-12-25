@@ -163,6 +163,16 @@ global enum ePingType
 		SHADOWFALL_LEGEND_DEATH,
 		SHADOWFALL_SHADOW_DEATH,
 		SHADOWFALL_NEMESIS,
+
+	// Legends added after Season 3
+	ASH_PASSIVE_PING_DEATHBOX,
+	ASH_PASSIVE_ID_ATTACKER,
+	ASH_PASSIVE_ID_DEATHBOX,
+	OPENED_PHASE_BREACH,
+	ENEMY_TETHERED,
+	MAGGIE_WRECKING_BALL,
+	ABILITY_BLACK_MARKET,
+	ABILITY_ECHO_LOCATOR,
 	_count
 }
 
@@ -283,6 +293,8 @@ string function Ping_GetSoundForLocationPing( int pingType, bool isOurs, bool is
 		//	return (isOurs ? "coop_minimap_ping" : "")
 		case ePingType.ENEMY_GENERAL:
 		case ePingType.ENEMY_SPECIFIC:
+		case ePingType.ENEMY_TETHERED:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -292,6 +304,8 @@ string function Ping_GetSoundForLocationPing( int pingType, bool isOurs, bool is
 			return (isOurs ? PING_SOUND_ENEMY_1P : PING_SOUND_ENEMY_3P)
 
 		case ePingType.ABILITY_DOMESHIELD:
+		case ePingType.MAGGIE_WRECKING_BALL:
+		case ePingType.ABILITY_ECHO_LOCATOR:
 		case ePingType.ABILITY_DRONEMEDIC:
 		case ePingType.ABILITY_WORMHOLE:
 		case ePingType.ABILITY_JUMPPAD:
@@ -701,6 +715,9 @@ int function GetCommsActionForOwnerAnnounce( entity player, entity wp )
 
 		case ePingType.ABILITY_JUMPPAD:
 			return eCommsAction.PING_WE_GO
+
+		case ePingType.OPENED_PHASE_BREACH:
+			return eCommsAction.PING_FRIENDLY_TELEPORTER
 	}
 
 	return eCommsAction.PING_LOCATION
@@ -830,7 +847,6 @@ void function OnBleedoutEnded( entity victim )
 	Ping_Interrupt()
 }
 
-const float DOT_45DEGREE = 0.707106781187
 entity function GetZiplineUseEntity( entity player )
 {
 	entity useEnt = player.GetUsePromptEntity()
@@ -1169,12 +1185,17 @@ array<int> function GetReplyOptionsForWaypoint( entity player, entity wp )
 				//DoClickAsOwner( player, wp )
 				switch ( pingType )
 				{
+					case ePingType.ENEMY_TETHERED:
+					case ePingType.ASH_PASSIVE_ID_ATTACKER:
+					case ePingType.MAGGIE_WRECKING_BALL:
+					case ePingType.ABILITY_ECHO_LOCATOR:
 					case ePingType.ENEMY_SPECIFIC:
 						results.append( ePingReply.BLANK )
 						break
 
 					case ePingType.ABILITY_DRONEMEDIC:
 					case ePingType.ABILITY_DOMESHIELD:
+					case ePingType.OPENED_PHASE_BREACH:
 					case ePingType.ABILITY_WORMHOLE:
 					case ePingType.ABILITY_JUMPPAD:
 						if ( wp.wp.haveConfirmed )
@@ -1191,6 +1212,7 @@ array<int> function GetReplyOptionsForWaypoint( entity player, entity wp )
 			{
 				switch ( pingType )
 				{
+					case ePingType.ASH_PASSIVE_ID_ATTACKER:
 					case ePingType.ENEMY_SPECIFIC:
 						results.append( ePingReply.OK )
 						break
@@ -2009,6 +2031,8 @@ PingCommandParams function GetPingParamsForHitEnt( entity hitEnt, entity player,
 	//
 	{
 		entity respawnEnt = GetHitEntForTargetName( processedHitEnt, RESPAWN_CHAMBER_TARGETNAME )
+		if ( !IsValid( respawnEnt ) )
+			respawnEnt = GetHitEntForTargetName( processedHitEnt, MOBILE_RESPAWN_BEACON_TARGETNAME )
 		if ( IsValid( respawnEnt ) )
 		{
 			result.hitEnt = respawnEnt
@@ -2334,6 +2358,30 @@ int function GetCommsActionForPing( entity pingingPlayer, int pingType, entity p
 		case ePingType.JUMP_PAD:
 			return eCommsAction.PING_JUMP_PAD
 
+		case ePingType.ASH_PASSIVE_PING_DEATHBOX:
+			return eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE
+
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+			return eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE
+
+		case ePingType.ASH_PASSIVE_ID_DEATHBOX:
+			return eCommsAction.PING_DEATHBOX_MARKED_BY_DATAKNIFE
+
+		case ePingType.OPENED_PHASE_BREACH:
+			return eCommsAction.SPAWN_BREACH
+
+		case ePingType.ENEMY_TETHERED:
+			return eCommsAction.PING_ENEMY_TETHERED
+
+		case ePingType.MAGGIE_WRECKING_BALL:
+			return eCommsAction.PING_MAGGIE_WRECKING_BALL
+
+		case ePingType.ABILITY_BLACK_MARKET:
+			return eCommsAction.ABILITY_BLACK_MARKET_NEUTRAL
+
+		case ePingType.ABILITY_ECHO_LOCATOR:
+			return eCommsAction.PING_ABILITY_ECHO_LOCATOR
+
 		case ePingType.CRYPTO_DRONE:
 			return eCommsAction.PING_CRYPTO_DRONE
 
@@ -2607,6 +2655,15 @@ asset function Ping_IconForPing_Hud( entity player, int pingType, entity pingedE
 		case ePingType.SELF_REVIVE:
 			return $"rui/hud/gametype_icons/hunted/bleedout_selfrevive_icon"
 
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+			return $"rui/hud/ping/icon_ping_enemy"
+
+		case ePingType.ABILITY_BLACK_MARKET:
+			return $"rui/hud/ultimate_icons/ultimate_loba"
+
+		case ePingType.ABILITY_ECHO_LOCATOR:
+			return $"rui/hud/ultimate_icons/ultimate_seer"
+
 		case ePingType.ABILITY_JUMPPAD:
 			return $"rui/hud/ultimate_icons/ultimate_octane_in_world"
 	}
@@ -2664,7 +2721,7 @@ bool function Ping_IconForPing_IsAdditive( entity player, int pingType, entity p
 asset function Ping_RuiForPing_Hud( entity player, int pingType, entity pingedEnt, entity owner )
 {
 	if ( !GetCurrentPlaylistVarBool( "use_new_ping", true ) )
-		return $"ui/s25/waypoint_basic_entpos.rpak"
+		return $"ui/waypoint_basic_entpos.rpak"
 
 	int commsAction = GetCommsActionForPing( player, pingType, pingedEnt )
 	asset pingAsset = GetPingAssetForCommsAction( commsAction )
@@ -2679,11 +2736,11 @@ asset function Ping_RuiForPing_Hud( entity player, int pingType, entity pingedEn
 		case ePingType.BLEEDOUT:
 		case ePingType.RESPAWN_BANNER:
 
-			return $"ui/s25/waypoint_status_timer_entpos.rpak"
+			return $"ui/waypoint_status_timer_entpos.rpak"
 
 	}
 
-	return $"ui/s25/waypoint_basic_entpos.rpak"
+	return $"ui/waypoint_basic_entpos.rpak"
 }
 
 ItemFlavor ornull function Ping_ItemFlavorForPing( entity player, int pingType, entity pingedEnt )
@@ -2712,6 +2769,8 @@ vector function Ping_LineColorForPing_Hud( int pingType )
 		case ePingType.ENEMY_SMOKE:
 		case ePingType.ENEMY_SPECIFIC:
 		case ePingType.ENEMY_TELEPORTER:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+		case ePingType.ENEMY_TETHERED:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -2742,6 +2801,8 @@ vector function Ping_IconColorForPing_Hud( int pingType, bool isSameTeam )
 		case ePingType.ENEMY_SMOKE:
 		case ePingType.ENEMY_SPECIFIC:
 		case ePingType.ENEMY_TELEPORTER:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+		case ePingType.ENEMY_TETHERED:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -2823,7 +2884,7 @@ void function DoLocalPingConfirm( vector origin, int pingType, entity pingedEnt,
 	if ( doSound )
 		EmitSoundOnEntity( GetLocalViewPlayer(), PING_SOUND_LOCAL_CONFIRM )
 
-	var rui = CreateTransientFullscreenRui( $"ui/s25/waypoint_confirm_entpos.rpak", 200 )
+	var rui = CreateTransientFullscreenRui( $"ui/waypoint_confirm_entpos.rpak", 200 )
 	RuiSetString( rui, "promptText", "" )
 	RuiSetImage( rui, "iconImage", $"rui/hud/gametype_icons/obj_foreground_diamond" )    // WAYPOINT_ICON_TARGET
 	RuiSetFloat3( rui, "targetPos", origin )
@@ -2838,7 +2899,7 @@ void function PendingPingMarkerStart( vector origin, int pingType )
 {
 	PendingPingMarkerStop()
 
-	var rui = CreateTransientFullscreenRui( $"ui/s25/ping_pending_marker.rpak", 210 )
+	var rui = CreateTransientFullscreenRui( $"ui/ping_pending_marker.rpak", 210 )
 	RuiSetImage( rui, "iconImage", $"rui/hud/gametype_icons/obj_foreground_diamond" )    // WAYPOINT_ICON_TARGET
 	RuiSetFloat3( rui, "targetPos", origin )
 
@@ -3326,7 +3387,7 @@ void function CreatePingBlockingHint( string msg, float endTime )
 		RuiDestroy( file.warnRui )
 	}
 
-	file.warnRui = CreateFullscreenRui( $"ui/s25/wraith_comms_hint.rpak" )
+	file.warnRui = CreateFullscreenRui( $"ui/wraith_comms_hint.rpak" )
 	RuiSetGameTime( file.warnRui, "startTime", Time() )
 	RuiSetGameTime( file.warnRui, "endTime", endTime )
 	RuiSetBool( file.warnRui, "commsMenuOpen", IsCommsMenuActive() )

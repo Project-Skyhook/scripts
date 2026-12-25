@@ -19,7 +19,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -39,7 +39,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -58,7 +58,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -77,7 +77,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -96,7 +96,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -115,7 +115,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -134,7 +134,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -153,7 +153,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -172,7 +172,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -191,7 +191,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -210,7 +210,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -229,7 +229,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -248,7 +248,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -267,7 +267,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1
@@ -286,7 +286,7 @@
 		tall					100
 		ypos                    0
 		visible					1
-        rui					    "ui/s25/battle_pass_reward_button_v2.rpak"
+        rui					    "ui/battle_pass_reward_button_v2.rpak"
         sound_focus             "UI_Menu_BattlePass_Level_Focus"
         sound_accept            ""
         proportionalToParent    1

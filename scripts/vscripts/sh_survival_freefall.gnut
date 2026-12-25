@@ -1,6 +1,14 @@
 global function SurvivalFreefall_Init
 global function CodeCallback_PlayerFreefallBegin
 global function CodeCallback_PlayerFreefallEnd
+
+#if SERVER
+global function Survival_AddCallback_PlayerFreefallBegin
+global function Survival_AddCallback_PlayerFreefallEnd
+#endif
+#if CLIENT
+global function GetSeaHeightForDisplay
+#endif
 global function CodeCallback_PlayerFreefallMove
 global function CodeCallback_PlayerFreefallAnticipateBegin
 global function CodeCallback_PlayerFreefallAnticipateEnd
@@ -29,6 +37,7 @@ global function GetSkydiveSmokeColorForTeam
 	global function PlayerSkydiveThirdPersonEnable
 	global function SkydiveTest
 	global function PlayerSkydiveFromCurrentPosition
+global function ForcedSkydiveTriggerThink
 	global function PlayerSkydiveLandingFromCurrentPosition
 	global function PlayerFallAssistanceDetection
 	global function ClientCommand_StopFreefallFollowMode
@@ -1638,7 +1647,7 @@ void function PlayerFreefallActiveChanged( entity player, bool oldValue, bool is
 	// Crosshair dot while falling
 	if ( isFreefallActive && (file.skydiveRui == null) )
 	{
-		file.skydiveRui = CreatePermanentCockpitRui( $"ui/s25/skydive_ui.rpak" )
+		file.skydiveRui = CreatePermanentCockpitRui( $"ui/skydive_ui.rpak" )
 		RuiTrackFloat3( file.skydiveRui, "playerPos", player, RUI_TRACK_ABSORIGIN_FOLLOW )
 		RuiSetFloat( file.skydiveRui, "minSpeed", GetDisplaySpeed( MOVEMENT_SPEED_MIN * 0.95 ) )
 		RuiSetFloat( file.skydiveRui, "maxSpeed", GetDisplaySpeed( MOVEMENT_SPEED_MAX ) )
@@ -1945,7 +1954,7 @@ void function StopFollowExtendedUse( entity player )
 	settings.successSound = "ui_menu_store_purchase_success"
 	settings.duration = 3.0
 	settings.hint = "#PROMPT_SWAP"
-	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
+	settings.displayRui = $"ui/extended_use_hint.rpak"
 	settings.displayRuiFunc = DisplayRuiForStopFollow
 	settings.icon = $""
 	settings.useInputFlag = IN_USE_LONG
@@ -1956,6 +1965,24 @@ void function StopFollowExtendedUse( entity player )
 
 #endif //
 
+#if SERVER
+struct
+{
+	array<void functionref( entity )> beginCallbacks
+	array<void functionref( entity )> endCallbacks
+} freefallCallbacks
+
+void function Survival_AddCallback_PlayerFreefallBegin( void functionref( entity ) callback )
+{
+	freefallCallbacks.beginCallbacks.append( callback )
+}
+
+void function Survival_AddCallback_PlayerFreefallEnd( void functionref( entity ) callback )
+{
+	freefallCallbacks.endCallbacks.append( callback )
+}
+#endif
+
 void function CodeCallback_PlayerFreefallBegin( entity player )
 {
 #if SERVER
@@ -1964,6 +1991,8 @@ void function CodeCallback_PlayerFreefallBegin( entity player )
 		table< int, ItemFlavor > emotes = GetValidPlayerSkydiveEmotes( player )
 		player.SetPlayerNetBool( "freefallEmoteAvailable", emotes.len() > 0 )
 	}
+	foreach ( callback in freefallCallbacks.beginCallbacks )
+		callback( player )
 #else
 	//
 
@@ -1989,6 +2018,8 @@ void function CodeCallback_PlayerFreefallEnd( entity player )
 
 #if SERVER
 	RemoveCinematicFlag( player, CE_FLAG_HIDE_MAIN_HUD_INSTANT )
+	foreach ( callback in freefallCallbacks.endCallbacks )
+		callback( player )
 #else
 	//
 

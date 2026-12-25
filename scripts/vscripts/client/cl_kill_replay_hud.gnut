@@ -79,8 +79,8 @@ void function KillReplayHud_Activate()
 
 	//printt( "KillReplayHud_Activate, replay not roundwinning" )
 
-	var rui = RuiCreate( $"ui/s25/kill_replay_overlay.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 900 )
-	//var rui = CreateCockpitRui( $"ui/s25/kill_replay_overlay.rpak", 0 )
+	var rui = RuiCreate( $"ui/kill_replay_overlay.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 900 )
+	//var rui = CreateCockpitRui( $"ui/kill_replay_overlay.rpak", 0 )
 	file.killReplayOverlayRui = rui
 
 	RuiSetString( rui, "killReplayTitleText", "Kill Replay" )
@@ -157,7 +157,7 @@ void function RoundWinningKillReplayClientHud_Activate()
 
 	clientPlayer.EndSignal( "OnDestroy" )
 
-	var rui = RuiCreate( $"ui/s25/kill_replay_overlay.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 900 )
+	var rui = RuiCreate( $"ui/kill_replay_overlay.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 900 )
 	file.killReplayOverlayRui = rui
 
 	string announcementText

@@ -294,6 +294,12 @@ void function ToggleInventoryOrOpenOptions()
 		return
 	}
 
+	if ( InputIsButtonDown( KEY_ESCAPE ) && UpgradeSelectionMenu_IsActive() )
+	{
+		RunClientScript( "UpgradeSelectionMenu_HandleKeyInput", KEY_ESCAPE )
+		return
+	}
+
 	if ( (Time() >= endTIme && InputIsButtonDown( BUTTON_START )) || (InputIsButtonDown( KEY_ESCAPE ) && !SURVIVAL_IsAnInventoryMenuOpened()) )
 	{
 		if ( IsShowingMap() && InputIsButtonDown( KEY_ESCAPE ) )
@@ -354,6 +360,12 @@ void function OpenOptionsOnHold()
 	if ( InputIsButtonDown( KEY_ESCAPE ) && IsCommsMenuOpen() )
 	{
 		RunClientScript( "CommsMenu_HandleKeyInput", KEY_ESCAPE ) //
+		return
+	}
+
+	if ( InputIsButtonDown( KEY_ESCAPE ) && UpgradeSelectionMenu_IsActive() )
+	{
+		RunClientScript( "UpgradeSelectionMenu_HandleKeyInput", KEY_ESCAPE )
 		return
 	}
 
@@ -553,6 +565,7 @@ void function UICodeCallback_FullyConnected( string levelname )
 
 	//InitItems()
 
+	ShPassiveUpgradeCore_Init()
 	SURVIVAL_Loot_All_InitShared()
 	//ShWeaponXP_Init()
 	//ShFactionXP_Init()

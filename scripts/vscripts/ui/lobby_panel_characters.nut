@@ -1,6 +1,6 @@
 global function InitCharactersPanel
 
-// Legends are grouped by class like in S25: assault and skirmisher on the top row,
+// Legends are grouped by class assault and skirmisher on the top row,
 // recon, support and controller below. Sizes are for a 1080p screen.
 const int LEGEND_BUTTON_WIDTH = 77
 const int LEGEND_BUTTON_HEIGHT = 88

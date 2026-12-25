@@ -1117,7 +1117,7 @@ Scheme
 			tall				64
 			visible				0
 			scaleImage			1
-			rui					"ui/s25/scoreboard_team_score.rpak"
+			rui					"ui/scoreboard_team_score.rpak"
 		}
 
 		ScoreboardTeamLogo
@@ -1127,7 +1127,7 @@ Scheme
 			tall				64
 			visible				0
 			scaleImage			1
-			rui					"ui/s25/scoreboard_logo.rpak"
+			rui					"ui/scoreboard_logo.rpak"
 		}
 
 		ScoreboardPlayer
@@ -1138,7 +1138,7 @@ Scheme
 			tall				35
 			visible				0
 			scaleImage			1
-			rui					"ui/s25/scoreboard_row_mp.rpak"
+			rui					"ui/scoreboard_row_mp.rpak"
 		}
 
 		ScoreboardGamepadFooterButton

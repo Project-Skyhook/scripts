@@ -1,0 +1,3726 @@
+// Helpers for the legends that came after Season 3. Their ability scripts were
+// written for a later engine; everything they call that this engine does not
+// have is provided here.
+
+global enum eGameModeVariants
+{
+	SURVIVAL_FIRING_RANGE,
+	SURVIVAL_TRAINING,
+	SURVIVAL_RANKED,
+	SURVIVAL_SHADOW_ROYALE,
+	SURVIVAL_HARDCORE,
+	SURVIVAL_WINTEREXPRESS,
+	SURVIVAL_SOLOS,
+	FREEDM_TDM,
+	FREEDM_GUNGAME,
+	OTHER,
+}
+
+global struct ArcSolution
+{
+	bool valid
+	vector fire_velocity
+	float duration
+}
+
+global struct CrosshairTargetData
+{
+	bool inRange
+	vector crosshairStart
+	vector groundTarget
+	vector groundTargetNormal
+	vector airburstTarget
+	float distanceToTarget
+	vector directionToTarget
+}
+
+global struct BreachTraceResults
+{
+	int result
+	vector endPos
+	vector surfaceNormal
+}
+
+global struct WallToTopResults
+{
+	bool found
+	vector pos
+	vector normal
+	entity hitEnt
+}
+
+global enum eThreatIndicatorVisibility
+{
+	INDICATOR_SHOW_TO_ALL,
+	INDICATOR_SHOW_TO_ENEMIES,
+	INDICATOR_SHOW_TO_SELF,
+	INDICATOR_SHOW_TO_SELF_AND_ENEMIES,
+}
+
+struct PlaneVisibility
+{
+	float value
+	vector connectPoint
+}
+
+global enum eEmpDestroyType
+{
+	EMP_DESTROY_DISSOLVE,
+	EMP_DESTROY_NO_DISSOLVE,
+	EMP_DESTROY_DAMAGE,
+}
+
+global enum eDeployableFlags
+{
+	NONE = 0,
+	VEHICLES_NO_STICK = 1,
+	VEHICLES_LARGE_DEPLOYABLE = 2,
+}
+
+global struct ScreenSpaceData
+{
+	int deltaCenterX
+	int deltaCenterY
+	float degsFromCenter
+}
+
+global struct PlayersInViewInfo
+{
+	entity player
+	bool hasLOS
+	float distanceSqr
+	float dot
+}
+
+global struct PotentialTargetData
+{
+	entity target
+	float score
+}
+
+global struct PassByReferenceBool
+{
+	bool value
+}
+
+global struct PassByReferenceInt
+{
+	int value
+}
+
+global struct PassByReferenceFloat
+{
+	float value
+}
+
+global enum eRarityTier
+{
+	NONE = -1,
+	COMMON = 0,
+	RARE = 1,
+	EPIC = 2,
+	LEGENDARY = 3,
+	MYTHIC = 4,
+	ICONIC = 5,
+}
+
+global enum eSkywardState
+{
+	NONE,
+	DEPLOYED,
+	LAUNCHED,
+	FOLLOWING,
+	FOLLOWING_LAUNCHED,
+	INTERRUPTED,
+}
+
+global const int TT_GRAVITY_LIFT = 0
+global const int TT_BLACKHOLE = 0
+global const int TT_GRAVITY_CANNON = 0
+global const string DEPLOYABLE_MEDIC_SCRIPT_NAME = "deployable_medic"
+global const string CRYPTO_DRONE_SCRIPTNAME = "crypto_camera"
+global const float DEPLOYABLE_BOUNCE_DOT = 0.707106781187
+
+#if SERVER || CLIENT
+global function StatusEffect_HasSeverity
+global function EndThreadOn_PlayerChangedClass
+global function Weapon_AddSingleCharge
+global function Weapon_GetGrenadeImpactPos
+global function LegendSupport_Init
+#endif
+
+#if SERVER
+global function GravityLift_SetParams
+global function Blackhole_SetParams
+global function Blackhole_SetStrong
+#endif
+
+#if SERVER || CLIENT
+global function ThrowDeployableEx
+global function OnProjectileCollision_weapon_deployableEx
+global function PlantStickyEntityEx
+global function PlantStickyEntityThatBouncesOffWallsEx
+global function PlantStickyEntityOnWorldThatBouncesOffWallsEx
+#endif
+
+#if SERVER || CLIENT
+global function GameModeVariant_IsActive
+#endif
+
+#if SERVER
+global function PlayBattleChatterLineToPlayer
+global function PlayBattleChatterLineDelayedToPlayer
+global function PlayBattleChatterLineToSpeakerAndTeamWithDebounceTime
+global function PlayBattleChatterLineToSpeakerWithDebounceTime
+#endif
+
+#if SERVER || CLIENT
+global function HoverVehicle_GetVehicleOccupiedByPlayer
+global function HoverVehicle_PlayerIsDriving
+global function Entity_IsVehicle
+global function Player_IsInVehicle
+global function Entity_IsMoverOrChildOfMover
+global function GetTriggersByClassesInRealms_HullSize
+global function Weapon_GetPose0
+global function Weapon_SetPose0
+global const vector UP_VECTOR = <0, 0, 1>
+global const int PHASETYPE_TUNNEL = 2
+global const int PHASETYPE_BREACH = 5
+global const int PHASETYPE_TRANSPORT = 6
+#endif
+
+#if SERVER
+global function EndThreadOn_PlayerCleanupPermanents
+global function EndPlayerSkyDive
+global function Player_PushForcedStance
+global function Player_RemoveForcedStance
+global function CreateTriggerRadiusMultiple_Deprecated
+global function AddCallback_ScriptTriggerEnter_Deprecated
+global function AddCallback_ScriptTriggerLeave_Deprecated
+global function ScriptTriggerSetEnabled_Deprecated
+global const int FORCE_STANCE_STAND = 1
+global const int FORCE_STANCE_CROUCH = 2
+#endif
+
+#if CLIENT
+global function Legend_CleanupFXHandle
+global function Legend_ShowGrenadeArrow
+global function Weapon_ClearIndicatorOverrides
+global function Weapon_SetIndicatorVelocity
+global function Weapon_SetIndicatorDuration
+#endif
+
+#if SERVER
+global function LegendServerCall_Register
+global function LegendServerCall_Register_Entity
+global function LegendServerCall_Register_Int
+global function LegendServerCall_Register_Vector
+#endif
+
+#if CLIENT
+global function LegendServerCall_Send
+global function LegendServerCall_Send_Entity
+global function LegendServerCall_Send_Int
+global function LegendServerCall_Send_Vector
+#endif
+
+global const int BREACH_TRACE_RESULT_SUCCESS = 0
+global const int BREACH_TRACE_RESULT_FAILURE = 1
+global const int BREACH_TRACE_RESULT_INVALID_END_POINT = 2
+global const int BREACH_TRACE_RESULT_WALL_TOO_THIN = 3
+global const int BREACH_TRACE_RESULT_WALL_TOO_THICK = 4
+global const int BREACH_TRACE_RESULT_COUNT = 5
+global const float INCHES_TO_METERS = 0.0254
+global const int SE_INVALID_HANDLE = -1
+global const float DOT_4DEGREE = 0.99756
+global const float DOT_5DEGREE = 0.99619
+global const float DOT_50DEGREE = 0.64279
+global const float DOT_60DEGREE = 0.5
+global const float DOT_85DEGREE = 0.08716
+global const vector COLOR_RED_PALE = <255, 128, 128>
+
+#if SERVER || CLIENT
+global function BreachTrace
+global function CalcWorldToLocalOrigin_Entity
+global function CalcWorldToLocalAngles_Entity
+global function CalcLocalToWorldOrigin_Entity
+global function CafeMod_IsEnabled
+global function CafeMod_CanSpawnEntities
+global function CafeMod_CountByScriptName
+global function ArePlayersAllies
+#endif
+
+#if SERVER
+global function AddCallback_OnGiveOffhandEquipment
+global function AddCallback_OnTakeOffhandEquipment
+global function GivePlayerOffhandEquipment
+global function TakePlayerOffhandEquipment
+global function CreateThreatIndicator
+global function FiringRange_AddToRemoveOnCharacterChange
+global function SetCanDoDamageCallout
+global function Waypoint_DestroyAfterDuration_THREAD
+#endif
+
+#if CLIENT
+global function RuiSetWallTimeBad
+global function RuiSetWallTimeWithOffset
+#endif
+
+#if SERVER
+global function Trophy_EntInTrophyTrigger
+global function Trophy_GetTrophyInRangeOfEntity
+global function Trophy_RemoteTryZapEntity
+global function Trophy_RemoteTryZapProjectile
+#endif
+
+#if SERVER || CLIENT
+global function PlayAnimOnly
+global function AddCallback_OnUseEntity_ClientServer
+global function IsPlayerInCryptoDroneCameraView
+global function PlayerIsInCombat
+global function IsPlayerShadowZombie
+global function ShadowZombie_TryDamagingTrapAfterTakingDamage
+global function TitanSword_DamageSourceIsTitanSword
+global function TitanSword_PostCopySanityCheck
+global function GetArrayOfPossibleAlliesForPlayer
+global function IsDoorBreachable
+global function GetAllCodeDoorEnts
+global function PlayerObjects_CommonInit
+global function MarkEntForCleanupOnRoundEnd
+global function IsInvalidButMemberVarsStillValid
+global const string FIRING_RANGE_DUMMIE_SCRIPT_NAME = "firing_range_dummie"
+global const string MIRAGE_DECOY_DROP_SCRIPTNAME = "mirage_decoy_drop"
+global const string WORKBENCH_CLUSTER_SCRIPTNAME = "crafting_workbench_cluster"
+global const string HOVER_VEHICLE_SCRIPTNAME = "hover_vehicle"
+global const string COPYCAT_MOD = "copycat"
+global const string DRAGON_LMG_ENERGIZED_MOD = "energized"
+global const int ENERGIZE_NONE = 0
+global const int ENERGIZE_ENERGIZING = 1
+global const int ENERGIZE_ENERGIZED = 2
+global const int SOLID_NONE = 0
+global const bool MINIMAP_DEBUG = false
+global const vector TEMPSHIELD_COLOR = <120, 220, 255>
+global const vector COLOR_GREEN = <0, 255, 0>
+global const vector COLOR_BLUE = <0, 0, 255>
+global const vector COLOR_CYAN = <0, 255, 255>
+global const vector COLOR_YELLOW = <255, 255, 0>
+global const vector COLOR_ORANGE = <255, 128, 0>
+global const vector COLOR_LIGHT_GREEN = <128, 255, 128>
+#endif
+
+#if SERVER
+global function AddNewLimitedLegendObject
+global function RemoveLimitedLegendObject
+global function CreateTriggerCylinderNoCylinderRadius
+global function PropCheckDamageFromDeathfield
+global function Survival_AddCallback_OnPlayerSetupComplete
+global function AddEMPDestroyDeviceNoDissolve
+global function ReinforceDoor
+global function UnReinforceDoor
+global function ReplaceDoor
+global function ShouldDestroyDoor
+global function IncrementHighlightEnableForTeam
+global function DecrementHighlightEnableForTeam
+global function GetHighlightId
+#endif
+
+#if CLIENT
+global function GetCurrentPlayerFOV
+global function GetScreenSpaceData
+global function GfxDesaturateOn
+global function GfxDesaturateOff
+global function IssueReloadCommand
+global function CustomUsePrompt_Show
+global function CustomUsePrompt_SetText
+global function CustomUsePrompt_ClearForAny
+global function CustomUsePrompt_SetLastUsedTime
+global function AddOnscreenPromptFunction
+global function RegisterNetVarBoolChangeCallback
+global function AddCallback_CreatePlayerPassiveRui
+global function AddCallback_DestroyPlayerPassiveRui
+global function AddCallback_ClientOnPlayerConnectionStateChanged
+global function AddCallback_MinimapEntShouldCreateCheck_Targetname
+global function WeaponRuiUpdateMastery
+global function SetCustomPlayerInfoOvershieldChargingState
+global function SetUnitFrameOvershieldChargingState
+#endif
+
+#if SERVER || CLIENT
+global function LegendsLate_Init
+global function SniperRangeAutoSet_Init
+global function Player_IsSkywardLaunching
+global function Player_IsSkywardFollowing
+global function Player_IsSkydiving
+global function Player_IsSlipping
+global function Player_Launch
+global function Player_FastHolster
+global function Weapon_Holster
+global function Weapon_SetTargetingLaserEnabled
+global function Player_IsInsideUpdraft
+global function Entity_GetChildren
+global function JetDrive_Begin
+global function JetDrive_IsActive
+global function JetDrive_ForceEnd
+global function JetDrive_EnableDoubleJump
+global function GivePlayerSettingsMods
+global function TakePlayerSettingsMods
+global function HasPlayerSettingMod
+global function RegisterNavMesh_EntityMemory
+global function DeregisterNavMesh_EntityMemory
+global function EntIsHoverVehicle
+global function HoverVehicle_IsPlayerInAnyVehicle
+global function GondolasAreActive
+global function IsPlayerInsideGondola
+global function Crafting_IsPlayerAtWorkbench
+global function GetPlayerIsEmoting
+global function GetAllHealDrones
+global function GetPusherEnt
+global function IsMeleeWeaponNotFists
+global function IsValidTacticalDamageStatTarget
+global function PlayerIsMarkedAsCanBeRespawned
+global function AddRefEntAreaToInvalidOriginsForPlacingPermanentsOnto
+global function RemoveRefEntAreaFromInvalidOriginsForPlacingPermanentsOnto
+global function AddCallback_EditLootDesc
+global const int USE_FLAG_NONE = 0
+global const string SKYWARD_STATE_NETVAR = "skywardState"
+global const int TRACE_COLLISION_GROUP_PLAYER_MOVEMENT = TRACE_COLLISION_GROUP_PLAYER
+global const int TRACE_MASK_ABILITY = TRACE_MASK_PLAYERSOLID
+global const int WPT_VIEWHANDS = WPT_MELEE
+global const int WPT_ALL_EXCEPT_VIEWHANDS_OR_INCAP = WPT_PRIMARY | WPT_TACTICAL | WPT_ULTIMATE | WPT_GRENADE | WPT_CONSUMABLE
+global const int KNOCKDOWN_SHIELD_SLOT = WEAPON_INVENTORY_SLOT_PRIMARY_2
+global const int THIRD_PERSON_CAMERA_LERP_MODE_EXPONENTIAL = 1
+global const int THIRD_PERSON_CAMERA_LERP_MODE_LOGARITHMIC = 2
+global const string JUMP_PAD_SCRIPTNAME = "jump_pad"
+global const string VOID_RING_PROP_SCRIPTNAME = "void_ring"
+global const string KRABER_WEAPON_NAME = "mp_weapon_sniper"
+global const string GRENADE_EMP_WEAPON_NAME = "mp_weapon_grenade_emp"
+global const string TAC_COOLDOWN_REDUCTION_MOD = "upgrade_core_tac_cooldown_reduction"
+global const string FIRING_RANGE_COMBAT_DUMMIE_SCRIPT_NAME = "npc_dummie_combat"
+global const string SIGNAL_WAYPOINT_DESTROY = "DestroyPingWaypoints"
+#endif
+
+#if SERVER
+global function Sling_PickupWeapon
+global function Sling_Stash
+global function Sling_Restore
+global function Skyward_BeginDeploy
+global function Skyward_AttachAlly
+global function Skyward_Detach
+global function Skyward_Launch
+global function Player_CancelOffhandWeapon
+global function Player_LerpTrackDistance
+global function Player_LerpTrackHeight
+global function RemoveDoubleJump
+global function EmitSoundOnEntityExceptToPlayers
+global function AddAssistingPlayerToVictim
+global function GetLatestAssistingPlayersFromSameTeam
+global function HoverVehicle_AttachEntToNearestAbilityAttachment
+global function Vehicle_KickPlayer_ForAbility
+global function TryTriggerConsumableUse
+global function TriggerLootSpawnForLootBinsInRadius
+global function SurvivalCommentary_AddWeaponPickupChatterVoice
+global function IncapShield_SetShieldEntCollision
+global function GetPropSurvivalMainPropertyFromEnt
+global function SetPropSurvivalMainPropertyOnEnt
+global function CreateWaypoint_TrackEnt
+global function AllianceProximity_SetOnlyTransmitWaypointToFriendlyTeams
+#endif
+
+#if CLIENT
+global function DeployableModelHighlightNewcastle
+global function CustomUsePrompt_ClearForEntity
+global function CustomUsePrompt_Hide
+global function CustomUsePrompt_SetSourcePos
+global function CustomUsePrompt_SetHintImage
+global function CustomUsePrompt_SetLineColor
+global function CustomUsePrompt_ShowSourcePos
+global function ServerToClient_JetDriveWindow
+global function ServerToClient_JetDriveJumped
+global function Player_SetFOVOffset
+global function Player_CancelOffhandWeapon
+global function AllianceProximity_GetMaxDistForProximity
+global function AllianceProximity_ShouldTryToTransmitPingOrIconToAlliance
+global function UpdateAbilityToggleOrHoldBasedOnInput
+global function EffectSetDistanceCullingScalar
+global function AddModToTableOfPassiveWeaponBonuses
+global function AddCallback_OnLootBinOpening
+global function LootBin_GetSpawnedLoot
+global function SURVIVAL_Loot_UpdateHighlightForLoot
+global function SniperRangeAutoSet_Start
+global function SniperRangeAutoSet_Stop
+#endif
+
+#if SERVER || CLIENT
+global function GetTempshieldHealth
+global function GetPlayerOverheatValue
+global function IsPlayerOverheating
+global function AreAbilitiesSilenced
+global function CalcProjectileTrajectory
+global function Player_GetLastTimeDamaged
+global function IsWeaponSemiAuto
+global function GetWeaponInfoFileKeyField_GlobalInt_WithDefault
+global function SURVIVAL_GetPrimaryWeaponsIncludingSling
+global function GetAmmoColorByType
+global function SortByScore
+global function CleanupFXArray
+global function Weapon_IsActivated
+global function Weapon_GetPlacementParent
+global function Weapon_PlacementIsValid
+global function Weapon_GetPlacementOrigin
+global const int DF_SOUR = 0
+global const float DOT_45DEGREE = 0.707106781187
+global const string HIGHLIGHT_NOVA_BLACKHOLE_THREAT = "nova_blackhole_threat"
+global const array<string> INVALID_GRAVITY_CANNON_PLACEABLES = []
+global const int WEAPON_INVENTORY_SLOT_PRIMARY_4 = WEAPON_INVENTORY_SLOT_PRIMARY_3 // slots 5-8 hold the second gun of a pair
+global const int WEAPON_INVENTORY_SLOT_PRIMARY_COUNT_MAIN = 2
+#endif
+
+#if SERVER
+global function SetTempshieldHealth
+global function AbsorbTempshieldDamage
+global function SetPlayerOverheatState
+global function SetInfiniteAmmoForPlayer
+global function Player_DisableWeaponTypes
+global function Player_EnableWeaponTypes
+global function AddCallback_OnPlayerOverheat
+global function Deployable_CountBouncesAndRefund
+global function Electricity_ShouldStunNPCAndAddImmunity
+global function AvoidBeingPutInsideDoorFromCrush
+global function AllianceProximity_SetMinimapAlwaysShow_ForAlliance
+global function Legend_FinishDoorExplosiveDamage
+#endif
+
+#if CLIENT
+global function AddCallback_OnPassThrough
+global function SetPlayerOverheatState
+global function GetPlayersInView
+global function AddCallback_OnPlayerOverheat
+global function Minimap_SetVisiblityCone
+global function Minimap_SetVisiblityConeColor
+global function Minimap_DontCreateRuisForEnemies
+global function RegisterDefaultMinimapPackage
+#endif
+
+#if CLIENT
+global function Minimap_AddEnemyToMinimap
+#endif
+
+#if SERVER || CLIENT
+global function FlattenVec
+global function IsTrainingDummie
+global function IsCombatNPC
+global function GetEntsFromArrayInRange
+global function FindBestDeathboxEdgeForVFX_LocalSpace
+global function IsNormalVertical
+global function IsPositionWithinRadius
+global function PlayerIsLinkedToDeathbox
+global function TraceFromWallToTop
+global function SolveBallisticArc
+global function GetCrosshairTargetData
+global function Round
+global function CalcZoomMag
+global function GetInstalledWeaponAttachmentForPoint
+global function AbilityCosmetics_Apply
+#endif
+
+#if SERVER
+global function CreateScriptMover_NEW
+global function CreateScriptMover_BASE
+global function SURVIVAL_ClearExcessInventoryItems
+global function SURVIVAL_ConsolidateInventoryItems
+global function CreateGunAttachedShield_PropShield
+global function StartGunAttachedShieldFX
+#endif
+
+#if CLIENT
+global function TryCharacterButtonCommonReadyChecks
+global function GetFadeDistForLoot
+#endif
+
+
+
+#if SERVER || CLIENT
+const float LIFT_THINK_FLOOR = 0.01
+
+struct GravityLiftData
+{
+	float upSpeed
+	float upAccel
+	float horizontalSpeed
+	float horizontalAccel
+	float toCenterSpeed
+	float toCenterAccel
+	float ejectUpSpeed
+	float ejectHorizontalSpeed
+	float maxEjectTime
+	float maxHoverTime
+}
+
+struct BlackholeData
+{
+	float accel
+	float pullOuterSpeed
+	float pullInnerSpeed
+	float moveOuterSpeed
+	float moveInnerSpeed
+	float innerRadius
+	bool  strong = true
+}
+
+struct
+{
+	#if SERVER
+		table<entity, GravityLiftData> lifts
+		table<entity, BlackholeData>   blackholes
+		table<entity, bool>            movedByTrigger
+	#endif
+} file
+
+void function LegendSupport_Init()
+{
+	LegendsLate_Init()
+	#if SERVER
+		RegisterSignal( "StopForcedMove" )
+		RegisterSignal( "HeatStop" )
+		AddClientCommandCallback( "LegendServerCall", ClientCommand_LegendServerCall )
+	#endif
+}
+
+bool function StatusEffect_HasSeverity( entity ent, int statusEffect )
+{
+	return IsValid( ent ) && StatusEffect_GetSeverity( ent, statusEffect ) > 0.0
+}
+
+void function EndThreadOn_PlayerChangedClass( entity player )
+{
+	EndSignal( player, "PlayerChangedClass" )
+}
+
+void function Weapon_AddSingleCharge( entity weapon )
+{
+	#if SERVER
+		int newClip = weapon.GetWeaponPrimaryClipCount() + weapon.GetAmmoPerShot()
+		weapon.SetWeaponPrimaryClipCount( minint( weapon.GetWeaponPrimaryClipCountMax(), newClip ) )
+	#endif
+}
+
+// Where a grenade thrown now would come to rest. The arc is stepped the same
+// way the throw indicator draws it.
+vector function Weapon_GetGrenadeImpactPos( entity weapon, vector offset = <0, 0, 0>, vector launchVelocity = <0, 0, 0>, float duration = -1.0, int bounces = -1 )
+{
+	entity player = weapon.GetWeaponOwner()
+	if ( !IsValid( player ) )
+		return weapon.GetOrigin()
+
+	float speed   = weapon.GetWeaponInfoFileKeyField( "projectile_launch_speed" ) == null ? 1000.0 : float( string( weapon.GetWeaponInfoFileKeyField( "projectile_launch_speed" ) ) )
+	float scale   = weapon.GetWeaponInfoFileKeyField( "projectile_gravity_scale" ) == null ? 1.0 : float( string( weapon.GetWeaponInfoFileKeyField( "projectile_gravity_scale" ) ) )
+	float pitch   = weapon.GetWeaponInfoFileKeyField( "projectile_launch_pitch_offset" ) == null ? 0.0 : float( string( weapon.GetWeaponInfoFileKeyField( "projectile_launch_pitch_offset" ) ) )
+	vector angles = player.EyeAngles()
+	vector vel    = AnglesToForward( <angles.x - pitch, angles.y, 0> ) * speed
+	bool given    = LengthSqr( launchVelocity ) > 0.0
+	if ( given )
+		vel = launchVelocity
+	vector pos    = given ? weapon.GetAttackPosition() : player.EyePosition()
+	float step    = 0.05
+	int steps     = duration > 0.0 ? int( duration / step ) + 1 : 80
+	for ( int i = 0; i < steps; i++ )
+	{
+		vector next = pos + vel * step
+		TraceResults tr = TraceLine( pos, next, [ player ], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_PROJECTILE )
+		if ( tr.fraction < 1.0 )
+			return tr.endPos
+		pos = next
+		vel += <0, 0, -750.0 * scale * step>
+	}
+	return pos
+}
+#endif
+
+#if SERVER
+// The later engine moves players that stand in a lift or a black hole itself.
+// Here the server steers them, once per frame, for as long as they touch the
+// trigger.
+void function GravityLift_SetParams( entity trigger, float upSpeed, float upAccel, float horizontalSpeed, float horizontalAccel, float toCenterSpeed, float toCenterAccel, float ejectUpSpeed, float ejectHorizontalSpeed, float maxEjectTime, float maxHoverTime )
+{
+	GravityLiftData data
+	data.upSpeed = upSpeed
+	data.upAccel = upAccel
+	data.horizontalSpeed = horizontalSpeed
+	data.horizontalAccel = horizontalAccel
+	data.toCenterSpeed = toCenterSpeed
+	data.toCenterAccel = toCenterAccel
+	data.ejectUpSpeed = ejectUpSpeed
+	data.ejectHorizontalSpeed = ejectHorizontalSpeed
+	data.maxEjectTime = maxEjectTime
+	data.maxHoverTime = maxHoverTime
+	file.lifts[ trigger ] <- data
+	thread GravityLift_Think( trigger, data )
+}
+
+bool function ForcedMove_CanAffect( entity player )
+{
+	if ( !IsAlive( player ) || player.IsObserver() || player.IsNoclipping() )
+		return false
+	if ( player.IsZiplining() || player.IsGrappleAttached() || player.IsPhaseShifted() || player.ContextAction_IsBusy() )
+		return false
+	if ( IsValid( player.GetParent() ) )
+		return false
+	return true
+}
+
+vector function ForcedMove_GetInput( entity player )
+{
+	vector angles  = <0, player.EyeAngles().y, 0>
+	vector input   = AnglesToForward( angles ) * player.GetInputAxisForward() + AnglesToRight( angles ) * player.GetInputAxisRight()
+	return Length( input ) > 1.0 ? Normalize( input ) : input
+}
+
+float function ForcedMove_Approach( float value, float goal, float change )
+{
+	if ( value < goal )
+		return min( goal, value + change )
+	return max( goal, value - change )
+}
+
+void function GravityLift_Think( entity trigger, GravityLiftData data )
+{
+	trigger.EndSignal( "OnDestroy" )
+	table<entity, float> hoverStart
+
+	OnThreadEnd( function() : ( trigger ) {
+		delete file.lifts[ trigger ]
+	} )
+
+	WaitFrame()
+
+	float last = Time()
+	while ( true )
+	{
+		float dt = max( Time() - last, LIFT_THINK_FLOOR )
+		last = Time()
+		vector base  = trigger.GetOrigin()
+		float height = trigger.GetAboveHeight()
+
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			if ( !trigger.IsTouching( player ) || !player.DoesShareRealms( trigger ) || !ForcedMove_CanAffect( player ) )
+			{
+				if ( player in hoverStart )
+					delete hoverStart[ player ]
+				continue
+			}
+
+			vector origin   = player.GetOrigin()
+			vector velocity = player.GetVelocity()
+			vector input    = ForcedMove_GetInput( player )
+			vector toCenter = FlattenVec( base - origin )
+
+			vector flatGoal = input * data.horizontalSpeed
+			float accel     = data.horizontalAccel
+			if ( Length( input ) < 0.2 )
+			{
+				float dist = Length( toCenter )
+				flatGoal = dist > 8.0 ? Normalize( toCenter ) * min( data.toCenterSpeed, dist * 4.0 ) : <0, 0, 0>
+				accel = data.toCenterAccel
+			}
+
+			vector flat  = FlattenVec( velocity )
+			vector delta = flatGoal - flat
+			float change = accel * dt
+			flat = Length( delta ) <= change ? flatGoal : flat + Normalize( delta ) * change
+
+			float z    = velocity.z
+			float left = ( base.z + height * 0.9 ) - origin.z
+			if ( left > 0.0 )
+			{
+				z = ForcedMove_Approach( max( z, 50.0 ), data.upSpeed, data.upAccel * dt )
+				z = min( z, max( 90.0, left * 5.0 ) )
+				if ( player in hoverStart )
+					delete hoverStart[ player ]
+			}
+			else
+			{
+				if ( !( player in hoverStart ) )
+					hoverStart[ player ] <- Time()
+				z = left * 3.0
+				if ( Time() - hoverStart[ player ] > data.maxHoverTime )
+				{
+					z = data.ejectUpSpeed
+					vector dir = Length( input ) >= 0.2 ? Normalize( input ) : FlattenVec( player.GetForwardVector() )
+					flat = dir * data.ejectHorizontalSpeed
+				}
+			}
+
+			player.SetVelocity( <flat.x, flat.y, z> )
+		}
+		WaitFrame()
+	}
+}
+
+void function Blackhole_SetParams( entity trigger, float accel, float pullOuterSpeed, float pullInnerSpeed, float moveOuterSpeed, float moveInnerSpeed, float innerRadius )
+{
+	BlackholeData data
+	if ( trigger in file.blackholes )
+		data = file.blackholes[ trigger ]
+	bool isNew = !( trigger in file.blackholes ) || data.innerRadius == 0.0
+	data.accel = accel
+	data.pullOuterSpeed = pullOuterSpeed
+	data.pullInnerSpeed = pullInnerSpeed
+	data.moveOuterSpeed = moveOuterSpeed
+	data.moveInnerSpeed = moveInnerSpeed
+	data.innerRadius = innerRadius
+	file.blackholes[ trigger ] <- data
+	if ( isNew )
+		thread Blackhole_Think( trigger, data )
+}
+
+void function Blackhole_SetStrong( entity trigger, bool strong )
+{
+	if ( !( trigger in file.blackholes ) )
+	{
+		BlackholeData data
+		file.blackholes[ trigger ] <- data
+	}
+	file.blackholes[ trigger ].strong = strong
+}
+
+void function Blackhole_Think( entity trigger, BlackholeData data )
+{
+	trigger.EndSignal( "OnDestroy" )
+	OnThreadEnd( function() : ( trigger ) {
+		delete file.blackholes[ trigger ]
+	} )
+
+	WaitFrame()
+
+	float last = Time()
+	while ( true )
+	{
+		float dt = max( Time() - last, LIFT_THINK_FLOOR )
+		last = Time()
+		vector center = trigger.GetOrigin()
+		float radius  = trigger.GetRadius()
+		entity owner  = trigger.GetOwner()
+
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			if ( !trigger.IsTouching( player ) || !player.DoesShareRealms( trigger ) || !ForcedMove_CanAffect( player ) )
+				continue
+			// the hole pulls enemies, and Horizon herself
+			if ( player != owner && player.GetTeam() == trigger.GetTeam() )
+				continue
+
+			vector toCenter = FlattenVec( center - player.GetOrigin() )
+			float dist      = Length( toCenter )
+			float inner     = GraphCapped( dist, data.innerRadius, radius, 1.0, 0.0 )
+			float pull      = data.pullOuterSpeed + ( data.pullInnerSpeed - data.pullOuterSpeed ) * inner
+			float move      = data.moveOuterSpeed + ( data.moveInnerSpeed - data.moveOuterSpeed ) * inner
+			if ( !data.strong )
+				pull *= 0.35
+			if ( dist < data.innerRadius )
+				pull *= dist / data.innerRadius
+
+			vector velocity = player.GetVelocity()
+			vector goal     = ForcedMove_GetInput( player ) * move + ( dist > 1.0 ? Normalize( toCenter ) * pull : <0, 0, 0> )
+			vector delta    = goal - FlattenVec( velocity )
+			float change    = max( data.accel, 200.0 ) * 10.0 * dt
+			vector flat     = Length( delta ) <= change ? goal : FlattenVec( velocity ) + Normalize( delta ) * change
+			player.SetVelocity( <flat.x, flat.y, velocity.z> )
+		}
+		WaitFrame()
+	}
+}
+#endif
+
+#if SERVER || CLIENT
+// The later version of ThrowDeployable: the callbacks also get the details of
+// what was hit.
+entity function ThrowDeployableEx( entity weapon, WeaponPrimaryAttackParams attackParams, float throwPower, void functionref( entity, DeployableCollisionParams ) deployFunc, void functionref( entity, DeployableCollisionParams ) bounceFunc = null, vector ornull angularVelocity = null, bool predicted = PROJECTILE_PREDICTED )
+{
+	#if CLIENT
+		if ( !weapon.ShouldPredictProjectiles() )
+			return null
+	#endif
+
+	entity owner    = weapon.GetWeaponOwner()
+	vector angles   = VectorToAngles( attackParams.dir )
+	vector velocity = GetDeployableThrowVelocity( owner, angles, throwPower )
+	if ( angularVelocity == null )
+		angularVelocity = <600, 300, 0>
+	expect vector( angularVelocity )
+
+	WeaponFireGrenadeParams params
+	params.pos = attackParams.pos
+	params.vel = velocity
+	params.angVel = angularVelocity
+	params.fuseTime = 0.0
+	params.scriptTouchDamageType = damageTypes.explosive
+	params.scriptExplosionDamageType = damageTypes.explosive
+	params.clientPredicted = owner.IsNPC() ? PROJECTILE_NOT_PREDICTED : predicted
+	params.lagCompensated = true
+	params.useScriptOnDamage = true
+	entity projectile = weapon.FireWeaponGrenade( params )
+	if ( !projectile )
+		return projectile
+
+	#if SERVER
+		if ( IsValid( owner ) )
+		{
+			projectile.RemoveFromAllRealms()
+			projectile.AddToOtherEntitysRealms( owner )
+		}
+		projectile.proj.savedOrigin = projectile.GetOrigin()
+		projectile.proj.savedAngles = <0, angles.y, 0>
+		projectile.proj.savedVel = projectile.GetVelocity()
+		Grenade_Init( projectile, weapon )
+	#endif
+	projectile.proj.deployFunc = deployFunc
+	projectile.proj.bounceFunc = bounceFunc
+	return projectile
+}
+
+void function OnProjectileCollision_weapon_deployableEx( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
+{
+	#if SERVER
+		if ( projectile.proj.isPlanted )
+			return
+		if ( projectile.proj.projectileBounceCount > 50 )
+		{
+			projectile.Destroy()
+			return
+		}
+	#endif
+	projectile.proj.projectileBounceCount++
+
+	DeployableCollisionParams cp
+	cp.pos = pos
+	cp.normal = normal
+	cp.hitEnt = hitEnt
+	cp.hitBox = hitbox
+	cp.isCritical = isCritical
+	PlantStickyEntityThatBouncesOffWallsEx( projectile, cp, DEPLOYABLE_BOUNCE_DOT, <90, 0, 0> )
+}
+
+table function DeployableCollisionToTable( DeployableCollisionParams cp )
+{
+	return { pos = cp.pos, normal = cp.normal, hitEnt = cp.hitEnt, hitbox = cp.hitBox }
+}
+
+bool function PlantStickyEntityEx( entity ent, DeployableCollisionParams cp, vector angleOffset = <0, 0, 0>, bool ignoreHullTrace = false, bool moveOnNoHitTrace = true )
+{
+	if ( LengthSqr( cp.normal ) <= 0.0001 )
+		cp.normal = <0, 0, 1>
+	if ( !PlantStickyEntity( ent, DeployableCollisionToTable( cp ), angleOffset ) )
+		return false
+	return StickyPlanted( ent, cp )
+}
+
+bool function PlantStickyEntityThatBouncesOffWallsEx( entity ent, DeployableCollisionParams cp, float bounceDot, vector angleOffset = <0, 0, 0> )
+{
+	if ( DotProduct( cp.normal, <0, 0, 1> ) < bounceDot )
+	{
+		#if SERVER
+			if ( ent.IsProjectile() && ent.proj.bounceFunc != null )
+				ent.proj.bounceFunc( ent, cp )
+		#endif
+		return false
+	}
+	return PlantStickyEntityEx( ent, cp, angleOffset )
+}
+
+bool function PlantStickyEntityOnWorldThatBouncesOffWallsEx( entity ent, DeployableCollisionParams cp, float bounceDot, vector angleOffset = <0, 0, 0>, bool ignoreHullTrace = false )
+{
+	if ( !PlantStickyEntityOnWorldThatBouncesOffWalls( ent, DeployableCollisionToTable( cp ), bounceDot, angleOffset ) )
+		return false
+	return StickyPlanted( ent, cp )
+}
+
+bool function StickyPlanted( entity ent, DeployableCollisionParams cp )
+{
+	if ( IsValid( ent ) && ent.IsProjectile() && ent.proj.deployFunc != null )
+		thread ent.proj.deployFunc( ent, cp )
+	return true
+}
+#endif
+
+
+
+#if SERVER || CLIENT
+bool function GameModeVariant_IsActive( int variant )
+{
+	string playlist = GetCurrentPlaylistName()
+	switch ( variant )
+	{
+		case eGameModeVariants.SURVIVAL_FIRING_RANGE:
+			return playlist == "survival_firingrange"
+		case eGameModeVariants.SURVIVAL_TRAINING:
+			return playlist == "survival_training"
+		case eGameModeVariants.SURVIVAL_SOLOS:
+			return playlist == "survival_solos"
+		case eGameModeVariants.FREEDM_TDM:
+			return playlist == "custom_tdm"
+	}
+	return false
+}
+#endif
+
+#if SERVER
+struct
+{
+	table<entity, table<string, float> > nextLineTime
+} chatter
+
+void function PlayBattleChatterLineToPlayer( string line, entity player, entity speaker )
+{
+	if ( IsValid( player ) && IsValid( speaker ) && line != "" )
+		EmitSoundOnEntityOnlyToPlayer( speaker, player, line )
+}
+
+void function PlayBattleChatterLineDelayedToPlayer( entity speakingPlayer, string chatterLine, float delay )
+{
+	EndSignal( speakingPlayer, "OnDestroy" )
+	wait delay
+	PlayBattleChatterLineToPlayer( chatterLine, speakingPlayer, speakingPlayer )
+}
+
+bool function Chatter_Debounce( entity speaker, string line, float debounceMin, float debounceMax )
+{
+	if ( !( speaker in chatter.nextLineTime ) )
+		chatter.nextLineTime[ speaker ] <- {}
+	table<string, float> times = chatter.nextLineTime[ speaker ]
+	if ( line in times && Time() < times[ line ] )
+		return false
+	times[ line ] <- Time() + RandomFloatRange( debounceMin, max( debounceMax, debounceMin + 0.01 ) )
+	return true
+}
+
+void function PlayBattleChatterLineToSpeakerAndTeamWithDebounceTime( entity speaker, string line, float debounceMin, float debounceMax, entity addressee = null, bool forWholeTeam = false )
+{
+	if ( IsValid( speaker ) && Chatter_Debounce( speaker, line, debounceMin, debounceMax ) )
+		PlayBattleChatterLineToSpeakerAndTeam( speaker, line )
+}
+
+void function PlayBattleChatterLineToSpeakerWithDebounceTime( string line, entity listener, entity speaker, float debounceMin, float debounceMax )
+{
+	if ( IsValid( speaker ) && Chatter_Debounce( speaker, line, debounceMin, debounceMax ) )
+		PlayBattleChatterLineToPlayer( line, listener, speaker )
+}
+#endif
+
+#if SERVER || CLIENT
+struct
+{
+	table<entity, float> pose0
+} weaponPose
+
+// Season 3 has no Trident.
+entity function HoverVehicle_GetVehicleOccupiedByPlayer( entity player )
+{
+	return null
+}
+
+bool function HoverVehicle_PlayerIsDriving( entity player )
+{
+	return false
+}
+
+bool function Entity_IsVehicle( entity ent )
+{
+	return false
+}
+
+bool function Player_IsInVehicle( entity player )
+{
+	return false
+}
+
+bool function Entity_IsMoverOrChildOfMover( entity ent )
+{
+	while ( IsValid( ent ) )
+	{
+		string name = string( ent.GetNetworkedClassName() )
+		if ( name == "script_mover" || name == "script_mover_lightweight" || name == "script_mover_train_node" )
+			return true
+		ent = ent.GetParent()
+	}
+	return false
+}
+
+// Triggers only exist on the server here, so the client's preview does not
+// see them; the server's own check when the ability starts does.
+array<entity> function GetTriggersByClassesInRealms_HullSize( array<string> classes, vector start, vector end, array<int> realms, int mask, vector mins, vector maxs )
+{
+	array<entity> found
+	#if SERVER
+		foreach ( string name in classes )
+		{
+			foreach ( entity trigger in GetEntArrayByClass_Expensive( name ) )
+			{
+				if ( trigger.ContainsPoint( end ) || trigger.ContainsPoint( end + <0, 0, maxs.z * 0.5> ) )
+					found.append( trigger )
+			}
+		}
+	#endif
+	return found
+}
+
+// The aim pitch of a weapon model. Season 3 cannot bend the model, the value
+// itself is still used by the scripts.
+float function Weapon_GetPose0( entity weapon )
+{
+	return weapon in weaponPose.pose0 ? weaponPose.pose0[ weapon ] : 0.0
+}
+
+void function Weapon_SetPose0( entity weapon, float value )
+{
+	weaponPose.pose0[ weapon ] <- value
+}
+#endif
+
+#if SERVER
+struct
+{
+	table<entity, table<int, int> > held
+	int nextHandle = 1
+} forcedStance
+
+void function EndThreadOn_PlayerCleanupPermanents( entity player )
+{
+	EndSignal( player, "CleanupPlayerPermanents" )
+}
+
+void function EndPlayerSkyDive( entity player )
+{
+	if ( player.GetPlayerNetBool( "freefallActive" ) )
+		player.SetPlayerNetBool( "freefallActive", false )
+}
+
+void function ForcedStance_Apply( entity player )
+{
+	bool stand
+	bool crouch
+	foreach ( stance in forcedStance.held[ player ] )
+	{
+		stand  = stand || stance == FORCE_STANCE_STAND
+		crouch = crouch || stance == FORCE_STANCE_CROUCH
+	}
+	if ( stand )
+		player.ForceStand()
+	else
+		player.UnforceStand()
+	if ( crouch && !stand )
+		player.ForceCrouch()
+	else
+		player.UnforceCrouch()
+}
+
+int function Player_PushForcedStance( entity player, int stance )
+{
+	if ( !( player in forcedStance.held ) )
+		forcedStance.held[ player ] <- {}
+	int handle = forcedStance.nextHandle++
+	forcedStance.held[ player ][ handle ] <- stance
+	ForcedStance_Apply( player )
+	return handle
+}
+
+void function Player_RemoveForcedStance( entity player, int handle )
+{
+	if ( !( player in forcedStance.held ) || !( handle in forcedStance.held[ player ] ) )
+		return
+	delete forcedStance.held[ player ][ handle ]
+	ForcedStance_Apply( player )
+}
+
+entity function CreateTriggerRadiusMultiple_Deprecated( vector origin, float radius, array<entity> ents = [], int flags = TRIG_FLAG_PLAYERONLY, float height = 16384.0 )
+{
+	return CreateTriggerRadiusMultiple( origin, radius, ents, flags, height, -height )
+}
+
+void function AddCallback_ScriptTriggerEnter_Deprecated( entity trigger, void functionref( entity, entity ) func )
+{
+	AddCallback_ScriptTriggerEnter( trigger, func )
+}
+
+void function AddCallback_ScriptTriggerLeave_Deprecated( entity trigger, void functionref( entity, entity ) func )
+{
+	AddCallback_ScriptTriggerLeave( trigger, func )
+}
+
+void function ScriptTriggerSetEnabled_Deprecated( entity trigger, bool state )
+{
+	ScriptTriggerSetEnabled( trigger, state )
+}
+#endif
+
+#if CLIENT
+void function Legend_CleanupFXHandle( int handle, bool doRemoveAllParticlesNow = false, bool doPlayEndCap = true )
+{
+	if ( handle != -1 && EffectDoesExist( handle ) )
+		EffectStop( handle, doRemoveAllParticlesNow, doPlayEndCap )
+}
+
+void function Legend_ShowGrenadeArrow( entity player, entity grenade, float damageRadius, float startDelay, bool requireLos = true, int visibilityType = eThreatIndicatorVisibility.INDICATOR_SHOW_TO_ALL, vector visualOffset = <0, 0, 0> )
+{
+	entity owner = grenade.GetOwner()
+	bool mine    = owner == player
+	bool enemy   = IsValid( owner ) && owner.GetTeam() != player.GetTeam()
+	if ( visibilityType == eThreatIndicatorVisibility.INDICATOR_SHOW_TO_ENEMIES && !enemy )
+		return
+	if ( visibilityType == eThreatIndicatorVisibility.INDICATOR_SHOW_TO_SELF && !mine )
+		return
+	if ( visibilityType == eThreatIndicatorVisibility.INDICATOR_SHOW_TO_SELF_AND_ENEMIES && !mine && !enemy )
+		return
+	ShowGrenadeArrow( player, grenade, damageRadius, startDelay, requireLos )
+}
+
+// The throw arc is drawn by the engine from the weapon file; it cannot be
+// steered from script.
+void function Weapon_ClearIndicatorOverrides( entity weapon )
+{
+}
+
+void function Weapon_SetIndicatorVelocity( entity weapon, vector velocity )
+{
+}
+
+void function Weapon_SetIndicatorDuration( entity weapon, float duration )
+{
+}
+#endif
+
+#if SERVER
+struct
+{
+	table<string, void functionref( entity )>         plain
+	table<string, void functionref( entity, entity )> withEntity
+	table<string, void functionref( entity, int )>    withInt
+	table<string, void functionref( entity, vector )> withVector
+} serverCalls
+
+// The later engine lets the client call a server function directly. Here the
+// call travels as a client command.
+void function LegendServerCall_Register( string name, void functionref( entity ) func )
+{
+	serverCalls.plain[ name ] <- func
+}
+
+void function LegendServerCall_Register_Entity( string name, void functionref( entity, entity ) func )
+{
+	serverCalls.withEntity[ name ] <- func
+}
+
+void function LegendServerCall_Register_Int( string name, void functionref( entity, int ) func )
+{
+	serverCalls.withInt[ name ] <- func
+}
+
+void function LegendServerCall_Register_Vector( string name, void functionref( entity, vector ) func )
+{
+	serverCalls.withVector[ name ] <- func
+}
+
+bool function ClientCommand_LegendServerCall( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || args.len() == 0 )
+		return true
+
+	string name = args[0]
+	if ( name in serverCalls.plain )
+	{
+		thread serverCalls.plain[ name ]( player )
+	}
+	else if ( name in serverCalls.withEntity && args.len() == 2 )
+	{
+		entity ent = GetEntityFromEncodedEHandle( args[1].tointeger() )
+		if ( IsValid( ent ) )
+			thread serverCalls.withEntity[ name ]( player, ent )
+	}
+	else if ( name in serverCalls.withInt && args.len() == 2 )
+	{
+		thread serverCalls.withInt[ name ]( player, args[1].tointeger() )
+	}
+	else if ( name in serverCalls.withVector && args.len() == 4 )
+	{
+		thread serverCalls.withVector[ name ]( player, <args[1].tofloat(), args[2].tofloat(), args[3].tofloat()> )
+	}
+	return true
+}
+#endif
+
+#if CLIENT
+void function LegendServerCall_Send( string name )
+{
+	GetLocalClientPlayer().ClientCommand( "LegendServerCall " + name )
+}
+
+void function LegendServerCall_Send_Entity( string name, entity ent )
+{
+	if ( IsValid( ent ) )
+		GetLocalClientPlayer().ClientCommand( "LegendServerCall " + name + " " + ent.GetEncodedEHandle() )
+}
+
+void function LegendServerCall_Send_Int( string name, int value )
+{
+	GetLocalClientPlayer().ClientCommand( "LegendServerCall " + name + " " + value )
+}
+
+void function LegendServerCall_Send_Vector( string name, vector value )
+{
+	GetLocalClientPlayer().ClientCommand( "LegendServerCall " + name + " " + value.x + " " + value.y + " " + value.z )
+}
+#endif
+
+
+
+#if SERVER || CLIENT
+// Looks for the far side of the wall in front of pos: how thick is it, and is
+// there room to come out behind it.
+BreachTraceResults function BreachTrace( vector pos, vector dir, vector mins, vector maxs, float maxDepth )
+{
+	const float MIN_DEPTH = 1.0
+	const float STEP = 8.0
+	BreachTraceResults results
+	results.result = BREACH_TRACE_RESULT_WALL_TOO_THICK
+	results.endPos = pos
+
+	bool inWall = false
+	for ( float depth = STEP; depth <= maxDepth; depth += STEP )
+	{
+		vector test = pos + dir * depth
+		TraceResults there = TraceHull( test, test + dir, mins, maxs, null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+		if ( there.startSolid || there.allSolid )
+		{
+			inWall = true
+			continue
+		}
+		if ( !inWall && depth < STEP * 3.0 )
+			continue
+		if ( !inWall )
+		{
+			results.result = BREACH_TRACE_RESULT_WALL_TOO_THIN
+			return results
+		}
+
+		// open space: trace back to find the surface
+		TraceResults back = TraceLine( test, test - dir * ( STEP * 4.0 ), null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+		if ( back.fraction >= 1.0 || back.startSolid )
+			continue
+		if ( back.hitSky || !CodeCallback_BreachTraceIsValidPos( back.endPos ) )
+		{
+			results.result = BREACH_TRACE_RESULT_INVALID_END_POINT
+			return results
+		}
+		if ( Distance( back.endPos, pos ) < MIN_DEPTH )
+			continue
+		results.result = BREACH_TRACE_RESULT_SUCCESS
+		results.endPos = back.endPos
+		results.surfaceNormal = back.surfaceNormal
+		return results
+	}
+	if ( !inWall )
+		results.result = BREACH_TRACE_RESULT_FAILURE
+	return results
+}
+
+vector function CalcWorldToLocalOrigin_Entity( entity ent, vector pos )
+{
+	vector diff = pos - ent.GetOrigin()
+	return <DotProduct( diff, ent.GetForwardVector() ), -DotProduct( diff, ent.GetRightVector() ), DotProduct( diff, ent.GetUpVector() )>
+}
+
+vector function CalcLocalToWorldOrigin_Entity( entity ent, vector pos )
+{
+	return ent.GetOrigin() + ent.GetForwardVector() * pos.x - ent.GetRightVector() * pos.y + ent.GetUpVector() * pos.z
+}
+
+vector function CalcWorldToLocalAngles_Entity( entity ent, vector angles )
+{
+	return CalcRelativeAngles( ent.GetAngles(), angles )
+}
+
+// The later community modes do not exist here.
+bool function CafeMod_IsEnabled( string mod = "" )
+{
+	return false
+}
+
+bool function CafeMod_CanSpawnEntities( int count = 1 )
+{
+	return true
+}
+
+int function CafeMod_CountByScriptName( string scriptName )
+{
+	return 0
+}
+
+bool function ArePlayersAllies( entity playerA, entity playerB )
+{
+	return playerA.GetTeam() == playerB.GetTeam()
+}
+#endif
+
+#if SERVER
+struct
+{
+	table<string, array<void functionref( entity, entity )> > onGive
+	table<string, array<void functionref( entity, entity )> > onTake
+	table<entity, string> cached
+	table<entity, array<entity> > removeOnCharacterChange
+} equipment
+
+void function AddCallback_OnGiveOffhandEquipment( string weaponName, void functionref( entity, entity ) func )
+{
+	if ( !( weaponName in equipment.onGive ) )
+		equipment.onGive[ weaponName ] <- []
+	equipment.onGive[ weaponName ].append( func )
+}
+
+void function AddCallback_OnTakeOffhandEquipment( string weaponName, void functionref( entity, entity ) func )
+{
+	if ( !( weaponName in equipment.onTake ) )
+		equipment.onTake[ weaponName ] <- []
+	equipment.onTake[ weaponName ].append( func )
+}
+
+void function OffhandEquipment_RunCallbacks( table<string, array<void functionref( entity, entity )> > callbacks, string name, entity player, entity weapon )
+{
+	if ( name in callbacks )
+	{
+		foreach ( callback in callbacks[ name ] )
+			callback( player, weapon )
+	}
+}
+
+entity function GivePlayerOffhandEquipment( entity player, string equipmentWeaponName, bool cacheExistingWeapon = false, array<string> mods = [] )
+{
+	entity weapon = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
+	if ( IsValid( weapon ) )
+	{
+		string current = weapon.GetWeaponClassName()
+		if ( current == equipmentWeaponName )
+			return weapon
+		if ( cacheExistingWeapon )
+			equipment.cached[ player ] <- current
+		OffhandEquipment_RunCallbacks( equipment.onTake, current, player, weapon )
+		player.TakeOffhandWeapon( OFFHAND_EQUIPMENT )
+	}
+
+	player.GiveOffhandWeapon( equipmentWeaponName, OFFHAND_EQUIPMENT, mods )
+	weapon = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
+	OffhandEquipment_RunCallbacks( equipment.onGive, equipmentWeaponName, player, weapon )
+	return weapon
+}
+
+void function TakePlayerOffhandEquipment( entity player, string equipmentWeaponName, bool restoreCachedWeapon = false )
+{
+	entity weapon = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
+	if ( IsValid( weapon ) && weapon.GetWeaponClassName() == equipmentWeaponName )
+	{
+		OffhandEquipment_RunCallbacks( equipment.onTake, equipmentWeaponName, player, weapon )
+		player.TakeOffhandWeapon( OFFHAND_EQUIPMENT )
+	}
+
+	if ( restoreCachedWeapon && player in equipment.cached )
+	{
+		string name = equipment.cached[ player ]
+		delete equipment.cached[ player ]
+		if ( name != "" )
+			GivePlayerOffhandEquipment( player, name )
+	}
+}
+
+entity function CreateThreatIndicator( vector origin, int threadIndicatorID = eThreatIndicatorID.GRENADE_INDICATOR_GENERIC, float radius = 128.0, vector visualOffset = <0, 0, 0>, int visibilityType = eThreatIndicatorVisibility.INDICATOR_SHOW_TO_ALL, entity owner = null )
+{
+	entity wp = CreateWaypoint_Custom( WAYPOINTTYPE_THREAT_INDICATOR )
+	wp.SetOrigin( origin )
+	wp.SetWaypointInt( 0, threadIndicatorID )
+	wp.SetWaypointFloat( 0, radius )
+	wp.SetWaypointVector( 0, visualOffset )
+	wp.SetWaypointEntity( 0, owner )
+	wp.SetWaypointInt( 2, visibilityType )
+	if ( IsValid( owner ) )
+		wp.SetWaypointInt( 1, owner.GetTeam() )
+	return wp
+}
+
+// Deployables in the firing range vanish when their owner picks another legend.
+void function FiringRange_AddToRemoveOnCharacterChange( entity ent, entity player )
+{
+	if ( !GameModeVariant_IsActive( eGameModeVariants.SURVIVAL_FIRING_RANGE ) || !IsValid( player ) )
+		return
+	thread FiringRange_RemoveOnCharacterChange_Thread( ent, player )
+}
+
+void function FiringRange_RemoveOnCharacterChange_Thread( entity ent, entity player )
+{
+	ent.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDestroy" )
+	player.WaitSignal( "PlayerChangedClass" )
+	ent.Destroy()
+}
+
+void function SetCanDoDamageCallout( entity player, bool canDo )
+{
+}
+
+void function Waypoint_DestroyAfterDuration_THREAD( entity wp, float duration )
+{
+	if ( !IsValid( wp ) )
+		return
+	wp.EndSignal( "OnDestroy" )
+	wait duration
+	wp.Destroy()
+}
+#endif
+
+#if CLIENT
+void function RuiSetWallTimeBad( var rui, string name )
+{
+	RuiSetGameTime( rui, name, RUI_BADGAMETIME )
+}
+
+void function RuiSetWallTimeWithOffset( var rui, string name, float offset )
+{
+	RuiSetGameTime( rui, name, Time() + offset )
+}
+#endif
+
+#if SERVER
+// Wattson's pylon also stops the new legends' projectiles.
+entity function Trophy_FindNear( entity ent, bool requireEnemy )
+{
+	foreach ( entity trophy in GetEntArrayByScriptName( TROPHY_SYSTEM_NAME ) )
+	{
+		if ( requireEnemy && trophy.GetTeam() == ent.GetTeam() )
+			continue
+		if ( Distance( trophy.GetOrigin(), ent.GetOrigin() ) <= TROPHY_INTERCEPT_PROJECTILE_RANGE )
+			return trophy
+	}
+	return null
+}
+
+entity function Trophy_EntInTrophyTrigger( entity ent )
+{
+	return Trophy_FindNear( ent, false )
+}
+
+entity function Trophy_GetTrophyInRangeOfEntity( entity ent, bool requireEnemy = false )
+{
+	return Trophy_FindNear( ent, requireEnemy )
+}
+
+bool function Trophy_RemoteTryZapEntity( entity trophy, entity ent )
+{
+	if ( !IsValid( trophy ) || !IsValid( ent ) )
+		return false
+
+	vector top = trophy.GetOrigin() + <0, 0, 60>
+	TraceResults tr = TraceLine( top, ent.GetOrigin(), [ trophy, ent ], TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+	if ( tr.fraction < 1.0 )
+		return false
+
+	EmitSoundOnEntity( trophy, TROPHY_INTERCEPT_SMALL )
+	entity zap = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX ), ent.GetOrigin(), ent.GetAngles() )
+	EffectSetControlPointVector( zap, 1, top )
+	ent.Destroy()
+	return true
+}
+
+bool function Trophy_RemoteTryZapProjectile( entity trophy, entity projectile )
+{
+	return Trophy_RemoteTryZapEntity( trophy, projectile )
+}
+#endif
+
+#if SERVER || CLIENT
+void function PlayAnimOnly( entity guy, string animation )
+{
+	guy.Anim_Play( animation )
+	WaittillAnimDone( guy )
+}
+
+void function AddCallback_OnUseEntity_ClientServer( entity ent, void functionref( entity, entity, int ) callbackFunc )
+{
+	AddCallback_OnUseEntity( ent, callbackFunc )
+}
+
+bool function IsPlayerInCryptoDroneCameraView( entity player )
+{
+	return StatusEffect_GetSeverity( player, eStatusEffect.camera_view ) > 0
+}
+
+// Fought anyone in the last half minute, or an enemy ping close by?
+bool function PlayerIsInCombat( entity player )
+{
+	const float RECENTLY = 30.0
+	if ( Bleedout_IsBleedingOut( player ) )
+		return true
+	return Time() - player.GetLastTimeDamagedByOtherPlayer() < RECENTLY || Time() - player.GetLastTimeDidDamageToOtherPlayer() < RECENTLY
+}
+
+bool function IsPlayerShadowZombie( entity player )
+{
+	return IsPlayerShadowSquad( player )
+}
+
+void function ShadowZombie_TryDamagingTrapAfterTakingDamage( entity trap, var damageInfo )
+{
+}
+
+bool function TitanSword_DamageSourceIsTitanSword( int damageSourceId )
+{
+	return false
+}
+
+void function TitanSword_PostCopySanityCheck( entity sword )
+{
+}
+
+array<entity> function GetArrayOfPossibleAlliesForPlayer( entity player, bool includeAlliance = true )
+{
+	array<entity> allies = GetPlayerArrayOfTeam_Alive( player.GetTeam() )
+	allies.removebyvalue( player )
+	return allies
+}
+
+bool function IsDoorBreachable( entity door )
+{
+	return false
+}
+
+array<entity> function GetAllCodeDoorEnts()
+{
+	array<entity> results = GetEntArrayByScriptName( "survival_door_code" )
+	#if SERVER
+		results.extend( GetEntArrayByClass_Expensive( "prop_door" ) )
+	#endif
+	return results
+}
+
+// What most deployables share: they show up in scans and suffer from EMPs.
+bool function PlayerObjects_CommonInit( entity owner, entity object, bool doSonarDetection, string highlight, bool canBeReinforced, bool doEMPDamage, bool doEMPDestroy, void functionref( entity ) doEMPDisableCallback = null, int destroyType = eEmpDestroyType.EMP_DESTROY_DISSOLVE )
+{
+	#if SERVER
+		if ( doSonarDetection )
+			AddSonarDetectionForPropScript( object )
+		if ( highlight != "" )
+		{
+			Highlight_SetOwnedHighlight( object, highlight )
+			Highlight_SetFriendlyHighlight( object, highlight )
+		}
+		if ( doEMPDamage )
+			AddEMPDamageDevice( object )
+		if ( doEMPDestroy )
+			AddEMPDestroyDevice( object )
+		if ( doEMPDisableCallback != null )
+			AddEMPDisableDevice( object, doEMPDisableCallback )
+	#endif
+	return true
+}
+
+void function MarkEntForCleanupOnRoundEnd( entity ent )
+{
+}
+
+bool function IsInvalidButMemberVarsStillValid( entity ent )
+{
+	return !IsValid( ent )
+}
+#endif
+
+#if SERVER
+struct
+{
+	table<entity, table<string, array<entity> > > objects
+} limitedObjects
+
+// A legend may keep only so many of one kind of device: the oldest goes.
+void function AddNewLimitedLegendObject( entity player, entity object, int maxNum )
+{
+	string name = object.GetScriptName()
+	if ( !( player in limitedObjects.objects ) )
+		limitedObjects.objects[ player ] <- {}
+	if ( !( name in limitedObjects.objects[ player ] ) )
+		limitedObjects.objects[ player ][ name ] <- []
+
+	array<entity> list = limitedObjects.objects[ player ][ name ]
+	ArrayRemoveInvalid( list )
+	list.insert( 0, object )
+	while ( list.len() > maxNum )
+	{
+		entity oldest = list.pop()
+		if ( IsValid( oldest ) )
+			oldest.Destroy()
+	}
+}
+
+bool function RemoveLimitedLegendObject( entity player, entity object )
+{
+	string name = object.GetScriptName()
+	if ( !( player in limitedObjects.objects ) || !( name in limitedObjects.objects[ player ] ) )
+		return false
+	if ( !limitedObjects.objects[ player ][ name ].contains( object ) )
+		return false
+	limitedObjects.objects[ player ][ name ].removebyvalue( object )
+	return true
+}
+
+entity function CreateTriggerCylinderNoCylinderRadius( vector origin, int radius, int aboveHeight, int belowHeight )
+{
+	entity trigger = CreateEntity( "trigger_cylinder" )
+	trigger.SetRadius( radius )
+	trigger.SetAboveHeight( aboveHeight )
+	trigger.SetBelowHeight( belowHeight )
+	trigger.kv.triggerFilterNpc = "none"
+	trigger.kv.triggerFilterPlayer = "all"
+	trigger.kv.triggerFilterNonCharacter = 0
+	trigger.SetOrigin( origin )
+	DispatchSpawn( trigger )
+	return trigger
+}
+
+void function PropCheckDamageFromDeathfield( entity ent, float damageScaleAmount )
+{
+	EndSignal( ent, "OnDestroy" )
+	while ( true )
+	{
+		wait 1.0
+		if ( SURVIVAL_PosInsideDeathField( ent.GetOrigin() ) )
+			continue
+		int damage = int( 0.05 * float( ent.GetMaxHealth() ) * damageScaleAmount )
+		ent.TakeDamage( maxint( damage, 1 ), null, null, { scriptType = DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, damageSourceId = eDamageSourceId.deathField } )
+	}
+}
+
+void function Survival_AddCallback_OnPlayerSetupComplete( void functionref( entity ) callbackFunc )
+{
+	AddCallback_OnPlayerRespawned( callbackFunc )
+}
+
+void function AddEMPDestroyDeviceNoDissolve( entity device )
+{
+	AddEMPDestroyDevice( device )
+}
+
+void function ReinforceDoor( entity door )
+{
+}
+
+void function UnReinforceDoor( entity door )
+{
+}
+
+// Season 3 does not remember what a destroyed door looked like.
+entity function ReplaceDoor( entity door, entity otherDoor = null )
+{
+	return null
+}
+
+bool function ShouldDestroyDoor( entity attacker, entity weapon, entity door, float damageInflicted )
+{
+	return false
+}
+
+void function IncrementHighlightEnableForTeam( entity ent, int contextID, int team )
+{
+	ent.HighlightEnableForTeam( team )
+}
+
+void function DecrementHighlightEnableForTeam( entity ent, int contextID, int team )
+{
+	ent.HighlightDisableForTeam( team )
+}
+
+int function GetHighlightId( string name )
+{
+	return 0
+}
+#endif
+
+#if CLIENT
+struct
+{
+	int desaturateCount
+	var useRui
+	entity useEnt
+	array<void functionref( entity )> createPassiveRui
+	array<void functionref( entity )> destroyPassiveRui
+	entity passivePlayer
+	bool passiveThread
+} hud21
+
+float function GetCurrentPlayerFOV( entity player )
+{
+	return player.GetFOV()
+}
+
+// Where a point lies on the screen, seen from the middle of it.
+ScreenSpaceData function GetScreenSpaceData( entity player, vector position )
+{
+	ScreenSpaceData data
+	int screenWidth = GetScreenSize().width
+	int screenHeight = GetScreenSize().height
+	array<int> results = Hud.ToScreenSpaceClamped( position )
+	data.deltaCenterX = ClampInt( results[0], 0, screenWidth ) - screenWidth / 2
+	data.deltaCenterY = screenHeight / 2 - ClampInt( results[1], 0, screenHeight )
+	data.degsFromCenter = RadToDeg( atan2( data.deltaCenterX, data.deltaCenterY ) )
+	if ( data.degsFromCenter < 0 )
+		data.degsFromCenter += 360.0
+	return data
+}
+
+void function GfxDesaturateOn()
+{
+	hud21.desaturateCount++
+	if ( hud21.desaturateCount == 1 )
+		GfxDesaturate( true )
+}
+
+void function GfxDesaturateOff()
+{
+	hud21.desaturateCount = maxint( 0, hud21.desaturateCount - 1 )
+	if ( hud21.desaturateCount == 0 )
+		GfxDesaturate( false )
+}
+
+void function IssueReloadCommand( entity player )
+{
+	EndSignal( player, "OnDestroy" )
+	player.ClientCommand( "+reload" )
+	WaitFrame()
+	player.ClientCommand( "-reload" )
+}
+
+// A hint for things that are used in a special way, such as a hatch.
+void function CustomUsePrompt_Show( entity focusedEnt )
+{
+	if ( hud21.useRui == null )
+		hud21.useRui = CreateCockpitPostFXRui( $"ui/extended_use_hint.rpak", HUD_Z_BASE )
+	RuiSetVisible( hud21.useRui, true )
+	hud21.useEnt = focusedEnt
+}
+
+void function CustomUsePrompt_SetText( string text )
+{
+	if ( hud21.useRui != null )
+		RuiSetString( hud21.useRui, "hintText", text )
+}
+
+void function CustomUsePrompt_ClearForAny()
+{
+	if ( hud21.useRui != null )
+	{
+		RuiDestroyIfAlive( hud21.useRui )
+		hud21.useRui = null
+	}
+	hud21.useEnt = null
+}
+
+void function CustomUsePrompt_SetLastUsedTime( float time )
+{
+}
+
+void function AddOnscreenPromptFunction( string commandRef, void functionref( entity ) promptFunction, float duration, string hint, int priority = 1 )
+{
+	AddPlayerHint( duration, 0.25, $"", hint )
+}
+
+void function RegisterNetVarBoolChangeCallback( string varName, void functionref( entity, bool ) callback, int category = 0 )
+{
+	RegisterNetworkedVariableChangeCallback_bool( varName,
+		void function( entity ent, bool oldVal, bool newVal, bool changed ) : ( callback )
+		{
+			if ( changed )
+				callback( ent, newVal )
+		}
+	)
+}
+
+// The passive's own HUD: made for whoever is being watched, taken away when
+// that changes.
+void function AddCallback_CreatePlayerPassiveRui( void functionref( entity ) callbackFunc )
+{
+	hud21.createPassiveRui.append( callbackFunc )
+	if ( !hud21.passiveThread )
+	{
+		hud21.passiveThread = true
+		thread PassiveRui_Think()
+	}
+}
+
+void function AddCallback_DestroyPlayerPassiveRui( void functionref( entity ) callbackFunc )
+{
+	hud21.destroyPassiveRui.append( callbackFunc )
+}
+
+void function PassiveRui_Think()
+{
+	string lastClass
+	while ( true )
+	{
+		wait 0.25
+		entity player = GetLocalViewPlayer()
+		string playerClass
+		if ( IsValid( player ) && IsAlive( player ) && LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+			playerClass = ItemFlavor_GetHumanReadableRef( LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) )
+		else
+			player = null
+
+		if ( player == hud21.passivePlayer && playerClass == lastClass )
+			continue
+
+		if ( lastClass != "" )
+		{
+			foreach ( callback in hud21.destroyPassiveRui )
+				callback( hud21.passivePlayer )
+		}
+		hud21.passivePlayer = player
+		lastClass = playerClass
+		if ( IsValid( player ) )
+		{
+			foreach ( callback in hud21.createPassiveRui )
+				callback( player )
+		}
+	}
+}
+
+void function AddCallback_ClientOnPlayerConnectionStateChanged( void functionref( entity ) func )
+{
+}
+
+void function AddCallback_MinimapEntShouldCreateCheck_Targetname( string targetName, bool functionref( entity ) func )
+{
+}
+
+void function WeaponRuiUpdateMastery( entity player, entity weapon )
+{
+}
+
+void function SetCustomPlayerInfoOvershieldChargingState( entity player, bool state )
+{
+}
+
+void function SetUnitFrameOvershieldChargingState( entity player, bool state )
+{
+}
+#endif
+
+#if SERVER || CLIENT
+const string JETDRIVE_ACTIVE_NETVAR = "jetDriveActive"
+
+struct JetDriveJump
+{
+	vector velocity
+	float backFrac
+	string sound1p
+	string sound3p
+}
+
+struct
+{
+	bool initialized = false
+	#if SERVER
+		table<entity, bool> jetDriveActive
+		table<entity, JetDriveJump> jetDriveJump
+		table<entity, entity> skywardRig
+		table<entity, table<string, int> > cameraLerp
+	#endif
+} legendsC
+
+void function LegendsLate_Init()
+{
+	if ( legendsC.initialized )
+		return
+	legendsC.initialized = true
+
+	RegisterSignal( "JetDrive_End" )
+	RegisterSignal( "JetDrive_Begin" )
+	RegisterSignal( SIGNAL_WAYPOINT_DESTROY )
+	RegisterNetworkedVariable( SKYWARD_STATE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_INT, eSkywardState.NONE )
+	RegisterNetworkedVariable( JETDRIVE_ACTIVE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
+	Remote_RegisterClientFunction( "ServerToClient_JetDriveWindow", "float", 0.0, 10.0, 16 )
+	Remote_RegisterClientFunction( "ServerToClient_JetDriveJumped" )
+	#if CLIENT
+		RegisterNetworkedVariableChangeCallback_int( SKYWARD_STATE_NETVAR, OnSkywardStateChanged )
+		RegisterNetVarBoolChangeCallback( JETDRIVE_ACTIVE_NETVAR, OnJetDriveActiveChanged )
+	#endif
+}
+
+// ---- Valkyrie: Skyward Dive ----
+int function GetSkywardState( entity player )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return eSkywardState.NONE
+	return player.GetPlayerNetInt( SKYWARD_STATE_NETVAR )
+}
+
+bool function Player_IsSkywardLaunching( entity player )
+{
+	int state = GetSkywardState( player )
+	return state != eSkywardState.NONE && state != eSkywardState.INTERRUPTED
+}
+
+bool function Player_IsSkywardFollowing( entity player )
+{
+	int state = GetSkywardState( player )
+	return state == eSkywardState.FOLLOWING || state == eSkywardState.FOLLOWING_LAUNCHED
+}
+
+bool function Player_IsSkydiving( entity player )
+{
+	return player.Player_IsFreefalling()
+}
+
+bool function Player_IsSlipping( entity player )
+{
+	return false
+}
+
+// ---- Movement ----
+void function Player_Launch( entity player, vector velocity, bool _unused = true )
+{
+	#if SERVER
+		player.SetVelocity( velocity )
+	#endif
+}
+
+bool function Player_IsInsideUpdraft( entity player )
+{
+	return false
+}
+
+void function Player_FastHolster( entity weapon )
+{
+	Weapon_Holster( weapon )
+}
+
+// Puts an ability weapon away and goes back to the gun.
+void function Weapon_Holster( entity weapon )
+{
+	#if SERVER
+		if ( !IsValid( weapon ) )
+			return
+		entity owner = weapon.GetWeaponOwner()
+		if ( !IsValid( owner ) || !owner.IsPlayer() || !IsAlive( owner ) )
+			return
+		if ( owner.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+			owner.ClearOffhand( eActiveInventorySlot.mainHand )
+	#endif
+}
+
+void function Weapon_SetTargetingLaserEnabled( entity weapon, bool enabled )
+{
+}
+
+array<entity> function Entity_GetChildren( entity ent )
+{
+	#if SERVER
+		array<entity> children
+		entity child = ent.FirstMoveChild()
+		while ( IsValid( child ) )
+		{
+			children.append( child )
+			child = child.NextMovePeer()
+		}
+		return children
+	#else
+		return ent.GetChildren()
+	#endif
+}
+
+entity function GetPusherEnt( entity ent )
+{
+	#if SERVER
+		entity pusher = ent
+		while ( IsValid( pusher ) && pusher.HasPusherAncestor() && !pusher.GetPusher() )
+			pusher = pusher.GetParent()
+		if ( IsValid( pusher ) && pusher.GetPusher() )
+			return pusher
+	#endif
+	return null
+}
+
+// ---- Vantage: the launch towards the bat ----
+bool function JetDrive_IsActive( entity player )
+{
+	#if SERVER
+		return player in legendsC.jetDriveActive
+	#else
+		return IsValid( player ) && player.GetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR )
+	#endif
+}
+
+void function JetDrive_ForceEnd( entity player )
+{
+	#if SERVER
+		player.Signal( "JetDrive_End" )
+	#endif
+}
+
+void function JetDrive_Begin( entity player, float speed, float accel, vector goal, entity target, vector offset, float timeOut )
+{
+	#if SERVER
+		thread JetDrive_Run( player, speed, accel, goal, target, offset, timeOut )
+	#endif
+}
+
+void function JetDrive_EnableDoubleJump( entity player, vector velocity, float backFrac, string sound1p, string sound3p )
+{
+	#if SERVER
+		JetDriveJump jump
+		jump.velocity = velocity
+		jump.backFrac = backFrac
+		jump.sound1p = sound1p
+		jump.sound3p = sound3p
+		legendsC.jetDriveJump[ player ] <- jump
+	#endif
+}
+
+// ---- Player settings mods ----
+bool function HasPlayerSettingMod( entity player, string mod )
+{
+	return player.GetPlayerSettingsMods().contains( mod )
+}
+
+void function GivePlayerSettingsMods( entity player, array<string> additionalMods )
+{
+	#if SERVER
+		array<string> mods = player.GetPlayerSettingsMods()
+		int count = mods.len()
+		foreach ( string mod in additionalMods )
+		{
+			if ( player.IsClassModAvailableForPlayerSetting( string( player.GetPlayerSettings() ), mod ) )
+				mods.append( mod )
+		}
+		if ( mods.len() != count )
+			SetSettingsModsKeepHealth( player, mods )
+	#endif
+}
+
+void function TakePlayerSettingsMods( entity player, array<string> modsToTake, bool isHealthReset = true )
+{
+	#if SERVER
+		array<string> mods = player.GetPlayerSettingsMods()
+		int count = mods.len()
+		foreach ( string mod in modsToTake )
+			mods.fastremovebyvalue( mod )
+		if ( mods.len() != count )
+			SetSettingsModsKeepHealth( player, mods )
+	#endif
+}
+
+// ---- Features of later seasons that are not in this game ----
+void function RegisterNavMesh_EntityMemory( entity ent, int hull )
+{
+}
+
+void function DeregisterNavMesh_EntityMemory( entity ent )
+{
+}
+
+bool function EntIsHoverVehicle( entity ent )
+{
+	return false
+}
+
+bool function HoverVehicle_IsPlayerInAnyVehicle( entity player )
+{
+	return false
+}
+
+bool function GondolasAreActive()
+{
+	return false
+}
+
+bool function IsPlayerInsideGondola( entity player )
+{
+	return false
+}
+
+bool function Crafting_IsPlayerAtWorkbench( entity player )
+{
+	return false
+}
+
+bool function GetPlayerIsEmoting( entity player )
+{
+	return false
+}
+
+array<entity> function GetAllHealDrones()
+{
+	array<entity> drones
+	return drones
+}
+
+bool function IsMeleeWeaponNotFists( entity player )
+{
+	entity melee = player.GetOffhandWeapon( OFFHAND_MELEE )
+	return IsValid( melee ) && melee.GetWeaponClassName() != "melee_pilot_emptyhanded"
+}
+
+bool function IsValidTacticalDamageStatTarget( entity attacker, entity target )
+{
+	return IsValid( target ) && target.IsPlayer() && attacker != target
+}
+
+bool function PlayerIsMarkedAsCanBeRespawned( entity player )
+{
+	int status = player.GetPlayerNetInt( "respawnStatus" )
+	return status == eRespawnStatus.WAITING_FOR_DELIVERY || status == eRespawnStatus.WAITING_FOR_PICKUP || status == eRespawnStatus.WAITING_FOR_RESPAWN
+}
+
+void function AddRefEntAreaToInvalidOriginsForPlacingPermanentsOnto( entity ent, vector mins, vector maxs )
+{
+}
+
+void function RemoveRefEntAreaFromInvalidOriginsForPlacingPermanentsOnto( entity ent )
+{
+}
+
+// The scope zeroing display is not part of this engine.
+void function SniperRangeAutoSet_Init()
+{
+}
+
+void function AddCallback_EditLootDesc( string functionref( string, entity, string ) callback )
+{
+}
+#endif
+
+#if SERVER
+const float SKYWARD_HOVER_HEIGHT = 40.0
+
+// ---- Ballistic: third weapon slot ----
+// Weapon picked up from the ground straight into the sling
+void function Sling_PickupWeapon( entity player, entity pickup )
+{
+	LootData data = SURVIVAL_Loot_GetLootDataByIndex( pickup.GetSurvivalInt() )
+	const int FULL_CLIP_MARKER = 1337 // GIVE_FULL_AMMO_MARKER of the loot system
+	int clip = pickup.GetClipCount() == FULL_CLIP_MARKER ? -1 : pickup.GetClipCount()
+	if ( IsValid( GetPlayerSlingWeapon( player ) ) )
+		DropSlingWeapon( player, "", player.EyePosition() + player.GetViewVector() * 10.0, player.GetViewVector() )
+	GivePlayerSlingWeaponByRef( player, data.ref, true, clip )
+}
+
+// Mounted turrets use the same slot: put the sling away and bring it back.
+int function Sling_Stash( entity player )
+{
+	entity slingWeapon = GetPlayerSlingWeapon( player )
+	if ( !DoesPlayerHaveWeaponSling( player ) || !IsValid( slingWeapon ) )
+		return -1
+	int clip = slingWeapon.GetWeaponPrimaryClipCount()
+	player.TakeWeaponByEntNow( slingWeapon )
+	return clip
+}
+
+void function Sling_Restore( entity player, int clip )
+{
+	if ( clip < 0 || !IsAlive( player ) || !DoesPlayerHaveWeaponSling( player ) || IsValid( GetPlayerSlingWeapon( player ) ) )
+		return
+	GivePlayerSlingWeaponByRef( player, GetStoredPreSlingWeaponRefForPlayer( player ), false, clip )
+}
+
+// ---- Valkyrie: squad launch ----
+void function SetSkywardState( entity player, int state )
+{
+	if ( IsValid( player ) )
+		player.SetPlayerNetInt( SKYWARD_STATE_NETVAR, state )
+}
+
+// Valkyrie hangs on an invisible mover, her squad mates hang on the same one.
+void function Skyward_BeginDeploy( entity valk )
+{
+	if ( valk in legendsC.skywardRig && IsValid( legendsC.skywardRig[ valk ] ) )
+		return
+	vector origin = valk.GetOrigin()
+	entity rig = CreateScriptMover_NEW( "valk_skyward_rig", origin, <0, valk.GetAngles().y, 0> )
+	CopyRealmsFromTo( valk, rig )
+	valk.SetParent( rig, "REF", false )
+	rig.NonPhysicsMoveTo( origin + <0, 0, SKYWARD_HOVER_HEIGHT>, 0.6, 0.2, 0.2 )
+	legendsC.skywardRig[ valk ] <- rig
+	SetSkywardState( valk, eSkywardState.DEPLOYED )
+	thread Skyward_RigLifetime( valk, rig )
+}
+
+void function Skyward_RigLifetime( entity valk, entity rig )
+{
+	EndSignal( valk, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "OnSkywardCanceled", "OnSkywardInterrupted", "OnSkywardDone" )
+	EndSignal( rig, "OnDestroy" )
+
+	OnThreadEnd( function() : ( valk, rig )
+	{
+		Skyward_ReleaseAll( valk, rig, eSkywardState.INTERRUPTED )
+	} )
+
+	WaitForever()
+}
+
+void function Skyward_ReleaseAll( entity valk, entity rig, int state )
+{
+	if ( IsValid( rig ) )
+	{
+		foreach ( entity child in Entity_GetChildren( rig ) )
+		{
+			if ( !child.IsPlayer() )
+				continue
+			child.ClearParent()
+			SetSkywardState( child, state )
+		}
+	}
+	if ( valk in legendsC.skywardRig && legendsC.skywardRig[ valk ] == rig )
+		delete legendsC.skywardRig[ valk ]
+	if ( IsValid( rig ) )
+		rig.Destroy()
+}
+
+void function Skyward_AttachAlly( entity ally, entity valk, vector offset )
+{
+	if ( !(valk in legendsC.skywardRig) )
+		return
+	entity rig = legendsC.skywardRig[ valk ]
+	if ( !IsValid( rig ) )
+		return
+	ally.SetVelocity( <0, 0, 0> )
+	ally.SetAbsOrigin( rig.GetOrigin() + RotateVector( offset, rig.GetAngles() ) )
+	ally.SetParent( rig, "REF", true )
+	SetSkywardState( ally, eSkywardState.FOLLOWING )
+}
+
+// A squad mate lets go. Does nothing to someone who is no longer on the mover.
+void function Skyward_Detach( entity ally )
+{
+	if ( !IsValid( ally ) || !Player_IsSkywardFollowing( ally ) )
+		return
+	ally.ClearParent()
+	SetSkywardState( ally, eSkywardState.INTERRUPTED )
+}
+
+void function Skyward_Launch( entity valk, float slowTime, float fastTime, float slowDistance, float totalDistance )
+{
+	if ( !(valk in legendsC.skywardRig) )
+		return
+	entity rig = legendsC.skywardRig[ valk ]
+	EndSignal( rig, "OnDestroy" )
+
+	array<entity> riders
+	foreach ( entity child in Entity_GetChildren( rig ) )
+	{
+		if ( !child.IsPlayer() )
+			continue
+		riders.append( child )
+		if ( child == valk )
+		{
+			SetSkywardState( valk, eSkywardState.LAUNCHED )
+			continue
+		}
+		SetSkywardState( child, eSkywardState.FOLLOWING_LAUNCHED )
+		child.Signal( "OnSkywardLaunched" )
+	}
+
+	vector start = rig.GetOrigin()
+	rig.NonPhysicsMoveTo( start + <0, 0, slowDistance>, slowTime, slowTime * 0.5, 0.0 )
+	wait slowTime
+	rig.NonPhysicsMoveTo( start + <0, 0, totalDistance>, fastTime, fastTime * 0.2, 0.0 )
+	wait fastTime
+
+	Skyward_FinishLaunch( valk, rig, riders )
+}
+
+void function Skyward_FinishLaunch( entity valk, entity rig, array<entity> riders )
+{
+	foreach ( entity rider in riders )
+	{
+		if ( IsValid( rider ) && rider.GetParent() == rig )
+		{
+			rider.ClearParent()
+			SetSkywardState( rider, eSkywardState.NONE )
+			// Squad mates first: Valkyrie's own signal removes the mover.
+			if ( rider != valk )
+				rider.Signal( "OnSkywardDone" )
+		}
+	}
+	if ( IsValid( valk ) )
+		valk.Signal( "OnSkywardDone" )
+}
+
+void function Player_CancelOffhandWeapon( entity player, int slot )
+{
+	Weapon_Holster( player.GetOffhandWeapon( slot ) )
+}
+
+void function JetDrive_Run( entity player, float speed, float accel, vector goal, entity target, vector offset, float timeOut )
+{
+	player.Signal( "JetDrive_End" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "BleedOut_OnStartDying" )
+	player.EndSignal( "JetDrive_End" )
+
+	legendsC.jetDriveActive[ player ] <- true
+	player.SetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR, true )
+	CodeCallback_OnJetDriveStart( player )
+	thread JetDrive_DoubleJumpThink( player, timeOut )
+
+	OnThreadEnd( function() : ( player )
+	{
+		if ( player in legendsC.jetDriveActive )
+			delete legendsC.jetDriveActive[ player ]
+		if ( IsValid( player ) )
+			player.SetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR, false )
+	} )
+
+	float startTime = Time()
+	vector startPos = player.GetOrigin()
+	vector startDir = Normalize( goal + offset - startPos )
+	float startDist = max( 1.0, Distance( startPos, goal + offset ) )
+	float currentSpeed = max( speed * 0.4, DotProduct( player.GetVelocity(), startDir ) )
+	vector lastPos = startPos
+	float blockedSince = -1.0
+	float lastTime = startTime
+
+	if ( player.IsOnGround() )
+		player.SetOrigin( startPos + <0, 0, 2> )
+
+	while ( Time() - startTime < timeOut )
+	{
+		vector pos = player.GetOrigin()
+		vector aim = (IsValid( target ) ? target.GetOrigin() : goal) + offset
+		vector toAim = aim - pos
+		float dist = Length( toAim )
+
+		if ( dist < max( 40.0, currentSpeed * 0.1 ) || DotProduct( toAim, startDir ) <= 0 )
+			return
+
+		if ( Time() - startTime > 0.2 && (player.IsInputCommandPressed( IN_DUCK ) || player.IsInputCommandPressed( IN_DUCKTOGGLE )) )
+		{
+			CodeCallback_OnJetDriveDuckCancel( player )
+			return
+		}
+
+		if ( Time() - startTime > 0.2 && Distance( pos, lastPos ) < currentSpeed * (Time() - lastTime) * 0.15 )
+		{
+			if ( blockedSince < 0 )
+				blockedSince = Time()
+			if ( Time() - blockedSince > 0.25 )
+			{
+				CodeCallback_OnJetDrivePlayerStuck( player, clamp( 1.0 - dist / startDist, 0.0, 1.0 ) )
+				return
+			}
+		}
+		else
+		{
+			blockedSince = -1.0
+		}
+
+		currentSpeed = min( speed, currentSpeed + accel * (Time() - lastTime) )
+		lastPos = pos
+		lastTime = Time()
+		player.SetVelocity( toAim * (currentSpeed / dist) )
+		WaitFrame()
+	}
+}
+
+// One extra jump in any direction, during the flight and shortly after it.
+void function JetDrive_DoubleJumpThink( entity player, float timeOut )
+{
+	const float EXTRA_TIME = 0.6
+	player.Signal( "JetDrive_Begin" )
+	player.EndSignal( "JetDrive_Begin" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "BleedOut_OnStartDying" )
+
+	wait 0.15
+	Remote_CallFunction_NonReplay( player, "ServerToClient_JetDriveWindow", min( 10.0, timeOut + EXTRA_TIME ) )
+
+	float endedAt = -1.0
+	while ( true )
+	{
+		if ( JetDrive_IsActive( player ) )
+			endedAt = Time()
+		else if ( Time() - endedAt > EXTRA_TIME || player.IsOnGround() )
+			return
+
+		if ( player.IsInputCommandPressed( IN_JUMP ) && player in legendsC.jetDriveJump )
+			break
+		WaitFrame()
+	}
+
+	JetDriveJump jump = legendsC.jetDriveJump[ player ]
+	vector flightDir = FlattenNormalizeVec( player.GetVelocity() )
+	JetDrive_ForceEnd( player )
+
+	vector dir = player.GetViewForward() * player.GetInputAxisForward() + player.GetViewRight() * player.GetInputAxisRight()
+	dir.z = 0
+	if ( Length( dir ) < 0.1 )
+		dir = flightDir
+	dir = Normalize( dir )
+	float speed = jump.velocity.x
+	if ( DotProduct( dir, flightDir ) < 0 )
+		speed *= jump.backFrac
+	player.SetVelocity( dir * speed + <0, 0, jump.velocity.z> )
+	EmitSoundOnEntityOnlyToPlayer( player, player, jump.sound1p )
+	EmitSoundOnEntityExceptToPlayer( player, player, jump.sound3p )
+	Remote_CallFunction_NonReplay( player, "ServerToClient_JetDriveJumped" )
+	CodeCallback_OnJetDriveDoubleJump( player )
+}
+
+// ---- Third person camera that glides to a new place ----
+void function Player_LerpTrackDistance( entity player, float from, float to, float time, int mode )
+{
+	thread TrackCameraLerp( player, "distance", from, to, time, mode )
+}
+
+void function Player_LerpTrackHeight( entity player, float from, float to, float time, int mode )
+{
+	thread TrackCameraLerp( player, "height", from, to, time, mode )
+}
+
+void function TrackCameraLerp( entity player, string what, float from, float to, float time, int mode )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	if ( !(player in legendsC.cameraLerp) )
+		legendsC.cameraLerp[ player ] <- {}
+	table<string, int> running = legendsC.cameraLerp[ player ]
+	int id = what in running ? running[ what ] + 1 : 0
+	running[ what ] <- id
+
+	float startTime = Time()
+	while ( running[ what ] == id )
+	{
+		float frac = time > 0 ? clamp( (Time() - startTime) / time, 0.0, 1.0 ) : 1.0
+		float eased = mode == THIRD_PERSON_CAMERA_LERP_MODE_LOGARITHMIC ? 1.0 - (1.0 - frac) * (1.0 - frac) : frac * frac
+		float value = from + (to - from) * eased
+		if ( what == "distance" )
+			player.SetTrackEntityOffsetDistance( value )
+		else
+			player.SetTrackEntityOffsetHeight( value )
+		if ( frac >= 1.0 )
+			return
+		WaitFrame()
+	}
+}
+
+void function SetSettingsModsKeepHealth( entity player, array<string> mods )
+{
+	int oldMaxHealth = player.GetMaxHealth()
+	int oldHealth = player.GetHealth()
+	player.SetPlayerSettingsWithMods( player.GetPlayerSettings(), mods )
+	if ( IsAlive( player ) )
+	{
+		player.SetMaxHealth( oldMaxHealth )
+		player.SetHealth( oldHealth )
+	}
+}
+
+void function RemoveDoubleJump( entity player )
+{
+	TakePlayerSettingsMods( player, [ "enable_doublejump" ] )
+}
+
+void function EmitSoundOnEntityExceptToPlayers( entity ent, array<entity> skipped, string sound )
+{
+	foreach ( entity player in GetPlayerArray() )
+	{
+		if ( !skipped.contains( player ) )
+			EmitSoundOnEntityOnlyToPlayer( ent, player, sound )
+	}
+}
+
+// ---- Assists ----
+void function AddAssistingPlayerToVictim( entity assistingPlayer, entity victim, float assistTimeBonus = 0.0 )
+{
+	if ( !IsEnemyTeam( assistingPlayer.GetTeam(), victim.GetTeam() ) || Bleedout_IsBleedingOut( victim ) )
+		return
+	float until = Time() + GetCurrentPlaylistVarFloat( "max_assist_time_gap", MAX_ASSIST_TIME_GAP ) + assistTimeBonus
+	if ( !(assistingPlayer in victim.p.playerToTimeThatAssistCreditLastsTable) )
+		victim.p.playerToTimeThatAssistCreditLastsTable[ assistingPlayer ] <- until
+	else if ( victim.p.playerToTimeThatAssistCreditLastsTable[ assistingPlayer ] < until )
+		victim.p.playerToTimeThatAssistCreditLastsTable[ assistingPlayer ] = until
+}
+
+table<entity, float> function GetLatestAssistingPlayersFromSameTeam( entity victim, entity attacker )
+{
+	table<entity, float> result
+	foreach ( entity helper, float until in victim.p.playerToTimeThatAssistCreditLastsTable )
+	{
+		if ( IsValid( helper ) && helper != attacker && helper.GetTeam() == attacker.GetTeam() && until >= Time() )
+			result[ helper ] <- until
+	}
+
+	float gap = GetCurrentPlaylistVarFloat( "max_assist_time_gap", MAX_ASSIST_TIME_GAP )
+	foreach ( history in victim.e.recentDamageHistory )
+	{
+		entity helper = history.attacker
+		if ( !IsValid( helper ) || !helper.IsPlayer() || helper == attacker || helper.GetTeam() != attacker.GetTeam() )
+			continue
+		float until = history.time + gap
+		if ( until <= Time() )
+			continue
+		if ( !(helper in result) )
+			result[ helper ] <- until
+		else if ( result[ helper ] < until )
+			result[ helper ] = until
+	}
+	return result
+}
+
+void function HoverVehicle_AttachEntToNearestAbilityAttachment( entity ent, entity vehicle, bool a, bool b, vector offset )
+{
+}
+
+void function Vehicle_KickPlayer_ForAbility( entity player )
+{
+}
+
+void function TryTriggerConsumableUse( entity player )
+{
+	entity weapon = player.GetOffhandWeapon( OFFHAND_SLOT_FOR_CONSUMABLES )
+	if ( IsValid( weapon ) && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != weapon )
+		player.SetActiveWeaponByName( eActiveInventorySlot.mainHand, CONSUMABLE_WEAPON_NAME )
+}
+
+// Bins hold their loot from the start here, there is nothing to prepare.
+void function TriggerLootSpawnForLootBinsInRadius( vector pos, float radius, int lootTier )
+{
+}
+
+void function SurvivalCommentary_AddWeaponPickupChatterVoice( string voice )
+{
+}
+
+void function IncapShield_SetShieldEntCollision( entity shieldEnt, bool collisionEnabled )
+{
+	shieldEnt.SetCollisionAllowed( collisionEnabled )
+}
+
+int function GetPropSurvivalMainPropertyFromEnt( entity ent )
+{
+	return ent.GetSurvivalProperty()
+}
+
+void function SetPropSurvivalMainPropertyOnEnt( entity ent, int val )
+{
+	ent.SetSurvivalProperty( val )
+}
+
+entity function CreateWaypoint_TrackEnt( entity target, string text, asset icon, vector offset, bool pinned )
+{
+	return CreateWaypoint_BasicEnt( target, text, icon, "" )
+}
+
+void function AllianceProximity_SetOnlyTransmitWaypointToFriendlyTeams( entity wp, int team )
+{
+	SetTeam( wp, team )
+	wp.SetOnlyTransmitToSingleTeam( team )
+}
+#endif
+
+#if CLIENT
+void function OnSkywardStateChanged( entity player, int old, int new, bool actuallyChanged )
+{
+	if ( player != GetLocalClientPlayer() )
+		return
+	if ( new == eSkywardState.LAUNCHED || new == eSkywardState.FOLLOWING_LAUNCHED )
+		player.Signal( "OnSkywardLaunched" )
+	else if ( new == eSkywardState.NONE )
+		player.Signal( "OnSkywardDone" )
+	else if ( new == eSkywardState.INTERRUPTED )
+		player.Signal( "OnSkywardInterrupted" )
+}
+
+void function OnJetDriveActiveChanged( entity player, bool new )
+{
+	if ( new && player == GetLocalViewPlayer() )
+		CodeCallback_OnJetDriveStart( player )
+}
+
+void function ServerToClient_JetDriveWindow( float duration )
+{
+	CodeCallback_OnJetDriveWindowBegin( GetLocalViewPlayer(), Time() + duration )
+}
+
+void function ServerToClient_JetDriveJumped()
+{
+	CodeCallback_OnJetDriveDoubleJump( GetLocalViewPlayer() )
+}
+
+void function Player_SetFOVOffset( entity player, float offset )
+{
+	player.SetFOVScale( offset <= 0.01 ? 1.0 : (70.0 + offset) / 70.0, 0.0 )
+}
+
+void function Player_CancelOffhandWeapon( entity player, int slot )
+{
+}
+
+float function AllianceProximity_GetMaxDistForProximity()
+{
+	return 0.0
+}
+
+bool function AllianceProximity_ShouldTryToTransmitPingOrIconToAlliance( bool _unused )
+{
+	return false
+}
+
+void function UpdateAbilityToggleOrHoldBasedOnInput()
+{
+}
+
+void function EffectSetDistanceCullingScalar( int fx, float scalar )
+{
+}
+
+void function AddModToTableOfPassiveWeaponBonuses( string modName, string nameText, string descText, asset icon, string altDescText, bool functionref( entity ) func )
+{
+}
+
+void function AddCallback_OnLootBinOpening( void functionref( entity ) callback )
+{
+}
+
+array<entity> function LootBin_GetSpawnedLoot( entity lootBin, bool includeRegular, bool includeSecret )
+{
+	array<entity> loot
+	foreach ( entity child in lootBin.GetChildren() )
+	{
+		if ( child.GetNetworkedClassName() == "prop_survival" )
+			loot.append( child )
+	}
+	return loot
+}
+
+// Loba sees epic and better loot through walls.
+void function SURVIVAL_Loot_UpdateHighlightForLoot( entity prop )
+{
+	int index = prop.GetSurvivalInt()
+	if ( !SURVIVAL_Loot_IsLootIndexValid( index ) )
+		return
+	if ( prop.e.eyeForQuality_isScanned && PlayerHasPassive( GetLocalViewPlayer(), ePassives.PAS_LOBA_EYE_FOR_QUALITY ) )
+	{
+		LootData data = SURVIVAL_Loot_GetLootDataByIndex( index )
+		if ( GetEyeForQualityCanSee( data ) )
+		{
+			string highlight = "survival_item_epic_no_los_check"
+			if ( data.tier - 1 == eRarityTier.LEGENDARY )
+				highlight = "survival_item_legendary_no_los_check"
+			else if ( data.tier - 1 > eRarityTier.LEGENDARY )
+				highlight = "survival_item_heirloom_no_los_check"
+			SetSurvivalPropHighlight( prop, highlight, false )
+			ManageHighlightEntity( prop )
+			return
+		}
+	}
+	SURVIVAL_Loot_SetHighlightForLoot( prop, false )
+}
+
+void function SniperRangeAutoSet_Start( entity player )
+{
+}
+
+void function SniperRangeAutoSet_Stop( entity player )
+{
+}
+
+void function DeployableModelHighlightNewcastle( entity model )
+{
+	DeployableModelHighlight( model )
+}
+
+void function CustomUsePrompt_ClearForEntity( entity ent )
+{
+	CustomUsePrompt_ClearForAny()
+}
+
+void function CustomUsePrompt_Hide()
+{
+	CustomUsePrompt_ClearForAny()
+}
+
+// The prompt of this game sits at a fixed place, it has no line to the object.
+void function CustomUsePrompt_SetSourcePos( vector origin )
+{
+}
+
+void function CustomUsePrompt_SetHintImage( asset image )
+{
+}
+
+void function CustomUsePrompt_SetLineColor( vector color )
+{
+}
+
+void function CustomUsePrompt_ShowSourcePos( bool show )
+{
+}
+#endif
+
+#if SERVER || CLIENT
+// The engine has neither temporary shields nor weapons that heat up. Both
+// values travel as the strength of a status effect, so every client sees them.
+const float TEMPSHIELD_STEPS = 250.0
+
+int function GetTempshieldHealth( entity player )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return 0
+	return int( StatusEffect_GetSeverity( player, eStatusEffect.temp_shield ) * TEMPSHIELD_STEPS + 0.5 )
+}
+
+float function GetPlayerOverheatValue( entity player )
+{
+	return StatusEffect_GetSeverity( player, eStatusEffect.weapon_heat ) * 100.0
+}
+
+bool function IsPlayerOverheating( entity player )
+{
+	return StatusEffect_HasSeverity( player, eStatusEffect.has_overheat_debuff )
+}
+
+bool function AreAbilitiesSilenced( entity player )
+{
+	return !IsValid( player ) || StatusEffect_HasSeverity( player, eStatusEffect.silenced )
+}
+
+vector function CalcProjectileTrajectory( vector startPos, vector targetPos, float travelTime, bool debugDraw )
+{
+	vector startToTarget = targetPos - startPos
+	vector flat = FlattenVec( startToTarget )
+	vector horizontal = Normalize( flat ) * ( Length( flat ) / travelTime )
+	float gravity = GetConVarFloat( "sv_gravity" )
+	return <horizontal.x, horizontal.y, ( startToTarget.z + 0.5 * gravity * travelTime * travelTime ) / travelTime>
+}
+
+float function Player_GetLastTimeDamaged( entity player )
+{
+	return max( player.GetLastTimeDamagedByOtherPlayer(), player.GetLastTimeDamagedByNPC() )
+}
+
+bool function IsWeaponSemiAuto( entity weapon )
+{
+	return weapon.GetWeaponSettingBool( eWeaponVar.is_semi_auto )
+}
+
+int function GetWeaponInfoFileKeyField_GlobalInt_WithDefault( string ref, string variable, int defaultVal )
+{
+	var val = GetWeaponInfoFileKeyField_Global( ref, variable )
+	return val != null ? expect int( val ) : defaultVal
+}
+
+
+array<entity> function SURVIVAL_GetPrimaryWeaponsIncludingSling( entity player, bool doSorted = false )
+{
+	array<entity> weapons = doSorted ? SURVIVAL_GetPrimaryWeaponsSorted( player ) : SURVIVAL_GetPrimaryWeapons( player )
+	entity slingWeapon = GetPlayerSlingWeapon( player )
+	if ( IsValid( slingWeapon ) && !weapons.contains( slingWeapon ) )
+		weapons.append( slingWeapon )
+	return weapons
+}
+
+vector function GetAmmoColorByType( string ammoType )
+{
+	switch ( ammoType )
+	{
+		case "bullet":
+			return <0.79, 0.58, 0.36>
+		case "highcal":
+			return <0.33, 0.62, 0.50>
+		case "special":
+			return <0.55, 0.65, 0.17>
+		case "shotgun":
+			return <0.72, 0.22, 0.13>
+		case "sniper":
+			return <0.42, 0.40, 0.75>
+	}
+	return <0.86, 0.20, 0.20>
+}
+
+int function SortByScore( PotentialTargetData a, PotentialTargetData b )
+{
+	if ( a.score > b.score )
+		return -1
+	if ( a.score < b.score )
+		return 1
+	return 0
+}
+
+#if SERVER
+void function CleanupFXArray( array<entity> fxHandleArray, bool doRemoveAllParticlesNow, bool doPlayEndCap )
+#else
+void function CleanupFXArray( array<int> fxHandleArray, bool doRemoveAllParticlesNow, bool doPlayEndCap )
+#endif
+{
+	foreach ( fxHandle in fxHandleArray )
+	{
+		#if SERVER
+			if ( IsValid( fxHandle ) )
+			{
+				fxHandle.SetStopType( doRemoveAllParticlesNow ? "destroyImmediately" : ( doPlayEndCap ? "playEndcap" : "normal" ) )
+				fxHandle.Destroy()
+			}
+		#else
+			if ( EffectDoesExist( fxHandle ) )
+				EffectStop( fxHandle, doRemoveAllParticlesNow, doPlayEndCap )
+		#endif
+	}
+	fxHandleArray.clear()
+}
+
+// Is an ability that you switch on, such as Seer's heartbeat sensor, on?
+bool function Weapon_IsActivated( entity weapon )
+{
+	return IsValid( weapon ) && !AreAbilitiesSilenced( weapon.GetWeaponOwner() )
+}
+
+// The engine cannot look for a place to put things, so the abilities use the
+// ground in front of the player.
+entity function Weapon_GetPlacementParent( entity weapon )
+{
+	return null
+}
+
+bool function Weapon_PlacementIsValid( entity weapon )
+{
+	return false
+}
+
+vector function Weapon_GetPlacementOrigin( entity weapon )
+{
+	return weapon.GetWeaponOwner().GetOrigin()
+}
+#endif
+
+#if SERVER
+struct
+{
+	array<void functionref( entity, entity )> overheatCallbacks
+} heat21
+
+void function SetTempshieldHealth( entity player, int value )
+{
+	if ( value == GetTempshieldHealth( player ) )
+		return
+	StatusEffect_StopAllOfType( player, eStatusEffect.temp_shield )
+	if ( value > 0 )
+		StatusEffect_AddEndless( player, eStatusEffect.temp_shield, float( value ) / TEMPSHIELD_STEPS )
+}
+
+// Called when shields are hit: what the temporary shields take off.
+int function AbsorbTempshieldDamage( entity player, float shieldDamage )
+{
+	int has = GetTempshieldHealth( player )
+	if ( has <= 0 )
+		return 0
+	int absorbed = minint( has, int( ceil( shieldDamage ) ) )
+	SetTempshieldHealth( player, has - absorbed )
+	return absorbed
+}
+
+// How much heat one shot makes, out of 100.
+float function HeatPerShot( entity weapon )
+{
+	switch ( weapon.GetWeaponClassName() )
+	{
+		case "mp_weapon_dmr":
+		case "mp_weapon_energy_shotgun":
+			return 35.0
+		case "mp_weapon_doubletake":
+		case "mp_weapon_shotgun_pistol":
+			return 28.0
+		case "mp_weapon_esaw":
+			return 5.0
+	}
+	float clip = max( 1.0, float( weapon.GetWeaponPrimaryClipCountMax() ) )
+	return clamp( 100.0 / ( clip * 0.6 ), 5.0, 50.0 )
+}
+
+void function SetPlayerOverheatState( entity player, bool state )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return
+	player.Signal( "HeatStop" )
+	StatusEffect_StopAllOfType( player, eStatusEffect.weapon_heat )
+	if ( state )
+		thread WeaponHeat_Think( player )
+}
+
+void function WeaponHeat_Think( entity player )
+{
+	EndSignal( player, "OnDestroy" )
+	EndSignal( player, "OnDeath" )
+	EndSignal( player, "HeatStop" )
+
+	float heat
+	entity lastWeapon
+	int lastClip
+	while ( true )
+	{
+		entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+		if ( IsValid( weapon ) && !weapon.IsWeaponOffhand() && weapon.UsesClipsForAmmo() )
+		{
+			int clip = weapon.GetWeaponPrimaryClipCount()
+			if ( weapon == lastWeapon && clip < lastClip )
+			{
+				int shots = ( lastClip - clip ) / maxint( 1, weapon.GetAmmoPerShot() )
+				heat = min( 100.0, heat + HeatPerShot( weapon ) * max( 1.0, float( shots ) ) )
+				StatusEffect_StopAllOfType( player, eStatusEffect.weapon_heat )
+				StatusEffect_AddEndless( player, eStatusEffect.weapon_heat, heat / 100.0 )
+				if ( heat >= 100.0 )
+				{
+					foreach ( callbackFunc in heat21.overheatCallbacks )
+						callbackFunc( player, weapon )
+					break
+				}
+			}
+			lastClip = clip
+		}
+		lastWeapon = weapon
+		WaitFrame()
+	}
+	StatusEffect_StopAllOfType( player, eStatusEffect.weapon_heat )
+}
+
+void function AddCallback_OnPlayerOverheat( void functionref( entity, entity ) callbackFunc )
+{
+	heat21.overheatCallbacks.append( callbackFunc )
+}
+
+// Ballistic's ultimate: reloading does not cost ammo while it lasts.
+bool function SetInfiniteAmmoForPlayer( entity player, bool infiniteAmmo, array<string> exceptTags = [], bool removeOnDrop = true, bool applyImmediately = false, bool forceApply = false )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() || InfiniteAmmoEnabled() )
+		return false
+	foreach ( weapon in SURVIVAL_GetPrimaryWeaponsIncludingSling( player ) )
+	{
+		if ( infiniteAmmo && weapon.HasMod( "survival_finite_ammo" ) )
+			weapon.RemoveMod( "survival_finite_ammo" )
+		else if ( !infiniteAmmo && !weapon.HasMod( "survival_finite_ammo" ) )
+			weapon.AddMod( "survival_finite_ammo" )
+	}
+	return infiniteAmmo
+}
+
+// Only all weapons can be locked at once here.
+void function Player_DisableWeaponTypes( entity player, int types )
+{
+}
+
+void function Player_EnableWeaponTypes( entity player, int types )
+{
+}
+
+void function Deployable_CountBouncesAndRefund( entity projectile, DeployableCollisionParams cp )
+{
+	projectile.proj.projectileBounceCount++
+	if ( projectile.proj.projectileBounceCount > 50 )
+		projectile.Destroy()
+}
+
+bool function Electricity_ShouldStunNPCAndAddImmunity( entity npc, float immunityTime = 5.0 )
+{
+	return false
+}
+
+void function AvoidBeingPutInsideDoorFromCrush( entity door, entity pushed )
+{
+}
+
+void function AllianceProximity_SetMinimapAlwaysShow_ForAlliance( int team, entity ent, entity owner = null )
+{
+	ent.Minimap_AlwaysShow( team, null )
+}
+
+void function Legend_FinishDoorExplosiveDamage( entity door, var damageInfo )
+{
+	door.EndSignal( "OnDestroy" )
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	int source = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+	WaitFrame()
+	door.TakeDamage( door.GetHealth() + 1, attacker, attacker, { damageSourceId = source } )
+}
+
+// No tactical and no ultimate for a while.
+#endif
+
+#if CLIENT
+void function SetPlayerOverheatState( entity player, bool state )
+{
+}
+
+// Enemies within range and close to the crosshair, nearest to it first.
+array<PlayersInViewInfo> function GetPlayersInView( entity player, float range, float fov, int maxCount )
+{
+	array<PlayersInViewInfo> results
+	float minDot = deg_cos( fov * 0.5 )
+	foreach ( enemy in GetPlayerArrayOfEnemies_Alive( player.GetTeam() ) )
+	{
+		vector toEnemy = enemy.GetWorldSpaceCenter() - player.EyePosition()
+		if ( LengthSqr( toEnemy ) > range * range )
+			continue
+		float dot = DotProduct( Normalize( toEnemy ), player.GetViewVector() )
+		if ( dot < minDot )
+			continue
+		PlayersInViewInfo info
+		info.player = enemy
+		info.dot = dot
+		info.distanceSqr = LengthSqr( toEnemy )
+		info.hasLOS = TraceLine( player.EyePosition(), enemy.GetWorldSpaceCenter(), [ player, enemy ], TRACE_MASK_BLOCKLOS, TRACE_COLLISION_GROUP_NONE ).fraction >= 0.99
+		results.append( info )
+		if ( results.len() >= maxCount )
+			break
+	}
+	return results
+}
+
+void function AddCallback_OnPlayerOverheat( void functionref( entity, entity ) callbackFunc )
+{
+}
+
+void function Minimap_SetVisiblityCone( bool visibility, float range = 2800, asset image = $"", vector color = <0, 0, 0>, float alpha = 0.1, float lerpTime = 0.2 )
+{
+}
+
+void function Minimap_SetVisiblityConeColor( vector color = <0, 0, 0>, float alpha = 0.1, float lerpTime = 0.2 )
+{
+}
+
+bool function Minimap_DontCreateRuisForEnemies( entity ent )
+{
+	return IsFriendlyTeam( ent.GetTeam(), GetLocalViewPlayer().GetTeam() )
+}
+
+void function RegisterDefaultMinimapPackage( string entityClassname, asset minimapAsset, void functionref( entity, var ) initFunction, asset fullmapAsset = $"", void functionref( entity, var ) fullmapInitFunction = null )
+{
+}
+
+void function AddCallback_OnPassThrough( void functionref( entity, entity, vector ) callbackFunc )
+{
+}
+#endif
+
+#if CLIENT
+var function Minimap_AddEnemyToMinimap( entity enemy, asset enemyIconOverride = $"", float scaleOverride = -1.0 )
+{
+	var rui = Minimap_CommonAdd( MINIMAP_SQUARE_SIMPLE_RUI, MINIMAP_Z_PING )
+	RuiSetFloat3( rui, "objectPos", enemy.GetOrigin() )
+	RuiSetFloat3( rui, "objectAngles", enemy.GetAngles() + <0, -90, 0> )
+	RuiSetFloat( rui, "objectSize", scaleOverride <= 0 ? 15.0 : scaleOverride * 10.0 )
+	RuiSetImage( rui, "iconImage", enemyIconOverride == $"" ? $"rui/hud/minimap/compass_icon_player" : enemyIconOverride )
+	RuiSetFloat3( rui, "objColor", SrgbToLinear( <255, 60, 40> / 255.0 ) )
+	return rui
+}
+#endif
+
+#if SERVER || CLIENT
+vector function FlattenVec( vector vec )
+{
+	return <vec.x, vec.y, 0>
+}
+
+bool function IsTrainingDummie( entity ent )
+{
+	string ornull networkedClassName = ent.GetNetworkedClassName()
+
+	if( networkedClassName == null )
+		return false
+
+	expect string( networkedClassName )
+	return (( networkedClassName == "npc_training_dummy" ) || ( networkedClassName == "npc_combatrange_dummy" ) || ( networkedClassName == "npc_dummie" ))
+}
+
+bool function IsCombatNPC( entity ent )
+{
+	return ( ent.IsNPC() && !ent.IsNonCombatAI() )
+}
+
+array<entity> function GetEntsFromArrayInRange( vector origin, float radius, array<entity> ents )
+{
+	float distCheck = pow( radius, 2 )
+
+	array <entity> results
+	foreach ( ent in ents )
+	{
+		if ( DistanceSqr( ent.GetOrigin(), origin ) <= distCheck )
+			results.append( ent )
+	}
+	return results
+}
+
+vector function FindBestDeathboxEdgeForVFX_LocalSpace( entity deathbox, entity player )
+{
+	vector mins = deathbox.GetBoundingMins()
+	vector maxs = deathbox.GetBoundingMaxs()
+	vector boxToPlayer = player.EyePosition() - deathbox.GetOrigin()
+	vector fwd = deathbox.GetForwardVector()
+	vector rgt = deathbox.GetRightVector()
+	vector up  = deathbox.GetUpVector()
+
+	// General plan - find the plane that most clearly faces the player and play the VFX on the box, on that plane
+	array<PlaneVisibility> planeArray
+
+	{//forwards
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( fwd, boxToPlayer - maxs.x * fwd )
+		testPlane.connectPoint = <maxs.x, 0, maxs.z * 0.5>
+		planeArray.append( testPlane )
+	}
+
+	{//backwards
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( -fwd, boxToPlayer - mins.x * fwd )
+		testPlane.connectPoint = <mins.x, 0, maxs.z * 0.5>
+		planeArray.append( testPlane )
+	}
+	// For R/L, I'm flipping the connect points Y coordinate relative to what I think it should be, otherwise the effects show at the opposite point
+	{//right
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( rgt, boxToPlayer - maxs.y * rgt )
+		testPlane.connectPoint = <0, mins.y, maxs.z * 0.5>
+		planeArray.append( testPlane )
+	}
+
+	{//left
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( -rgt, boxToPlayer - mins.y * rgt )
+		testPlane.connectPoint = <0, maxs.y, maxs.z * 0.5>
+		planeArray.append( testPlane )
+	}
+
+	{//up
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( up, boxToPlayer - maxs.z * up )
+		testPlane.connectPoint = <0, 0, maxs.z>
+		planeArray.append( testPlane )
+	}
+
+	{//down
+		PlaneVisibility testPlane
+		testPlane.value = DotProduct( -up, boxToPlayer )
+		testPlane.connectPoint = <0, 0, mins.z>
+		planeArray.append( testPlane )
+	}
+
+	planeArray.sort( int function( PlaneVisibility a, PlaneVisibility b ) : ()
+	{
+		if ( a.value > b.value )
+			return -1
+		else if( a.value < b.value )
+			return 1
+
+		return 0
+	} )
+
+	return planeArray[0].connectPoint
+}
+
+bool function IsNormalVertical( vector normal )
+{
+	float dot = DotProduct( normal, <0, 0, 1> )
+	if ( dot > 0.707106781187 )	// 45 degrees, our benchmark for walkable
+		return true
+
+	return false
+}
+
+bool function IsPositionWithinRadius( float radius, vector position1, vector position2 )
+{
+	float radiusToTestSqr = pow( radius, 2 )
+	float positionDistSqr = Distance2DSqr( position1, position2 )
+
+	if ( positionDistSqr < radiusToTestSqr )
+		return true
+
+	return false
+}
+
+bool function PlayerIsLinkedToDeathbox( entity player, entity deathbox )
+{
+	array<entity> linkedEntArray = player.GetLinkEntArray()
+	foreach ( entity linkedEnt in linkedEntArray )
+	{
+		if ( linkedEnt.GetNetworkedClassName() != "prop_death_box" )
+			continue
+
+		if ( linkedEnt == deathbox )
+			return true
+	}
+
+	return false
+}
+
+WallToTopResults function TraceFromWallToTop(vector wallPos, vector wallNormal, array<entity> ignoreEnts, float checkBackDistance, float checkUpDistance, int traceMask, int collisionGroup, float DEBUG_DRAW_TIME = 0.0, bool doHullTrace = false, vector hullBoundsMin = ZERO_VECTOR, vector hullBoundsMax = ZERO_VECTOR )
+{
+	WallToTopResults results
+	results.found = false
+
+	vector flattenedNormal = FlattenNormalizeVec( wallNormal )
+	//////////////////////
+	//trace up
+	vector traceUpStart = wallPos + (wallNormal * checkBackDistance )
+	vector traceUpEnd = traceUpStart + (UP_VECTOR * checkUpDistance )
+
+	TraceResults trUp
+	if ( doHullTrace )
+		trUp = TraceHull( traceUpStart, traceUpEnd, hullBoundsMin, hullBoundsMax, ignoreEnts, traceMask, collisionGroup)
+	else
+		trUp = TraceLine( traceUpStart, traceUpEnd, ignoreEnts, traceMask , collisionGroup )
+
+	//if ( trUp.fraction > 0.99 )
+	{
+		///////////////////////
+		// trace back
+		vector traceBackStart = trUp.endPos
+		vector traceBackEnd = traceBackStart - (flattenedNormal * checkBackDistance * 2 )
+		TraceResults trBack
+		if ( doHullTrace )
+			trBack = TraceHull( traceBackStart, traceBackEnd, hullBoundsMin, hullBoundsMax, ignoreEnts, traceMask, collisionGroup)
+		else
+			trBack = TraceLine( traceBackStart, traceBackEnd, ignoreEnts, traceMask , collisionGroup )
+
+		if ( trBack.fraction > 0.5 )
+		{
+			vector ledgeStartTrace = trBack.endPos + (flattenedNormal * checkBackDistance*(1.5-trBack.fraction)/2.0)//trInitial.endPos + (UP_VECTOR * checkUpDistance) - (flattenedNormal * checkBackDistance)
+			vector ledgeEndTrace = ledgeStartTrace - (UP_VECTOR * checkUpDistance * 1.25)
+
+			TraceResults trDownToLedge
+			if ( doHullTrace )
+				trDownToLedge = TraceHull( ledgeStartTrace, ledgeEndTrace, hullBoundsMin, hullBoundsMax, ignoreEnts, traceMask, collisionGroup)
+			else
+				trDownToLedge = TraceLine( ledgeStartTrace, ledgeEndTrace, ignoreEnts, traceMask , collisionGroup )
+
+			if ( trDownToLedge.fraction >= 1.0 )
+			{
+				ledgeStartTrace = trBack.endPos//trInitial.endPos + (UP_VECTOR * checkUpDistance) - (flattenedNormal * checkBackDistance)
+				ledgeEndTrace = ledgeStartTrace - (UP_VECTOR * checkUpDistance * 1.25)
+				if ( doHullTrace )
+					trDownToLedge = TraceHull( ledgeStartTrace, ledgeEndTrace, hullBoundsMin, hullBoundsMax, ignoreEnts, traceMask, collisionGroup)
+				else
+					trDownToLedge = TraceLine( ledgeStartTrace, ledgeEndTrace, ignoreEnts, traceMask , collisionGroup )
+			}
+
+			if ( !trDownToLedge.startSolid && trDownToLedge.fraction < 1.0 && IsNormalVertical(trDownToLedge.surfaceNormal) )
+			{
+				results.found = true
+				results.pos = trDownToLedge.endPos - (FLT_EPSILON*UP_VECTOR)
+				results.normal = trDownToLedge.surfaceNormal
+				results.hitEnt = trDownToLedge.hitEnt
+			}
+		}
+	}
+
+	return results
+}
+
+ArcSolution function SolveBallisticArc( vector launchOrigin, float launchSpeed, vector targetOrigin, float gravity, bool lowAngle = true )
+{
+	ArcSolution as
+
+	// Derivation
+	// (1) x = v*t*cos O
+	// (2) y = v*t*sin O -.5*g*t^2
+	//
+	// (3) t = x/(cos O*v) [solve t from (1)]
+	// (4) y = v*x*sin O/(cos O * v) -.5*g*x^2/(cos^2 O*v^2) [plug t into y=...]
+	// (5) y = x*tan O - g*x^2/(2*v^2*cos^2 O) [reduce; cos/sin = tan]
+	// (6) y = x*tan O - (g*x^2/(2*v^2))*(1+tan^2 O) [reduce; 1+tan O = 1/cos^2 O]
+	// (7) 0 = ((-g*x^2)/(2*v^2))*tan^2 O + x*tan O - (g*x^2)/(2*v^2) - y [re-arrange]
+	// Quadratic! a*p^2 + b*p + c where p = tan O
+	//
+	// (8) let gxv = -g*x*x/(2*v*v)
+	// (9) p = (-x +- sqrt(x*x - 4gxv*(gxv - y)))/2*gxv [quadratic formula]
+	// (10) p = (v^2 +- sqrt(v^4 - g(g*x^2 + 2*y*v^2)))/gx [multiply top/bottom by -2*v*v/x; move 4*v^4/x^2 into root]
+	// (11) O = atan(p)
+
+	vector diff = targetOrigin - launchOrigin
+	vector diffXZ =FlattenVec( diff );
+	float groundDist = Length( diffXZ );
+
+	float speed2 = launchSpeed*launchSpeed;
+	float speed4 = launchSpeed*launchSpeed*launchSpeed*launchSpeed;
+	float y = diff.z;
+	float x = groundDist;
+	float gx = gravity*x;
+
+	float root = speed4 - gravity*(gravity*x*x + 2*y*speed2);
+
+	// No solution
+	if (root < 0)
+		return as;
+
+	as.valid = true
+	root = sqrt( root );
+
+	float lowAng = atan2(speed2 - root, gx)
+	float highAng = atan2(speed2 + root, gx)
+
+	float goodAngle = ( lowAngle ) ? lowAng : highAng
+
+	vector groundDir = Normalize( diffXZ )
+	as.fire_velocity = ( groundDir * cos( goodAngle ) *launchSpeed ) + ( < 0, 0, 1 > * sin( goodAngle ) * launchSpeed )
+	float groundSpeed = Length( FlattenVec( as.fire_velocity ) )
+	groundSpeed = ( groundSpeed > 0 ) ? groundSpeed : 1.0
+	as.duration = groundDist / groundSpeed
+
+	return as;
+}
+
+CrosshairTargetData function GetCrosshairTargetData( entity player, float minDistance, float maxDistance, float airBurstHeight, bool capAtMaxRange = false )
+{
+	CrosshairTargetData data
+	data.crosshairStart = player.CameraPosition()
+	vector crosshairEnd = data.crosshairStart + player.GetViewForward() * maxDistance
+	DoTraceCoordCheck( false )
+	array< entity > ignoreEnts = [ player ]
+	ignoreEnts.extend( GetEntArrayByScriptName( CRYPTO_DRONE_SCRIPTNAME ) )
+	TraceResults crosshairResults = TraceLineHighDetail( data.crosshairStart, crosshairEnd, ignoreEnts, (TRACE_MASK_SHOT | CONTENTS_BLOCKLOS ) & ~CONTENTS_WINDOW, TRACE_COLLISION_GROUP_PROJECTILE )
+	data.groundTarget = crosshairResults.endPos
+	data.groundTargetNormal = crosshairResults.surfaceNormal
+	data.airburstTarget = data.groundTarget + < 0, 0, airBurstHeight >
+	data.distanceToTarget = Distance( data.groundTarget, data.crosshairStart )
+	data.directionToTarget =  Normalize( data.groundTarget - data.crosshairStart )
+	float flattenedDistanceToTarget = Distance2D( data.groundTarget, data.crosshairStart )
+	if( flattenedDistanceToTarget < minDistance )
+	{
+		data.groundTarget = crosshairResults.endPos + ( FlattenNormalizeVec ( data.directionToTarget ) * ( minDistance - flattenedDistanceToTarget ) )
+		vector downTraceEnd = < data.groundTarget.x, data.groundTarget.y, data.groundTarget.z - 250 >
+		TraceResults downTraceResults = TraceLineHighDetail( data.groundTarget, downTraceEnd, ignoreEnts, (TRACE_MASK_SHOT | CONTENTS_BLOCKLOS ) & ~CONTENTS_WINDOW, TRACE_COLLISION_GROUP_PROJECTILE )
+		if( downTraceResults.startSolid || downTraceResults.fraction < 1.0 )
+			data.groundTarget = downTraceResults.endPos
+		data.airburstTarget = data.groundTarget + < 0, 0, airBurstHeight >
+		data.distanceToTarget = Distance( data.groundTarget, data.crosshairStart )
+		data.inRange = true
+	}
+	else if ( capAtMaxRange && crosshairResults.fraction == 1.0 )
+	{
+		vector downTraceStart = data.crosshairStart + ( FlattenNormalizeVec ( data.directionToTarget ) *  maxDistance )
+		vector downTraceEnd = < data.groundTarget.x, data.groundTarget.y, data.groundTarget.z - 25000 >
+		TraceResults downTraceResults = TraceLineHighDetail( data.groundTarget, downTraceEnd, ignoreEnts, (TRACE_MASK_SHOT | CONTENTS_BLOCKLOS ) & ~CONTENTS_WINDOW, TRACE_COLLISION_GROUP_PROJECTILE )
+		if( downTraceResults.startSolid || downTraceResults.fraction < 1.0 )
+			data.groundTarget = downTraceResults.endPos
+		data.airburstTarget = data.groundTarget + < 0, 0, airBurstHeight >
+		data.distanceToTarget = Distance( data.groundTarget, data.crosshairStart )
+		data.inRange = true
+
+	}
+	else
+	{
+		data.inRange = ( crosshairResults.fraction < 1.0 )
+	}
+	DoTraceCoordCheck( true )
+
+	return data
+}
+
+float function Round( float num, float decimalPoints )
+{
+	float retVal = num
+	if ( decimalPoints >= 0 )
+	{
+		float factor = pow(10, decimalPoints)
+		retVal *= factor
+		retVal = floor( retVal + 0.5 )
+		retVal /= factor
+
+	}
+	return retVal
+}
+
+int function CalcZoomMag( float baseFOV, float fov )
+{
+	float magf = tan( DegToRad( baseFOV/2 ) ) / tan( DegToRad( fov/2 ) )
+	return int ( floor( magf + 0.5) )
+}
+
+string function GetInstalledWeaponAttachmentForPoint( entity weapon, string attachmentPoint )
+{
+	array<string> mods = GetWeaponMods( weapon )
+
+	foreach ( attachmentName in mods )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( attachmentName ) )
+			continue
+
+		if ( CanAttachmentEquipToAttachPoint( attachmentName, attachmentPoint ) )
+			return attachmentName
+	}
+
+	return ""
+}
+
+void function AbilityCosmetics_Apply( entity ability, string skinName, int camoIndex )
+{
+	if ( IsValid( ability ) )
+	{
+		int skinIndex = ability.GetSkinIndexByName( skinName )
+		if ( skinIndex == -1 )
+		{
+			skinIndex = 0
+			camoIndex = 0
+		}
+
+		if ( camoIndex >= 3 ) //CAMO_SKIN_COUNT
+		{
+			Assert ( false, "Tried to set camoIndex of " + string(camoIndex) + " but the maximum index is 3" )
+			camoIndex = 0
+		}
+
+		ability.SetSkin( skinIndex )
+		ability.SetCamo( camoIndex )
+	}
+}
+#endif
+
+#if SERVER
+entity function CreateScriptMover_NEW( string scriptName = "", vector origin = <0, 0, 0>, vector angles = <0, 0, 0>, int solidType = 0 )
+{
+	entity script_mover = CreateScriptMover_BASE( origin, angles, solidType, EMPTY_MODEL, -1, "script_mover_lightweight" )
+	script_mover.SetScriptName( scriptName )
+	return script_mover
+}
+
+entity function CreateScriptMover_BASE( vector origin = <0, 0, 0>, vector angles = <0, 0, 0>, int solidType = 0, asset model = EMPTY_MODEL, float fadeDist = -1, string entityTypeString = "script_mover", string scriptName = "" )
+{
+	entity script_mover = CreateEntity( entityTypeString )
+	script_mover.kv.solid = solidType
+	if ( fadeDist != -1 )
+		script_mover.kv.fadedist = fadeDist
+	script_mover.SetValueForModelKey( model )
+	script_mover.kv.SpawnAsPhysicsMover = 0
+	script_mover.SetOrigin( origin )
+	script_mover.SetAngles( angles )
+	if ( scriptName != "" )
+		script_mover.SetScriptName( scriptName )
+
+	DispatchSpawn( script_mover )
+	return script_mover
+}
+
+void function SURVIVAL_ClearExcessInventoryItems( entity player, array<ConsumableInventoryItem> inventory )
+{
+	int INVENTORY_EMPTY = SURVIVAL_Loot_GetLootDataTable().len()
+
+	for ( int i = 0; i < inventory.len(); i++ )
+	{
+		ConsumableInventoryItem item = inventory[i]
+
+		if ( item.type == INVENTORY_EMPTY )
+			continue
+
+		LootData data = SURVIVAL_Loot_GetLootDataByIndex( item.type )
+		int slotCount = SURVIVAL_GetInventorySlotCountForPlayer( player, data )
+
+		if( item.count > slotCount )
+			item.count = slotCount
+	}
+}
+
+void function SURVIVAL_ConsolidateInventoryItems( entity player, array<ConsumableInventoryItem> inventory )
+{
+	int INVENTORY_EMPTY = SURVIVAL_Loot_GetLootDataTable().len()
+
+	for ( int i = 0; i < inventory.len() - 1; i++ )
+	{
+		ConsumableInventoryItem invItem1 = inventory[i]
+
+		if ( invItem1.type == INVENTORY_EMPTY )
+			continue
+
+		LootData data = SURVIVAL_Loot_GetLootDataByIndex( invItem1.type )
+		int slotCount = SURVIVAL_GetInventorySlotCountForPlayer( player, data )
+
+		if ( slotCount <= invItem1.count || invItem1.count == 0 )
+			continue
+
+		for ( int j = i + 1; j < inventory.len(); j++ )
+		{
+			ConsumableInventoryItem invItem2 = inventory[j]
+
+			if ( invItem1.type == invItem2.type )
+			{
+				int numToFull = slotCount - invItem1.count
+				int numToMove = minint( numToFull, invItem2.count )
+				invItem2.count -= numToMove
+				invItem1.count += numToMove
+
+				if ( slotCount == invItem1.count )
+					break
+			}
+		}
+	}
+
+	for ( int i = inventory.len() - 1; i >= 0; i-- )
+	{
+		ConsumableInventoryItem invItem = inventory[i]
+
+		if ( invItem.count == 0 )
+		{
+			inventory.remove( i )
+		}
+	}
+}
+
+entity function CreateGunAttachedShield_PropShield( GunShieldSettings gs )
+{
+	int parentAttachIdx	= gs.parentEnt.LookupAttachment( gs.parentAttachment )
+	if ( parentAttachIdx < 0 )
+	{
+		//ReportNonFatalErrorMsg( "CreateGunAttachedShield_PropShield: Attachment id is invalid for attachment: '" + gs.parentAttachment + "' on player: " + gs.parentEnt + " settings: " + gs.parentEnt.GetPlayerSettings() + " model:" + gs.parentEnt.GetModelName() )
+		return null
+	}
+
+	entity shieldModel= CreatePropShield( gs.model, gs.impacteffectcolorID, gs.parentEnt.GetAttachmentOrigin( parentAttachIdx ),
+		AnglesCompose( gs.parentEnt.GetAttachmentAngles( parentAttachIdx ), gs.modelOverrideAngles ), 6 )
+
+	Assert( shieldModel )
+
+	shieldModel.kv.collisionGroup = TRACE_COLLISION_GROUP_BLOCK_WEAPONS
+
+	if ( gs.modelHide )
+		shieldModel.Hide()
+
+	if ( gs.modelBlockRadiusDamage )
+		shieldModel.SetBlocksRadiusDamage( true )
+
+	if ( IsValid( gs.owner ) )
+	{
+		shieldModel.RemoveFromAllRealms()
+		shieldModel.AddToOtherEntitysRealms( gs.owner )
+	}
+
+	shieldModel.SetMaxHealth( gs.maxHealth )
+	shieldModel.SetHealth( gs.maxHealth )
+	SetTeam( shieldModel, gs.owner.GetTeam() )
+
+	if ( !gs.invulnerable )
+		shieldModel.SetTakeDamageType( DAMAGE_EVENTS_ONLY )
+	else
+		shieldModel.SetTakeDamageType( DAMAGE_NO )
+
+	shieldModel.SetOwner( gs.owner )
+	shieldModel.SetParent( gs.parentEnt, gs.parentAttachment, true )
+
+	gs.ownerWeapon.SetWeaponUtilityEntity( shieldModel )
+
+	shieldModel.e.ownerWeapon = gs.ownerWeapon
+
+	if ( gs.shieldFX != $"" )
+		StartGunAttachedShieldFX( gs, shieldModel )
+
+	return shieldModel
+}
+
+void function StartGunAttachedShieldFX( GunShieldSettings gs, entity shieldModel )
+{
+	// Explicitly start gs.shieldFX at a later point after a call to CreateGunAttachedShield_***
+	Assert( shieldModel )
+	Assert( gs.shieldFX != $"" )
+
+	vector fxAngles = (gs.fxOverrideAngles != <0,0,0>) ? gs.fxOverrideAngles : (-1.0 * gs.modelOverrideAngles)
+
+	if ( gs.useFriendlyEnemyFx )
+	{
+		array<int> visFlags = [ ENTITY_VISIBLE_TO_FRIENDLY, ENTITY_VISIBLE_TO_ENEMY ]
+		array<vector> colors = [ TEAM_COLOR_FRIENDLY, TEAM_COLOR_ENEMY ]
+
+		for ( int i = 0; i < visFlags.len(); i++ )
+		{
+			int v = visFlags[i]
+			vector c = colors[i]
+			entity s = StartParticleEffectOnEntityWithPos_ReturnEntity( shieldModel, GetParticleSystemIndex( gs.shieldFX ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, fxAngles )
+
+			s.SetOwner( gs.owner )
+			SetTeam( s, gs.owner.GetTeam() )
+
+			if ( (v == ENTITY_VISIBLE_TO_FRIENDLY) && IsValid( gs.owner ) && gs.owner.IsPlayer() && gs.owner.IsThirdPersonShoulderModeOn() )
+				v = (v | ENTITY_VISIBLE_TO_OWNER)
+
+			s.kv.VisibilityFlags = v
+
+			s.DisableHibernation()
+			shieldModel.e.fxControlPoints.append( s )
+			EffectSetControlPointVector( s, 2, c )
+
+			if ( gs.owner != null )
+			{
+				s.RemoveFromAllRealms()
+				s.AddToOtherEntitysRealms( gs.owner )
+			}
+
+			//EffectSetControlPointVector( wallFX, 3, <gs.shieldModelScaleOverride, 0, 0> )
+		}
+	}
+	else
+	{
+		entity fxEnt = StartParticleEffectOnEntityWithPos_ReturnEntity( shieldModel,
+			GetParticleSystemIndex( gs.shieldFX ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0, 0, 0>, fxAngles )
+
+		fxEnt.SetOwner( gs.owner )
+		if ( gs.useFxColorOverride )
+		{
+			shieldModel.e.fxControlPoints.append( fxEnt )
+			EffectSetControlPointVector( fxEnt, 1, <1,1,1> )
+			EffectSetControlPointVector( fxEnt, 2, gs.fxColorOverride )
+		}
+
+		int visFlags = (ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY )
+		if ( IsValid( gs.owner ) && gs.owner.IsPlayer() && gs.owner.IsThirdPersonShoulderModeOn() )
+			visFlags = (visFlags | ENTITY_VISIBLE_TO_OWNER)
+
+		fxEnt.kv.VisibilityFlags = visFlags
+		fxEnt.DisableHibernation()
+
+		if ( gs.owner )
+		{
+			fxEnt.RemoveFromAllRealms()
+			fxEnt.AddToOtherEntitysRealms( gs.owner )
+		}
+	}
+}
+#endif
+
+#if CLIENT
+bool function TryCharacterButtonCommonReadyChecks( entity player )
+{
+	if ( player != GetLocalViewPlayer() )
+		return false
+	if ( player != GetLocalClientPlayer() )
+		return false
+
+	if ( HoverVehicle_PlayerIsDriving( player ) )
+		return false
+
+
+	return true
+}
+
+float function GetFadeDistForLoot( LootData lootData )
+{
+	switch ( lootData.lootType )
+	{
+		case eLootType.MAINWEAPON:
+			return 15000.0
+
+		case eLootType.BACKPACK:
+		case eLootType.HELMET:
+		case eLootType.ARMOR:
+			if ( lootData.tier > 1 )
+				return 5000.0
+			else
+				return 2000.0
+
+		case eLootType.HEALTH:
+			if ( lootData.tier > 1 )
+				return 5000.0
+			else
+				return 2000.0
+	}
+
+	return 2000.0
+}
+#endif

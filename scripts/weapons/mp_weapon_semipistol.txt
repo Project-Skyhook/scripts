@@ -294,36 +294,14 @@ WeaponData
 			"ammo_clip_size"   							"18"
 		}
 
-		legendary1
-		{
-			"viewmodel"   									"mdl/weapons/p2011/ptpov_p2011_legendary_01.rmdl"
-			"playermodel" 									"mdl/weapons/p2011/w_p2011_legendary_01.rmdl"
 
-			// Temporarily disabled so we can equip the optics without error spam
-			//"dof_zoom_nearDepthStart"						"0"
-			//"dof_zoom_nearDepthEnd"							"0"
-
-			"bodygroup3_set"	"1"
-		}
-
-		legendary2
-		{
-			"viewmodel"   									"mdl/weapons/p2011/ptpov_p2011_legendary_02.rmdl"
-			"playermodel" 									"mdl/weapons/p2011/w_p2011_legendary_02.rmdl"
-
-			// Temporarily disabled so we can equip the optics without error spam
-			//"dof_zoom_nearDepthStart"						"0"
-			//"dof_zoom_nearDepthEnd"							"0"
-
-			"bodygroup3_set"	"1"
-		}
 	}
 
 	"ui1_enable"		"1"
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/s25/p2011_green_sights"
+		"ui"							"ui/p2011_green_sights"
 		"mesh"							"models/weapons/attachments/p2011_rui_upper"
 		Args
 		{

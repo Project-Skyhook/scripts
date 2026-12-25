@@ -16,7 +16,7 @@ global function ServerToClient_OnUseCashStationSmall
 
 const asset CASH_STATION_ICON = $"rui/hud/gametype_icons/survival/crafting_harvester"
 const asset CASH_STATION_SMALL_ICON = $"rui/hud/gametype_icons/survival/crafting_small_harvester"
-const asset CASH_STATION_WORLD_ICON = $"rui/arenas/icons/crafting_currency"
+const asset CASH_STATION_WORLD_ICON = $"rui/icons/crafting_currency"
 #endif
 
 global const string CASH_STATION_TARGETNAME = "cash_station"
@@ -139,7 +139,7 @@ void function CashStationEntitySpawned( entity ent )
 
 		if( GetLocalClientPlayer().GetTeam() != ent.GetTeam() )
 		{
-			rui = AddOverheadIcon( ent, CASH_STATION_OVERHEAD_ICON, false, $"ui/s25/overhead_icon_respawn_beacon.rpak" )
+			rui = AddOverheadIcon( ent, CASH_STATION_OVERHEAD_ICON, false, $"ui/overhead_icon_respawn_beacon.rpak" )
 			RuiSetString( rui, "hint", "CAPTURE"/**/ )
 
 			int beamIndex       = GetParticleSystemIndex( $"P_ar_loot_drop_point_far" )
@@ -148,7 +148,7 @@ void function CashStationEntitySpawned( entity ent )
 		}
 		else
 		{
-			rui = AddOverheadIcon( ent, CASH_STATION_DEFEND_ICON, false, $"ui/s25/overhead_icon_respawn_beacon.rpak" )
+			rui = AddOverheadIcon( ent, CASH_STATION_DEFEND_ICON, false, $"ui/overhead_icon_respawn_beacon.rpak" )
 			RuiSetString( rui, "hint", "DEFEND"/**/ )
 		}
 
@@ -355,7 +355,7 @@ void function CashStationSmallEntitySpawned( entity ent )
 
 	entity localViewPlayer = GetLocalViewPlayer()
 	vector pos             = ent.GetOrigin() + (ent.GetUpVector() * 50)
-	var rui                = CreateCockpitRui( $"ui/s25/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui                = CreateCockpitRui( $"ui/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 	RuiSetImage( rui, "beaconImage", CASH_STATION_WORLD_ICON )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat3( rui, "pos", pos )
@@ -481,7 +481,7 @@ void function ServerToClient_OnUseCashStationSmall( entity station, int amount )
 		return
 
 	string announceMsg = Localize( "#CRAFTING_HARVESTER_AWARD", amount )
-	announceMsg = StringReplace( announceMsg, "rui/arenas/icons/crafting_currency", "rui/arenas/materials_collected_currency" )
+	announceMsg = StringReplace( announceMsg, "rui/icons/crafting_currency", "rui/materials_collected_currency" )
 	AnnouncementMessageRight( GetLocalClientPlayer(), announceMsg, "", <214,214,214>, $"", 2 )
 }
 
@@ -499,7 +499,7 @@ void function ServerToClient_CashStationStopUse( entity ent )
 
 void function DisplayRuiForCashStation( entity ent, entity player )
 {
-	var rui = CreateCockpitRui( $"ui/s25/health_use_progress.rpak" )
+	var rui = CreateCockpitRui( $"ui/health_use_progress.rpak" )
 
 	float startTime = Time()
 	float endTime = startTime + CASH_STATION_USE_TIME

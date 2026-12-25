@@ -1,3 +1,10 @@
+global struct WeaponMissileMultipleTargetData
+{
+	vector pos
+	vector normal
+	float delay
+}
+
 global struct TitanBindings
 {
 	void functionref( entity ) PlayerPressed_Eject
@@ -94,6 +101,10 @@ global struct ClientEntityStruct
 	int cameraMaxRangeFXHandle = -1
 	float lastGrappleTime
 	float clientMinimapScale = 1.0
+
+	// Legends added after Season 3
+	bool castleWallIsEnergized = false
+	bool eyeForQuality_isScanned
 }
 
 
@@ -156,6 +167,11 @@ global struct ClientPlayerStruct
 	int freefallWindEffectHandle = -1
 	int killstreak = 0
 	bool isonkillstreak = false
+
+	// Legends added after Season 3
+	bool inSkydiveAfterUlt
+	float lastTimeDeactivatedJetpack
+	float nextAllowUseValkUltTime
 }
 
 
@@ -191,6 +207,13 @@ global struct ClientWeaponStruct
 
 	entity translocate_predictedInitialProjectile
 	entity translocate_predictedRedirectedProjectile
+
+	// Legends added after Season 3
+	string activeOptic = ""
+	bool fromWall
+	array<entity> valkAlliesWaitingForLaunch
+	array<WeaponMissileMultipleTargetData> valkTac_targetData
+	float valkUltStartTime
 }
 
 
@@ -206,6 +229,12 @@ global struct ClientProjectileStruct
 	vector PROTO_guidedMortarStartPos
 	vector PROTO_guidedMortarTarget
 	bool PROTO_guidedMortarStillGuidable
+
+	// legends added after Season 3
+	void functionref( entity, DeployableCollisionParams ) deployFunc
+	void functionref( entity, DeployableCollisionParams ) bounceFunc
+	vector savedVel
+	int refundAmount
 }
 
 

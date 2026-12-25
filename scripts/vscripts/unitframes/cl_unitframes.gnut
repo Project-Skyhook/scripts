@@ -196,9 +196,9 @@ void function CreateTeamUnitFrame( entity player )
 asset function GetUnitFrameAssetForGameMode()
 {
 	if ( IsFallLTM() || GetCurrentPlaylistVarBool( "minified_unitframes_enabled", false ) )
-		return $"ui/s25/unitframe_shadow_squad.rpak"
+		return $"ui/unitframe_shadow_squad.rpak"
 
-	return $"ui/s25/unitframe_survival_v3.rpak"
+	return $"ui/unitframe_survival_v3.rpak"
 }
 
 
@@ -255,6 +255,14 @@ void function SetUnitFrameDataFromOwner( var rui, entity ent, bool forceUpdate =
 	RuiTrackFloat( rui, "targetHealthFracTemp", ent, RUI_TRACK_HEAL_TARGET )
 
 	RuiSetBool( rui, "isVisible", true )
+
+	if ( UpgradeCore_IsEnabled() )
+	{
+		UpgradeCore_InitPlayerRui( rui )
+		UpgradeCore_SetArmorRui( rui, ent, EquipmentSlot_GetEquippedLootDataForSlot( ent, "armor" ) )
+		UpgradeCore_UpdateXpRui( rui, ent )
+		UpgradeCore_RefreshExtraShields( ent )
+	}
 
 	#if MP_PVEMODE
 	RuiSetBool( rui, "isPvE", true )

@@ -25,7 +25,7 @@ resource/ui/menus/panels/squads.res
         ypos					0
         wide 					502
         tall					866
-        rui 					"ui/s25/gladiator_card_squadscreen.rpak"
+        rui 					"ui/gladiator_card_squadscreen.rpak"
         visible					1
         zpos					5
 
@@ -41,7 +41,7 @@ resource/ui/menus/panels/squads.res
         ypos					0
         wide 					502
         tall					866
-        rui 					"ui/s25/gladiator_card_squadscreen.rpak"
+        rui 					"ui/gladiator_card_squadscreen.rpak"
         visible					1
         zpos					5
 
@@ -57,7 +57,7 @@ resource/ui/menus/panels/squads.res
         ypos					-30
         wide 					502
         tall					866
-        rui 					"ui/s25/gladiator_card_squadscreen.rpak"
+        rui 					"ui/gladiator_card_squadscreen.rpak"
         visible					1
         zpos					5
 
@@ -75,7 +75,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
         ruiArgs
         {
 
@@ -105,7 +105,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
         ruiArgs
         {
 
@@ -136,7 +136,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    5
         ypos                    -15
@@ -164,7 +164,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -191,7 +191,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -218,7 +218,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -244,7 +244,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/invite_button.rpak"
+        rui                     "ui/invite_button.rpak"
 
         xpos                    0
         ypos                    -85
@@ -270,7 +270,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/disconnected_widget.rpak"
+        rui                     "ui/disconnected_widget.rpak"
 
         xpos                    0
         ypos                    0
@@ -294,7 +294,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    5
         ypos                    -15
@@ -320,7 +320,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -347,7 +347,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -374,7 +374,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/mute_button.rpak"
+        rui                     "ui/mute_button.rpak"
 
         xpos                    20
         ypos                    0
@@ -401,7 +401,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                2
 
-        rui                     "ui/s25/invite_button.rpak"
+        rui                     "ui/invite_button.rpak"
 
         xpos                    0
         ypos                    -85
@@ -428,7 +428,7 @@ resource/ui/menus/panels/squads.res
 
         scriptID                1
 
-        rui                     "ui/s25/disconnected_widget.rpak"
+        rui                     "ui/disconnected_widget.rpak"
 
         xpos                    0
         ypos                    0

@@ -659,6 +659,8 @@ void function SURVIVAL_Loot_InitShared()
 		file.attachmentMatrix[ attachmentName ] <- aData
 	}
 
+	SniperAmmo_AddAttachments( file.attachmentMatrix )
+
 	// Makes custom hopups compatible with vanilla weapons.
 	// Way to check for them is simple enough..
 	foreach(CustomHopupData a in GetCustomHopupArray()){
@@ -894,6 +896,8 @@ string function SURVIVAL_Loot_GetDetailTypeStringFromRef( string ref )
 			return ""
 		case eLootType.HELMET:
 			return ""
+		case eLootType.GADGET:
+			return "#GADGET_SLOT"
 		case eLootType.DATAKNIFE:
 			return "#ITEM_TYPE_SPECIAL"
 		case eLootType.RESOURCE:
@@ -921,6 +925,7 @@ string function SURVIVAL_Loot_GetGeneralTypeStringFromType( int lootType )
 		case eLootType.JUMPKIT:
 		case eLootType.BACKPACK:
 		case eLootType.HELMET:
+		case eLootType.GADGET:
 			return "#SURVIVAL_GEAR"
 		case eLootType.ATTACHMENT:
 			return "#SURVIVAL_ATTACHMENT"
@@ -3008,6 +3013,9 @@ void function Inventory_SetPlayerEquipment( entity player, string itemRef, strin
 		else
 			player.SetShieldHealthMax( 0 )
 		player.SetShieldHealth( 0 )
+
+		if ( !UpgradeCore_IsEquipmentArmorCore( itemRef ) )
+			SetPlayerExtraShields( player, 0 )
 	}
 
 	if (SURVIVAL_Loot_IsRefValid( itemRef ) )
@@ -3022,8 +3030,13 @@ void function Inventory_SetPlayerEquipment( entity player, string itemRef, strin
 
 		if ( data.lootType == eLootType.ARMOR && equipmentSlot == "armor" && GetCurrentPlaylistVarInt( "survival_shields", 1 ) )
 		{
-			player.SetShieldHealthMax( SURVIVAL_GetArmorShieldCapacity( data.tier ) )
-			player.SetShieldHealth( propertyValue )
+			int capacity = UpgradeCore_GetShieldCapacityForPlayer( player, data )
+			player.SetShieldHealthMax( capacity )
+			player.SetShieldHealth( minint( propertyValue, capacity ) )
+
+			// Shields beyond what the player's level allows sit on top until they wear off.
+			if ( UpgradeCore_IsEquipmentArmorCore( itemRef ) )
+				ExtraShields_SetFromCore( player, propertyValue, capacity )
 		}
 	}
 
@@ -3392,6 +3405,8 @@ int function SURVIVAL_GetArmorShieldCapacity( int tier )
 		case 3:
 		case 4:
 			return 100
+		case 5:
+			return 125
 	}
 
 	return 0
@@ -3406,6 +3421,8 @@ int function SURVIVAL_GetCharacterShieldHealthMaxForArmor( entity player, LootDa
 
 	int shieldMaxHealth = GetPlayerSettingBaseShield( player )
 	int tier = data.tier
+	if ( UpgradeCore_IsEquipmentArmorCore( data.ref ) )
+		tier = UpgradeCore_GetPlayerArmorTier( player )
 
 	switch ( tier )
 	{
@@ -3421,6 +3438,9 @@ int function SURVIVAL_GetCharacterShieldHealthMaxForArmor( entity player, LootDa
 		case 3:
 		case 4:
 			shieldMaxHealth += 100
+			break
+		case 5:
+			shieldMaxHealth += 125
 			break
 		default:
 			Assert( 0, "Invalid armor tier" )
@@ -3479,6 +3499,7 @@ int function GetPriorityForLootType( LootData lootData )
 		case eLootType.HEALTH:
 		case eLootType.DATAKNIFE:
 		case eLootType.CUSTOMPICKUP:
+		case eLootType.GADGET:
 			return eLootSortCategories.CONSUMABLES
 
 		case eLootType.HELMET:
@@ -4064,6 +4085,13 @@ LootData function SURVIVAL_GetLootDataFromWeapon( entity weapon )
 	if ( SURVIVAL_Loot_IsRefValid( ref ) )
 		data = SURVIVAL_Loot_GetLootDataByRef( ref )
 
+	// Outside the Arenas shop a pair of pistols has no fixed attachments.
+	if ( IsAkimboRef( ref ) && !IsArenaMode() )
+	{
+		data = clone data
+		data.baseMods = []
+	}
+
 	return data
 }
 
@@ -4102,6 +4130,9 @@ int function SURVIVAL_GetInventorySlotCountForPlayer( entity player, LootData da
 {
 	int result = data.inventorySlotCount
 
+	// Fuse carries one more grenade in each stack
+	if ( data.lootType == eLootType.ORDNANCE && PlayerHasPassive( player, ePassives.PAS_FUSE ) )
+		result++
 
 	return result
 }

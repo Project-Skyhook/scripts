@@ -89,7 +89,7 @@ resource/ui/menus/loot_box.menu
         //    visible                 1
         //    enabled                 1
 
-        //    rui						"ui/s25/loot_counter.rpak"
+        //    rui						"ui/loot_counter.rpak"
         //    labelText				""
         //    visible					0
         //    enabled					0
@@ -108,7 +108,7 @@ resource/ui/menus/loot_box.menu
             xpos                    0
             ypos                    -48
             zpos                    5
-            rui                     "ui/s25/generic_loot_button.rpak"
+            rui                     "ui/generic_loot_button.rpak"
             labelText               ""
             visible                 0
             enabled					0
@@ -207,7 +207,7 @@ resource/ui/menus/loot_box.menu
             xpos					-300
             ypos					0
             zpos					3
-            rui						"ui/s25/loot_inspect_bar.rpak"
+            rui						"ui/loot_inspect_bar.rpak"
             labelText				""
             visible					0
             enabled					0
@@ -226,7 +226,7 @@ resource/ui/menus/loot_box.menu
             xpos					0
             ypos					200
             zpos					5
-            rui						"ui/s25/generic_bar_desc_button.rpak"
+            rui						"ui/generic_bar_desc_button.rpak"
             labelText				""
             visible					0
             enabled					0
@@ -248,7 +248,7 @@ resource/ui/menus/loot_box.menu
             xpos					0
             ypos					10
             zpos					5
-            rui						"ui/s25/generic_bar_desc_button.rpak"
+            rui						"ui/generic_bar_desc_button.rpak"
             labelText				""
             visible					0
             enabled					0
@@ -270,7 +270,7 @@ resource/ui/menus/loot_box.menu
             xpos					0
             ypos					200
             zpos					6
-            rui						"ui/s25/generic_bar_desc_button.rpak"
+            rui						"ui/generic_bar_desc_button.rpak"
             labelText				""
             visible					0
             enabled					0
@@ -305,7 +305,7 @@ resource/ui/menus/loot_box.menu
             xpos					0
             ypos					0
             zpos					3
-            rui						"ui/s25/finisher_video.rpak"
+            rui						"ui/finisher_video.rpak"
             labelText				""
             visible					0
             enabled					0
@@ -332,7 +332,7 @@ resource/ui/menus/loot_box.menu
             xpos                    0
             ypos                    0
             zpos                    50
-            rui                     "ui/s25/generic_button.rpak"
+            rui                     "ui/generic_button.rpak"
             labelText               ""
             visible					1
             enabled					1

@@ -154,7 +154,7 @@ void function CreateSquadLeaderBox( entity player )
 {
 	if ( file.sqadLeaderBoxRui == null )
 	{
-		file.sqadLeaderBoxRui = CreatePermanentCockpitPostFXRui(  $"ui/s25/squad_leader_box.rpak", 0 )
+		file.sqadLeaderBoxRui = CreatePermanentCockpitPostFXRui(  $"ui/squad_leader_box.rpak", 0 )
 		RuiSetGameTime( file.sqadLeaderBoxRui, "squadLeaderStartShowTime", Time() + 1.25 )
 	}
 

@@ -55,7 +55,7 @@ resource/ui/menus/survival_ground_list.menu
         GroundHeader
         {
             ControlName				RuiPanel
-            rui						"ui/s25/survival_container_header.rpak"
+            rui						"ui/survival_container_header.rpak"
             zpos                    2
             xpos					12
             ypos					0
@@ -71,7 +71,7 @@ resource/ui/menus/survival_ground_list.menu
         WeaponSwapButton
         {
             ControlName			RuiButton
-            rui						"ui/s25/survival_equipment_button.rpak"
+            rui						"ui/survival_equipment_button.rpak"
             xpos			10
             ypos			0
             wide			96
@@ -150,7 +150,7 @@ resource/ui/menus/survival_ground_list.menu
         QuickSwapHeader
         {
             ControlName				RuiPanel
-            rui						"ui/s25/survival_container_header.rpak"
+            rui						"ui/survival_container_header.rpak"
             xpos					2
             ypos					0
             wide					300
@@ -201,7 +201,7 @@ resource/ui/menus/survival_ground_list.menu
         SwapIcon
         {
             ControlName				RuiPanel
-            rui                     "ui/s25/basic_image.rpak"
+            rui                     "ui/basic_image.rpak"
             xpos					4
             ypos					0
             wide					48
@@ -224,7 +224,7 @@ resource/ui/menus/survival_ground_list.menu
             tall					800
             visible					0
             enabled 				1
-            rui						"ui/s25/survival_scroll_bar.rpak"
+            rui						"ui/survival_scroll_bar.rpak"
             zpos                    1
 
             pin_to_sibling			ListPanel
@@ -277,7 +277,7 @@ resource/ui/menus/survival_ground_list.menu
             visible					0
             enabled 				1
             scaleImage				1
-            rui                     "ui/s25/extended_use_hint_menu.rpak"
+            rui                     "ui/extended_use_hint_menu.rpak"
             zpos                    2000
         }
 	}

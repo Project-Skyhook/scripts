@@ -20,7 +20,7 @@ struct
 	void functionref() screenFadeFunc
 
 	float screenCoverEndTime = 0.0
-	asset ruiAssetName = $"ui/s25/screen_fade.rpak"
+	asset ruiAssetName = $"ui/screen_fade.rpak"
 } file
 
 void function ClScreenfade_Init()
@@ -34,7 +34,7 @@ void function ClScreenfade_Init()
 	asset ruiAssetName = file.ruiAssetName
 
 	if ( IsFallLTM() )
-		ruiAssetName = $"ui/s25/screen_fade_shadow_fall.rpak"
+		ruiAssetName = $"ui/screen_fade_shadow_fall.rpak"
 
 	file.screenFade = RuiCreate( ruiAssetName, clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, RUI_SORT_SCREENFADE )
 	RuiSetResolutionToScreenSize( file.screenFade )

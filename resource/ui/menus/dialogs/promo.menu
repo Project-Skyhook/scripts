@@ -45,7 +45,7 @@ resource/ui/menus/dialog.menu
 			wide					1920
 			tall                    664
 			visible					1
-			rui                     "ui/s25/promo_page.rpak"
+			rui                     "ui/promo_page.rpak"
 
 			pin_to_sibling			DarkenBackground
 			pin_corner_to_sibling	CENTER
@@ -58,7 +58,7 @@ resource/ui/menus/dialog.menu
 			wide					1920
 			tall                    664
 			visible					1
-			rui                     "ui/s25/promo_page.rpak"
+			rui                     "ui/promo_page.rpak"
 
 			pin_to_sibling			DarkenBackground
 			pin_corner_to_sibling	CENTER
@@ -70,7 +70,7 @@ resource/ui/menus/dialog.menu
             ControlName				RuiButton
             wide					960
             tall					594
-            rui                     "ui/s25/promo_page_change_button.rpak"
+            rui                     "ui/promo_page_change_button.rpak"
             labelText               ""
             visible					1
             proportionalToParent    1
@@ -86,7 +86,7 @@ resource/ui/menus/dialog.menu
             ControlName				RuiButton
             wide					960
             tall					594
-            rui                     "ui/s25/promo_page_change_button.rpak"
+            rui                     "ui/promo_page_change_button.rpak"
             labelText               ""
             visible					1
             proportionalToParent    1

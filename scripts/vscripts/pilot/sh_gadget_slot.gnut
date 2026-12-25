@@ -1,0 +1,175 @@
+// The survival item slot: one item such as a mobile respawn beacon or an evac tower.
+// The item is a piece of equipment that puts its own weapon in a slot next to the grenades.
+
+global function GadgetSlot_IsEnabled
+
+#if SERVER || CLIENT
+global function GadgetSlot_Init
+global function GadgetSlot_AddToLootPools
+#endif
+
+#if SERVER
+global function Equipment_ApplyGadget
+global function GadgetSlot_OnWeaponUsed
+#endif
+
+#if CLIENT
+global function GadgetSlot_Equip
+#endif
+
+global const string GADGET_SLOT = "gadgetslot"
+global const string GADGET_SLOT_BIND_COMMAND = "+scriptCommand6"
+global const asset GADGET_LOOT_DATATABLE = $"datatable/survival/loot.rpak"
+
+const string GADGET_SLOT_DEFAULT_KEY = "y"
+const float GADGET_USED_REMOVE_DELAY = 0.7
+
+struct
+{
+	#if SERVER
+		array<entity> usedGadgets
+	#endif
+} file
+
+
+bool function GadgetSlot_IsEnabled()
+{
+	return GetCurrentPlaylistVarBool( "survival_gadget_slot_enabled", false )
+}
+
+
+#if SERVER || CLIENT
+void function GadgetSlot_AddToLootPools()
+{
+	// All survival items share one spawn group.
+	AddCustomItemToLootPool( "mp_ability_redeploy_balloon", "survival_items", 60.0 )
+	AddCustomItemToLootPool( "mp_ability_mobile_respawn_beacon", "survival_items", 40.0 )
+
+	AddCustomItemToLootPool( "survival_items", "zone_low", 0.4 )
+	AddCustomItemToLootPool( "survival_items", "zone_medium", 1.0 )
+	AddCustomItemToLootPool( "survival_items", "zone_high", 1.0 )
+	AddCustomItemToLootPool( "survival_items", "zone_hotzone", 2.0 )
+	AddCustomItemToLootPool( "survival_items", "loottick_static_01", 25.0 )
+
+	// Supply drops
+	AddCustomItemToLootPool( "mp_ability_redeploy_balloon", "top_tier_health", 15.0 )
+	AddCustomItemToLootPool( "mp_ability_mobile_respawn_beacon", "top_tier_health", 15.0 )
+	AddCustomItemToLootPool( "mp_ability_mobile_respawn_beacon", "medic_super_side", 5.0 )
+	AddCustomItemToLootPool( "mp_ability_redeploy_balloon", "top_tier_inventory", 2.0 )
+}
+
+
+void function GadgetSlot_Init()
+{
+	if ( !GadgetSlot_IsEnabled() )
+		return
+
+	#if SERVER
+		AddClientCommandCallback( "Sur_EquipGadget", ClientCommand_Sur_EquipGadget )
+	#elseif CLIENT
+		RegisterConCommandTriggeredCallback( GADGET_SLOT_BIND_COMMAND, GadgetSlot_Equip )
+		AddCallback_OnClientScriptInit( GadgetSlot_BindDefaultKey )
+	#endif
+}
+#endif
+
+
+#if SERVER
+// Runs whenever the slot's item changes, also when it becomes empty.
+void function Equipment_ApplyGadget( entity player, string itemRef )
+{
+	entity held = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_GADGET )
+	if ( IsValid( held ) )
+	{
+		// A used item stays in the hands until its animation is over.
+		if ( itemRef == "" && file.usedGadgets.contains( held ) )
+			return
+
+		if ( IsAlive( player ) && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == held )
+			SwapToLastEquippedPrimary( player )
+
+		player.TakeWeaponByEntNow( held )
+	}
+
+	if ( itemRef != "" )
+		player.GiveWeapon( itemRef, WEAPON_INVENTORY_SLOT_GADGET, ["survival_finite_ordnance"] )
+}
+
+
+void function GadgetSlot_OnWeaponUsed( entity player, entity weapon )
+{
+	thread GadgetSlot_RemoveUsed_Thread( player, weapon )
+	Inventory_SetPlayerEquipment( player, "", GADGET_SLOT )
+}
+
+
+void function GadgetSlot_RemoveUsed_Thread( entity player, entity weapon )
+{
+	file.usedGadgets.append( weapon )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	weapon.EndSignal( "OnDestroy" )
+
+	OnThreadEnd(
+		function() : ( weapon )
+		{
+			file.usedGadgets.fastremovebyvalue( weapon )
+		}
+	)
+
+	wait GADGET_USED_REMOVE_DELAY
+
+	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+	{
+		SwapToLastEquippedPrimary( player )
+		wait 0.2
+	}
+
+	player.TakeWeaponByEntNow( weapon )
+	Remote_CallFunction_Replay( player, "ServerCallback_RefreshInventoryAndWeaponInfo" )
+}
+
+
+bool function ClientCommand_Sur_EquipGadget( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+		return true
+
+	if ( !SURVIVAL_PlayerCanSwitchOrdnance( player ) || player.IsWeaponChangeLocked() )
+		return true
+
+	entity held = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_GADGET )
+	if ( !IsValid( held ) || file.usedGadgets.contains( held ) )
+		return true
+
+	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != held )
+		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_GADGET )
+
+	return true
+}
+#endif
+
+
+#if CLIENT
+// Saved key settings from before the slot existed have no key for it.
+void function GadgetSlot_BindDefaultKey( entity player )
+{
+	if ( GetKeyCodeForBinding( GADGET_SLOT_BIND_COMMAND ) == -1 )
+		player.ClientCommand( "bind_US_standard \"" + GADGET_SLOT_DEFAULT_KEY + "\" \"" + GADGET_SLOT_BIND_COMMAND + "\"" )
+}
+
+
+void function GadgetSlot_Equip( entity player )
+{
+	if ( player != GetLocalClientPlayer() || player != GetLocalViewPlayer() )
+		return
+
+	if ( !IsAlive( player ) || Bleedout_IsBleedingOut( player ) || !SURVIVAL_PlayerCanSwitchOrdnance( player ) )
+		return
+
+	if ( EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT ).ref == "" )
+		return
+
+	player.ClientCommand( "Sur_EquipGadget" )
+}
+#endif

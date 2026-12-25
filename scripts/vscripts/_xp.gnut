@@ -1,6 +1,6 @@
 //=========================================================
 //	_xp.gnut
-//	Server Match XP & Summary Breakdown (Backported from S21)
+//	Server Match XP & Summary Breakdown
 //=========================================================
 
 global function SvXP_Init

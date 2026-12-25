@@ -16,6 +16,7 @@ const int AREA_SCAN_SKIN_INDEX = 9
 
 const float AREA_SONAR_SCAN_HUD_FEEDBACK_DURATION = 3.0
 const float AREA_SONAR_SCAN_DURATION = 2.0
+const float AREA_SONAR_SCAN_HIGHLIGHT_DURATION_UPGRADE = 4.0
 const float AREA_SONAR_SCAN_CONE_FOV = 90.0
 
 struct
@@ -351,7 +352,7 @@ void function CreateSonarCloneForEnt( entity sonarTarget, entity owner )
 		}
 	)
 
-	wait AREA_SONAR_SCAN_DURATION
+	wait IsValid( owner ) && PlayerHasPassive( owner, ePassives.PAS_TAC_UPGRADE_ONE ) ? AREA_SONAR_SCAN_HIGHLIGHT_DURATION_UPGRADE : AREA_SONAR_SCAN_DURATION
 	entClone.Destroy()
 }
 

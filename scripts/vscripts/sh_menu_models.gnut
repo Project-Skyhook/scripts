@@ -91,6 +91,7 @@ struct PresentationDef
 {
 	MenuModelData ornull modelData = null
 	bool                 useCharacterOffsets = false
+	bool                 centerOnCharacter = false
 	float                maxYawDegrees = 360.0
 	float                maxPitchDegrees = 0
 
@@ -580,6 +581,26 @@ void function InitPresentationData()
 
 	{
 		PresentationDef pd = file.presentationData[ePresentationType.CHARACTER_SELECT]
+		pd.modelData = file.customizeCharacter
+		pd.useCharacterOffsets = true
+		pd.maxYawDegrees = 0
+		pd.maxPitchDegrees = 0
+		pd.fov = 50
+		pd.dofNearStart = DEFAULT_DOF_NEAR_START
+		pd.dofNearEnd = DEFAULT_DOF_NEAR_END
+		pd.dofFarStart = DEFAULT_DOF_FAR_START
+		pd.dofFarEnd = DEFAULT_DOF_FAR_END
+		pd.csmTexelScale1 = 0.22
+		pd.csmTexelScale2 = 0.55
+		pd.csmStartDistance = 70.0
+		pd.lights = GetEntArrayByScriptName( "close_character_light" )
+		pd.startFunc = StartPresentation_CHARACTER_SELECT
+		pd.centerOnCharacter = true
+		pd.cameraTargetName = eCameraTargetNames.close_character_camera_target
+	}
+
+	{
+		PresentationDef pd = file.presentationData[ePresentationType.CHARACTER_SIDE]
 		pd.modelData = file.customizeCharacter
 		pd.useCharacterOffsets = true
 		pd.maxYawDegrees = 0
@@ -2195,6 +2216,16 @@ void function SetMenuCamera( entity player, int presentationType, bool interpola
 
 	int cameraTargetName = file.presentationData[ presentationType ].cameraTargetName
 	entity cameraTarget  = file.cameraTargets[ cameraTargetName ]
+
+	// The lobby map places this camera for a legend at the right of the screen.
+	vector cameraOrigin = file.cameraStartOriginsAngles[ cameraTargetName ]["origin"]
+	if ( file.presentationData[ presentationType ].centerOnCharacter )
+	{
+		vector right = cameraTarget.GetRightVector()
+		cameraOrigin += right * DotProduct( GetEntByScriptName( "customize_character_ref" ).GetOrigin() - cameraOrigin, right )
+	}
+	cameraTarget.SetOrigin( cameraOrigin )
+
 	clGlobal.menuCamera.SetTarget( cameraTarget, fov, interpolate, EASING_CUBIC_INOUT, TRANSITION_DURATION )
 
 	//EASING_LINEAR

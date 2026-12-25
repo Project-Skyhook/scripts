@@ -799,7 +799,7 @@ bool function PickUpCanister( entity player )
 			return
 
 		vector pos = bomb.GetOrigin() + <0,0,DIRTY_BOMB_GAS_CLOUD_HEIGHT>
-		var rui = CreateCockpitRui( $"ui/s25/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localClientPlayer.EyePosition(), pos ) )
+		var rui = CreateCockpitRui( $"ui/dirty_bomb_marker_icons.rpak", RuiCalculateDistanceSortKey( localClientPlayer.EyePosition(), pos ) )
 		RuiSetGameTime( rui, "startTime", Time() )
 		RuiTrackFloat( rui, "healthFrac", bomb, RUI_TRACK_HEALTH )
 		RuiTrackFloat3( rui, "pos", bomb, RUI_TRACK_POINT_FOLLOW, bomb.LookupAttachment( "fx_top" ) )
@@ -860,7 +860,7 @@ void function DirtyBombPlacement( entity player )
 	bomb.Show()
 	DeployableModelHighlight( bomb )
 
-	var placementRui = CreateCockpitRui( $"ui/s25/generic_trap_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), bomb.GetOrigin() ) )
+	var placementRui = CreateCockpitRui( $"ui/generic_trap_placement.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), bomb.GetOrigin() ) )
 	int placementAttachment = bomb.LookupAttachment( "fx_top" )
 	RuiSetBool( placementRui, "staticPosition", true )
 	RuiSetInt( placementRui, "trapLimit", DIRTY_BOMB_MAX_GAS_CANISTERS )

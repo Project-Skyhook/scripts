@@ -1,4 +1,4 @@
-// Cargo Bot / Loot Roller Server Logic (Backported from S21 Respawn logic)
+// Cargo Bot / Loot Roller Server Logic (Backported from Respawn logic)
 
 global function InitLootRollers
 global function SpawnLootRoller_Parented

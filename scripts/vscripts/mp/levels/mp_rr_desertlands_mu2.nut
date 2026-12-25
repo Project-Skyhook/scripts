@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/levels/mp_rr_desertlands_mu2.nut
 //	World's Edge Season 6 (MU2) Server Map Init
-//	Includes Countdown Silo hatch & rising loot platform (S21 backport)
+//	Includes Countdown Silo hatch & rising loot platform (backport)
 //=========================================================
 
 global function CodeCallback_MapInit

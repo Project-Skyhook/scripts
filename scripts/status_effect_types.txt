@@ -166,5 +166,44 @@
 	disable_double_jump
 	disable_automantle_hang
 
+	// Legends added after Season 3
+	immune_to_abilities
+	translocation_visual_effect
+	death_totem_visual_effect
+	skyward_embark
+	shields_repairing
+	has_auto_loader
+	has_overheat_debuff
+	inside_echo_locator
+	silenced_seer_visuals
+	seer_detected
+	seer_highlight_target
+	mortar_ring_burn
+	in_mortar_ring
+	mortar_ring_reveal
+	mortar_ring_push
+	temp_shield
+	weapon_heat
+	in_space_elevator
+	softLandings_visuals
+	in_black_hole_field
+	castle_wall_emp
+	ring_immunity
+	healing_denied
+	ferro_darkvision
+	ferro_darkvision_team
+	reinforced
+	reinforced_blocked
+	revealing_enemies
+	revealed_by_ash
+	phase_gate_tracking
+	is_boxing
+	sonar_round_embedded
+	shadow_form
+	assassins_instinct
+	physical_overshield
+	void_vision_scan
+	phase_door_teleport_visual_effect
+
 /////////////////////////////
 //}

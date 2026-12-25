@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/_staging_area.gnut
 //	Firing Range AI Combat Dummies & Range Management
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function Staging_Area_Init

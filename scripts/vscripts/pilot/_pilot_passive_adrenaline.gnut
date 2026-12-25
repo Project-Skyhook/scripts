@@ -1,6 +1,6 @@
 //=========================================================
 //	pilot/_pilot_passive_adrenaline.gnut
-//	Bangalore's "Double Time" Passive (Backported from S21 Respawn logic)
+//	Bangalore's "Double Time" Passive (Backported from Respawn logic)
 //=========================================================
 
 global function PassiveAdrenaline_Init
@@ -9,6 +9,7 @@ global function PassiveAdrenaline_Start
 const float PASSIVE_ADRENALINE_VORTEX_TRIGGER_RADIUS = 198.0
 const float PASSIVE_ADRENALINE_EFFECT_DURATION       = 2.0
 const float PASSIVE_ADRENALINE_SPEED_SEVERITY        = 0.15
+const float PASSIVE_ADRENALINE_PING_DURATION         = 3.0
 
 struct AdrenalineStatusEffectIndexes
 {
@@ -20,6 +21,7 @@ struct AdrenalineStatusEffectIndexes
 struct
 {
 	table<entity, AdrenalineStatusEffectIndexes> playerStatusEffects
+	table<entity, float> nextPingTime
 } file
 
 void function PassiveAdrenaline_Init()
@@ -126,6 +128,7 @@ void function PassiveAdrenaline_OnBulletHitVortexTrigger( entity weapon, entity 
 	if ( !IsValid( attacker ) || IsFriendlyTeam( playerOwner.GetTeam(), attacker.GetTeam() ) )
 		return
 
+	PassiveAdrenaline_PingAttacker( playerOwner, attacker )
 	PassiveAdrenaline_Start( playerOwner )
 }
 
@@ -141,6 +144,7 @@ void function PassiveAdrenaline_OnProjectileHitVortexTrigger( entity weapon, ent
 	if ( IsFriendlyTeam( playerOwner.GetTeam(), attacker.GetTeam() ) )
 		return
 
+	PassiveAdrenaline_PingAttacker( playerOwner, attacker )
 	PassiveAdrenaline_Start( playerOwner )
 }
 
@@ -156,7 +160,31 @@ void function PassiveAdrenaline_OnPlayerDamaged( entity victim, var damageInfo )
 	if ( !IsValid( attacker ) || attacker == victim || IsFriendlyTeam( victim.GetTeam(), attacker.GetTeam() ) )
 		return
 
+	PassiveAdrenaline_PingAttacker( victim, attacker )
 	PassiveAdrenaline_Start( victim )
+}
+
+// Upgrade: marks the enemy who triggered Double Time for the squad.
+void function PassiveAdrenaline_PingAttacker( entity player, entity attacker )
+{
+	if ( !player.HasPassive( ePassives.PAS_PAS_UPGRADE_TWO ) || !attacker.IsPlayer() )
+		return
+
+	if ( player in file.nextPingTime && Time() < file.nextPingTime[ player ] )
+		return
+	file.nextPingTime[ player ] <- Time() + PASSIVE_ADRENALINE_PING_DURATION
+
+	entity wp = CreateWaypoint_BasicPos( attacker.GetOrigin() + <0, 0, 96>, "", $"rui/hud/ping/icon_ping_enemy" )
+	wp.SetOwner( player )
+	wp.SetOnlyTransmitToSingleTeam( player.GetTeam() )
+	thread PassiveAdrenaline_DestroyPing( wp )
+}
+
+void function PassiveAdrenaline_DestroyPing( entity wp )
+{
+	wp.EndSignal( "OnDestroy" )
+	wait PASSIVE_ADRENALINE_PING_DURATION
+	wp.Destroy()
 }
 
 void function PassiveAdrenaline_Start( entity player )

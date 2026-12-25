@@ -1,6 +1,6 @@
 //=========================================================
 //	mp/_jump_pads.gnut
-//	Octane Launch Pad + S21 Double-Jump & Slide Low-Arc QoL
+//	Octane Launch Pad + Double-Jump & Slide Low-Arc QoL
 //=========================================================
 
 global function JumpPad_Init
@@ -11,6 +11,7 @@ global function JumpPad_RemoveDoubleJump
 const float JUMP_PAD_PUSH_RADIUS = 45.0
 const float JUMP_PAD_PUSH_PROJECTILE_RADIUS = 32.0
 const float JUMP_PAD_PUSH_VELOCITY = 1000.0
+const float JUMP_PAD_REDIRECT_MIN_SPEED = 400.0
 const float JUMP_PAD_VIEW_PUNCH_SOFT = 25.0
 const float JUMP_PAD_VIEW_PUNCH_HARD = 4.0
 const float JUMP_PAD_VIEW_PUNCH_RAND = 4.0
@@ -24,7 +25,7 @@ const asset JUMP_PAD_LAUNCH_FX = $"P_grndpnd_launch"
 
 struct
 {
-	table< entity, bool > playersWithPadDoubleJump
+	table< entity, bool > playersWithPadDoubleJump // the value says whether the double jump may change direction
 } file
 
 void function JumpPad_Init()
@@ -163,7 +164,7 @@ void function JumpPadPushEnt( entity trigger, entity ent, vector origin, vector 
 		}
 
 		bool wasSlidingOrCrouched = ent.IsSliding() || ent.IsCrouched()
-		thread JumpPadAirborne( ent, wasSlidingOrCrouched )
+		thread JumpPadAirborne( ent, wasSlidingOrCrouched, JumpPad_IsUpgraded( jumpPad ) )
 	}
 	else
 	{
@@ -232,11 +233,38 @@ void function JumpPad_OnPlayerDoubleJump( entity player )
 	EmitSoundOnEntity( player, "JumpPad_LaunchPlayer_3p" )
 	StartParticleEffectInWorld( GetParticleSystemIndex( JUMP_PAD_LAUNCH_FX ), player.GetOrigin(), < 0, 0, 0 > )
 
+	if ( player in file.playersWithPadDoubleJump && file.playersWithPadDoubleJump[ player ] )
+		JumpPad_RedirectToMoveInput( player )
+
 	// Consume the single midair double-jump granted by the pad
 	JumpPad_RemoveDoubleJump( player )
 }
 
-void function JumpPadAirborne( entity player, bool wasSlidingOrCrouched )
+// Upgrade: the double jump from an upgraded pad sends the player where they steer.
+void function JumpPad_RedirectToMoveInput( entity player )
+{
+	vector forward = AnglesToForward( < 0, player.EyeAngles().y, 0 > )
+	vector right   = AnglesToRight( < 0, player.EyeAngles().y, 0 > )
+	vector wishDir = forward * player.GetInputAxisForward() + right * player.GetInputAxisRight()
+	if ( Length( wishDir ) < 0.1 )
+		return
+
+	vector velocity = player.GetVelocity()
+	float speed     = max( Length( < velocity.x, velocity.y, 0 > ), JUMP_PAD_REDIRECT_MIN_SPEED )
+	vector newVelocity = Normalize( wishDir ) * speed
+	player.SetVelocity( < newVelocity.x, newVelocity.y, velocity.z > )
+}
+
+bool function JumpPad_IsUpgraded( entity jumpPad )
+{
+	if ( !IsValid( jumpPad ) )
+		return false
+
+	entity owner = jumpPad.GetOwner()
+	return IsValid( owner ) && owner.IsPlayer() && owner.HasPassive( ePassives.PAS_ULT_UPGRADE_THREE )
+}
+
+void function JumpPadAirborne( entity player, bool wasSlidingOrCrouched, bool isUpgradedPad )
 {
 	if ( !IsValid( player ) || !IsPilot( player ) )
 		return
@@ -250,6 +278,8 @@ void function JumpPadAirborne( entity player, bool wasSlidingOrCrouched )
 	EmitSoundOnEntityExceptToPlayer( player, player, "JumpPad_AirborneMvmt_3p" )
 
 	JumpPad_GiveDoubleJump( player )
+	if ( player in file.playersWithPadDoubleJump )
+		file.playersWithPadDoubleJump[ player ] = isUpgradedPad
 
 	OnThreadEnd(
 		function() : ( player )

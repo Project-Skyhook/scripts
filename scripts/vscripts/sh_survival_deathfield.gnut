@@ -290,9 +290,15 @@ void function InitDeathFieldDataAndStageData()
 	}
 }
 
+// Pathfinder can always scan. Other legends get access with an upgrade.
+bool function SurveyBeacon_CanPlayerScan( entity player )
+{
+	return PlayerHasPassive( player, ePassives.PAS_PATHFINDER ) || PlayerHasPassive( player, ePassives.PAS_UPGRADE_BEACON_SCAN ) || PlayerHasPassive( player, ePassives.PAS_UPGRADE_CONSOLE_SCAN )
+}
+
 bool function PlayerShouldSeeSurveyBeaconMarkers( entity player )
 {
-	if ( player.HasPassive( ePassives.PAS_PATHFINDER ) )
+	if ( SurveyBeacon_CanPlayerScan( player ) )
 		return true
 
 	if ( GetCurrentPlaylistVarBool( "recon_legends_use_survey_beacons", true ) )
@@ -1129,6 +1135,7 @@ void function SetCurrentDeathFieldStage( int stage )
 void function OnPanelUse_SurveyBeacon( entity beacon, entity player, entity useEnt )
 {
 	Pathfinder_SurveySuccess( beacon, player )
+	UpgradeCore_OnBeaconScanned( player )
 }
 
 void function OnPanelUseFinished_SurveyBeacon( entity panel, entity player, bool success)
@@ -1297,7 +1304,7 @@ void function Pathfinder_RandomizeSurveyLocations()
 		foreach( player in players )
 		{
 			minimapObj.Minimap_Hide( player.GetTeam(), null )
-			if ( player.HasPassive( ePassives.PAS_PATHFINDER ) )
+			if ( SurveyBeacon_CanPlayerScan( player ) )
 				pathfinders.append( player )
 		}
 
@@ -1328,7 +1335,7 @@ void function SetSurveyBaconMinimapVisibility( entity player )
 	array<entity> teamPlayers = GetPlayerArrayOfTeam( team )
 	foreach( p in teamPlayers )
 	{
-		if ( !p.HasPassive( ePassives.PAS_PATHFINDER ) )
+		if ( !SurveyBeacon_CanPlayerScan( p ) )
 			continue
 		hasPathfinder = true
 		break
@@ -1709,7 +1716,7 @@ var function SurveyBeacon_CreateHUDMarker( asset beaconImage, entity minimapObj 
 {
 	entity localViewPlayer = GetLocalViewPlayer()
 	vector pos             = minimapObj.GetOrigin() + (minimapObj.GetUpVector() * 96)
-	var rui                = CreateCockpitRui( $"ui/s25/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
+	var rui                = CreateCockpitRui( $"ui/survey_beacon_marker_icon.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), pos ) )
 	RuiSetImage( rui, "beaconImage", beaconImage )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat3( rui, "pos", pos )
@@ -1825,7 +1832,7 @@ bool function SurveyBeacon_CanUseFunction( entity player, entity beacon )
 	if ( GetGameState() < eGameState.Playing )
 		return false
 
-	if ( !PlayerHasPassive( player, ePassives.PAS_PATHFINDER ) )
+	if ( !SurveyBeacon_CanPlayerScan( player ) )
 	{
 		#if CLIENT
 			ShowSurveyBeaconTeamHint( player )
@@ -1864,7 +1871,7 @@ entity function GetTeamSurveyBeaconUser( int team )
 	array<entity> teamArray = GetPlayerArrayOfTeam_AliveConnected( team )
 	foreach( teamMember in teamArray )
 	{
-		if ( PlayerHasPassive( teamMember, ePassives.PAS_PATHFINDER ) )
+		if ( SurveyBeacon_CanPlayerScan( teamMember ) )
 			return teamMember
 	}
 	return null

@@ -321,7 +321,7 @@ void function ShowScoreboardMP()
 
 	entity localPlayer = GetLocalClientPlayer()
 
-	file.scoreboardBg = RuiCreate( $"ui/s25/scoreboard_background.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
+	file.scoreboardBg = RuiCreate( $"ui/scoreboard_background.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, 0 )
 	file.scoreboardOverlays = CreateScoreboardOverlays()
 
 	int myTeam = localPlayer.GetTeam()

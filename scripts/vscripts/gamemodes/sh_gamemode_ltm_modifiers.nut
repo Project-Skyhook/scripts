@@ -1,6 +1,6 @@
 //=========================================================
 //	sh_gamemode_ltm_modifiers.nut
-//	Season 21 Survival LTM Modifiers backported for Skyhook:
+//	Survival LTM Modifiers backported for Skyhook:
 //	- Solos (Free Skydive Respawn Token before Ring 4)
 //	- Hardcore Royale (Minimal HUD, lethal ring, Lv1 armor cap)
 //	- Three Strikes (3 squad strikes, invulnerable downed, fast revives, full-loadout sky respawn)
@@ -421,7 +421,7 @@ void function ServerCallback_LTM_Announcement( int announceId, int arg1, int arg
 
 
 //=========================================================
-// 1. SOLOS LTM (S21 Free Skydive Respawn Token)
+// 1. SOLOS LTM (Free Skydive Respawn Token)
 //=========================================================
 
 #if SERVER
@@ -529,7 +529,7 @@ void function Solos_RespawnPlayerFromSky_Thread( entity player, SavedPlayerLoado
 
 
 //=========================================================
-// 2. HARDCORE ROYALE LTM (S21 sh_gamemode_survival_hardcore)
+// 2. HARDCORE ROYALE LTM (sh_gamemode_survival_hardcore)
 //=========================================================
 
 #if SERVER
@@ -549,7 +549,7 @@ void function Hardcore_MonitorRules_Thread()
 	wait 6.0
 	LTM_BroadcastAnnouncement( eLTMAnnounce.HARDCORE_START )
 
-	// Enforce Lv1 White Armor cap (authentic S21 Hardcore Royale rule)
+	// Enforce Lv1 White Armor cap (authentic Hardcore Royale rule)
 	while ( GetGameState() == eGameState.Playing )
 	{
 		foreach ( entity player in GetPlayerArray_AliveConnected() )
@@ -586,7 +586,7 @@ void function Hardcore_ClientOnPlaying()
 
 
 //=========================================================
-// 3. THREE STRIKES LTM (S21 sh_gamemode_strikeout)
+// 3. THREE STRIKES LTM (sh_gamemode_strikeout)
 //=========================================================
 
 #if SERVER
@@ -739,7 +739,7 @@ void function Strikeout_RespawnSquad_Thread( int team, int remainingStrikes, vec
 
 
 //=========================================================
-// 4. HEATWAVE LTM (S21 sh_gamemode_survival_heatwave)
+// 4. HEATWAVE LTM (sh_gamemode_survival_heatwave)
 //=========================================================
 
 #if SERVER
@@ -765,7 +765,7 @@ bool function Heatwave_IsPlayerProtected( entity player )
 	if ( player.IsSliding() || player.IsPhaseShifted() )
 		return true
 
-	// Straight-up ceiling/roof shelter trace (authentic S21 Heatwave logic)
+	// Straight-up ceiling/roof shelter trace (authentic Heatwave logic)
 	vector startPos = player.GetOrigin() + < 0, 0, 32 >
 	TraceResults res = TraceLine( startPos, startPos + < 0, 0, HEATWAVE_TRACE_HEIGHT >, [ player ], TRACE_MASK_PLAYERSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
 	if ( res.fraction < 1.0 )
@@ -831,7 +831,7 @@ void function Heatwave_Cycle_Thread()
 
 
 //=========================================================
-// 5. AIRDROP ESCALATION LTM (S21 sh_gamemode_airdropextra)
+// 5. AIRDROP ESCALATION LTM (sh_gamemode_airdropextra)
 //=========================================================
 
 #if SERVER
@@ -906,7 +906,7 @@ void function AirdropExtra_SpawnWave( int count, array<string> contents )
 
 
 //=========================================================
-// 6. STRAIGHT SHOT / TURBO LTM (S21 sh_gamemode_turbo)
+// 6. STRAIGHT SHOT / TURBO LTM (sh_gamemode_turbo)
 //=========================================================
 
 #if SERVER

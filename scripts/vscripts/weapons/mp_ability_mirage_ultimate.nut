@@ -25,7 +25,7 @@ void function CancelHint_OnCreate( entity player, int statusEffect, bool actuall
 	if ( player != GetLocalViewPlayer() )
 		return
 
-	file.cancelHintRui = CreateFullscreenRui( $"ui/s25/mirage_ultimate_cancel_hint.rpak" )
+	file.cancelHintRui = CreateFullscreenRui( $"ui/mirage_ultimate_cancel_hint.rpak" )
 }
 
 void function CancelHint_OnDestroy( entity player, int statusEffect, bool actuallyChanged )

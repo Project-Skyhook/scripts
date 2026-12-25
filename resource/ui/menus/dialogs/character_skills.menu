@@ -55,7 +55,7 @@ resource/ui/menus/dialogs/character_skills.menu
 		BG
 		{
 			ControlName				RuiPanel
-			rui                     "ui/s25/basic_image.rpak"
+			rui                     "ui/basic_image.rpak"
             wide			        %100
             tall			        560
 			visible					1
@@ -69,7 +69,7 @@ resource/ui/menus/dialogs/character_skills.menu
         ContentRui
         {
             ControlName				RuiPanel
-            rui                     "ui/s25/character_skills_panel.rpak"
+            rui                     "ui/character_skills_panel.rpak"
             wide			        1920 //%100
             tall			        560
             visible				    1

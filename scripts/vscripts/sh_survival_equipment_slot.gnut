@@ -33,6 +33,7 @@ global const table<string, asset> emptyAttachmentSlotImages = {
 	mag_straight           = $"rui/pilot_loadout/mods/empty_mag_straight"
 	mag_energy             = $"rui/pilot_loadout/mods/empty_energy_mag"
 	mag_shotgun            = $"rui/pilot_loadout/mods/empty_mag_shotgun"
+	mag_sniper             = $"rui/pilot_loadout/mods/empty_mag_sniper"
 	sight                  = $"rui/pilot_loadout/mods/empty_sight"
 	hopup                  = $"rui/pilot_loadout/mods/empty_hopup"
 	hopup_turbocharger     = $"rui/pilot_loadout/mods/empty_hopup_turbocharger"
@@ -159,6 +160,24 @@ void function SURVIVAL_EquipmentSlot_InitShared()
 		e.trackingVisionDropPOI        = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_DROP_INCAPSHIELD
 		e.getEquippedRefFunc           = GetEquippedRefBasedOnTrackingNetInt
 	#endif
+
+	if ( GadgetSlot_IsEnabled() )
+	{
+		e = RegisterEquipslot( GADGET_SLOT )
+		e.title                  = "#GADGET_SLOT"
+		e.emptyCommsAction       = eCommsAction.INVENTORY_NEED_GADGET
+		e.emptyImage             = $"rui/hud/dpad/empty_slot"
+		e.trackingNetInt         = "equipedItemLootIndex_Gadgets"
+		#if SERVER || CLIENT
+			e.trackingVisionPickupPOI      = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP
+			e.trackingVisionExchangePOI    = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP
+			e.trackingVisionDropPOI        = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_DROP
+			e.getEquippedRefFunc           = GetEquippedRefBasedOnTrackingNetInt
+		#endif
+		#if SERVER
+			e.specialCaseEquipFunc = Equipment_ApplyGadget
+		#endif
+	}
 
 	e = RegisterEquipslot( "main_weapon0" )
 	e.title                  = "#SURVIVAL_WEAPON"
@@ -358,6 +377,8 @@ int function EmptyCommsAction_AttachmentForParent( string equipmentSlot, string 
 					return eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_HIGHCAL
 				case "shotgun":
 					return eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_SHOTGUN
+				case "sniper":
+					return eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_SNIPER
 				default:
 					Warning( format( "%s() - Unhandled ammo type: '%s'.", FUNC_NAME(), weaponData.ammoType ) )
 					return eCommsAction.BLANK
@@ -461,6 +482,8 @@ int function FilledCommsAction_Weapon( string equipmentSlotRef, string itemRef )
 			return eCommsAction.INVENTORY_NEED_AMMO_HIGHCAL
 		case "shotgun":
 			return eCommsAction.INVENTORY_NEED_AMMO_SHOTGUN
+		case "sniper":
+			return eCommsAction.INVENTORY_NEED_AMMO_SNIPER
 		case "boomjuice":
 			return eCommsAction.INVENTORY_NEED_AMMO_BOOMJUICE
 	}

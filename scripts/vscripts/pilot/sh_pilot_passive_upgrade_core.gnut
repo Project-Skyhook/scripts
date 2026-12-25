@@ -1,0 +1,1629 @@
+// Legend upgrades: players earn EVO, every level raises their shield core a tier,
+// and the first two levels each let them pick one of two upgrades for their legend.
+
+global function ShPassiveUpgradeCore_Init
+global function UpgradeCore_IsEnabled
+global function UpgradeCore_ArmorTiedToUpgrades
+global function UpgradeCore_IsEquipmentArmorCore
+global function UpgradeCore_RegisterUpgradesForCharacter
+global function UpgradeCore_CreateChoice
+global function UpgradeCore_GetUpgradesForCharacter
+global function UpgradeCore_GetArmorTierForLevel
+
+#if SERVER || CLIENT
+global function UpgradeCore_RegisterNetworking
+global function UpgradeCore_GetState
+global function UpgradeCore_GetPlayerLevel
+global function UpgradeCore_GetPlayerArmorTier
+global function UpgradeCore_GetShieldCoreRefForTier
+global function UpgradeCore_GetPlayerShieldCoreRef
+global function UpgradeCore_GetTierForShieldAmount
+global function UpgradeCore_GetUpgradesForPlayer
+global function UpgradeCore_GetSelectedUpgrades
+global function UpgradeCore_GetXpRequiredForNextLevel
+global function UpgradeCore_GetCurrentLevelChoices
+global function UpgradeCore_GetUnspentUpgradePoints
+global function UpgradeCore_IsUpgradeSelected
+global function UpgradeCore_IsLevelMaxLevel
+global function UpgradeCore_GetShieldCapacityForPlayer
+global function UpgradeCore_GetRefForDroppedArmor
+#endif
+
+#if SERVER
+global function UpgradeCore_SetState
+global function UpgradeCore_OnPlayerRespawned
+global function UpgradeCore_IncrementXP
+global function UpgradeCore_GrantTeamXp
+global function UpgradeCore_SetLevel
+global function UpgradeCore_PlayerDealtDamage
+global function UpgradeCore_OnBannerPickup
+global function UpgradeCore_OnTeammateRespawned
+global function UpgradeCore_OnBeaconScanned
+global function UpgradeCore_OnVaultOpened
+global function UpgradeCore_SpawnHarvester
+#endif
+
+#if CLIENT
+global function UpgradeCore_SelectOption
+global function UpgradeCore_UpdateXpRui
+global function UpgradeCore_UpdateSelectedUpgradeRui
+global function UpgradeCore_RefreshExtraShields
+global function UpgradeCore_InitPlayerRui
+global function UpgradeCore_SetArmorRui
+global function UpgradeCore_UpdateInventoryRui
+global function UpgradeCore_UpdateMeterRuiVisibility
+
+global function ServerToClient_UpgradeCore_XPAwarded
+global function ServerToClient_UpgradeCore_LeveledUp
+global function ServerToClient_UpgradeCore_AcknowledgeSelection
+global function ServerToClient_UpgradeCore_HarvesterUsed
+#endif
+
+global enum eUpgradeXPActions
+{
+	KNOCK,
+	ASSIST,
+	SQUADWIPE,
+	REVIVE,
+	RESPAWN,
+	BANNERPICKUP,
+	BEACONSCAN,
+	XPSTATION,
+	FINISHER,
+	CRATELOOT,
+	VAULT,
+	UNDERDOGBONUS,
+	DAMAGE,
+	MODESTARTXP,
+	COUNT
+}
+
+global struct UpgradeCoreChoice
+{
+	int    passiveIndex = ePassives.INVALID
+	string passiveWeaponMod
+	string title
+	string desc
+	string shortDesc
+	asset  icon = $""
+}
+
+global const asset SHIELD_CORE_FX = $"P_Lgnd_Upgrade_Armor_Holo"
+global const string UPGRADE_SELECTED_SOUND = "UI_InGame_Ability_UpgradeSelected"
+global const string UPGRADE_CORE_HARVESTER_SCRIPT_NAME = "upgrade_console"
+global const asset UPGRADE_CORE_LOOT_DATATABLE = $"datatable/upgrades/loot.rpak"
+global const string UPGRADE_CORE_REPLACED_ARMOR = "armor_pickup_lv1 armor_pickup_lv2 armor_pickup_lv3 armor_pickup_lv4_exec_armor armor_pickup_lv4_all_fast"
+global const int UPGRADE_CORE_NUM_UPGRADES = 4
+global const int UPGRADE_CORE_UPGRADES_PER_LEVEL = 2
+global const int UPGRADE_CORE_TOTAL_LEVELS = 3
+
+global enum eUpgradeCoreState
+{
+	XP,
+	SELECTED_UPGRADES,
+	EXTRA_SHIELDS,
+	EXTRA_SHIELDS_TIER,
+	COUNT
+}
+
+// The engine only syncs 32 numbers per player, so everything about upgrades and overshields shares one.
+const string UPGRADE_CORE_STATE_NETINT = "upgrade_core_state"
+const string UPGRADE_CORE_HARVESTER_TIME_NETTIME = "upgrade_core_harvester_time"
+// First bit and number of bits of every eUpgradeCoreState value
+const array<int> UPGRADE_CORE_STATE_SHIFT = [ 0, 14, 18, 25 ]
+const array<int> UPGRADE_CORE_STATE_BITS = [ 14, 4, 7, 3 ]
+
+const string UPGRADE_CORE_SELECT_COMMAND = "UpgradeCore_Select"
+
+const string UPGRADE_CORE_DEFAULT_THRESHOLDS = "450 1350 2000"
+const string UPGRADE_CORE_DEFAULT_OVERMATCH = "0 100 150 200"
+
+const asset EVO_HARVESTER_MODEL = $"mdl/props/evo_harvester/evo_harvester.rmdl"
+const asset EVO_STATION_ICON = $"rui/hud/gametype_icons/survival/upgrade_station_large"
+const asset EVO_STATION_ICON_SMALL = $"rui/hud/gametype_icons/survival/upgrade_station_small"
+const asset EVO_GAIN_FX = $"P_Lgnd_Upgrade_xp"
+const asset EVO_LEVEL_UP_FX = $"P_loba_staff_ar_init"
+const vector EVO_GAIN_FX_COLOR = <255, 195, 0>
+const vector EVO_STATION_COLOR = <1.0, 1.0, 0.0>
+
+const string EVO_HARVESTER_LOOP = "Crafting_Harvester_Active_AmbientLoop_3p"
+const string EVO_HARVESTER_TURN_ON = "Crafting_Harvester_TurningOn_3P"
+const string EVO_HARVESTER_COLLECT_1P = "Crafting_Harvester_Active_Collect_1P"
+const string EVO_HARVESTER_COLLECT_3P = "Crafting_Harvester_Active_Collect_3P"
+const string EVO_HARVESTER_COLLECT_TEAM = "UI_InGame_Crafting_Extractor_Collect_Squad"
+const string EVO_HARVESTER_AVAILABLE = "UI_Crafting_Harvester_AvailableWarning"
+
+const string EVO_HARVESTER_ANIM_CLOSED = "evo_harvester_close_idle"
+const string EVO_HARVESTER_ANIM_OPENING = "evo_harvester_close_to_open"
+const string EVO_HARVESTER_ANIM_OPEN = "evo_harvester_open_idle"
+const string EVO_HARVESTER_ANIM_EMPTYING = "evo_harvester_full_to_empty"
+const string EVO_HARVESTER_ANIM_EMPTY = "evo_harvester_empty_idle"
+
+const float EVO_HARVESTER_ICON_UP_OFFSET = 50.0
+const float EVO_HARVESTER_ICON_DISTANCE = 3250.0
+const float EVO_HARVESTER_SEPARATION = 15000.0
+const vector EVO_HARVESTER_GROUND_OFFSET = <0, 0, -10>
+
+const float LEVEL_UP_NOTIFICATION_DURATION = 4.0
+const float UNSPENT_UPGRADE_REMINDER_DELAY = 60.0
+const int LARGE_XP_THRESHOLD = 250
+
+#if SERVER
+struct EnemyDamageRecord
+{
+	entity               lastAttacker
+	float                lastTime
+	table<entity, float> attackerTimes
+}
+#endif
+
+struct
+{
+	table< string, array<UpgradeCoreChoice> > characterUpgrades
+	bool networkingRegistered = false
+	array<int> xpThresholds
+
+	#if SERVER
+		array<int> overmatchBonuses
+		array<entity> harvesters
+		table< entity, entity > harvesterMinimapEnts
+		table< entity, array<int> > harvesterUsedByTeams
+		table< entity, EnemyDamageRecord > damageRecords
+		table< entity, array<entity> > knockedBy
+		table< entity, bool > diedToOwnFault
+		table< entity, ItemFlavor > lastCharacter
+	#endif
+
+	#if CLIENT
+		var meterRui
+		bool showingLevelUp = false
+		array<entity> harvesters
+		array<entity> usedHarvesters
+		table< entity, entity > harvesterModels
+		table< entity, entity > harvesterSounds
+		table< entity, var > harvesterRuis
+	#endif
+} file
+
+
+///////////////////////////////////////////////////////////////////////
+// Setup
+///////////////////////////////////////////////////////////////////////
+bool function UpgradeCore_IsEnabled()
+{
+	return GetCurrentPlaylistVarBool( "passive_upgrade_core_enabled", false )
+}
+
+
+bool function UpgradeCore_ArmorTiedToUpgrades()
+{
+	return UpgradeCore_IsEnabled()
+}
+
+
+bool function UpgradeCore_IsEquipmentArmorCore( string ref )
+{
+	return ref.find( "armor_core_pickup_lv" ) == 0
+}
+
+
+void function ShPassiveUpgradeCore_Init()
+{
+	UpgradeCoreData_Init()
+	ExtraShields_Init()
+
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	file.xpThresholds = UpgradeCore_ParseCumulativeInts( GetCurrentPlaylistVarString( "passive_upgrade_core_xp_thresholds", UPGRADE_CORE_DEFAULT_THRESHOLDS ) )
+
+	#if SERVER || CLIENT
+		PrecacheModel( EVO_HARVESTER_MODEL )
+		PrecacheParticleSystem( SHIELD_CORE_FX )
+		PrecacheParticleSystem( EVO_GAIN_FX )
+		PrecacheParticleSystem( EVO_LEVEL_UP_FX )
+
+		AddCallback_ItemFlavorLoadoutSlotDidChange_AnyPlayer( Loadout_CharacterClass(), UpgradeCore_OnCharacterChanged )
+	#endif
+
+	#if SERVER
+		RegisterSignal( "UpgradeCoreShieldDamaged" )
+
+		file.overmatchBonuses = UpgradeCore_ParseCumulativeInts( GetCurrentPlaylistVarString( "passive_upgrade_core_xp_overmatch_bonuses", UPGRADE_CORE_DEFAULT_OVERMATCH ) )
+
+		AddClientCommandCallback( UPGRADE_CORE_SELECT_COMMAND, ClientCommand_UpgradeCore_Select )
+
+		AddCallback_OnClientConnected( UpgradeCore_OnPlayerConnected )
+		AddCallback_OnClientDisconnected( UpgradeCore_OnPlayerDisconnected )
+		AddCallback_OnPlayerKilled( UpgradeCore_OnPlayerKilled )
+		AddCallback_OnPlayerShieldDamage( UpgradeCore_OnShieldDamaged )
+		AddCallback_OnAirdropOpened( UpgradeCore_OnAirdropOpened )
+		Bleedout_AddCallback_OnPlayerStartBleedout( UpgradeCore_OnPlayerDowned )
+		Bleedout_AddCallback_OnPlayerGotFirstAid( UpgradeCore_OnPlayerRevived )
+		AddCallback_GameStateEnter( eGameState.Playing, UpgradeCore_OnGameStart )
+	#endif
+
+	#if CLIENT
+		RegisterSignal( "EndUpgradeCoreRui" )
+		RegisterSignal( "HarvesterUsed" )
+
+		AddCallback_LocalClientPlayerSpawned( UpgradeCore_OnLocalPlayerSpawned )
+		AddOnSpectatorTargetChangedCallback( UpgradeCore_OnSpectatorTargetChanged )
+		AddCallback_OnClientScriptInit( UpgradeCore_OnClientScriptInit )
+		AddCreateCallback( "prop_script", UpgradeCore_OnPropScriptCreated )
+		AddDestroyCallback( "prop_script", UpgradeCore_OnPropScriptDestroyed )
+	#endif
+
+	UpgradeSelectionMenu_Init()
+}
+
+
+array<int> function UpgradeCore_ParseCumulativeInts( string values )
+{
+	array<int> result
+	int total = 0
+	foreach ( value in GetTrimmedSplitString( values, " " ) )
+	{
+		total += int( value )
+		result.append( total )
+	}
+	return result
+}
+
+
+UpgradeCoreChoice function UpgradeCore_CreateChoice( int passiveIndex, string weaponMod, string title, string desc, string shortDesc, asset icon )
+{
+	UpgradeCoreChoice choice
+	choice.passiveIndex = passiveIndex
+	choice.passiveWeaponMod = weaponMod
+	choice.title = title
+	choice.desc = desc
+	choice.shortDesc = shortDesc
+	choice.icon = icon
+	return choice
+}
+
+
+void function UpgradeCore_RegisterUpgradesForCharacter( string characterName, array<UpgradeCoreChoice> upgrades )
+{
+	Assert( upgrades.len() == UPGRADE_CORE_NUM_UPGRADES, "Expected " + UPGRADE_CORE_NUM_UPGRADES + " upgrades for " + characterName )
+	file.characterUpgrades[ characterName ] <- upgrades
+}
+
+
+array<UpgradeCoreChoice> function UpgradeCore_GetUpgradesForCharacter( ItemFlavor character )
+{
+	string ref = ItemFlavor_GetHumanReadableRef( character )
+	if ( ref.find( "character_" ) == 0 )
+		ref = ref.slice( "character_".len() )
+
+	if ( ref in file.characterUpgrades )
+		return file.characterUpgrades[ ref ]
+
+	return []
+}
+
+
+// There is no tier 4 core: gold armor was a perk, so the last level goes straight to red.
+int function UpgradeCore_GetArmorTierForLevel( int level )
+{
+	int tier = level + 1
+	return tier >= 4 ? 5 : tier
+}
+
+
+#if SERVER || CLIENT
+void function UpgradeCore_RegisterNetworking()
+{
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	ExtraShields_RegisterNetworking()
+
+	RegisterNetworkedVariable( UPGRADE_CORE_STATE_NETINT, SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, 0 )
+	RegisterNetworkedVariable( UPGRADE_CORE_HARVESTER_TIME_NETTIME, SNDC_GLOBAL, SNVT_TIME, -1 )
+
+	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_XPAwarded", "int", 0, eUpgradeXPActions.COUNT, "int", 0, 4096, "bool", "entity" )
+	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_LeveledUp", "entity" )
+	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_AcknowledgeSelection", "int", 0, UPGRADE_CORE_NUM_UPGRADES )
+	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_HarvesterUsed", "entity", "bool" )
+
+	#if CLIENT
+		RegisterNetworkedVariableChangeCallback_int( UPGRADE_CORE_STATE_NETINT, UpgradeCore_OnStateChanged )
+		RegisterNetworkedVariableChangeCallback_time( UPGRADE_CORE_HARVESTER_TIME_NETTIME, UpgradeCore_OnHarvesterTimeChanged )
+	#endif
+
+	file.networkingRegistered = true
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Shared state
+///////////////////////////////////////////////////////////////////////
+bool function UpgradeCore_CanReadPlayer( entity player )
+{
+	return file.networkingRegistered && IsValid( player ) && player.IsPlayer()
+}
+
+
+int function UpgradeCore_ExtractState( int packed, int field )
+{
+	return ( packed >> UPGRADE_CORE_STATE_SHIFT[ field ] ) & ( ( 1 << UPGRADE_CORE_STATE_BITS[ field ] ) - 1 )
+}
+
+
+int function UpgradeCore_GetState( entity player, int field )
+{
+	if ( !UpgradeCore_CanReadPlayer( player ) )
+		return 0
+
+	return UpgradeCore_ExtractState( player.GetPlayerNetInt( UPGRADE_CORE_STATE_NETINT ), field )
+}
+
+
+#if SERVER
+void function UpgradeCore_SetState( entity player, int field, int value )
+{
+	int limit = ( 1 << UPGRADE_CORE_STATE_BITS[ field ] ) - 1
+	int shift = UPGRADE_CORE_STATE_SHIFT[ field ]
+	int packed = player.GetPlayerNetInt( UPGRADE_CORE_STATE_NETINT ) & ~( limit << shift )
+	player.SetPlayerNetInt( UPGRADE_CORE_STATE_NETINT, packed | ( ClampInt( value, 0, limit ) << shift ) )
+}
+#endif
+
+
+int function UpgradeCore_GetPlayerLevel( entity player )
+{
+	if ( !UpgradeCore_CanReadPlayer( player ) )
+		return 0
+
+	int xp = UpgradeCore_GetState( player, eUpgradeCoreState.XP )
+	int level = 0
+	foreach ( threshold in file.xpThresholds )
+	{
+		if ( xp < threshold )
+			break
+		level++
+	}
+
+	return minint( level, UPGRADE_CORE_TOTAL_LEVELS )
+}
+
+
+bool function UpgradeCore_IsLevelMaxLevel( int level )
+{
+	return level >= UPGRADE_CORE_TOTAL_LEVELS
+}
+
+
+int function UpgradeCore_GetPlayerArmorTier( entity player )
+{
+	return UpgradeCore_GetArmorTierForLevel( UpgradeCore_GetPlayerLevel( player ) )
+}
+
+
+string function UpgradeCore_GetShieldCoreRefForTier( int tier )
+{
+	if ( tier == 4 )
+		tier = 5
+
+	return "armor_core_pickup_lv" + maxint( tier, 1 )
+}
+
+
+string function UpgradeCore_GetPlayerShieldCoreRef( entity player )
+{
+	return UpgradeCore_GetShieldCoreRefForTier( UpgradeCore_GetPlayerArmorTier( player ) )
+}
+
+
+// 50, 75, 100 and 125 shields are tiers 1, 2, 3 and 5.
+int function UpgradeCore_GetTierForShieldAmount( int amount )
+{
+	int tier = int( ceil( ( amount - 25 ) / 25.0 ) )
+	tier = maxint( tier, 0 )
+	return tier >= 4 ? 5 : tier
+}
+
+
+// The XP at the start and end of the level being worked on, or nothing at the max level.
+array<int> function UpgradeCore_GetXpRequiredForNextLevel( entity player )
+{
+	int level = UpgradeCore_GetPlayerLevel( player )
+	if ( level >= UPGRADE_CORE_TOTAL_LEVELS || level >= file.xpThresholds.len() )
+		return []
+
+	return [ level == 0 ? 0 : file.xpThresholds[ level - 1 ], file.xpThresholds[ level ] ]
+}
+
+
+array<UpgradeCoreChoice> function UpgradeCore_GetUpgradesForPlayer( entity player )
+{
+	if ( !UpgradeCore_CanReadPlayer( player ) || !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return []
+
+	return UpgradeCore_GetUpgradesForCharacter( LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) )
+}
+
+
+bool function UpgradeCore_IsUpgradeSelected( entity player, int index )
+{
+	return UpgradeCore_CanReadPlayer( player ) && ( UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) & ( 1 << index ) ) != 0
+}
+
+
+array<UpgradeCoreChoice> function UpgradeCore_GetSelectedUpgrades( entity player )
+{
+	array<UpgradeCoreChoice> selected
+	foreach ( index, upgrade in UpgradeCore_GetUpgradesForPlayer( player ) )
+	{
+		if ( UpgradeCore_IsUpgradeSelected( player, index ) )
+			selected.append( upgrade )
+	}
+	return selected
+}
+
+
+bool function UpgradeCore_IsUpgradeSelectable( entity player, int index )
+{
+	if ( index < 0 || index >= UpgradeCore_GetUpgradesForPlayer( player ).len() )
+		return false
+
+	int pair = index / UPGRADE_CORE_UPGRADES_PER_LEVEL
+	if ( UpgradeCore_GetPlayerLevel( player ) <= pair )
+		return false
+
+	int first = pair * UPGRADE_CORE_UPGRADES_PER_LEVEL
+	return !UpgradeCore_IsUpgradeSelected( player, first ) && !UpgradeCore_IsUpgradeSelected( player, first + 1 )
+}
+
+
+// The indices of the oldest pair the player can still pick from.
+array<int> function UpgradeCore_GetCurrentLevelChoices( entity player )
+{
+	for ( int first = 0; first < UPGRADE_CORE_NUM_UPGRADES; first += UPGRADE_CORE_UPGRADES_PER_LEVEL )
+	{
+		if ( UpgradeCore_IsUpgradeSelectable( player, first ) )
+			return [ first, first + 1 ]
+	}
+	return []
+}
+
+
+int function UpgradeCore_GetUnspentUpgradePoints( entity player )
+{
+	int points = 0
+	for ( int first = 0; first < UPGRADE_CORE_NUM_UPGRADES; first += UPGRADE_CORE_UPGRADES_PER_LEVEL )
+	{
+		if ( UpgradeCore_IsUpgradeSelectable( player, first ) )
+			points++
+	}
+	return points
+}
+
+
+bool function UpgradeCore_IsHarvester( entity ent )
+{
+	return IsValid( ent ) && ent.GetScriptName() == UPGRADE_CORE_HARVESTER_SCRIPT_NAME
+}
+
+
+bool function UpgradeCore_AreHarvestersActive()
+{
+	float activationTime = GetGlobalNetTime( UPGRADE_CORE_HARVESTER_TIME_NETTIME )
+	return activationTime >= 0.0 && Time() >= activationTime
+}
+
+
+bool function UpgradeCore_HarvesterCanUse( entity player, entity harvester )
+{
+	return !Bleedout_IsBleedingOut( player ) && !IsValid( player.GetParent() )
+}
+
+
+// Shield cores hold as much as the player's level allows; any other armor holds what its tier says.
+int function UpgradeCore_GetShieldCapacityForPlayer( entity player, LootData data )
+{
+	return SURVIVAL_GetArmorShieldCapacity( UpgradeCore_IsEquipmentArmorCore( data.ref ) ? UpgradeCore_GetPlayerArmorTier( player ) : data.tier )
+}
+
+
+// A dropped core is worth the shields that are left in it.
+string function UpgradeCore_GetRefForDroppedArmor( string ref, int shields )
+{
+	return UpgradeCore_IsEquipmentArmorCore( ref ) ? UpgradeCore_GetShieldCoreRefForTier( UpgradeCore_GetTierForShieldAmount( shields ) ) : ref
+}
+
+
+void function UpgradeCore_OnCharacterChanged( EHI playerEHI, ItemFlavor character )
+{
+	entity player = FromEHI( playerEHI )
+	if ( !IsValid( player ) )
+		return
+
+	#if CLIENT
+		if ( IsValid( GetLocalViewPlayer() ) )
+			UpgradeCore_RefreshPlayerRuis( player )
+	#endif
+
+	#if SERVER
+		// Upgrades belong to one legend. Switching keeps the level but gives the points back.
+		if ( player in file.lastCharacter && file.lastCharacter[ player ] != character )
+		{
+			int selected = UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES )
+			foreach ( index, upgrade in UpgradeCore_GetUpgradesForCharacter( file.lastCharacter[ player ] ) )
+			{
+				if ( ( selected & ( 1 << index ) ) != 0 )
+					UpgradeCore_RemoveUpgrade( player, upgrade )
+			}
+			UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, 0 )
+		}
+		file.lastCharacter[ player ] <- character
+	#endif
+}
+#endif
+
+
+#if SERVER
+///////////////////////////////////////////////////////////////////////
+// Players and upgrades
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_OnPlayerConnected( entity player )
+{
+	// Harvesters the team already emptied stay empty for someone who reconnects.
+	foreach ( harvester in file.harvesters )
+	{
+		if ( IsValid( harvester ) && file.harvesterUsedByTeams[ harvester ].contains( player.GetTeam() ) )
+			Remote_CallFunction_NonReplay( player, "ServerToClient_UpgradeCore_HarvesterUsed", harvester, false )
+	}
+}
+
+
+void function UpgradeCore_OnPlayerDisconnected( entity player )
+{
+	if ( player in file.damageRecords )
+		delete file.damageRecords[ player ]
+	if ( player in file.knockedBy )
+		delete file.knockedBy[ player ]
+	if ( player in file.diedToOwnFault )
+		delete file.diedToOwnFault[ player ]
+	if ( player in file.lastCharacter )
+		delete file.lastCharacter[ player ]
+}
+
+
+// Called for every spawn. The engine's own respawn callback skips players who are still alive, like everyone who
+// gets moved from the character select into the dropship.
+void function UpgradeCore_OnPlayerRespawned( entity player )
+{
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	if ( player in file.damageRecords )
+		delete file.damageRecords[ player ]
+	if ( player in file.knockedBy )
+		delete file.knockedBy[ player ]
+
+	thread UpgradeCore_ReapplyUpgrades( player )
+	thread UpgradeCore_GiveStarterCore( player )
+}
+
+
+void function UpgradeCore_ReapplyUpgrades( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+
+	// The character's weapons aren't set up yet in the frame of the spawn.
+	WaitFrame()
+
+	foreach ( upgrade in UpgradeCore_GetSelectedUpgrades( player ) )
+		UpgradeCore_ApplyUpgrade( player, upgrade )
+}
+
+
+void function UpgradeCore_GiveStarterCore( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	WaitFrame()
+
+	// Whoever respawned the player may have given them armor already.
+	if ( EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ).ref != "" )
+		return
+
+	foreach ( ref in GetTrimmedSplitString( GetCurrentPlaylistVarString( "default_loadout_equipment", "helmet_pickup_lv1 incapshield_pickup_lv1" ), " " ) )
+	{
+		if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+			continue
+
+		string slot = GetLootTypeData( SURVIVAL_Loot_GetLootDataByRef( ref ).lootType ).equipmentSlot
+		if ( slot != "" && Inventory_GetPlayerEquipment( player, slot ) == "" )
+			Inventory_SetPlayerEquipment( player, ref, slot )
+	}
+
+	int tier = UpgradeCore_GetPlayerArmorTier( player )
+	Inventory_SetPlayerEquipment( player, UpgradeCore_GetShieldCoreRefForTier( tier ), "armor", SURVIVAL_GetArmorShieldCapacity( tier ) )
+}
+
+
+bool function ClientCommand_UpgradeCore_Select( entity player, array<string> args )
+{
+	if ( args.len() != 1 || !IsValid( player ) || !IsAlive( player ) )
+		return true
+
+	int index = int( args[0] )
+	if ( !UpgradeCore_IsUpgradeSelectable( player, index ) )
+		return true
+
+	UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) | ( 1 << index ) )
+	UpgradeCore_ApplyUpgrade( player, UpgradeCore_GetUpgradesForPlayer( player )[ index ] )
+	Remote_CallFunction_Replay( player, "ServerToClient_UpgradeCore_AcknowledgeSelection", index )
+
+	return true
+}
+
+
+void function UpgradeCore_ApplyUpgrade( entity player, UpgradeCoreChoice upgrade )
+{
+	GivePassive( player, upgrade.passiveIndex )
+
+	if ( upgrade.passiveWeaponMod != "" )
+		GiveExtraWeaponMod( player, upgrade.passiveWeaponMod )
+}
+
+
+void function UpgradeCore_RemoveUpgrade( entity player, UpgradeCoreChoice upgrade )
+{
+	TakePassive( player, upgrade.passiveIndex )
+
+	if ( upgrade.passiveWeaponMod != "" )
+		TakeExtraWeaponMod( player, upgrade.passiveWeaponMod )
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// EVO
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_GrantTeamXp( entity player, int xp, int action )
+{
+	foreach ( teammate in GetPlayerArrayOfTeam( player.GetTeam() ) )
+		UpgradeCore_IncrementXP( teammate, xp, action, true )
+}
+
+
+void function UpgradeCore_IncrementXP( entity player, int xp, int action, bool isTeamAward = false, entity target = null )
+{
+	if ( xp <= 0 || !UpgradeCore_CanReadPlayer( player ) || !IsAlive( player ) )
+		return
+
+	int oldLevel = UpgradeCore_GetPlayerLevel( player )
+	int maxXp = file.xpThresholds[ file.xpThresholds.len() - 1 ]
+	int newXp = minint( UpgradeCore_GetState( player, eUpgradeCoreState.XP ) + xp, maxXp )
+	UpgradeCore_SetState( player, eUpgradeCoreState.XP, newXp )
+
+	// Damage is counted silently: it would flood the message list.
+	if ( action != eUpgradeXPActions.DAMAGE && !UpgradeCore_IsLevelMaxLevel( oldLevel ) )
+		Remote_CallFunction_NonReplay( player, "ServerToClient_UpgradeCore_XPAwarded", action, minint( xp, 4095 ), isTeamAward, target )
+
+	if ( UpgradeCore_GetPlayerLevel( player ) != oldLevel )
+		UpgradeCore_LevelUp( player )
+}
+
+
+void function UpgradeCore_SetLevel( entity player, int level )
+{
+	level = ClampInt( level, 0, UPGRADE_CORE_TOTAL_LEVELS )
+
+	int selected = UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES )
+	foreach ( index, upgrade in UpgradeCore_GetUpgradesForPlayer( player ) )
+	{
+		if ( index / UPGRADE_CORE_UPGRADES_PER_LEVEL < level || ( selected & ( 1 << index ) ) == 0 )
+			continue
+
+		selected = selected & ~( 1 << index )
+		UpgradeCore_RemoveUpgrade( player, upgrade )
+	}
+	UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, selected )
+	UpgradeCore_SetState( player, eUpgradeCoreState.XP, level == 0 ? 0 : file.xpThresholds[ level - 1 ] )
+
+	SetPlayerExtraShields( player, 0 )
+	int tier = UpgradeCore_GetPlayerArmorTier( player )
+	SURVIVAL_GivePlayerEquipment( player, UpgradeCore_GetShieldCoreRefForTier( tier ), SURVIVAL_GetArmorShieldCapacity( tier ) )
+}
+
+
+void function UpgradeCore_LevelUp( entity player )
+{
+	int level = UpgradeCore_GetPlayerLevel( player )
+
+	StartParticleEffectInWorld( GetParticleSystemIndex( EVO_LEVEL_UP_FX ), player.GetOrigin(), <0, 0, 0> )
+
+	LootData armor = EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" )
+	if ( UpgradeCore_IsEquipmentArmorCore( armor.ref ) )
+	{
+		int oldMax = player.GetShieldHealthMax()
+		int shields = SURVIVAL_GetPlayerShieldHealthFromArmor( player ) + GetPlayerExtraShields( player )
+		int tier = maxint( armor.tier, UpgradeCore_GetPlayerArmorTier( player ) )
+		SURVIVAL_GivePlayerEquipment( player, UpgradeCore_GetShieldCoreRefForTier( tier ), shields )
+
+		int gained = player.GetShieldHealthMax() - oldMax
+		if ( gained > 0 )
+			thread UpgradeCore_RegenNewShields( player, gained )
+	}
+
+	string sound = "LevelUp_LegendsUpgrade_lvl" + ClampInt( level, 1, 3 )
+	EmitSoundOnEntityOnlyToPlayer( player, player, sound + "_1P" )
+	EmitSoundOnEntityExceptToPlayer( player, player, sound + "_3P" )
+
+	Remote_CallFunction_Replay( player, "ServerToClient_UpgradeCore_LeveledUp", player )
+}
+
+
+// Fills the shield segment that came with the new level, unless the player is hit meanwhile.
+void function UpgradeCore_RegenNewShields( entity player, int amount )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "BleedOut_OnStartDying" )
+	player.EndSignal( "UpgradeCoreShieldDamaged" )
+
+	int statusEffect = StatusEffect_AddEndless( player, eStatusEffect.target_shields, float( amount ) / player.GetShieldHealthMax() )
+
+	OnThreadEnd(
+		function() : ( player, statusEffect )
+		{
+			if ( IsValid( player ) )
+				StatusEffect_Stop( player, statusEffect )
+		}
+	)
+
+	float interval = 1.0 / max( GetCurrentPlaylistVarFloat( "passive_upgrade_core_shield_regen_rate", 2.0 ), 0.1 )
+	for ( int i = 0; i < amount && player.GetShieldHealth() < player.GetShieldHealthMax(); i++ )
+	{
+		wait interval
+		player.SetShieldHealth( minint( player.GetShieldHealth() + 1, player.GetShieldHealthMax() ) )
+	}
+}
+
+
+float function UpgradeCore_OnShieldDamaged( entity player, var damageInfo )
+{
+	if ( IsValid( player ) )
+		player.Signal( "UpgradeCoreShieldDamaged" )
+
+	return 1.0
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// EVO sources
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_OnGameStart()
+{
+	int startLevel = GetCurrentPlaylistVarInt( "passive_upgrade_core_start_level", 0 )
+	if ( startLevel > 0 )
+	{
+		foreach ( player in GetPlayerArray_Alive() )
+			UpgradeCore_IncrementXP( player, file.xpThresholds[ minint( startLevel, file.xpThresholds.len() ) - 1 ], eUpgradeXPActions.MODESTARTXP )
+	}
+
+	if ( GetCurrentPlaylistVarBool( "passive_upgrade_core_harvesters_enabled", true ) )
+	{
+		thread UpgradeCore_SpawnHarvesters()
+		thread UpgradeCore_ActivateHarvesters()
+	}
+}
+
+
+void function UpgradeCore_PlayerDealtDamage( entity attacker, entity victim, float damage )
+{
+	if ( !UpgradeCore_IsEnabled() || !IsValid( attacker ) || !attacker.IsPlayer() || attacker.GetTeam() == victim.GetTeam() || Bleedout_IsBleedingOut( victim ) )
+		return
+
+	if ( !( victim in file.damageRecords ) )
+	{
+		EnemyDamageRecord newRecord
+		file.damageRecords[ victim ] <- newRecord
+	}
+
+	EnemyDamageRecord record = file.damageRecords[ victim ]
+	record.lastAttacker = attacker
+	record.lastTime = Time()
+	record.attackerTimes[ attacker ] <- Time()
+
+	UpgradeCore_IncrementXP( attacker, int( damage ), eUpgradeXPActions.DAMAGE )
+}
+
+
+// The enemy who should be credited, or null when the victim did this to themselves.
+entity function UpgradeCore_GetCreditedEnemy( entity victim, entity attacker )
+{
+	const float GRACE_PERIOD = 6.0
+
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker.GetTeam() != victim.GetTeam() )
+		return attacker
+
+	if ( victim in file.damageRecords )
+	{
+		EnemyDamageRecord record = file.damageRecords[ victim ]
+		if ( IsValid( record.lastAttacker ) && Time() - record.lastTime <= GRACE_PERIOD )
+			return record.lastAttacker
+	}
+
+	return null
+}
+
+
+void function UpgradeCore_OnPlayerDowned( entity victim, entity attacker, var damageInfo )
+{
+	entity enemy = UpgradeCore_GetCreditedEnemy( victim, attacker )
+	file.diedToOwnFault[ victim ] <- enemy == null
+
+	if ( enemy != null )
+		UpgradeCore_GrantKnockXp( victim, enemy )
+}
+
+
+void function UpgradeCore_GrantKnockXp( entity victim, entity attacker )
+{
+	const float ASSIST_WINDOW = 15.0
+
+	// Knocking the same player over and over gives nothing until they respawn.
+	if ( !( victim in file.knockedBy ) )
+		file.knockedBy[ victim ] <- []
+	if ( file.knockedBy[ victim ].contains( attacker ) )
+		return
+	file.knockedBy[ victim ].append( attacker )
+
+	UpgradeCore_IncrementXP( attacker, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_knock", 150 ), eUpgradeXPActions.KNOCK, false, victim )
+
+	if ( victim in file.damageRecords )
+	{
+		foreach ( entity helper, float hitTime in file.damageRecords[ victim ].attackerTimes )
+		{
+			if ( IsValid( helper ) && helper != attacker && helper.GetTeam() == attacker.GetTeam() && Time() - hitTime <= ASSIST_WINDOW )
+				UpgradeCore_IncrementXP( helper, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_assist", 100 ), eUpgradeXPActions.ASSIST, false, victim )
+		}
+	}
+
+	foreach ( teammate in GetPlayerArrayOfTeam_Alive( attacker.GetTeam() ) )
+	{
+		int difference = UpgradeCore_GetPlayerLevel( victim ) - UpgradeCore_GetPlayerLevel( teammate )
+		int bonus = file.overmatchBonuses[ ClampInt( difference, 0, file.overmatchBonuses.len() - 1 ) ]
+		UpgradeCore_IncrementXP( teammate, bonus, eUpgradeXPActions.UNDERDOGBONUS )
+	}
+}
+
+
+void function UpgradeCore_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( !IsValid( victim ) || !victim.IsPlayer() )
+		return
+
+	entity enemy = UpgradeCore_GetCreditedEnemy( victim, attacker )
+	bool wasDown = Bleedout_IsBleedingOut( victim )
+
+	// Finishing off or bleeding out still counts for whoever caused the knock.
+	if ( enemy == null && wasDown )
+	{
+		entity knocker = Bleedout_GetBleedoutAttacker( victim )
+		if ( IsValid( knocker ) && knocker.IsPlayer() && knocker.GetTeam() != victim.GetTeam() )
+			enemy = knocker
+	}
+
+	file.diedToOwnFault[ victim ] <- enemy == null
+	if ( enemy == null )
+		return
+
+	if ( !wasDown )
+		UpgradeCore_GrantKnockXp( victim, enemy )
+
+	if ( damageInfo != null && DamageInfo_GetDamageSourceIdentifier( damageInfo ) == eDamageSourceId.human_execution )
+		UpgradeCore_IncrementXP( enemy, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_finisher", 100 ), eUpgradeXPActions.FINISHER )
+
+	if ( GetPlayerArrayOfTeam_Alive( victim.GetTeam() ).len() == 0 )
+		UpgradeCore_GrantTeamXp( enemy, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_squadwipe", 100 ), eUpgradeXPActions.SQUADWIPE )
+}
+
+
+bool function UpgradeCore_WasOwnFault( entity player )
+{
+	return player in file.diedToOwnFault && file.diedToOwnFault[ player ]
+}
+
+
+void function UpgradeCore_OnPlayerRevived( entity player, entity reviver )
+{
+	if ( !IsValid( player ) || !IsValid( reviver ) || !reviver.IsPlayer() || player == reviver )
+		return
+
+	if ( player in file.damageRecords )
+		delete file.damageRecords[ player ]
+
+	if ( !UpgradeCore_WasOwnFault( player ) )
+		UpgradeCore_GrantTeamXp( reviver, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_revive", 100 ), eUpgradeXPActions.REVIVE )
+}
+
+
+void function UpgradeCore_OnBannerPickup( entity collector, entity bannerOwner )
+{
+	if ( UpgradeCore_IsEnabled() && IsValid( collector ) && IsValid( bannerOwner ) && !UpgradeCore_WasOwnFault( bannerOwner ) )
+		UpgradeCore_GrantTeamXp( collector, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_banner", 75 ), eUpgradeXPActions.BANNERPICKUP )
+}
+
+
+void function UpgradeCore_OnTeammateRespawned( entity respawner, entity player )
+{
+	if ( UpgradeCore_IsEnabled() && IsValid( respawner ) && IsValid( player ) && !UpgradeCore_WasOwnFault( player ) )
+		UpgradeCore_GrantTeamXp( respawner, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_respawn", 125 ), eUpgradeXPActions.RESPAWN )
+}
+
+
+void function UpgradeCore_OnBeaconScanned( entity player )
+{
+	if ( UpgradeCore_IsEnabled() && IsValid( player ) )
+		UpgradeCore_GrantTeamXp( player, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_beacon", 200 ), eUpgradeXPActions.BEACONSCAN )
+}
+
+
+void function UpgradeCore_OnVaultOpened( entity player )
+{
+	if ( UpgradeCore_IsEnabled() && IsValid( player ) )
+		UpgradeCore_GrantTeamXp( player, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_vault", 200 ), eUpgradeXPActions.VAULT )
+}
+
+
+void function UpgradeCore_OnAirdropOpened( entity dropPod, entity player )
+{
+	// Lifeline's own packages don't count.
+	if ( !IsValid( player ) || !player.IsPlayer() || !IsValid( dropPod ) || dropPod.GetTargetName() == CARE_PACKAGE_LIFELINE_TARGETNAME )
+		return
+
+	UpgradeCore_IncrementXP( player, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_carepackage", 100 ), eUpgradeXPActions.CRATELOOT )
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// EVO harvesters
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_SpawnHarvesters()
+{
+	const int TRIES_PER_HARVESTER = 30
+
+	array<DeathFieldStageData> stages = SURVIVAL_GetDeathFieldStages()
+	if ( stages.len() == 0 )
+		return
+
+	// The first ring covers roughly the middle of the map, so look a little beyond it.
+	vector center = stages[0].endPos
+	float radius = stages[0].endRadius * 1.4
+	int count = GetCurrentPlaylistVarInt( "passive_upgrade_core_harvester_count", 20 )
+
+	// Every harvester gets its own slice of the map, near or far from the middle in turn.
+	array<vector> usedSpots
+	float slice = 360.0 / max( count, 1 )
+	float startAngle = RandomFloatRange( 0.0, 360.0 )
+	for ( int i = 0; i < count; i++ )
+	{
+		float angle = startAngle + slice * i
+		float separation = EVO_HARVESTER_SEPARATION
+		for ( int attempt = 0; attempt < TRIES_PER_HARVESTER; attempt++ )
+		{
+			WaitFrame()
+			separation *= 0.95
+
+			vector spot = GetRandomCenter( center, radius * ( i % 2 == 0 ? 0.45 : 0.15 ), radius * ( i % 2 == 0 ? 1.0 : 0.6 ), angle - 30.0, angle + 30.0 )
+			TraceResults trace = TraceHull( <spot.x, spot.y, SURVIVAL_GetPlaneHeight()>, <spot.x, spot.y, -20000>, <-25, -25, 0>, <25, 25, 128>, null, TRACE_MASK_TITANSOLID, TRACE_COLLISION_GROUP_NONE )
+			if ( trace.fraction == 1.0 )
+				continue
+
+			Point dropPoint = GetClosestAirdropPoint( trace.endPos )
+			if ( !UpgradeCore_IsSpotFree( dropPoint.origin, usedSpots, separation ) || !VerifyAirdropPoint( dropPoint.origin, dropPoint.angles.y, true ) )
+				continue
+
+			usedSpots.append( dropPoint.origin )
+			UpgradeCore_SpawnHarvester( dropPoint.origin )
+			break
+		}
+	}
+
+	printt( "[UpgradeCore] Placed", usedSpots.len(), "of", count, "EVO harvesters" )
+}
+
+
+bool function UpgradeCore_IsSpotFree( vector spot, array<vector> usedSpots, float separation )
+{
+	foreach ( used in usedSpots )
+	{
+		if ( Distance2D( spot, used ) < separation )
+			return false
+	}
+	return true
+}
+
+
+entity function UpgradeCore_SpawnHarvester( vector origin )
+{
+	vector angles = <0, RandomFloatRange( 0.0, 360.0 ), 0>
+
+	entity harvester = CreatePropScript_NoDispatchSpawn( EVO_HARVESTER_MODEL, origin + EVO_HARVESTER_GROUND_OFFSET, angles, 6 )
+	harvester.SetScriptName( UPGRADE_CORE_HARVESTER_SCRIPT_NAME )
+	// Clients draw their own copy, because a harvester is only empty for the teams that used it.
+	harvester.kv.VisibilityFlags = 0
+	DispatchSpawn( harvester )
+	harvester.SetFadeDistance( 15000 )
+	harvester.SetUsable()
+	harvester.AddUsableValue( USABLE_CUSTOM_HINTS | USABLE_BY_OWNER | USABLE_BY_PILOTS | USABLE_BY_ENEMIES )
+	harvester.SetUsePrompts( "#LEGEND_UPGRADE_STATIONS_USE_PROMPT_PRESS", "#LEGEND_UPGRADE_STATIONS_USE_PROMPT_PRESS" )
+	SetCallback_CanUseEntityCallback( harvester, UpgradeCore_HarvesterCanUse )
+	AddCallback_OnUseEntity( harvester, UpgradeCore_OnHarvesterUsed )
+
+	entity minimapEnt = CreatePropScript( $"mdl/dev/empty_model.rmdl", origin )
+	minimapEnt.Minimap_SetCustomState( eMinimapObject_prop_script.UPGRADE_CORE_BIN )
+	minimapEnt.Minimap_SetObjectScale( 1 )
+	minimapEnt.Minimap_SetAlignUpright( true )
+	minimapEnt.Minimap_SetZOrder( MINIMAP_Z_OBJECT )
+	minimapEnt.DisableHibernation()
+
+	file.harvesters.append( harvester )
+	file.harvesterMinimapEnts[ harvester ] <- minimapEnt
+	file.harvesterUsedByTeams[ harvester ] <- []
+
+	return harvester
+}
+
+
+void function UpgradeCore_ActivateHarvesters()
+{
+	float activationTime = Time() + GetCurrentPlaylistVarFloat( "passive_upgrade_core_harvester_delay", 100.0 )
+	SetGlobalNetTime( UPGRADE_CORE_HARVESTER_TIME_NETTIME, activationTime )
+
+	wait activationTime - Time()
+
+	foreach ( harvester in file.harvesters )
+	{
+		if ( !IsValid( harvester ) )
+			continue
+
+		EmitSoundOnEntity( harvester, EVO_HARVESTER_TURN_ON )
+
+		foreach ( team in GetTeamsForPlayers( GetPlayerArray() ) )
+			file.harvesterMinimapEnts[ harvester ].Minimap_AlwaysShow( team, null )
+	}
+}
+
+
+void function UpgradeCore_OnHarvesterUsed( entity harvester, entity player, int useFlags )
+{
+	int team = player.GetTeam()
+	if ( !UpgradeCore_AreHarvestersActive() || file.harvesterUsedByTeams[ harvester ].contains( team ) )
+		return
+
+	file.harvesterUsedByTeams[ harvester ].append( team )
+	file.harvesterMinimapEnts[ harvester ].Minimap_Hide( team, null )
+
+	EmitSoundOnEntityExceptToPlayer( harvester, player, EVO_HARVESTER_COLLECT_3P )
+	EmitSoundOnEntityOnlyToPlayer( harvester, player, EVO_HARVESTER_COLLECT_1P )
+
+	foreach ( teammate in GetPlayerArrayOfTeam( team ) )
+	{
+		if ( teammate != player )
+			EmitSoundOnEntityOnlyToPlayer( teammate, teammate, EVO_HARVESTER_COLLECT_TEAM )
+
+		Remote_CallFunction_NonReplay( teammate, "ServerToClient_UpgradeCore_HarvesterUsed", harvester, true )
+
+		if ( teammate != player && IsAlive( teammate ) )
+			thread UpgradeCore_PromptThanks( teammate, player )
+	}
+
+	UpgradeCore_GrantTeamXp( player, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_harvester", 350 ), eUpgradeXPActions.XPSTATION )
+}
+
+
+void function UpgradeCore_PromptThanks( entity player, entity playerToThank )
+{
+	player.EndSignal( "OnDestroy" )
+	playerToThank.EndSignal( "OnDestroy" )
+
+	wait 2.5
+	Remote_CallFunction_NonReplay( player, "ServerCallback_PromptSayThanks", playerToThank )
+}
+#endif
+
+
+#if CLIENT
+///////////////////////////////////////////////////////////////////////
+// Client: HUD
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_OnClientScriptInit( entity player )
+{
+	RegisterMinimapPackage( "prop_script", eMinimapObject_prop_script.UPGRADE_CORE_BIN, MINIMAP_OBJECT_RUI, MinimapPackage_UpgradeCoreBin, FULLMAP_OBJECT_RUI, MinimapPackage_UpgradeCoreBin )
+}
+
+
+void function MinimapPackage_UpgradeCoreBin( entity ent, var rui )
+{
+	RuiSetImage( rui, "defaultIcon", EVO_STATION_ICON )
+	RuiSetImage( rui, "smallIcon", EVO_STATION_ICON_SMALL )
+	RuiSetBool( rui, "hasSmallIcon", true )
+	RuiSetImage( rui, "clampedDefaultIcon", $"" )
+	RuiSetFloat3( rui, "iconColor", EVO_STATION_COLOR )
+}
+
+
+void function UpgradeCore_SelectOption( int index )
+{
+	entity player = GetLocalClientPlayer()
+	if ( player != GetLocalViewPlayer() || !UpgradeCore_IsUpgradeSelectable( player, index ) )
+		return
+
+	player.ClientCommand( UPGRADE_CORE_SELECT_COMMAND + " " + index )
+	EmitSoundOnEntity( player, UPGRADE_SELECTED_SOUND )
+}
+
+
+void function ServerToClient_UpgradeCore_AcknowledgeSelection( int index )
+{
+	entity player = GetLocalViewPlayer()
+	if ( !IsValid( player ) )
+		return
+
+	// Someone spectating sees which upgrade was picked.
+	if ( player != GetLocalClientPlayer() )
+		thread UpgradeSelectionMenu_MockSelection( index )
+}
+
+
+string function UpgradeCore_GetActionText( int action, entity target )
+{
+	switch ( action )
+	{
+		case eUpgradeXPActions.KNOCK:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_KNOCK" )
+		case eUpgradeXPActions.ASSIST:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_ASSIST", IsValid( target ) ? target.GetPlayerName() : "" )
+		case eUpgradeXPActions.SQUADWIPE:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_SQUADWIPE" )
+		case eUpgradeXPActions.REVIVE:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_REVIVE" )
+		case eUpgradeXPActions.RESPAWN:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_RESPAWN" )
+		case eUpgradeXPActions.BANNERPICKUP:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_BANNERPICKUP" )
+		case eUpgradeXPActions.BEACONSCAN:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_BEACONSCAN" )
+		case eUpgradeXPActions.XPSTATION:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_XPSTATION" )
+		case eUpgradeXPActions.FINISHER:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_FINISHER" )
+		case eUpgradeXPActions.CRATELOOT:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_CRATELOOT" )
+		case eUpgradeXPActions.VAULT:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_VAULT" )
+		case eUpgradeXPActions.UNDERDOGBONUS:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_UNDERDOGBONUS" )
+	}
+
+	return Localize( "#LEGEND_UPGRADE_XP_ACTION_DEFAULT" )
+}
+
+
+void function ServerToClient_UpgradeCore_XPAwarded( int action, int amount, bool isTeamAward, entity target )
+{
+	entity player = GetLocalClientPlayer()
+	if ( !IsValid( player ) )
+		return
+
+	string icon = isTeamAward ? "%$rui/hud/common/squad_trios%" : "%$rui/hud/common/squad_solo%"
+	AddGenericQueueMessage( UpgradeCore_GetActionText( action, target ) + "`0 + " + amount + " " + icon, 2.5 )
+
+	EmitSoundOnEntity( player, amount >= LARGE_XP_THRESHOLD ? "UI_InGame_XP_Gain_Large" : "UI_InGame_XP_Gain_Small" )
+}
+
+
+void function ServerToClient_UpgradeCore_LeveledUp( entity player )
+{
+	if ( !IsValid( player ) || player != GetLocalViewPlayer() )
+		return
+
+	thread UpgradeCore_ShowLevelUp( player )
+}
+
+
+void function UpgradeCore_ShowLevelUp( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	// The network variables arrive separately from this call.
+	wait player == GetLocalClientPlayer() ? 0.1 : 0.5
+
+	bool isMaxLevel = UpgradeCore_IsLevelMaxLevel( UpgradeCore_GetPlayerLevel( player ) )
+
+	if ( file.meterRui != null )
+	{
+		bool hasUnspent = UpgradeCore_GetUnspentUpgradePoints( player ) > 0
+		RuiSetFloat( file.meterRui, "startTime", hasUnspent ? Time() : 0.0 )
+		RuiSetInt( file.meterRui, "offset", hasUnspent ? 0 : 160 )
+	}
+
+	if ( player != GetLocalClientPlayer() )
+		return
+
+	// The queue tells announcements apart by their message text, which these two layouts don't show.
+	AnnouncementData announcement = Announcement_Create( "UpgradeCoreLevelUp" )
+	Announcement_SetStyle( announcement, ANNOUNCEMENT_STYLE_LEVEL_UP )
+	Announcement_SetPurge( announcement, true )
+	Announcement_SetPriority( announcement, 200 )
+	Announcement_SetSubText( announcement, isMaxLevel ? "#LEGEND_UPGRADE_MAX_LEVEL" : "#LEGEND_UPGRADE_LEVEL_UP_MESSAGE_DESC" )
+	announcement.duration = LEVEL_UP_NOTIFICATION_DURATION
+	announcement.soundAlias = ""
+	AnnouncementFromClass( player, announcement )
+
+	file.showingLevelUp = true
+	OnThreadEnd(
+		function() : ()
+		{
+			file.showingLevelUp = false
+		}
+	)
+	wait LEVEL_UP_NOTIFICATION_DURATION
+}
+
+
+void function UpgradeCore_OnStateChanged( entity player, int old, int new, bool actuallyChanged )
+{
+	UpgradeCore_RefreshPlayerRuis( player )
+	UpgradeCore_RefreshExtraShields( player )
+	ExtraShields_UpdateIndicator( player )
+
+	if ( player != GetLocalViewPlayer() )
+		return
+
+	int oldUpgrades = UpgradeCore_ExtractState( old, eUpgradeCoreState.SELECTED_UPGRADES )
+	if ( oldUpgrades != UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) )
+	{
+		UpgradeSelectionMenu_UpdateChoices( player )
+		ResetInventoryMenu( player )
+	}
+}
+
+
+void function UpgradeCore_RefreshPlayerRuis( entity player )
+{
+	if ( !IsValid( player ) || !IsValid( GetLocalViewPlayer() ) )
+		return
+
+	if ( player == GetLocalViewPlayer() )
+	{
+		UpgradeCore_UpdateXpRui( GetSurvivalPlayerHudRui(), player )
+		UpgradeCore_UpdateSelectedUpgradeRui( GetSurvivalPlayerHudRui(), player )
+		if ( GetSurvivalPlayerHudRui() != null )
+			UpgradeCore_SetArmorRui( GetSurvivalPlayerHudRui(), player, EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ) )
+		UpgradeCore_UpdateMeterRuiVisibility( player )
+	}
+	else if ( PlayerHasUnitFrame( player ) )
+	{
+		UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
+		UpgradeCore_SetArmorRui( GetUnitFrame( player ).rui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ) )
+	}
+}
+
+
+void function UpgradeCore_UpdateXpRui( var rui, entity player )
+{
+	if ( rui == null || !UpgradeCore_CanReadPlayer( player ) )
+		return
+
+	int current = 0
+	int target = 0
+	array<int> required = UpgradeCore_GetXpRequiredForNextLevel( player )
+	if ( required.len() == 2 )
+	{
+		target = required[1] - required[0]
+		current = ClampInt( UpgradeCore_GetState( player, eUpgradeCoreState.XP ) - required[0], 0, target )
+	}
+
+	RuiSetInt( rui, "progressCurrent", current )
+	RuiSetInt( rui, "progressTarget", target )
+	RuiSetInt( rui, "currentRating", UpgradeCore_GetPlayerLevel( player ) )
+	RuiSetInt( rui, "currentTierColor", UpgradeCore_GetPlayerArmorTier( player ) )
+}
+
+
+void function UpgradeCore_UpdateSelectedUpgradeRui( var rui, entity player )
+{
+	if ( rui == null )
+		return
+
+	array<UpgradeCoreChoice> selected = UpgradeCore_GetSelectedUpgrades( player )
+	RuiSetInt( rui, "numSlots", selected.len() )
+	for ( int i = 0; i < UPGRADE_CORE_UPGRADES_PER_LEVEL; i++ )
+		RuiSetImage( rui, "slotImage" + ( i + 1 ), i < selected.len() ? selected[i].icon : $"" )
+}
+
+
+// The layouts hide the EVO bar and the shield core frame unless these are set.
+void function UpgradeCore_InitPlayerRui( var rui )
+{
+	RuiSetBool( rui, "showProgressMeter", UpgradeCore_IsEnabled() )
+	RuiSetBool( rui, "showProgressBar", UpgradeCore_IsEnabled() )
+}
+
+
+void function UpgradeCore_SetArmorRui( var rui, entity player, LootData data, bool hasTierOverride = true )
+{
+	bool isCore = UpgradeCore_IsEquipmentArmorCore( data.ref )
+	int playerTier = UpgradeCore_GetPlayerArmorTier( player )
+
+	RuiSetInt( rui, "armorShieldCapacity", UpgradeCore_GetShieldCapacityForPlayer( player, data ) )
+	RuiSetBool( rui, "isEvolvingShield", isCore )
+
+	if ( hasTierOverride )
+		RuiSetInt( rui, "armorTierBarOverride", isCore ? playerTier : -1 )
+	if ( isCore )
+		RuiSetInt( rui, "armorTier", maxint( playerTier, data.tier ) )
+}
+
+
+// For the frames in the inventory, which are redrawn every frame while it is open.
+void function UpgradeCore_UpdateInventoryRui( var rui, entity player )
+{
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	UpgradeCore_UpdateXpRui( rui, player )
+	UpgradeCore_UpdateSelectedUpgradeRui( rui, player )
+	RuiSetInt( rui, "playerExtraShield", GetPlayerExtraShields( player ) )
+	RuiSetInt( rui, "playerExtraShieldTier", GetPlayerExtraShieldsTier( player ) )
+}
+
+
+void function UpgradeCore_RefreshExtraShields( entity player )
+{
+	if ( !IsValid( player ) || !IsValid( GetLocalViewPlayer() ) )
+		return
+
+	var rui
+	if ( player == GetLocalViewPlayer() )
+		rui = GetSurvivalPlayerHudRui()
+	else if ( PlayerHasUnitFrame( player ) )
+		rui = GetUnitFrame( player ).rui
+
+	if ( rui == null )
+		return
+
+	RuiSetInt( rui, "playerExtraShield", GetPlayerExtraShields( player ) )
+	RuiSetInt( rui, "playerExtraShieldTier", GetPlayerExtraShieldsTier( player ) )
+}
+
+
+void function UpgradeCore_OnLocalPlayerSpawned( entity player )
+{
+	if ( player == GetLocalViewPlayer() )
+		thread UpgradeCore_MeterThink( player )
+}
+
+
+void function UpgradeCore_OnSpectatorTargetChanged( entity spectatingPlayer, entity oldTarget, entity newTarget )
+{
+	if ( !IsValid( newTarget ) || !newTarget.IsPlayer() )
+		return
+
+	UpgradeCore_RefreshPlayerRuis( newTarget )
+	UpgradeCore_RefreshExtraShields( newTarget )
+}
+
+
+void function UpgradeCore_UpdateMeterRuiVisibility( entity player )
+{
+	if ( file.meterRui == null || !IsValid( player ) )
+		return
+
+	RuiSetBool( file.meterRui, "isVisible", UpgradeCore_GetUnspentUpgradePoints( player ) > 0 && !UpgradeSelectionMenu_IsActive() )
+	RuiSetBool( file.meterRui, "isMaxLevel", UpgradeCore_IsLevelMaxLevel( UpgradeCore_GetPlayerLevel( player ) ) )
+}
+
+
+// The "upgrade available" prompt above the health bar.
+void function UpgradeCore_MeterThink( entity player )
+{
+	player.Signal( "EndUpgradeCoreRui" )
+	player.EndSignal( "EndUpgradeCoreRui" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	if ( file.meterRui != null )
+		RuiDestroyIfAlive( file.meterRui )
+
+	var rui = CreateCockpitPostFXRui( $"ui/level_up_action.rpak", HUD_Z_BASE )
+	file.meterRui = rui
+
+	OnThreadEnd(
+		function() : ( rui )
+		{
+			RuiDestroyIfAlive( rui )
+			if ( file.meterRui == rui )
+				file.meterRui = null
+		}
+	)
+
+	UpgradeCore_RefreshPlayerRuis( player )
+	UpgradeCore_RefreshExtraShields( player )
+
+	float reminderTime = Time() + UNSPENT_UPGRADE_REMINDER_DELAY
+	while ( true )
+	{
+		UpgradeCore_UpdateMeterRuiVisibility( player )
+
+		if ( UpgradeCore_GetUnspentUpgradePoints( player ) == 0 )
+		{
+			reminderTime = Time() + UNSPENT_UPGRADE_REMINDER_DELAY
+		}
+		else if ( Time() >= reminderTime )
+		{
+			reminderTime = Time() + UNSPENT_UPGRADE_REMINDER_DELAY
+			RuiSetGameTime( rui, "startTime", Time() )
+		}
+
+		wait 0.1
+	}
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Client: EVO harvesters
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_OnPropScriptCreated( entity ent )
+{
+	if ( !UpgradeCore_IsHarvester( ent ) )
+		return
+
+	AddEntityCallback_GetUseEntOverrideText( ent, UpgradeCore_HarvesterUseText )
+	SetCallback_CanUseEntityCallback( ent, UpgradeCore_HarvesterCanUse )
+	file.harvesters.append( ent )
+	thread UpgradeCore_HarvesterThink( ent )
+}
+
+
+void function UpgradeCore_OnPropScriptDestroyed( entity ent )
+{
+	file.harvesters.fastremovebyvalue( ent )
+	file.usedHarvesters.fastremovebyvalue( ent )
+}
+
+
+string function UpgradeCore_HarvesterUseText( entity harvester )
+{
+	if ( file.usedHarvesters.contains( harvester ) )
+		return Localize( "#LEGEND_UPGRADE_STATIONS_USE_PROMPT_DENY_USED" )
+
+	if ( !UpgradeCore_AreHarvestersActive() )
+		return Localize( "#LEGEND_UPGRADE_STATIONS_USE_PROMPT_DENY_INACTIVE" )
+
+	return ""
+}
+
+
+void function UpgradeCore_HarvesterThink( entity harvester )
+{
+	harvester.EndSignal( "OnDestroy" )
+
+	entity model = CreateClientSidePropDynamic( harvester.GetOrigin(), harvester.GetAngles(), EVO_HARVESTER_MODEL )
+	model.SetFadeDistance( 15000 )
+	entity ambient = CreateClientSideAmbientGeneric( harvester.GetOrigin() + <0, 0, 60>, EVO_HARVESTER_LOOP, 3000 )
+	ambient.SetEnabled( false )
+
+	table e
+	e.rui <- null
+
+	OnThreadEnd(
+		function() : ( model, ambient, e )
+		{
+			if ( IsValid( model ) )
+				model.Destroy()
+			if ( IsValid( ambient ) )
+				ambient.Destroy()
+			if ( e.rui != null )
+				RuiDestroyIfAlive( e.rui )
+		}
+	)
+
+	if ( !UpgradeCore_AreHarvestersActive() )
+	{
+		model.Anim_Play( EVO_HARVESTER_ANIM_CLOSED )
+		while ( !UpgradeCore_AreHarvestersActive() )
+			wait 0.25
+
+		model.Anim_Play( EVO_HARVESTER_ANIM_OPENING )
+		wait 2.0
+	}
+
+	if ( !file.usedHarvesters.contains( harvester ) )
+	{
+		model.Anim_Play( EVO_HARVESTER_ANIM_OPEN )
+		ambient.SetEnabled( true )
+
+		vector origin = harvester.GetOrigin()
+		var rui = CreateFullscreenRui( $"ui/in_world_perk_icon_marker.rpak", RuiCalculateDistanceSortKey( GetLocalViewPlayer().EyePosition(), origin ) )
+		e.rui = rui
+		RuiSetImage( rui, "beaconImage", EVO_STATION_ICON )
+		RuiSetGameTime( rui, "startTime", Time() )
+		RuiSetFloat3( rui, "pos", origin )
+		RuiSetFloat( rui, "upOffset", EVO_HARVESTER_ICON_UP_OFFSET )
+		RuiSetFloat3( rui, "iconColor", EVO_STATION_COLOR )
+		RuiKeepSortKeyUpdated( rui, true, "pos" )
+
+		while ( !file.usedHarvesters.contains( harvester ) )
+		{
+			entity player = GetLocalViewPlayer()
+			RuiSetBool( rui, "isVisible", IsValid( player ) && Distance( player.GetOrigin(), origin ) < EVO_HARVESTER_ICON_DISTANCE )
+			wait 0.1
+		}
+
+		RuiDestroyIfAlive( rui )
+		e.rui = null
+		ambient.SetEnabled( false )
+
+		model.Anim_Play( EVO_HARVESTER_ANIM_EMPTYING )
+		wait 1.5
+	}
+
+	model.Anim_Play( EVO_HARVESTER_ANIM_EMPTY )
+	WaitForever()
+}
+
+
+void function ServerToClient_UpgradeCore_HarvesterUsed( entity harvester, bool playEffect )
+{
+	if ( IsValid( harvester ) && !file.usedHarvesters.contains( harvester ) )
+		file.usedHarvesters.append( harvester )
+
+	entity player = GetLocalClientPlayer()
+	if ( !playEffect || !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	entity cockpit = player.GetCockpit()
+	if ( !IsValid( cockpit ) )
+		return
+
+	int fx = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( EVO_GAIN_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+	EffectSetControlPointVector( fx, 1, EVO_GAIN_FX_COLOR )
+	EffectSetIsWithCockpit( fx, true )
+}
+
+
+void function UpgradeCore_OnHarvesterTimeChanged( entity player, float old, float new, bool actuallyChanged )
+{
+	if ( new > Time() )
+		thread UpgradeCore_AnnounceHarvesters( new )
+	else if ( new > 0.0 )
+		UpgradeCore_AddHarvesterMapFeature()
+}
+
+
+void function UpgradeCore_AddHarvesterMapFeature()
+{
+	SetMapFeatureItem( 1011, "#PROMPT_PING_UPGRADE_STATION", "#LEGEND_UPGRADE_ANNOUNCEMENT_STATIONS_INIT_SUBTITLE", EVO_STATION_ICON )
+}
+
+
+void function UpgradeCore_AnnounceHarvesters( float activationTime )
+{
+	wait activationTime - Time()
+
+	UpgradeCore_AddHarvesterMapFeature()
+
+	entity player = GetLocalClientPlayer()
+	if ( !IsValid( player ) || file.showingLevelUp )
+		return
+
+	AnnouncementData announcement = Announcement_Create( "UpgradeCoreHarvesters" )
+	Announcement_SetStyle( announcement, ANNOUNCEMENT_STYLE_EVO_STATIONS )
+	Announcement_SetPurge( announcement, true )
+	announcement.duration = 3.0
+	announcement.soundAlias = EVO_HARVESTER_AVAILABLE
+	AnnouncementFromClass( player, announcement )
+}
+#endif

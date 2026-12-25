@@ -137,14 +137,6 @@ void function InitWeaponScripts()
 	MpWeaponZipline_Init()
 	MpWeaponAlternatorSMG_Init()
 	MpWeaponThermiteGrenade_Init()
-	MeleeWraithKunai_Init()
-	MpWeaponWraithKunaiPrimary_Init()
-	MeleeBoloSword_Init()
-	MpWeaponPoloSwordPrimary_Init()
-	MeleeBloodhoundAxe_Init()
-	MpWeaponBloodhoundAxePrimary_Init()
-	MeleeLifelineBaton_Init()
-	MpWeaponLifelineBatonPrimary_Init()
 	MpWeaponDeployableCover_Init()
 
 	#if DEVELOPER
@@ -172,6 +164,7 @@ void function InitWeaponScripts()
 	MpWeaponPhaseTunnel_Init()
 	MpWeaponTeslaTrap_Init()
 	MpWeaponTrophy_Init()
+	Legends_InitAbilities()
 
 	MpWeaponBasicBolt_Init()
 
@@ -4803,7 +4796,7 @@ vector function Get2DLineIntersection( vector A, vector B, vector C, vector D )
 
 int function GetSlotForWeapon( entity player, entity weapon )
 {
-	array<int> slots = [ WEAPON_INVENTORY_SLOT_PRIMARY_0, WEAPON_INVENTORY_SLOT_PRIMARY_1, WEAPON_INVENTORY_SLOT_ANTI_TITAN ]
+	array<int> slots = [ WEAPON_INVENTORY_SLOT_PRIMARY_0, WEAPON_INVENTORY_SLOT_PRIMARY_1, WEAPON_INVENTORY_SLOT_ANTI_TITAN, WEAPON_INVENTORY_SLOT_GADGET ]
 	foreach ( slot in slots )
 	{
 		if ( player.GetNormalWeapon( slot ) == weapon )
@@ -4880,6 +4873,8 @@ string function GetAttachmentPointStyle( string attachmentPoint, string weaponNa
 				return "mag_energy"
 			if ( weaponData.ammoType == "shotgun" )
 				return "mag_shotgun"
+			if ( weaponData.ammoType == "sniper" )
+				return "mag_sniper"
 			break
 
 		case "hopup":

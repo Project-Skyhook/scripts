@@ -28,7 +28,7 @@ resource/ui/menus/panels/legend.res
         wide                    740
         tall                    153
         visible			        1
-        rui                     "ui/s25/character_select_info.rpak"
+        rui                     "ui/character_select_info.rpak"
 
         pin_to_sibling			ScreenFrame
         pin_corner_to_sibling	TOP_LEFT
@@ -42,7 +42,7 @@ resource/ui/menus/panels/legend.res
         ypos					0
         wide 					502
         tall					866
-        rui 					"ui/s25/gladiator_card_squadscreen.rpak"
+        rui 					"ui/gladiator_card_squadscreen.rpak"
         visible					1
         zpos					5
 
@@ -58,7 +58,7 @@ resource/ui/menus/panels/legend.res
         ypos					60
         wide 					400
         tall					320
-        rui 					"ui/s25/character_skill_display.rpak"
+        rui 					"ui/character_skill_display.rpak"
         visible					1
         zpos					5
 
@@ -76,7 +76,7 @@ resource/ui/menus/panels/legend.res
         ypos					0
         wide 					400
         tall					320
-        rui 					"ui/s25/character_skill_display.rpak"
+        rui 					"ui/character_skill_display.rpak"
         visible					1
         zpos					5
 
@@ -94,7 +94,7 @@ resource/ui/menus/panels/legend.res
         ypos					0
         wide 					400
         tall					320
-        rui 					"ui/s25/character_skill_display.rpak"
+        rui 					"ui/character_skill_display.rpak"
         visible					1
         zpos					5
 

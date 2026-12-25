@@ -1,4 +1,4 @@
-// Bombardment Utility for Gibraltar Defensive Bombardment & Bangalore Rolling Thunder (Backported S21 fixes)
+// Bombardment Utility for Gibraltar Defensive Bombardment & Bangalore Rolling Thunder (Backported fixes)
 
 global function Bombardment_Init
 global function VerifyBombardmentWeapon

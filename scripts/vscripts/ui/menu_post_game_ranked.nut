@@ -339,7 +339,7 @@ void function AnimateXPBar( bool isFirstTime ) // TODO: IMPLEMENT
 	// 				else
 	// 				{
 	// 					RANK_UP_TIME = 3.5
-	// 					var nestedRuiHandle = RuiCreateNested( rewardDisplayRui, "levelUpAnimHandle", $"ui/s25/rank_division_up_anim.rpak" )
+	// 					var nestedRuiHandle = RuiCreateNested( rewardDisplayRui, "levelUpAnimHandle", $"ui/rank_division_up_anim.rpak" )
 	// 					RuiSetGameTime( nestedRuiHandle, "startTime", Time() )
 	// 					RuiSetString( nestedRuiHandle, "oldDivision", Localize(rd_start.emblemText))
 	// 					RuiSetString( nestedRuiHandle, "newDivision", Localize(rd_next.emblemText))

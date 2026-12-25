@@ -1,4 +1,4 @@
-// Bleed Out Mechanic Shared by several game modes (Backported from S21 Respawn server logic)
+// Bleed Out Mechanic Shared by several game modes (Backported from Respawn server logic)
 global function Bleedout_Init
 global function Bleedout_SetPlayerBleedoutType
 global function Bleedout_StartPlayerBleedout
@@ -38,6 +38,9 @@ const float BLEEDOUT_MAX_USE_DIST2_MOD = 96.0 * 96.0
 const float BLEEDOUT_DEATH_PROTECTION_DURATION = 1.05
 const float REVIVE_GUARDIAN_ANGEL_HEALTH_BONUS = 50.0
 const int   REVIVE_GUARDIAN_ANGEL_SHIELD_BONUS = 50
+const float UPGRADED_REVIVE_HEALTH = 50.0
+const float UPGRADED_REVIVE_REGEN_HEALTH = 75.0
+const float UPGRADED_REVIVE_REGEN_TIME = 8.0
 
 // Revive shield assets
 const asset FX_DRONE_MEDIC_EYE      = $"P_LL_med_drone_eye"
@@ -525,6 +528,13 @@ float function Bleedout_SetRevivedPlayerHealth( entity reviver, entity target )
 		targetHealth += REVIVE_GUARDIAN_ANGEL_HEALTH_BONUS
 		targetHealth = min( targetHealth, float( target.GetMaxHealth() ) )
 	}
+
+	// Legend upgrades: Gibraltar and Wattson revive to more health, Mirage's revives keep healing afterwards.
+	if ( PlayerHasPassive( reviver, ePassives.PAS_PAS_UPGRADE_ONE ) && ( PlayerHasPassive( reviver, ePassives.PAS_ADS_SHIELD ) || PlayerHasPassive( reviver, ePassives.PAS_BATTERY_POWERED ) ) )
+		targetHealth = max( targetHealth, UPGRADED_REVIVE_HEALTH )
+
+	if ( PlayerHasPassive( reviver, ePassives.PAS_REVIVE_HEAL ) && targetHealth < UPGRADED_REVIVE_REGEN_HEALTH )
+		EntityHealResource_Add( target, UPGRADED_REVIVE_REGEN_TIME, ( UPGRADED_REVIVE_REGEN_HEALTH - targetHealth ) / UPGRADED_REVIVE_REGEN_TIME, 0, "mp_weapon_deployable_medic", reviver )
 
 	return clamp( targetHealth, 1.0, float( target.GetMaxHealth() ) )
 }

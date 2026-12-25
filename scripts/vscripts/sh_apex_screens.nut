@@ -1126,7 +1126,7 @@ void function UpdateScreenDetails( ApexScreenState screen, int transitionStyle, 
 	//			}
 	//			else
 	//			{
-	//				badgeRuiAsset = $"ui/s25/gcard_badge_basic.rpak"
+	//				badgeRuiAsset = $"ui/gcard_badge_basic.rpak"
 	//				badgeImageAsset = tierDataList[tierIndex].imageAsset
 	//			}
 	//

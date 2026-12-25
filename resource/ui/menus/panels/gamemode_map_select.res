@@ -20,7 +20,7 @@
         wide					%100
         tall					500
         visible				    1
-        rui                     "ui/s25/dialog_content.rpak"
+        rui                     "ui/dialog_content.rpak"
 
 		pin_to_sibling			DarkenBackground
 		pin_corner_to_sibling	CENTER
@@ -38,7 +38,7 @@
         enabled					1
         proportionalToParent    1
         visible                 1
-        rui 					"ui/s25/generic_menu_header.rpak"
+        rui 					"ui/generic_menu_header.rpak"
 
         ruiArgs
         {
@@ -58,7 +58,7 @@
         wide					480
         tall					48
         visible					1
-        rui					    "ui/s25/battle_pass_footer_bar_v2.rpak"
+        rui					    "ui/battle_pass_footer_bar_v2.rpak"
 
         ruiArgs
         {
@@ -78,7 +78,7 @@
         ypos                    0
         wide					64
         tall					64
-        rui                     "ui/s25/arrow_button_square.rpak"
+        rui                     "ui/arrow_button_square.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -102,7 +102,7 @@
         ypos                    0
         wide					64
         tall					64
-        rui                     "ui/s25/arrow_button_square.rpak"
+        rui                     "ui/arrow_button_square.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -123,7 +123,7 @@
         ypos                    0
         xpos                    0
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         sound_accept            "UI_Menu_GameMode_Select"
@@ -152,7 +152,7 @@
         ypos                    0
         xpos                    15
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         sound_accept            "UI_Menu_GameMode_Select"
@@ -181,7 +181,7 @@
         ypos                    0
         xpos                    15
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         sound_accept            "UI_Menu_GameMode_Select"
@@ -210,7 +210,7 @@
         ypos                    0
         xpos                    15
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         scaleImage              1
@@ -239,7 +239,7 @@
         ypos                    0
         xpos                    15
         zpos                    10
-        rui                     "ui/s25/gamemode_select_lobby_button.rpak"
+        rui                     "ui/gamemode_select_lobby_button.rpak"
         labelText               ""
         visible					1
         scaleImage              1

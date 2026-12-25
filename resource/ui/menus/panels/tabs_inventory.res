@@ -20,7 +20,7 @@ resource/ui/menus/panels/tabs_inventory.res
         visible					1
         enabled					1
         proportionalToParent    1
-        rui 					"ui/s25/tall_tabs_background.rpak"
+        rui 					"ui/tall_tabs_background.rpak"
     }
 
 	LeftNavButton
@@ -30,7 +30,7 @@ resource/ui/menus/panels/tabs_inventory.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab0
@@ -149,7 +149,7 @@ resource/ui/menus/panels/tabs_inventory.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab7

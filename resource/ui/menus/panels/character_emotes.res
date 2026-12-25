@@ -21,7 +21,7 @@
         zpos                    4
         wide                    550
         tall                    33
-        rui                     "ui/s25/character_items_header.rpak"
+        rui                     "ui/character_items_header.rpak"
     }
 
 	SectionButton0
@@ -34,7 +34,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -53,7 +53,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -76,7 +76,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -99,7 +99,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -122,7 +122,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -145,7 +145,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -168,7 +168,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -191,7 +191,7 @@
 		tall			    56
 		visible			    0
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 
 
         ruiArgs
@@ -215,7 +215,7 @@
 		tall			    196
 		visible			    1
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
         activeInputExclusivePaint	gamepad
 
         ruiArgs
@@ -235,7 +235,7 @@
 		tall			    196
 		visible			    1
 		labelText           ""
-        rui					"ui/s25/character_section_button.rpak"
+        rui					"ui/character_section_button.rpak"
 		activeInputExclusivePaint		keyboard
 
 		ruiArgs

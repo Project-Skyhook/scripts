@@ -21,6 +21,8 @@ global function CryptoDrone_OnPlayerTeamChanged
 
 #if SERVER
 global function GetPlayerCamera
+global function CryptoDrone_GetRangeScale
+global function CryptoDrone_GiveExplosionSpeedBoost
 
 
 
@@ -67,6 +69,10 @@ const string DRONE_RECALL_3P = "Char_11_TacticalA_A"
 const string DRONE_RECALL_CRYPTO_3P = "Char_11_TacticalA_A"
 
 global const float NEUROLINK_RANGE = 1181.1
+const float UPGRADE_DRONE_RANGE_SCALE = 1.25
+const float UPGRADE_DRONE_SCAN_LINGER_TIME = 1.5
+const float UPGRADE_DRONE_SPEED_BOOST = 0.15
+const float UPGRADE_DRONE_SPEED_BOOST_TIME = 5.0
 global const float MAX_FLIGHT_RANGE = 7913 //
 const float WARNING_RANGE = 5906 //
 const float DEPLOYABLE_CAMERA_THROW_POWER = 25.0
@@ -166,11 +172,11 @@ void function PlayScreenTransition( entity player, bool playFastTransition )
 	var transitionRui
 	if ( playFastTransition )
 	{
-		transitionRui = CreateFullscreenRui( $"ui/s25/camera_transition_fast.rpak" )
+		transitionRui = CreateFullscreenRui( $"ui/camera_transition_fast.rpak" )
 	}
 	else
 	{
-		transitionRui = CreateFullscreenRui( $"ui/s25/camera_transition.rpak" )
+		transitionRui = CreateFullscreenRui( $"ui/camera_transition.rpak" )
 		if ( IsValid( file.cryptoAnimatedTacticalRui ) )
 		{
 			RuiSetFloat( file.cryptoAnimatedTacticalRui, "loopStartTime", Time() )
@@ -715,7 +721,7 @@ void function CryptoDrone_OnUsePressed( entity player )
 		return
 	}
 
-	// 5. Remote Survey Beacon scan (instant S21 Crypto QoL!)
+	// 5. Remote Survey Beacon scan (instant Crypto QoL!)
 	if ( target.GetScriptName() == "survey_beacon" && !target.e.isBusy )
 	{
 		target.e.isBusy = true
@@ -788,8 +794,15 @@ void function OnDroneKilled( entity vehicle, var damageInfo )
 	if( !IsValid(ability) )
 		return
 
-	ability.SetMods( [] )
+	// Upgrade: a destroyed drone recharges twice as fast.
+	array<string> droneMods
+	if ( owner.HasPassive( ePassives.PAS_TAC_UPGRADE_THREE ) )
+		droneMods.append( "upgrade_drone_fast_recharge" )
+
+	ability.SetMods( droneMods )
 	ability.SetWeaponPrimaryClipCount( 0 )
+
+	CryptoDrone_GiveExplosionSpeedBoost( owner )
 }
 
 void function OnDroneDamaged(entity drone, var damageInfo)
@@ -816,9 +829,10 @@ void function OnDroneDamaged(entity drone, var damageInfo)
 entity function CreateScanTrigger( entity drone )
 {
 	entity trigger = CreateEntity( "trigger_cylinder" )
-	trigger.SetRadius( CAMERA_SCAN_RANGE )
-	trigger.SetAboveHeight( CAMERA_SCAN_RANGE/2 ) //Still not quite a sphere, will see if close enough
-	trigger.SetBelowHeight( CAMERA_SCAN_RANGE/2 )
+	float scanRange = CAMERA_SCAN_RANGE * CryptoDrone_GetRangeScale( drone.GetOwner() )
+	trigger.SetRadius( scanRange )
+	trigger.SetAboveHeight( scanRange / 2 ) //Still not quite a sphere, will see if close enough
+	trigger.SetBelowHeight( scanRange / 2 )
 	SetTeam( trigger, drone.GetTeam() )
 	trigger.SetOwner( drone.GetOwner() )
 	trigger.RemoveFromAllRealms()
@@ -862,7 +876,44 @@ void function OnScanTriggerLeave( entity trigger, entity ent )
 	if ( !IsEnemyTeam( triggerTeam, ent.GetTeam() ) )
 		return
 
-	OnSonarTriggerLeaveInternalGrenade( trigger, ent )
+	entity owner = trigger.GetOwner()
+	if ( IsValid( owner ) && owner.HasPassive( ePassives.PAS_TAC_UPGRADE_ONE ) )
+		thread CryptoDrone_EndScanAfterDelay( trigger, ent, triggerTeam )
+	else
+		OnSonarTriggerLeaveInternalGrenade( trigger, ent )
+}
+
+// Upgrade: enemies stay revealed for a moment after leaving the drone's view.
+void function CryptoDrone_EndScanAfterDelay( entity trigger, entity ent, int team )
+{
+	ent.EndSignal( "OnDestroy" )
+
+	wait UPGRADE_DRONE_SCAN_LINGER_TIME
+
+	if ( !ent.e.sonarTriggers.contains( trigger ) )
+		return
+
+	if ( IsValid( trigger ) && trigger.IsTouching( ent ) )
+		return
+
+	ent.e.sonarTriggers.fastremovebyvalue( trigger )
+	SonarEndGrenadeGrenade( ent, team )
+}
+
+// Upgrade: longer Neurolink and EMP range.
+float function CryptoDrone_GetRangeScale( entity owner )
+{
+	return IsValid( owner ) && owner.HasPassive( ePassives.PAS_PAS_UPGRADE_ONE ) ? UPGRADE_DRONE_RANGE_SCALE : 1.0
+}
+
+// Upgrade: a short burst of speed when the drone fires its EMP or is destroyed.
+void function CryptoDrone_GiveExplosionSpeedBoost( entity owner )
+{
+	if ( !IsValid( owner ) || !IsAlive( owner ) || Bleedout_IsBleedingOut( owner ) || !owner.HasPassive( ePassives.PAS_TAC_UPGRADE_THREE ) )
+		return
+
+	StatusEffect_AddTimed( owner, eStatusEffect.adrenaline_visuals, 1.0, UPGRADE_DRONE_SPEED_BOOST_TIME, UPGRADE_DRONE_SPEED_BOOST_TIME )
+	StatusEffect_AddTimed( owner, eStatusEffect.speed_boost, UPGRADE_DRONE_SPEED_BOOST, UPGRADE_DRONE_SPEED_BOOST_TIME, 0.25 )
 }
 
 
@@ -1677,7 +1728,7 @@ void function Camera_OnBeginView( entity player, int statusEffect, bool actually
 	if ( player != GetLocalViewPlayer() )
 		return
 
-	file.cameraRui = CreateFullscreenRui( $"ui/s25/camera_view.rpak" )
+	file.cameraRui = CreateFullscreenRui( $"ui/camera_view.rpak" )
 	RuiTrackFloat( file.cameraRui, "empFrac", player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.crypto_camera_is_emp )
 	RuiTrackFloat( file.cameraRui, "recallFrac", player, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.crypto_camera_is_recalling )
 	RuiTrackFloat( file.cameraRui, "playerHealthFrac", player, RUI_TRACK_HEALTH )
@@ -2309,7 +2360,7 @@ void function CryptoDrone_CreateHUDMarker( entity drone )
 	drone.EndSignal( "OnDestroy" )
 	entity localViewPlayer = GetLocalViewPlayer()
 
-	var rui = CreateCockpitRui( $"ui/s25/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), drone.GetOrigin() ) )
+	var rui = CreateCockpitRui( $"ui/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( localViewPlayer.EyePosition(), drone.GetOrigin() ) )
 	RuiSetImage( rui, "icon", $"rui/hud/tactical_icons/tactical_crypto" )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetBool( rui, "pinToEdge", true )
@@ -2332,7 +2383,7 @@ void function CameraView_CreateHUDMarker( entity player )
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "CameraViewEnd" )
 
-	var rui = CreateFullscreenRui( $"ui/s25/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), player.GetOrigin() ) )
+	var rui = CreateFullscreenRui( $"ui/crytpo_drone_offscreen.rpak", RuiCalculateDistanceSortKey( player.EyePosition(), player.GetOrigin() ) )
 	RuiSetImage( rui, "icon", $"rui/hud/common/crypto_logo" )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetBool( rui, "pinToEdge", true )
@@ -2358,7 +2409,7 @@ var function GetCameraCircleStatusRui()
 
 var function CreateCameraCircleStatusRui()
 {
-	file.cameraCircleStatusRui = CreateFullscreenRui( $"ui/s25/camera_circle_status.rpak" )
+	file.cameraCircleStatusRui = CreateFullscreenRui( $"ui/camera_circle_status.rpak" )
 	entity localViewPlayer = GetLocalViewPlayer()
 	RuiTrackFloat( file.cameraCircleStatusRui, "deathfieldDistance", localViewPlayer, RUI_TRACK_DEATHFIELD_DISTANCE )
 	RuiTrackFloat( file.cameraCircleStatusRui, "cameraViewFrac", localViewPlayer, RUI_TRACK_STATUS_EFFECT_SEVERITY, eStatusEffect.camera_view )
@@ -2381,7 +2432,7 @@ var function GetCryptoAnimatedTacticalRui()
 
 var function CreateCryptoAnimatedTacticalRui()
 {
-	file.cryptoAnimatedTacticalRui = CreateCockpitPostFXRui( $"ui/s25/crypto_tactical.rpak", HUD_Z_BASE )
+	file.cryptoAnimatedTacticalRui = CreateCockpitPostFXRui( $"ui/crypto_tactical.rpak", HUD_Z_BASE )
 	entity localViewPlayer = GetLocalViewPlayer()
 	if ( IsValid( localViewPlayer ) )
 	{

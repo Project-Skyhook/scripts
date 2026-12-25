@@ -717,14 +717,14 @@ int function UpdateChallengeBoxRows( int rowCount, var mainRUI, array<var> butto
 			Assert( ItemFlavor_GetType( sourceFlav ) == eItemType.calevent_collection || ItemFlavor_GetType( sourceFlav ) == eItemType.calevent_themedshop )
 			if ( ItemFlavor_GetType( sourceFlav ) == eItemType.calevent_collection )
 			{
-				asset nestedAsset = $"ui/s25/collection_event_challenge_header_badge.rpak"
+				asset nestedAsset = $"ui/collection_event_challenge_header_badge.rpak"
 				var nestedHandle  = RuiCreateNested( mainRUI, "headerBadgeHandle", nestedAsset )
 				RuiSetAsset( nestedHandle, "bgPatternImage", CollectionEvent_GetBGPatternImage( sourceFlav ) )
 				RuiSetAsset( nestedHandle, "headerIcon", CollectionEvent_GetHeaderIcon( sourceFlav ) )
 			}
 			else //
 			{
-				asset nestedAsset = $"ui/s25/themed_shop_event_challenge_header_icon.rpak"
+				asset nestedAsset = $"ui/themed_shop_event_challenge_header_icon.rpak"
 				var nestedHandle  = RuiCreateNested( mainRUI, "headerBadgeHandle", nestedAsset )
 				RuiSetAsset( nestedHandle, "headerIcon", ThemedShopEvent_GetHeaderIcon( sourceFlav ) )
 			}

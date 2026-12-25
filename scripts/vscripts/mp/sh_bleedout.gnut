@@ -41,6 +41,7 @@ const bool DEFAULT_DEATH_ON_TEAM_BLEEDOUT = true
 //MEDIC BLEEDOUT RULES
 const float MEDIC_FIRSTAID_TIME = 4.5
 const float GIB_DOME_REVIVE_TIME = 4.5
+const float FASTER_REVIVES_TIME_SCALE = 0.8
 
 global enum eReviveTypes
 {
@@ -280,7 +281,12 @@ float function Bleedout_GetFirstAidTime( entity player )
 	int type = player.GetPlayerNetInt( "bleedoutType" )
 
 	if ( PlayerHasPassive( player, ePassives.PAS_MEDIC ) )
+	{
+		if ( PlayerHasPassive( player, ePassives.PAS_FASTER_REVIVES ) )
+			return MEDIC_FIRSTAID_TIME * FASTER_REVIVES_TIME_SCALE
+
 		return MEDIC_FIRSTAID_TIME
+	}
 
 	if ( GibraltarIsInDome( player ) && GetCurrentPlaylistVarInt( "gibraltar_fast_revive", 0 ) == 1 )
 		return GIB_DOME_REVIVE_TIME

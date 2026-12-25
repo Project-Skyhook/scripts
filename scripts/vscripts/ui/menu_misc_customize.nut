@@ -4,8 +4,6 @@ global function InitMiscCustomizeMenu
 struct
 {
 	var        menu
-	var        decorationRui
-	var        titleRui
 	array<var> tabBodyPanelList
 
 	//
@@ -19,9 +17,6 @@ void function InitMiscCustomizeMenu( var newMenuArg ) //
 
 	SetTabRightSound( menu, "UI_Menu_ArmoryTab_Select" )
 	SetTabLeftSound( menu, "UI_Menu_ArmoryTab_Select" )
-
-	file.decorationRui = Hud_GetRui( Hud_GetChild( menu, "Decoration" ) )
-	file.titleRui = Hud_GetRui( Hud_GetChild( menu, "Title" ) )
 
 	file.tabBodyPanelList = [
 		Hud_GetChild( menu, "LoadscreenPanel" )
@@ -43,8 +38,7 @@ void function InitMiscCustomizeMenu( var newMenuArg ) //
 
 void function MiscCustomizeMenu_OnOpen()
 {
-	RuiSetGameTime( file.decorationRui, "initTime", Time() )
-	RuiSetString( file.titleRui, "title", Localize( "#MISC_CUSTOMIZATION" ).toupper() )
+	SetTabBanner( file.menu, Localize( "#MISC_CUSTOMIZATION" ).toupper(), $"rui/rui_screens/apex_logo" )
 
 	AddCallback_OnTopLevelCustomizeContextChanged( file.menu, MiscCustomizeMenu_Update )
 	MiscCustomizeMenu_Update( file.menu )

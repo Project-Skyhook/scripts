@@ -5,8 +5,28 @@ global function Arenas_SetWeaponHudMarketOpen
 global function Arenas_DebugWeaponHud
 #endif
 
+const vector SENTINEL_ENERGIZED_COLOR = <134, 255, 221>
+const float SENTINEL_REENERGIZE_HINT_FRAC = 0.18
+
+enum eChargeBar
+{
+	NONE,
+	NEMESIS,
+	SENTINEL,
+}
+
+enum eSentinelBar
+{
+	NEEDS_CELL,
+	READY,
+	ENERGIZING,
+	ENERGIZED,
+	RUNNING_OUT,
+}
+
 struct
 {
+	int sentinelBarState
 	bool shopOpen
 	bool marketOpen
 	var rui
@@ -108,13 +128,13 @@ bool function Arenas_UsesAddedWeaponHud( entity player )
 	foreach ( int slot in [0,1] )
 	{
 		entity weapon = player.GetNormalWeapon( slot )
-		if ( ArenasCar_IsWeapon( weapon ) || ArenasNemesis_IsWeapon( weapon )
-			|| (IsValid( weapon ) && Arenas_IsAkimboRef( weapon.GetWeaponClassName() )) )
+		if ( Car_IsWeapon( weapon ) || Nemesis_IsWeapon( weapon ) || Sentinel_IsWeapon( weapon )
+			|| (IsValid( weapon ) && IsAkimboRef( weapon.GetWeaponClassName() )) )
 			return true
 	}
 	entity active = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	return IsValid( active ) && (active.GetWeaponClassName() == ARENAS_MOBILE_HMG
-		|| active.GetWeaponClassName() == Arenas_MOUNTED_TURRET_WEAPON_NAME)
+	return IsValid( active ) && (active.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
+		|| active.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
 }
 
 void function Arenas_TrackWeaponHud( entity localPlayer )
@@ -122,8 +142,9 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 	localPlayer.EndSignal( "OnDestroy" )
 	WaitFrame()
 
-	var rui = CreatePermanentCockpitPostFXRui( $"ui/arenas/s25/weapon_hud_v2.rpak", HUD_Z_BASE )
-	var nemesisChargeRui
+	var rui = CreatePermanentCockpitPostFXRui( $"ui/weapon_hud_v2.rpak", HUD_Z_BASE )
+	var chargeRui
+	int shownCharge = eChargeBar.NONE
 	RuiSetBool( rui, "showChargeBar", false )
 	RuiSetFloat3( rui, "chargeBarBorderOverlayColor", SrgbToLinear( <255,119,0> / 255.0 ) )
 	RuiSetBool( rui, "showChargeBarBorderColor", false )
@@ -196,8 +217,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 			if ( !IsValid( retainedPrimaryWeapon ) || (retainedPrimaryWeapon != primary && retainedPrimaryWeapon != secondary) )
 				retainedPrimaryWeapon = null
 			bool activePrimary = IsValid( weapon ) && (weapon == primary || weapon == secondary)
-			bool activeSheila = IsValid( weapon ) && (weapon.GetWeaponClassName() == ARENAS_MOBILE_HMG
-				|| weapon.GetWeaponClassName() == Arenas_MOUNTED_TURRET_WEAPON_NAME)
+			bool activeSheila = IsValid( weapon ) && (weapon.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
+				|| weapon.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
 			if ( activePrimary )
 				retainedPrimaryWeapon = weapon
 			else if ( !activeSheila )
@@ -212,8 +233,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 					weapon = IsValid( primary ) ? primary : secondary
 			}
 			bool hasDisplayWeapon = IsValid( weapon ) && (weapon == primary || weapon == secondary
-				|| weapon.GetWeaponClassName() == ARENAS_MOBILE_HMG
-				|| weapon.GetWeaponClassName() == Arenas_MOUNTED_TURRET_WEAPON_NAME)
+				|| weapon.GetWeaponClassName() == MOBILE_HMG_WEAPON_NAME
+				|| weapon.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME)
 			if ( !hasDisplayWeapon )
 				weapon = null
 		}
@@ -252,29 +273,140 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		}
 		// The nested bar shares the parent HUD lifetime and visibility. Read
 		// the replicated charge every frame, including decay while holstered.
-		bool showNemesisCharge = show && ArenasNemesis_IsWeapon( weapon )
-		if ( showNemesisCharge && nemesisChargeRui == null )
+		int charge = eChargeBar.NONE
+		if ( show && Nemesis_IsWeapon( weapon ) )
+			charge = eChargeBar.NEMESIS
+		else if ( show && Sentinel_IsWeapon( weapon ) )
+			charge = eChargeBar.SENTINEL
+
+		if ( charge != shownCharge )
 		{
-			nemesisChargeRui = RuiCreateNested( rui, "chargedHandle", $"ui/arenas/s25/weapon_hud_charged_nemesis.rpak" )
-			if ( nemesisChargeRui != null )
-			{
-				RuiSetFloat3( nemesisChargeRui, "startBorderColor", SrgbToLinear( <127,127,127> / 255.0 ) )
-				RuiSetFloat3( nemesisChargeRui, "middleBorderColor", SrgbToLinear( <84,130,219> / 255.0 ) )
-				RuiSetFloat3( nemesisChargeRui, "endBorderColor", SrgbToLinear( <92,191,218> / 255.0 ) )
-				RuiSetFloat( nemesisChargeRui, "chargeBarTimeRemaining", -1.0 )
-			}
-		}
-		else if ( !showNemesisCharge && nemesisChargeRui != null )
-		{
-			// S3 does not gate a nested draw through the S25 parent boolean.
+			// S3 does not gate a nested draw through the parent boolean.
 			// Destroy the owned child rather than leaving an empty bar behind.
-			RuiDestroyNestedIfAlive( rui, "chargedHandle" )
-			nemesisChargeRui = null
+			if ( chargeRui != null )
+				RuiDestroyNestedIfAlive( rui, "chargedHandle" )
+			chargeRui = null
+			if ( shownCharge == eChargeBar.SENTINEL )
+			{
+				RuiSetBool( rui, "showChargeBarBorderColor", false )
+				RuiSetBool( rui, "showChargedAmmoOverride", false )
+				RuiSetBool( rui, "showChargedAmmoIconOverride", false )
+				RuiSetFloat3( rui, "chargeBarBorderOverlayColor", SrgbToLinear( <255,119,0> / 255.0 ) )
+			}
+
+			if ( charge == eChargeBar.NEMESIS )
+				chargeRui = Arenas_CreateNemesisChargeBar( rui )
+			else if ( charge == eChargeBar.SENTINEL )
+				chargeRui = Arenas_CreateSentinelChargeBar( rui )
+			shownCharge = charge
+			RuiSetBool( rui, "showChargeBar", chargeRui != null )
 		}
-		RuiSetBool( rui, "showChargeBar", showNemesisCharge && nemesisChargeRui != null )
-		if ( nemesisChargeRui != null )
-			RuiSetFloat( nemesisChargeRui, "chargeBarFrac", showNemesisCharge ? ArenasNemesis_GetCharge( weapon ) : 0.0 )
+
+		if ( chargeRui != null )
+		{
+			if ( charge == eChargeBar.NEMESIS )
+				RuiSetFloat( chargeRui, "chargeBarFrac", Nemesis_GetCharge( weapon ) )
+			else
+				Arenas_UpdateSentinelChargeBar( rui, chargeRui, player, weapon )
+		}
 		WaitFrame()
+	}
+}
+
+var function Arenas_CreateNemesisChargeBar( var rui )
+{
+	var chargeRui = RuiCreateNested( rui, "chargedHandle", $"ui/weapon_hud_charged_nemesis.rpak" )
+	if ( chargeRui == null )
+		return null
+
+	RuiSetFloat3( chargeRui, "startBorderColor", SrgbToLinear( <127,127,127> / 255.0 ) )
+	RuiSetFloat3( chargeRui, "middleBorderColor", SrgbToLinear( <84,130,219> / 255.0 ) )
+	RuiSetFloat3( chargeRui, "endBorderColor", SrgbToLinear( <92,191,218> / 255.0 ) )
+	RuiSetFloat( chargeRui, "chargeBarTimeRemaining", -1.0 )
+	return chargeRui
+}
+
+var function Arenas_CreateSentinelChargeBar( var rui )
+{
+	var chargeRui = RuiCreateNested( rui, "chargedHandle", $"ui/weapon_hud_charged.rpak" )
+	if ( chargeRui == null )
+		return null
+
+	RuiSetFloat3( rui, "chargedAmmoOverrideColor", SrgbToLinear( SENTINEL_ENERGIZED_COLOR / 255.0 ) )
+	RuiSetImage( rui, "chargedAmmoIconOverride", $"rui/hud/gametype_icons/survival/sur_ammo_sniper_charged" )
+	RuiSetImage( chargeRui, "chargeIcon", $"rui/hud/loot/loot_stim_shield_small" )
+	RuiSetFloat3( chargeRui, "ammoColor", SrgbToLinear( ammoColors["sniper"] ) )
+	RuiSetBool( chargeRui, "showChargeBar", true )
+	RuiSetBool( chargeRui, "showChargeBarBorder", true )
+	RuiSetBool( chargeRui, "showChargeIcon", true )
+	RuiSetBool( chargeRui, "showChargeIconBG", true )
+	file.sentinelBarState = -1
+	return chargeRui
+}
+
+// Waiting for a cell, charging with it, and running out after that.
+void function Arenas_UpdateSentinelChargeBar( var rui, var chargeRui, entity player, entity weapon )
+{
+	// Only the player's own inventory is known here.
+	bool hasCell = player == GetLocalClientPlayer() && Sentinel_HasConsumable( player )
+	float energizingFrac = Sentinel_GetEnergizingFrac( player, weapon )
+	float energizedFrac = Sentinel_GetEnergizedFrac( weapon )
+
+	int state = hasCell ? eSentinelBar.READY : eSentinelBar.NEEDS_CELL
+	if ( energizingFrac >= 0.0 )
+		state = eSentinelBar.ENERGIZING
+	else if ( Sentinel_IsEnergized( weapon ) )
+		state = hasCell && energizedFrac < SENTINEL_REENERGIZE_HINT_FRAC ? eSentinelBar.RUNNING_OUT : eSentinelBar.ENERGIZED
+
+	if ( state != file.sentinelBarState )
+	{
+		file.sentinelBarState = state
+		bool energizing = state == eSentinelBar.ENERGIZING
+		bool energized = state == eSentinelBar.ENERGIZED || state == eSentinelBar.RUNNING_OUT
+		vector barLeft = SrgbToLinear( (energized ? <0,155,146> : <22,110,194>) / 255.0 )
+		vector barRight = SrgbToLinear( (energized ? SENTINEL_ENERGIZED_COLOR : <73,161,245>) / 255.0 )
+		vector background = SrgbToLinear( <130,130,130> / 255.0 )
+		float saturation = state == eSentinelBar.NEEDS_CELL ? 0.0 : 1.0
+
+		string label = ""
+		string hint = ""
+		if ( state == eSentinelBar.NEEDS_CELL )
+			hint = Localize( "#WPN_SENTINEL_ENERGIZE_CONSUMABLE_REQUIRED", "1", Localize( "#SURVIVAL_PICKUP_HEALTH_COMBO_SMALL" ) )
+		else if ( state == eSentinelBar.READY )
+			hint = Localize( "#WPN_SENTINEL_ENERGIZE_HINT" )
+		else if ( state == eSentinelBar.RUNNING_OUT )
+			hint = Localize( "#WPN_SENTINEL_REENERGIZE_HINT" )
+		else
+			label = Localize( energizing ? "#WPN_SENTINEL_ENERGIZING_LABEL" : "#WPN_SENTINEL_ENERGIZE_LABEL" )
+
+		foreach ( var target in [ rui, chargeRui ] )
+		{
+			RuiSetBool( target, "showChargeBarBorderColor", energized )
+			RuiSetFloat3( target, "chargeBarBorderOverlayColor", barLeft )
+			RuiSetBool( target, "showChargedAmmoIconOverride", energized )
+		}
+		RuiSetBool( rui, "showChargedAmmoOverride", energized )
+
+		RuiSetString( chargeRui, "chargeBarTextLeft", label )
+		RuiSetString( chargeRui, "chargeBarTextLeftLong", hint )
+		RuiSetBool( chargeRui, "showChargeProgressBar", energizing || energized )
+		RuiSetFloat3( chargeRui, "chargeBarColorLeft", barLeft )
+		RuiSetFloat3( chargeRui, "chargeBarColorRight", barRight )
+		RuiSetFloat3( chargeRui, "chargeBGcolor", energized ? barLeft : background )
+		RuiSetFloat3( chargeRui, "iconBGColor", energized ? barRight : background )
+		RuiSetFloat( chargeRui, "chargeBorderSaturation", saturation )
+		RuiSetFloat( chargeRui, "chargeIconSaturation", saturation )
+	}
+
+	if ( state == eSentinelBar.ENERGIZING )
+	{
+		RuiSetFloat( chargeRui, "chargeBarFrac", energizingFrac )
+		RuiSetFloat( chargeRui, "chargeBarTimeRemaining", (1.0 - energizingFrac) * Sentinel_GetEnergizeTime( weapon ) )
+	}
+	else
+	{
+		RuiSetFloat( chargeRui, "chargeBarFrac", energizedFrac )
+		RuiSetFloat( chargeRui, "chargeBarTimeRemaining", -1.0 )
 	}
 }
 
@@ -330,8 +462,8 @@ void function Arenas_ClearWeaponHud( var rui, entity player )
 void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, entity primary, entity secondary )
 {
 	string weaponClass = weapon.GetWeaponClassName()
-	bool isMobileSheila = weaponClass == ARENAS_MOBILE_HMG
-	bool isSheila = isMobileSheila || weaponClass == Arenas_MOUNTED_TURRET_WEAPON_NAME
+	bool isMobileSheila = weaponClass == MOBILE_HMG_WEAPON_NAME
+	bool isSheila = isMobileSheila || weaponClass == MOUNTED_TURRET_WEAPON_NAME
 	int selectedTab = -1
 	if ( isSheila || weapon == primary )
 		selectedTab = 0
@@ -353,11 +485,11 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiSetFloat3( rui, "ammoColorTab0", Arenas_WeaponHudColor( isSheila ? weapon : primary ) )
 	RuiSetFloat3( rui, "ammoColorTab1", Arenas_WeaponHudColor( isSheila ? null : secondary ) )
 	RuiSetFloat3( rui, "ammoColor", ammoColor )
-	RuiSetBool( rui, "sightDisabled", ArenasAkimbo_IsWeapon( weapon ) && weapon.GetScriptInt0() == 0 )
+	RuiSetBool( rui, "sightDisabled", Akimbo_IsWeapon( weapon ) && weapon.GetScriptInt0() == 0 )
 	RuiSetBool( rui, "ammoPoolVisible", weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
 	RuiSetBool( rui, "isWeaponAmped", weapon.GetWeaponSettingBool( eWeaponVar.is_burn_mod ) )
 
-	// The S25 panel also displays CAR's alternate pool and a paired magazine.
+	// The panel also displays CAR's alternate pool and a paired magazine.
 	// All ammo counts use the same per-frame writer, so switching back from a
 	// special weapon cannot retain an entity tracker for the previous gun.
 	RuiSetFloat( rui, "lowAmmoFrac", weapon.GetWeaponSettingFloat( eWeaponVar.low_ammo_fraction ) )
@@ -365,13 +497,13 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiTrackFloat( rui, "ammoRegenRate", weapon, RUI_TRACK_WEAPON_AMMO_REGEN_RATE )
 	RuiTrackFloat( rui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 	RuiTrackFloat( rui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
-	asset hudIcon = isSheila ? $"rui/arenas/weapon_icons/weapon_rampart_turret" : ArenasAkimbo_GetHudIcon( weapon )
+	asset hudIcon = isSheila ? $"rui/weapon_icons/weapon_rampart_turret" : Akimbo_GetHudIcon( weapon )
 	RuiSetImage( rui, "hudIcon", hudIcon )
 
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
 	int weaponTier = isSheila ? eLootTier.EPIC : data.tier
 	RuiSetInt( rui, "weaponTier", weaponTier )
-	bool locked = ArenasAkimbo_IsWeapon( weapon )
+	bool locked = Akimbo_IsWeapon( weapon )
 		|| (SURVIVAL_Loot_IsRefValid( data.ref ) && SURVIVAL_Weapon_IsAttachmentLocked( data.ref ))
 	vector rarityColor = SrgbToLinear( <0.3,0.3,0.3> )
 	if ( weaponTier > 0 && (locked || weaponTier > 1) )
@@ -383,20 +515,20 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	asset ammoIcon = data.fakeAmmoIcon
 	if ( isSheila )
 		ammoIcon = $"rui/hud/gametype_icons/survival/sur_ammo_rampart_hmg"
-	else if ( ArenasCar_IsWeapon( weapon ) )
-		ammoIcon = SURVIVAL_Loot_GetLootDataByRef( ArenasCar_GetActiveAmmoRef( weapon ) ).hudIcon
+	else if ( Car_IsWeapon( weapon ) )
+		ammoIcon = SURVIVAL_Loot_GetLootDataByRef( Car_GetActiveAmmoRef( weapon ) ).hudIcon
 	else if ( data.tier != eLootTier.HEIRLOOM && SURVIVAL_Loot_IsRefValid( data.ammoType ) )
 		ammoIcon = SURVIVAL_Loot_GetLootDataByRef( data.ammoType ).hudIcon
 	if ( ammoIcon == $"" )
 		ammoIcon = $"rui/hud/gametype_icons/survival/sur_ammo_unique"
 	RuiSetImage( rui, "ammoIcon", ammoIcon )
-	bool isCar = ArenasCar_IsWeapon( weapon )
+	bool isCar = Car_IsWeapon( weapon )
 	RuiSetBool( rui, "hasAltAmmo", isCar )
 	RuiSetInt( rui, "altMaxAmmo", 0 )
-	RuiSetImage( rui, "altAmmoIcon", isCar ? (ArenasCar_GetAlternateAmmoRef( weapon ) == "bullet"
-		? $"rui/arenas/car_ui/secondary_light_ammo"
-		: $"rui/arenas/car_ui/secondary_heavy_ammo") : $"" )
-	RuiSetFloat3( rui, "altAmmoColor", isCar ? SrgbToLinear( ammoColors[ArenasCar_GetAlternateAmmoRef( weapon )] ) : <0,0,0> )
+	RuiSetImage( rui, "altAmmoIcon", isCar ? (Car_GetAlternateAmmoRef( weapon ) == "bullet"
+		? $"rui/car_ui/secondary_light_ammo"
+		: $"rui/car_ui/secondary_heavy_ammo") : $"" )
+	RuiSetFloat3( rui, "altAmmoColor", isCar ? SrgbToLinear( ammoColors[Car_GetAlternateAmmoRef( weapon )] ) : <0,0,0> )
 
 	array<string> allowedPoints = Arenas_GetWeaponAttachmentPoints( data.ref, weapon.GetMods() )
 	array<string> points = ["barrel", "grip", "mag", "sight", "hopup", "hopupMulti_a", "hopupMulti_b"]
@@ -405,7 +537,7 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	{
 		string point = points[i]
 		string slot = slots[i]
-		bool allowed = allowedPoints.contains( point ) || (point == "sight" && ArenasAkimbo_IsWeapon( weapon ))
+		bool allowed = allowedPoints.contains( point ) || (point == "sight" && Akimbo_IsWeapon( weapon ))
 		int tier = 0
 		asset icon = $""
 		if ( allowed )
@@ -434,10 +566,10 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 {
 	int clip = maxint( 0, weapon.GetWeaponPrimaryClipCount() )
 	int capacity = maxint( clip, weapon.GetWeaponPrimaryClipCountMax() )
-	if ( ArenasAkimbo_IsWeapon( weapon ) )
+	if ( Akimbo_IsWeapon( weapon ) )
 	{
-		int pairClip = ArenasAkimbo_GetHudClip( weapon )
-		int pairCapacity = ArenasAkimbo_GetHudCapacity( weapon )
+		int pairClip = Akimbo_GetHudClip( weapon )
+		int pairCapacity = Akimbo_GetHudCapacity( weapon )
 		if ( pairClip >= 0 && pairCapacity >= pairClip )
 		{
 			clip = pairClip
@@ -447,7 +579,7 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 	RuiSetFloat( rui, "maxMagAmmo", float( capacity ) )
 	RuiSetFloat( rui, "clipAmmoFrac", capacity > 0 ? min( 1.0, (float( clip ) + 0.001) / float( capacity ) ) : 0.0 )
 	string weaponClass = weapon.GetWeaponClassName()
-	bool isSheila = weaponClass == ARENAS_MOBILE_HMG || weaponClass == Arenas_MOUNTED_TURRET_WEAPON_NAME
+	bool isSheila = weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME
 	// Infinity is a gameplay property, never a guessed large reserve count.
 	bool infinite = GetCurrentPlaylistVarBool( "survival_infinite_ammo", false )
 		|| weapon.GetWeaponSettingBool( eWeaponVar.ammo_no_remove_from_stockpile )
@@ -456,9 +588,9 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 		: weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
 	RuiSetFloat( rui, "maxAmmo", isSheila ? 0.0 : (infinite ? -1.0 : float( maxint( 0, reserve ) )) )
 	RuiSetFloat( rui, "remainingAmmoFrac", 1.0 )
-	if ( ArenasCar_IsWeapon( weapon ) )
+	if ( Car_IsWeapon( weapon ) )
 	{
-		int alternatePool = eAmmoPoolType[ArenasCar_GetAlternateAmmoRef( weapon )]
+		int alternatePool = eAmmoPoolType[Car_GetAlternateAmmoRef( weapon )]
 		// Unlike maxAmmo, this integer field has no infinity sentinel.
 		RuiSetInt( rui, "altMaxAmmo", maxint( 0, player.AmmoPool_GetCount( alternatePool ) ) )
 	}
@@ -473,10 +605,10 @@ void function Arenas_UpdateWeaponHudFireMode( var rui, entity player, entity wea
 	asset icon = $""
 	vector mode0Color = <1,1,1>
 	vector mode1Color = <1,1,1>
-	bool isCar = ArenasCar_IsWeapon( weapon )
+	bool isCar = Car_IsWeapon( weapon )
 	if ( isCar )
 	{
-		string activeRef = ArenasCar_GetActiveAmmoRef( weapon )
+		string activeRef = Car_GetActiveAmmoRef( weapon )
 		// Keep both native ammo modes visible even when one pool is empty.
 		// The server remains responsible for rejecting an empty finite swap.
 		modes = 2
@@ -486,7 +618,7 @@ void function Arenas_UpdateWeaponHudFireMode( var rui, entity player, entity wea
 		name = "#FIRE_MODE_AUTO"
 		icon = $"rui/hud/weapon_toggle/automatic_fire"
 	}
-	else if ( ArenasAkimbo_IsWeapon( weapon ) && Arenas_AkimboNativeModeAvailable() )
+	else if ( Akimbo_IsWeapon( weapon ) && Akimbo_NativeModeAvailable() )
 	{
 		bool single = weapon.GetScriptInt0() == 1
 		modes = 2
@@ -551,8 +683,8 @@ string function Arenas_WeaponHudName( entity weapon )
 	if ( !IsValid( weapon ) )
 		return ""
 	string weaponClass = weapon.GetWeaponClassName()
-	if ( weaponClass == Arenas_MOUNTED_TURRET_WEAPON_NAME )
-		weaponClass = ARENAS_MOBILE_HMG
+	if ( weaponClass == MOUNTED_TURRET_WEAPON_NAME )
+		weaponClass = MOBILE_HMG_WEAPON_NAME
 	return GetWeaponInfoFileKeyField_GlobalString( weaponClass, "shortprintname" )
 }
 
@@ -561,10 +693,10 @@ vector function Arenas_WeaponHudColor( entity weapon )
 	if ( !IsValid( weapon ) )
 		return <0,0,0>
 	string weaponClass = weapon.GetWeaponClassName()
-	if ( weaponClass == ARENAS_MOBILE_HMG || weaponClass == Arenas_MOUNTED_TURRET_WEAPON_NAME )
+	if ( weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME )
 		return SrgbToLinear( GetKeyColor( COLORID_FRAME_LOOT_TIER0 + eLootTier.EPIC ) / 255.0 )
-	if ( ArenasCar_IsWeapon( weapon ) )
-		return SrgbToLinear( ammoColors[ArenasCar_GetActiveAmmoRef( weapon )] )
+	if ( Car_IsWeapon( weapon ) )
+		return SrgbToLinear( ammoColors[Car_GetActiveAmmoRef( weapon )] )
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
 	// S9 care-package weapons use their red special-ammo presentation even
 	// when no normal ammo ref exists. Keep gold rarity separate from ammo.

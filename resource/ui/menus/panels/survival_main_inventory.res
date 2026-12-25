@@ -106,8 +106,33 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         navUp                   GridButton1x4
         navLeft                 IncapShield
+        navRight                GadgetSlot
 
         pin_to_sibling          IncapShield
+        pin_corner_to_sibling   LEFT
+        pin_to_sibling_corner   RIGHT
+    }
+
+    GadgetSlot
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+
+        classname               "SurvivalEquipment"
+        scriptID                "gadgetslot"
+
+        wide                    94
+        tall                    120
+
+        rightClickEvents        1
+
+        xpos                    8
+        ypos                    0
+
+        navUp                   GridButton1x5
+        navLeft                 BackPack
+
+        pin_to_sibling          BackPack
         pin_corner_to_sibling   LEFT
         pin_to_sibling_corner   RIGHT
     }
@@ -142,7 +167,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
     {
         ControlName             RuiButton
         InheritProperties       SurvivalWeaponButtonWide
-        rui						"ui/s25/survival_weapon_reskin_button.rpak"
+        rui						"ui/survival_weapon_reskin_button.rpak"
 
         wide					64
         tall					64
@@ -336,7 +361,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
     {
         ControlName             RuiButton
         InheritProperties       SurvivalWeaponButtonWide
-        rui						"ui/s25/survival_weapon_reskin_button.rpak"
+        rui						"ui/survival_weapon_reskin_button.rpak"
 
         wide					64
         tall					64
@@ -552,7 +577,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         classname               "DropSlot"
         scriptID                "inventory"
-        rui                     "ui/s25/inventory_drop_slot.rpak"
+        rui                     "ui/inventory_drop_slot.rpak"
 
         xpos                    0
         ypos                    -13
@@ -573,7 +598,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					13
 		tall					240
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
 
         xpos                    10
         ypos                    -13
@@ -595,7 +620,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					13
 		tall					240
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
 
         xpos                    10
         ypos                    -13
@@ -617,7 +642,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					816
 		tall					220
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
 
         xpos                    0
         ypos                    -13
@@ -639,7 +664,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					440
 		tall					220
 
-        rui                     "ui/s25/basic_masked_image.rpak"
+        rui                     "ui/basic_masked_image.rpak"
 
         xpos                    0
         ypos                    0
@@ -661,7 +686,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					440
 		tall					220
 
-        rui                     "ui/s25/basic_masked_image.rpak"
+        rui                     "ui/basic_masked_image.rpak"
 
         xpos                    0
         ypos                    0
@@ -685,7 +710,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         classname               "DropSlot"
         scriptID                "main_weapon0"
-        rui                     "ui/s25/inventory_drop_slot.rpak"
+        rui                     "ui/inventory_drop_slot.rpak"
 
         xpos                    6
         ypos                    6
@@ -708,7 +733,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         classname               "DropSlot"
         scriptID                "main_weapon1"
-        rui                     "ui/s25/inventory_drop_slot.rpak"
+        rui                     "ui/inventory_drop_slot.rpak"
 
         xpos                    6
         ypos                    6
@@ -731,7 +756,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         classname               "DropSlot"
         scriptID                "ground"
-        rui                     "ui/s25/inventory_drop_slot.rpak"
+        rui                     "ui/inventory_drop_slot.rpak"
 
         xpos                    0
         ypos                    0
@@ -754,7 +779,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         classname               "DropSlot"
         scriptID                "ground"
-        rui                     "ui/s25/inventory_drop_slot.rpak"
+        rui                     "ui/inventory_drop_slot.rpak"
 
         xpos                    0
         ypos                    0
@@ -780,7 +805,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         visible					1
         enabled 				1
         scaleImage				1
-        rui                     "ui/s25/inventory_player_info.rpak"
+        rui                     "ui/inventory_player_info.rpak"
         zpos                    20
 
         pin_to_sibling			BackpackGrid
@@ -801,7 +826,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         visible					1
         enabled 				1
         scaleImage				1
-        rui                     "ui/s25/unitframe_survival_inventory.rpak"
+        rui                     "ui/unitframe_survival_inventory.rpak"
         zpos                    20
 
         pin_to_sibling			PlayerInfo
@@ -822,7 +847,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         visible					1
         enabled 				1
         scaleImage				1
-        rui                     "ui/s25/unitframe_survival_inventory.rpak"
+        rui                     "ui/unitframe_survival_inventory.rpak"
         zpos                    20
 
         pin_to_sibling			TeammateInfo1
@@ -841,7 +866,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         visible					1
         enabled 				1
         scaleImage				0
-        rui                     "ui/s25/inventory_ultimate_ability.rpak"
+        rui                     "ui/inventory_ultimate_ability.rpak"
         zpos                    20
 
         pin_to_sibling			BackpackGrid
@@ -856,7 +881,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					13
 		tall					110
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
 
         xpos                    10
         ypos                    -13
@@ -878,7 +903,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide					13
 		tall					110
 
-        rui                     "ui/s25/basic_image.rpak"
+        rui                     "ui/basic_image.rpak"
 
         xpos                    10
         ypos                    -13
@@ -888,7 +913,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         enabled                 0
         scaleImage              1
 
-        pin_to_sibling          BackPack
+        pin_to_sibling          GadgetSlot
         pin_corner_to_sibling   LEFT
         pin_to_sibling_corner   RIGHT
     }

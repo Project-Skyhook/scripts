@@ -1,0 +1,235 @@
+// Legend upgrade effects that several legends share, or that don't belong to one ability script.
+
+global function UpgradeCoreEffects_Init
+
+#if SERVER
+global function UpgradeCore_HealInZone
+global function UpgradeCore_RefreshTactical
+global function UpgradeCore_GiveTacticalMod
+global function UpgradeCore_TakeTacticalMod
+#endif
+
+#if SERVER
+const float SQUAD_ASSIST_WINDOW = 3.0
+const float SHIELDED_ZIPLINE_DAMAGE_SCALE = 0.5
+const float ZONE_LINGER_TIME = 0.5
+
+struct
+{
+	table< entity, float > lastZoneTime
+	table< entity, float > lastHurtTime
+	table< entity, table< entity, float > > recentAttackers
+} file
+#endif
+
+
+void function UpgradeCoreEffects_Init()
+{
+	#if SERVER
+		Bleedout_AddCallback_OnPlayerStartBleedout( UpgradeCoreEffects_OnPlayerDowned )
+		AddCallback_OnPlayerKilled( UpgradeCoreEffects_OnPlayerKilled )
+		AddCallback_OnClientDisconnected( UpgradeCoreEffects_OnPlayerDisconnected )
+		AddDamageCallback( "player", UpgradeCoreEffects_OnPlayerDamaged )
+		AddCallback_OnPassiveChanged( ePassives.PAS_FASTER_TAC_WINDUP, UpgradeCoreEffects_OnFasterTacWindupChanged )
+	#endif
+}
+
+
+#if SERVER
+void function UpgradeCoreEffects_OnPlayerDisconnected( entity player )
+{
+	if ( player in file.lastZoneTime )
+		delete file.lastZoneTime[ player ]
+	if ( player in file.lastHurtTime )
+		delete file.lastHurtTime[ player ]
+	if ( player in file.recentAttackers )
+		delete file.recentAttackers[ player ]
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Healing while standing in smoke or gas
+///////////////////////////////////////////////////////////////////////
+
+// Call this every tick the player is inside. Healing stops shortly after the last call, and pauses after taking damage.
+void function UpgradeCore_HealInZone( entity player, float healthPerSecond, float delayAfterDamage )
+{
+	bool isRunning = player in file.lastZoneTime
+	file.lastZoneTime[ player ] <- Time()
+
+	if ( !isRunning )
+		thread UpgradeCore_HealInZone_Thread( player, healthPerSecond, delayAfterDamage )
+}
+
+
+void function UpgradeCore_HealInZone_Thread( entity player, float healthPerSecond, float delayAfterDamage )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	OnThreadEnd(
+		function() : ( player )
+		{
+			if ( player in file.lastZoneTime )
+				delete file.lastZoneTime[ player ]
+		}
+	)
+
+	while ( player in file.lastZoneTime && Time() - file.lastZoneTime[ player ] < ZONE_LINGER_TIME )
+	{
+		wait 1.0 / healthPerSecond
+
+		if ( Bleedout_IsBleedingOut( player ) || ( player in file.lastHurtTime && Time() - file.lastHurtTime[ player ] < delayAfterDamage ) )
+			continue
+
+		if ( player.GetHealth() < player.GetMaxHealth() )
+			player.SetHealth( player.GetHealth() + 1 )
+	}
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Pathfinder's upgraded ziplines protect everyone riding them
+///////////////////////////////////////////////////////////////////////
+bool function UpgradeCoreEffects_IsOnShieldedZipline( entity player )
+{
+	if ( !player.IsZiplining() )
+		return false
+
+	entity zipline = player.Zipline_GetActiveZipline()
+	if ( !IsValid( zipline ) )
+		return false
+
+	entity owner = zipline.GetOwner()
+	return IsValid( owner ) && owner.IsPlayer() && owner.HasPassive( ePassives.PAS_PATHFINDER ) && owner.HasPassive( ePassives.PAS_ULT_UPGRADE_ONE )
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Rewards for knocking an enemy
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCoreEffects_OnPlayerDamaged( entity victim, var damageInfo )
+{
+	if ( UpgradeCoreEffects_IsOnShieldedZipline( victim ) )
+		DamageInfo_ScaleDamage( damageInfo, SHIELDED_ZIPLINE_DAMAGE_SCALE )
+
+	// Touching gas counts as damage for the game, even for those it can't hurt.
+	int damageSource = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+	bool isGas = damageSource == eDamageSourceId.damagedef_gas_exposure || damageSource == eDamageSourceId.damagedef_grenade_gas
+	if ( !isGas || !victim.HasPassive( ePassives.PAS_GAS_GEAR ) )
+		file.lastHurtTime[ victim ] <- Time()
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) || !attacker.IsPlayer() || !IsEnemyTeam( victim.GetTeam(), attacker.GetTeam() ) )
+		return
+
+	if ( !attacker.HasPassive( ePassives.PAS_KNOCK_TAC_RESET ) )
+		return
+
+	if ( !( victim in file.recentAttackers ) )
+		file.recentAttackers[ victim ] <- {}
+	file.recentAttackers[ victim ][ attacker ] <- Time()
+}
+
+
+void function UpgradeCoreEffects_OnPlayerDowned( entity victim, entity attacker, var damageInfo )
+{
+	UpgradeCoreEffects_GiveKnockRewards( victim, attacker, damageInfo )
+}
+
+
+void function UpgradeCoreEffects_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	// The knock already gave its rewards.
+	if ( !Bleedout_IsBleedingOut( victim ) )
+		UpgradeCoreEffects_GiveKnockRewards( victim, attacker, damageInfo )
+}
+
+
+void function UpgradeCoreEffects_GiveKnockRewards( entity victim, entity attacker, var damageInfo )
+{
+	if ( IsValid( attacker ) && attacker.IsPlayer() && IsAlive( attacker ) && attacker != victim )
+	{
+		if ( attacker.HasPassive( ePassives.PAS_KNOCK_TAC_RESET ) )
+			UpgradeCore_RefreshTactical( attacker )
+
+		if ( attacker.HasPassive( ePassives.PAS_SHOTGUN_KNOCK_AUTO_RELOAD ) )
+			UpgradeCoreEffects_ReloadShotgun( attacker, DamageInfo_GetWeapon( damageInfo ) )
+	}
+
+	if ( !( victim in file.recentAttackers ) )
+		return
+
+	// Assists count too, when they were recent.
+	foreach ( assister, damageTime in file.recentAttackers[ victim ] )
+	{
+		if ( assister != attacker && IsValid( assister ) && IsAlive( assister ) && Time() - damageTime < SQUAD_ASSIST_WINDOW && assister.HasPassive( ePassives.PAS_KNOCK_TAC_RESET ) )
+			UpgradeCore_RefreshTactical( assister )
+	}
+	delete file.recentAttackers[ victim ]
+}
+
+
+void function UpgradeCore_RefreshTactical( entity player )
+{
+	entity tactical = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( !IsValid( tactical ) )
+		return
+
+	int oneCharge = tactical.GetWeaponSettingInt( eWeaponVar.ammo_min_to_fire )
+	tactical.SetWeaponPrimaryClipCount( minint( maxint( tactical.GetWeaponPrimaryClipCount(), 0 ) + oneCharge, tactical.GetWeaponPrimaryClipCountMax() ) )
+}
+
+
+void function UpgradeCoreEffects_ReloadShotgun( entity player, entity weapon )
+{
+	if ( !IsValid( weapon ) || weapon.GetWeaponOwner() != player )
+		return
+
+	string weaponRef = weapon.GetWeaponClassName()
+	if ( !SURVIVAL_Loot_IsRefValid( weaponRef ) )
+		return
+
+	string ammoType = SURVIVAL_Loot_GetLootDataByRef( weaponRef ).ammoType
+	if ( ammoType != "shotgun" )
+		return
+
+	int clip = weapon.GetWeaponPrimaryClipCount()
+	int available = SURVIVAL_CountItemsInInventory( player, ammoType )
+	int added = minint( weapon.GetWeaponPrimaryClipCountMax() - clip, available )
+	if ( added <= 0 )
+		return
+
+	SURVIVAL_RemoveFromPlayerInventory( player, ammoType, added )
+	weapon.SetWeaponPrimaryClipCount( clip + added )
+	EmitSoundOnEntityOnlyToPlayer( player, player, "UI_InGame_GoldMag_Reload" )
+}
+
+
+///////////////////////////////////////////////////////////////////////
+// Tactical weapon changes
+///////////////////////////////////////////////////////////////////////
+void function UpgradeCoreEffects_OnFasterTacWindupChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	if ( nowHas )
+		GiveExtraWeaponMod( player, "upgrade_core_fast_deploy" )
+	else
+		TakeExtraWeaponMod( player, "upgrade_core_fast_deploy" )
+}
+
+
+void function UpgradeCore_GiveTacticalMod( entity player, string mod )
+{
+	entity tactical = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( IsValid( tactical ) && !tactical.HasMod( mod ) )
+		tactical.AddMod( mod )
+}
+
+
+void function UpgradeCore_TakeTacticalMod( entity player, string mod )
+{
+	entity tactical = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( IsValid( tactical ) && tactical.HasMod( mod ) )
+		tactical.RemoveMod( mod )
+}
+#endif

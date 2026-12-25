@@ -106,7 +106,7 @@
             visible					1
             enabled					1
             tabPosition				0
-            rui                     "ui/s25/settings_voice_slider.rpak"
+            rui                     "ui/settings_voice_slider.rpak"
         }
     }
     SldVoiceChatVolume

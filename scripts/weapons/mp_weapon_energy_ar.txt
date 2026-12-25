@@ -457,7 +457,7 @@ WeaponData
 	"ui1_draw_cloaked"	"0"
 	UiData1
 	{
-		"ui"							"ui/s25/beam_ar_rui_upper"
+		"ui"							"ui/beam_ar_rui_upper"
 		"mesh"							"models/weapons/attachments/beam_ar_rui_upper"
 		Args
 		{

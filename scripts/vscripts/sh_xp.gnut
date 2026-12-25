@@ -330,7 +330,7 @@ asset function GetAccountDisplayBadge( int levelIndex )
 var function CreateNestedAccountDisplayBadge( var parentRui, string arg, int levelIndex )
 {
 	RuiDestroyNestedIfAlive( parentRui, arg )
-	var nestedAccountRui = RuiCreateNested( parentRui, arg, $"ui/s25/gcard_badge_account_t1.rpak" )
+	var nestedAccountRui = RuiCreateNested( parentRui, arg, $"ui/gcard_badge_account_t1.rpak" )
 
 	RuiSetInt( nestedAccountRui, "tier", levelIndex )
 }

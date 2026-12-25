@@ -1663,7 +1663,7 @@ void function PhaseTunnel_CreateHUDMarker( entity portalMarker )
 
 	vector pos = portalMarker.GetOrigin()
 	var topology = CreateRUITopology_Worldspace( portalMarker.GetOrigin(), portalMarker.GetAngles(), 24, 24 )
-	var ruiPlane = RuiCreate( $"ui/s25/phase_tunnel_timer.rpak", topology, RUI_DRAW_WORLD, 0 )
+	var ruiPlane = RuiCreate( $"ui/phase_tunnel_timer.rpak", topology, RUI_DRAW_WORLD, 0 )
 	RuiSetGameTime( ruiPlane, "startTime", Time() )
 	RuiSetFloat( ruiPlane, "lifeTime", PHASE_TUNNEL_LIFETIME )
 

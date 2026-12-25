@@ -99,7 +99,7 @@ void function Cl_Survival_LootInit()
 	AddCreatePilotCockpitCallback( OnPilotCockpitCreated )
 	AddCallback_OnBleedoutStarted( Sur_OnBleedoutStarted )
 
-	file.healthUseProgressRui = CreateCockpitRui( $"ui/s25/health_use_progress.rpak", HUD_Z_BASE )
+	file.healthUseProgressRui = CreateCockpitRui( $"ui/health_use_progress.rpak", HUD_Z_BASE )
 
 	AddCallback_OnPlayerLifeStateChanged( OnPlayerLifeStateChanged )
 
@@ -115,7 +115,7 @@ void function Cl_Survival_LootInit()
 		for ( int i = 0; i < VERTICAL_LINE_COUNT; i++ )
 		{
 			var topo = RuiTopology_CreatePlane( <0, 0, 0>, <VERTICAL_LINE_WIDTH, 0, 0>, <0, 0, VERTICAL_LINE_HEIGHT>, true )
-			var rui  = RuiCreate( $"ui/s25/loot_pickup_line.rpak", topo, RUI_DRAW_WORLD, 0 )
+			var rui  = RuiCreate( $"ui/loot_pickup_line.rpak", topo, RUI_DRAW_WORLD, 0 )
 			VerticalLineStruct v
 			v.topo = topo
 			v.rui = rui
@@ -441,7 +441,7 @@ void function CreateDeathBoxRui( entity deathBox )
 	var topo = RuiTopology_CreatePlane( org - right * 0.5 - fwd * 0.5, fwd, right, true )
 	RuiTopology_SetParent( topo, deathBox )
 
-	var rui = RuiCreate( $"ui/s25/gladiator_card_deathbox.rpak", topo, RUI_DRAW_WORLD, MINIMAP_Z_BASE + 10 )
+	var rui = RuiCreate( $"ui/gladiator_card_deathbox.rpak", topo, RUI_DRAW_WORLD, MINIMAP_Z_BASE + 10 )
 
 	NestedGladiatorCardHandle nestedGCHandle = CreateNestedGladiatorCard( rui, "card", eGladCardDisplaySituation.DEATH_BOX_STILL, eGladCardPresentation.FRONT_DETAILS )
 	#if SERVER
@@ -809,7 +809,12 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 		if ( asMain.additionalData.lootType == eLootType.ARMOR )
 		{
-			RuiSetInt( rui, "replacePropertyValue", int( SURVIVAL_GetPlayerShieldHealthFromArmor( player ) / float(SURVIVAL_GetArmorShieldCapacity( asMain.additionalData.tier )) * 100) )
+			// Shield cores draw five bars instead of four.
+			if ( UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref ) )
+				RuiSetInt( rui, "replacePropertyValue", SURVIVAL_GetPlayerShieldHealthFromArmor( player ) * 125 / player.GetShieldHealthMax() )
+			else
+				RuiSetInt( rui, "replacePropertyValue", int( SURVIVAL_GetPlayerShieldHealthFromArmor( player ) / float(SURVIVAL_GetArmorShieldCapacity( asMain.additionalData.tier )) * 100) )
+			RuiSetBool( rui, "isReplaceEvolvingArmor", UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref ) )
 		}
 	}
 
@@ -838,7 +843,16 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 		if ( !isInMenu && GetLootPromptStyle() == eLootPromptStyle.COMPACT )
 			RuiSetString( rui, "titleText", Localize( "#SURVIVAL_PICKUP_ARMOR_STATUS", Localize( data.pickupString ).toupper(), lootRef.lootProperty, SURVIVAL_GetArmorShieldCapacity( data.tier ) ) )
 
-		RuiSetInt( rui, "propertyValue", int(lootRef.lootProperty / float(SURVIVAL_GetArmorShieldCapacity( data.tier )) * 100) )
+		if ( UpgradeCore_IsEquipmentArmorCore( data.ref ) )
+		{
+			RuiSetInt( rui, "propertyValue", int( lootRef.lootProperty / float( SURVIVAL_GetArmorShieldCapacity( data.tier ) ) * 125 ) )
+			RuiSetString( rui, "subText", Localize( data.desc, lootRef.lootProperty ) )
+		}
+		else
+		{
+			RuiSetInt( rui, "propertyValue", int(lootRef.lootProperty / float(SURVIVAL_GetArmorShieldCapacity( data.tier )) * 100) )
+		}
+		RuiSetBool( rui, "isEvolvingArmor", UpgradeCore_IsEquipmentArmorCore( data.ref ) )
 	}
 
 	if ( data.ammoType != "" )
@@ -856,12 +870,25 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	RuiSetImage( rui, "attachWeapon1Icon", $"" )
 	RuiSetBool( rui, "hasAttach1", false )
 
-	const int MAX_ATTACHMENT_TAGS = 4
+	entity sentinel = Sentinel_GetWeaponForConsumable( player, data.ref )
+	if ( IsValid( sentinel ) )
+	{
+		RuiSetString( rui, "replaceName", "#WPN_SENTINEL_CELLS_HINT" )
+		RuiSetImage( rui, "replaceImage", data.hudIcon )
+		RuiSetImage( rui, "attachWeapon1Icon", GetWeaponInfoFileKeyFieldAsset_Global( SENTINEL_CLASS, "hud_icon" ) )
+		RuiSetBool( rui, "hasReplace", true )
+		RuiSetBool( rui, "hasAttach1", true )
+	}
+
+	// The weapons an attachment fits are a layout of their own.
+	RuiDestroyNestedIfAlive( rui, "compatibleWeaponsHandle" )
+	var tagsRui = RuiCreateNested( rui, "compatibleWeaponsHandle", $"ui/loot_pickup_tag_text.rpak" )
+	const int MAX_ATTACHMENT_TAGS = 6
 	for ( int index = 0; index < MAX_ATTACHMENT_TAGS; index++ )
 	{
-		RuiSetString( rui, "tagText" + (index + 1), "" )
+		RuiSetString( tagsRui, "tagText" + (index + 1), "" )
 	}
-	RuiSetInt( rui, "numTags", 0 )
+	RuiSetInt( tagsRui, "numTags", 0 )
 	RuiSetString( rui, "typeText", "" )
 	RuiSetString( rui, "typeTextTag", "" )
 
@@ -976,7 +1003,7 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 		}
 
 		AttachmentTagData attachmentTagData = AttachmentTags( data.ref )
-		RuiSetInt( rui, "numTags", attachmentTagData.attachmentTags.len() )
+		RuiSetInt( tagsRui, "numTags", attachmentTagData.attachmentTags.len() )
 
 		if ( attachmentTagData.ammoRef != "" )
 		{
@@ -984,9 +1011,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 			bool hasCompatibleWeapon = true//IsAmmoInUse( player, attachmentTagData.ammoRef )
 			if ( hasCompatibleWeapon )
-				RuiSetString( rui, "tagText1", Localize( "#LOOT_FIT_AMMO", ammoData.hudIcon ) )
+				RuiSetString( tagsRui, "tagText1", Localize( "#LOOT_FIT_AMMO", ammoData.hudIcon ) )
 			else
-				RuiSetString( rui, "tagText1", Localize( "#LOOT_FIT_AMMO_NONE", ammoData.hudIcon ) )
+				RuiSetString( tagsRui, "tagText1", Localize( "#LOOT_FIT_AMMO_NONE", ammoData.hudIcon ) )
 		}
 		else
 		{
@@ -997,9 +1024,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 				{
 					bool hasWeaponForTag = true//HasWeaponForTag( player, tagId )
 					if ( hasWeaponForTag )
-						RuiSetString( rui, "tagText" + (tagIndex + 1), GetStringForTagId( tagId ) )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), GetStringForTagId( tagId ) )
 					else
-						RuiSetString( rui, "tagText" + (tagIndex + 1), "`2" + GetStringForTagId( tagId ) + "`0" )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), "`2" + GetStringForTagId( tagId ) + "`0" )
 				}
 
 				tagIndex++
@@ -1015,9 +1042,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 					bool hasWeapon = true//HasWeapon( player, weaponRef, [], false )
 					if ( hasWeapon )
-						RuiSetString( rui, "tagText" + (tagIndex + 1), weaponName )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), weaponName )
 					else
-						RuiSetString( rui, "tagText" + (tagIndex + 1), "`2" + weaponName + "`0" )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), "`2" + weaponName + "`0" )
 				}
 
 				tagIndex++
@@ -1435,16 +1462,16 @@ void function TrackLootToPing( entity player )
 				switch ( lootData.lootType )
 				{
 					case eLootType.MAINWEAPON:
-						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_weapon_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_weapon_far.rpak", -1 )
 						break
 
 					case eLootType.AMMO:
-						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_far.rpak", -1 )
 						//RuiSetInt( e.farRui, "promptFlags", PF_IS_AMMO )
 						break
 
 					default:
-						e.farRui = CreateFullscreenRui( $"ui/s25/loot_pickup_hint_far.rpak", -1 )
+						e.farRui = CreateFullscreenRui( $"ui/loot_pickup_hint_far.rpak", -1 )
 				}
 
 				RuiSetGameTime( e.farRui, "lastItemChangeTime", Time() )
@@ -1691,6 +1718,7 @@ bool function ShouldAppendLootLevel( LootData data )
 			return false
 
 		case eLootType.ORDNANCE:
+		case eLootType.GADGET:
 			return false
 	}
 
@@ -1721,7 +1749,7 @@ void function SURVIVAL_Loot_QuickSwap_Internal( entity pickup, entity player, in
 	ExtendedUseSettings settings
 	settings.loopSound = "UI_Survival_PickupTicker"
 	settings.successSound = "UI_Survival_DeathBoxOpen"
-	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
+	settings.displayRui = $"ui/extended_use_hint.rpak"
 	settings.displayRuiFunc = DefaultExtendedUseRui
 	settings.icon = $""
 	settings.hint = "#PROMPT_SWAP"
@@ -1754,7 +1782,7 @@ ExtendedUseSettings function DeathBoxGetExtendedUseSettings( entity ent, entity 
 	ExtendedUseSettings settings
 	settings.loopSound = "UI_Survival_PickupTicker"
 	settings.successSound = "UI_Survival_DeathBoxOpen"
-	settings.displayRui = $"ui/s25/extended_use_hint.rpak"
+	settings.displayRui = $"ui/extended_use_hint.rpak"
 	settings.displayRuiFunc = DefaultExtendedUseRui
 	settings.icon = $""
 	settings.hint = "#PROMPT_OPEN"
@@ -1825,7 +1853,7 @@ void function TryHolsterWeapon( entity player )
 	//ExtendedUseSettings settings
 	//settings.loopSound = ""
 	//settings.successSound = ""
-	//settings.displayRui = $"ui/s25/extended_use_hint.rpak"
+	//settings.displayRui = $"ui/extended_use_hint.rpak"
 	//settings.displayRuiFunc = DisplayRuiForDeathBox
 	//settings.icon = $""
 	//settings.hint = ""

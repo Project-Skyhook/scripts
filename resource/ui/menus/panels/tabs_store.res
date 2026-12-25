@@ -33,7 +33,7 @@ resource/ui/menus/panels/tabs_store.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Anchor
@@ -182,7 +182,7 @@ resource/ui/menus/panels/tabs_store.res
 		wide                    76
 		tall					28
 		visible					1
-		rui                     "ui/s25/shoulder_navigation_shortcut_angle.rpak"
+		rui                     "ui/shoulder_navigation_shortcut_angle.rpak"
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Anchor

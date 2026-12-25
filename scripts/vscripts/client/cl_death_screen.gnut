@@ -143,6 +143,7 @@ void function Cl_DeathScreen_Init()
 
 	RegisterSignal( "SwitchedTab" )
 	RegisterSignal( "DeathScreenMenuClosed" )
+	RegisterSignal( "DeathScreenUpdateTeamMicStatus" )
 }
 
 
@@ -239,7 +240,8 @@ void function DeathScreen_OnPlayerLifeStateChanged( entity player, int oldState,
 	if ( player != clientPlayer )
 		return
 
-	if ( newState == LIFE_ALIVE )
+	// A replay shows the time before the death
+	if ( newState == LIFE_ALIVE && !IsWatchingReplay() )
 	{
 		if ( file.blackBarRui != null )
 		{
@@ -362,6 +364,8 @@ void function DeathScreen_RespawnStatusChanged( entity player, int old, int new,
 	}
 
 	RunUIScript( "UI_DeathScreenSetRespawnStatus", new )
+	if ( IsViewingDeathScreen() )
+		RunUIScript( "UI_DeathScreenUpdateHeader" )
 }
 
 
@@ -453,6 +457,33 @@ void function DeathScreenUpdate()
 }
 
 
+// The squad's names with their microphone icons in the corner of the screen
+void function DeathScreen_UpdateTeamMicStatus( var headerRui, entity clientPlayer )
+{
+	const int ROWS = 4
+
+	Signal( clientPlayer, "DeathScreenUpdateTeamMicStatus" )
+	EndSignal( clientPlayer, "DeathScreenUpdateTeamMicStatus" )
+	EndSignal( clientPlayer, "DeathScreenMenuClosed" )
+	EndSignal( clientPlayer, "OnDestroy" )
+
+	RuiSetBool( headerRui, "showMicIcons", true )
+
+	while ( true )
+	{
+		array<entity> squad = GetPlayerArrayOfTeam( clientPlayer.GetTeam() )
+		for ( int i = 0; i < ROWS; i++ )
+		{
+			bool hasPlayer = i < squad.len()
+			RuiSetBool( headerRui, "playerAvailable" + (i + 1), hasPlayer )
+			RuiSetString( headerRui, "playerName" + (i + 1), hasPlayer ? squad[i].GetPlayerName() : "" )
+			RuiSetInt( headerRui, "playerMic" + (i + 1), hasPlayer ? GetPlayerMicStatus( squad[i] ) : -1 )
+		}
+		wait 0.1
+	}
+}
+
+
 void function DeathScreenUpdateHeader( var headerElem )
 {
 	entity clientPlayer = GetLocalClientPlayer()
@@ -515,7 +546,12 @@ void function DeathScreenUpdateHeader( var headerElem )
 	RuiSetInt( headerRui, "respawnStyle", respawnStyle )
 	RuiSetInt( headerRui, "respawnStatus", respawnStatus )
 	RuiSetInt( headerRui, "tabIndex", GetCurrentTabIndex() )
-	RuiSetInt( headerRui, "gameState", gameState )
+	RuiSetString( headerRui, "bannerOverride", "" )
+	RuiSetString( headerRui, "playerObfuscatedID", "" )
+	bool showPlacement = respawnStatus == eRespawnStatus.SQUAD_ELIMINATED && IsViewingSpectateTab()
+	RuiSetInt( headerRui, "placement", showPlacement ? clientPlayer.GetPersistentVarAsInt( "lastGameRank" ) : -1 )
+	// The layout has two more states before the end of the match
+	RuiSetInt( headerRui, "gameState", gameState >= eGameState.WinnerDetermined ? gameState + 2 : gameState )
 	RuiSetBool( headerRui, "display", display )
 	RuiSetBool( headerRui, "playerIsAlive", IsAlive( clientPlayer ) )
 	RuiSetBool( headerRui, "isWinner", isWinner )
@@ -552,6 +588,8 @@ void function DeathScreenUpdateHeader( var headerElem )
 		RuiSetBool( headerRui, "shadowModeCanRespawnAsShadow", PlayerCanRespawnAsShadow( clientPlayer ) )
 		RuiSetBool( headerRui, "playerIsShadowSquad", IsPlayerShadowSquad( clientPlayer ) )
 	}
+
+	thread DeathScreen_UpdateTeamMicStatus( headerRui, clientPlayer )
 
 	if ( gameState >= eGameState.WinnerDetermined )
 		file.didGameOverAnimation = true
@@ -680,9 +718,9 @@ asset function GetDataRuiAssetForGamemode()
 		return $"ui/header_data_shadow_squad.rpak"
 
 	if ( IsSoloMode() )
-		return $"ui/s25/header_data_solo.rpak"
+		return $"ui/header_data_solo.rpak"
 
-	return $"ui/s25/header_data_squad.rpak"
+	return $"ui/header_data_squad.rpak"
 }
 
 
@@ -1185,7 +1223,7 @@ void function DisplaySpectatorCardSidePane( int situation, int playerEHI, asset 
 	Signal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 	EndSignal( clGlobal.levelEnt, "DisplaySpectatorCardSidePane" )
 
-	file.sidePaneRui = CreateFullscreenRui( $"ui/s25/spectator_card.rpak", RUI_SORT_GLADCARD )
+	file.sidePaneRui = CreateFullscreenRui( $"ui/spectator_card.rpak", RUI_SORT_GLADCARD )
 
 	RuiSetImage( file.sidePaneRui, "titleIcon", icon )
 	RuiSetString( file.sidePaneRui, "titleText", Localize( titleText ) ) //
@@ -1207,7 +1245,7 @@ void function DisplaySpectatorCardSidePane( int situation, int playerEHI, asset 
 
 void function DeathScreenCreateNonMenuBlackBars()
 {
-	file.blackBarRui = CreateFullscreenRui( $"ui/s25/death_screen_black_bar.rpak", 1000 )
+	file.blackBarRui = CreateFullscreenRui( $"ui/death_screen_black_bar.rpak", 1000 )
 
 	UpdateBlackBarRui()
 }

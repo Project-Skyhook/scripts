@@ -537,7 +537,7 @@ WeaponData
 	"ui1_enable"		"1"
 	UiData1
 	{
-		"ui"								"ui/s25/p2011_green_sights"
+		"ui"								"ui/p2011_green_sights"
 		"mesh"							"models/weapons/attachments/p2011_rui_upper"
 		Args
 		{

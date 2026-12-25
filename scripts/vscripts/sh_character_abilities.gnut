@@ -12,6 +12,7 @@ global function CharacterClass_HasUltimateAbility
 global function CharacterClass_GetPassiveAbility
 global function CharacterAbility_GetWeaponClassname
 global function CharacterAbility_GetPassiveIndex
+global function IsRevenantReborn
 #endif
 
 
@@ -21,13 +22,25 @@ global function CharacterAbility_GetPassiveIndex
 //// Private Types ////
 ///////////////////////
 ///////////////////////
+struct ClassicKit
+{
+	ItemFlavor& tactical
+	ItemFlavor& ultimate
+	ItemFlavor& passive
+}
+
 struct FileStruct_LifetimeLevel
 {
 	table<ItemFlavor, ItemFlavor> characterTacAbilityMap
 	table<ItemFlavor, ItemFlavor> characterUltAbilityMap
 	table<ItemFlavor, ItemFlavor> characterPasAbilityMap
+
+	// Revenant as he was before his rework, used when sv_revenant_reborn is 0
+	table<ItemFlavor, ClassicKit> classicKits
 }
 FileStruct_LifetimeLevel& fileLevel
+
+const asset REVENANT_ASSET = $"settings/itemflav/character/revenant.rpak"
 
 
 
@@ -106,6 +119,19 @@ void function OnItemFlavorRegistered_Character( ItemFlavor character )
 		}
 	}
 
+	// Both versions of Revenant are always loaded, the server setting picks one.
+	if ( ItemFlavor_GetAsset( character ) == REVENANT_ASSET )
+	{
+		ClassicKit kit
+		kit.tactical = expect ItemFlavor( RegisterItemFlavorFromSettingsAsset( $"settings/itemflav/ability/revenant_classic_silence.rpak" ) )
+		kit.ultimate = expect ItemFlavor( RegisterItemFlavorFromSettingsAsset( $"settings/itemflav/ability/revenant_classic_death_totem.rpak" ) )
+		kit.passive = expect ItemFlavor( RegisterItemFlavorFromSettingsAsset( $"settings/itemflav/ability/revenant_classic_stalker.rpak" ) )
+		fileLevel.classicKits[character] <- kit
+		abilityList.append( kit.tactical )
+		abilityList.append( kit.ultimate )
+		abilityList.append( kit.passive )
+	}
+
 	foreach ( ItemFlavor ability in abilityList )
 	{
 		string weaponClassname = CharacterAbility_GetWeaponClassname( ability )
@@ -128,9 +154,20 @@ void function OnItemFlavorRegistered_Character( ItemFlavor character )
 //////////////////////////
 //////////////////////////
 #if SERVER || CLIENT || UI
+bool function IsRevenantReborn()
+{
+	return GetConVarBool( "sv_revenant_reborn" )
+}
+#endif
+
+
+#if SERVER || CLIENT || UI
 ItemFlavor function CharacterClass_GetTacticalAbility( ItemFlavor character )
 {
 	Assert( ItemFlavor_GetType( character ) == eItemType.character )
+
+	if ( character in fileLevel.classicKits && !IsRevenantReborn() )
+		return fileLevel.classicKits[character].tactical
 
 	return fileLevel.characterTacAbilityMap[character]
 }
@@ -150,6 +187,9 @@ ItemFlavor function CharacterClass_GetUltimateAbility( ItemFlavor character )
 {
 	Assert( ItemFlavor_GetType( character ) == eItemType.character )
 
+	if ( character in fileLevel.classicKits && !IsRevenantReborn() )
+		return fileLevel.classicKits[character].ultimate
+
 	return fileLevel.characterUltAbilityMap[character]
 }
 #endif
@@ -159,6 +199,9 @@ ItemFlavor function CharacterClass_GetUltimateAbility( ItemFlavor character )
 ItemFlavor function CharacterClass_GetPassiveAbility( ItemFlavor character )
 {
 	Assert( ItemFlavor_GetType( character ) == eItemType.character )
+
+	if ( character in fileLevel.classicKits && !IsRevenantReborn() )
+		return fileLevel.classicKits[character].passive
 
 	return fileLevel.characterPasAbilityMap[character]
 }

@@ -1,3 +1,4 @@
+global function GetLastSelectedPrimaryWeapon
 global function ClWeaponStatus_Init
 global function ClWeaponStatus_GetWeaponHudRui
 global function GetTacticalRui
@@ -37,6 +38,7 @@ global enum eUltimateState
 struct
 {
 	var    ammo_status_hint
+	bool   isHoldingGadget = false
 	var    ability_left_hud
 	var    ability_center_hud
 	var    ability_right_hud
@@ -136,7 +138,7 @@ var function ClWeaponStatus_GetWeaponHudRui( entity player, entity weapon = null
 void function ClWeaponStatus_AddClient( entity player )
 {
 	{
-		var rui = CreateCockpitPostFXRui( $"ui/s25/ammo_status_hint.rpak", HUD_Z_BASE )
+		var rui = CreateCockpitPostFXRui( $"ui/ammo_status_hint.rpak", HUD_Z_BASE )
 		RuiTrackFloat( rui, "ammoFrac", GetLocalClientPlayer(), RUI_TRACK_WEAPON_CLIP_AMMO_FRACTION )
 		RuiTrackFloat( rui, "remainingAmmoFrac", GetLocalClientPlayer(), RUI_TRACK_WEAPON_REMAINING_AMMO_FRACTION )
 		RuiTrackFloat( rui, "readyToFireFrac", GetLocalClientPlayer(), RUI_TRACK_WEAPON_READY_TO_FIRE_FRACTION )
@@ -149,7 +151,7 @@ void function ClWeaponStatus_AddClient( entity player )
 
 	{
 		// tactical
-		var rui = CreateCockpitPostFXRui( $"ui/s25/tactical_ability_hud.rpak", HUD_Z_BASE )
+		var rui = CreateCockpitPostFXRui( $"ui/tactical_ability_hud.rpak", HUD_Z_BASE )
 		RuiTrackFloat( rui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 		RuiTrackFloat( rui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
 		file.ability_center_hud = rui
@@ -159,9 +161,9 @@ void function ClWeaponStatus_AddClient( entity player )
 		// ultimate ablility
 		var rui
 		if ( GetCurrentPlaylistVarBool( "hud_ultimate_ready_video", false ) )
-			rui = CreateCockpitPostFXRui( $"ui/s25/ultimate_ability_hud.rpak", HUD_Z_BASE )
+			rui = CreateCockpitPostFXRui( $"ui/ultimate_ability_hud.rpak", HUD_Z_BASE )
 		else
-			rui = CreateCockpitPostFXRui( $"ui/s25/ability_hud.rpak", HUD_Z_BASE )
+			rui = CreateCockpitPostFXRui( $"ui/ability_hud.rpak", HUD_Z_BASE )
 
 		RuiTrackFloat( rui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 		RuiTrackFloat( rui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
@@ -171,7 +173,7 @@ void function ClWeaponStatus_AddClient( entity player )
 
 	{
 		// not used by human-sized players, might be use by titans?
-		var rui = CreateCockpitRui( $"ui/s25/ability_hud.rpak", HUD_Z_BASE )
+		var rui = CreateCockpitRui( $"ui/ability_hud.rpak", HUD_Z_BASE )
 		RuiTrackFloat( rui, "bleedoutEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "bleedoutEndTime" ) )
 		RuiTrackFloat( rui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
 		file.ability_right_hud = rui
@@ -214,6 +216,10 @@ void function OnSelectedWeaponChanged( entity selectedWeapon )
 {
 	entity player = GetLocalViewPlayer()
 
+	// Items from the survival slot are empty after their only use
+	file.isHoldingGadget = IsValid( selectedWeapon ) && selectedWeapon == player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_GADGET )
+	RuiSetVisible( file.ammo_status_hint, !file.isHoldingGadget )
+
 	if ( !IsValid( selectedWeapon ) )
 	{
 		RuiSetFloat( file.ammo_status_hint, "lowAmmoFrac", 0.0 )
@@ -240,7 +246,7 @@ void function OnSelectedWeaponChanged( entity selectedWeapon )
 void function AmmoStatusHint_OnCommsMenu( bool menuOpened )
 {
 	// don't show ammo status hints when the comms menu is open.
-	RuiSetVisible( file.ammo_status_hint, !menuOpened )
+	RuiSetVisible( file.ammo_status_hint, !menuOpened && !file.isHoldingGadget )
 }
 
 void function ServerCallback_UpdateHudWeaponData( entity weaponFromServer )
@@ -476,6 +482,13 @@ void function PrimaryWeapon_UpdateFireSelectHUD( entity weapon )
 		return
 	}
 
+	// a single pistol that can be paired up with a second one
+	if ( Akimbo_CanBePaired( weapon ) )
+	{
+		SetWeaponToggleHUD( $"rui/hud/weapon_toggle/automatic_fire", "#AKIMBO_EQUIP_ANOTHER", false )
+		return
+	}
+
 	// traditional single/burst/auto select
 	if ( WeaponHasFireModeSelect( weapon ) )
 	{
@@ -503,33 +516,33 @@ void function PrimaryWeapon_UpdateFireSelectHUD( entity weapon )
 	{
 		if ( weapon.HasMod( "vertical_firestar" ) )
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/akimbo", "#FIRE_MODE_LINE", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/automatic_fire", "#FIRE_MODE_LINE", true )
 		}
 		else
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_gun", "#FIRE_MODE_WALL", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_shot", "#FIRE_MODE_WALL", true )
 		}
 	}
 	else if ( DoesModExist( weapon, "double_link_mod" ) )
 	{
 		if ( weapon.HasMod( "double_link_mod" ) )
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/akimbo", "#FIRE_MODE_SPLIT", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/automatic_fire", "#FIRE_MODE_SPLIT", true )
 		}
 		else
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_gun", "#FIRE_MODE_COMBINED", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_shot", "#FIRE_MODE_COMBINED", true )
 		}
 	}
 	else if ( DoesModExist( weapon, "akimbo" ) )
 	{
 		if ( weapon.HasMod( "akimbo" ) )
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/akimbo", "#FIRE_MODE_AKIMBO", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/automatic_fire", "#FIRE_MODE_AKIMBO", true )
 		}
 		else
 		{
-			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_gun", "#FIRE_MODE_SINGLE", true )
+			SetWeaponToggleHUD( $"rui/hud/weapon_toggle/single_shot", "#FIRE_MODE_SINGLE", true )
 		}
 	}
 	else
@@ -1347,4 +1360,10 @@ var function GetTacticalRui()
 var function GetUltimateRui()
 {
 	return file.ability_left_hud
+}
+
+
+entity function GetLastSelectedPrimaryWeapon()
+{
+	return file.lastSelectedPrimaryWeapon
 }

@@ -123,7 +123,7 @@ void function RemoteDeathbox_OnSuccessfulPickup( entity player, entity lootEnt, 
         return
     if ( !RemoteDeathbox_HasAbility( player ) || IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox ) )
         return
-    // S21 consumes one successful pickup/stack for this player and this box.
+    // consumes one successful pickup/stack for this player and this box.
     // It has no recharge timer, and failed/full-inventory requests consume nothing.
     RemoteDeathbox_RecordConsumedUsage( player, deathBox )
     Remote_CallFunction_Replay( player, "ServerToClient_RemoteDeathbox_ConsumeUse", deathBox )

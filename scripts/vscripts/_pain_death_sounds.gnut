@@ -50,6 +50,21 @@ enum eBodyTypes
 	CLASS_OCTANE
 	CLASS_WATTSON
 	CLASS_CRYPTO
+	CLASS_REVENANT
+	CLASS_LOBA
+	CLASS_RAMPART
+	CLASS_HORIZON
+	CLASS_FUSE
+	CLASS_VALKYRIE
+	CLASS_SEER
+	CLASS_ASH
+	CLASS_MADMAGGIE
+	CLASS_NEWCASTLE
+	CLASS_VANTAGE
+	CLASS_CATALYST
+	CLASS_BALLISTIC
+	CLASS_CONDUIT
+	CLASS_ALTER
 
 	total
 }
@@ -101,6 +116,36 @@ int function GetBodyTypeIndexFromVictim( entity victim )
 					return eBodyTypes.CLASS_BANSHEE // is this even the right class?
 				case "character_wattson":
 					return eBodyTypes.CLASS_WATTSON
+				case "character_revenant":
+					return eBodyTypes.CLASS_REVENANT
+				case "character_loba":
+					return eBodyTypes.CLASS_LOBA
+				case "character_rampart":
+					return eBodyTypes.CLASS_RAMPART
+				case "character_horizon":
+					return eBodyTypes.CLASS_HORIZON
+				case "character_fuse":
+					return eBodyTypes.CLASS_FUSE
+				case "character_valkyrie":
+					return eBodyTypes.CLASS_VALKYRIE
+				case "character_seer":
+					return eBodyTypes.CLASS_SEER
+				case "character_ash":
+					return eBodyTypes.CLASS_ASH
+				case "character_madmaggie":
+					return eBodyTypes.CLASS_MADMAGGIE
+				case "character_newcastle":
+					return eBodyTypes.CLASS_NEWCASTLE
+				case "character_vantage":
+					return eBodyTypes.CLASS_VANTAGE
+				case "character_catalyst":
+					return eBodyTypes.CLASS_CATALYST
+				case "character_ballistic":
+					return eBodyTypes.CLASS_BALLISTIC
+				case "character_conduit":
+					return eBodyTypes.CLASS_CONDUIT
+				case "character_alter":
+					return eBodyTypes.CLASS_ALTER
 			}
 
 			if ( IsPlayerFemale( victim ) )
@@ -139,7 +184,18 @@ void function PainDeathSounds_Init()
 	file.painSounds.resize( eBodyTypes.total )
 	file.deathSounds.resize( eBodyTypes.total )
 
-	var dataTable = GetDataTable( $"datatable/pain_death_sounds.rpak" )
+	PainDeathSounds_AddTable( GetDataTable( $"datatable/pain_death_sounds.rpak" ) )
+	PainDeathSounds_AddTable( GetDataTable( $"datatable/legends/pain_death_sounds.rpak" ) )
+
+	for ( int i = 0; i < eBodyTypes.total; i++ )
+	{
+		file.painSounds[ i ].sort( PainOrDeathSort )
+		file.deathSounds[ i ].sort( PainOrDeathSort )
+	}
+}
+
+void function PainDeathSounds_AddTable( var dataTable )
+{
 	int numRows = GetDatatableRowCount( dataTable )
 
 	int eventColumn	 			= GetDataTableColumnByName( dataTable, "event" )
@@ -209,12 +265,6 @@ void function PainDeathSounds_Init()
 				Warning( "Couldn't find pain/death event type " + event )
 				break
 		}
-	}
-
-	for ( int i = 0; i < eBodyTypes.total; i++ )
-	{
-		file.painSounds[ i ].sort( PainOrDeathSort )
-		file.deathSounds[ i ].sort( PainOrDeathSort )
 	}
 }
 

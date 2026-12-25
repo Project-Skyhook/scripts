@@ -3,8 +3,6 @@ global function InitCustomizeWeaponMenu
 struct
 {
 	var        menu
-	var        decorationRui
-	var        titleRui
 	array<var> weaponTabBodyPanelList
 
 	array<ItemFlavor> weaponList
@@ -18,9 +16,6 @@ void function InitCustomizeWeaponMenu( var newMenuArg )
 
 	SetTabRightSound( menu, "UI_Menu_ArmoryTab_Select" )
 	SetTabLeftSound( menu, "UI_Menu_ArmoryTab_Select" )
-
-	file.decorationRui = Hud_GetRui( Hud_GetChild( menu, "Decoration" ) )
-	file.titleRui = Hud_GetRui( Hud_GetChild( menu, "Title" ) )
 
 	file.weaponTabBodyPanelList = [
 		Hud_GetChild( menu, "WeaponSkinsPanel0" )
@@ -46,8 +41,8 @@ void function CustomizeWeaponMenu_OnOpen()
 {
 	// (dw): the customize context should not change while this menu is up
 
-	RuiSetGameTime( file.decorationRui, "initTime", Time() )
-	RuiSetString( file.titleRui, "title", Localize( ItemFlavor_GetLongName( GetTopLevelCustomizeContext() ) ).toupper() )
+	ItemFlavor category = GetTopLevelCustomizeContext()
+	SetTabBanner( file.menu, Localize( ItemFlavor_GetLongName( category ) ).toupper(), ItemFlavor_GetIcon( category ), 0.7 )
 
 	AddCallback_OnTopLevelCustomizeContextChanged( file.menu, CustomizeWeaponMenu_Update )
 	CustomizeWeaponMenu_Update( file.menu )

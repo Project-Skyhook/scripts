@@ -160,6 +160,11 @@ WeaponData
 
 	Mods
 	{
+		upgrade_drone_fast_recharge
+		{
+			"regen_ammo_refill_rate"		"*2.0"
+		}
+
 		survival_finite_ordnance
 		{
 

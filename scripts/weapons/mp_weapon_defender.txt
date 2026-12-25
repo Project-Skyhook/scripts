@@ -67,7 +67,7 @@ WeaponData
 
 	// Ammo
   // "uses_ammo_pool"								"1"
-	"ammo_pool_type"								"special"
+	"ammo_pool_type"								"sniper"
 
 	"ammo_clip_size"   								"12"
 	"ammo_default_total"							"24"
@@ -359,7 +359,7 @@ WeaponData
 	"ui1_draw_cloaked"	"1"
 	UiData1
 	{
-		"ui"							"ui/s25/charge_rifle_reticle"
+		"ui"							"ui/charge_rifle_reticle"
 		"mesh"							"models/weapons/attachments/charge_rifle_rui_upper"
 		Args
 		{

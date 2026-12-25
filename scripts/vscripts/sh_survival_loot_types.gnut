@@ -41,7 +41,7 @@ void function SURVIVAL_LootTypes_InitShared()
 	lt.equipmentSlot = ""
 	lt.groundActionFunc = GroundAction_ForWeapons
 	lt.groundUseLongActionFunc = GroundLongAction_ForWeapons
-	lt.groundAltActionFunc = GroundAltAction_None//
+	lt.groundAltActionFunc = GroundAltAction_ForSecondWeapon
 	#if SERVER
 		lt.specialCaseSpawnFunction = SpawnWeaponAndAmmo
 	#endif
@@ -80,6 +80,13 @@ void function SURVIVAL_LootTypes_InitShared()
 	lt = RegisterLootType( eLootType.HELMET )
 	lt.equipmentSlot = "helmet"
 	lt.groundActionFunc = GroundAction_ForEquipment
+	lt.groundAltActionFunc = GroundAltAction_ForEquipment
+
+	lt = RegisterLootType( eLootType.GADGET )
+	lt.equipmentSlot = GADGET_SLOT
+	lt.equipmentAction = eLootAction.EQUIP
+	lt.groundActionFunc = GroundAction_ForGadget
+	lt.groundUseLongActionFunc = GroundLongAction_ForGadget
 	lt.groundAltActionFunc = GroundAltAction_ForEquipment
 
 	lt = RegisterLootType( eLootType.ATTACHMENT )
@@ -243,6 +250,47 @@ LootActionStruct function GroundAction_ForEquipment( entity player, LootRef loot
 		#endif
 	}
 
+	// Shield cores only differ in how many shields are left in them.
+	if ( lootData.lootType == eLootType.ARMOR && UpgradeCore_IsEquipmentArmorCore( lootData.ref ) )
+	{
+		int currentShields = SURVIVAL_GetPlayerShieldHealthFromArmor( player ) + GetPlayerExtraShields( player )
+		as.action = equippedData.ref == "" || currentShields < lootRef.lootProperty ? eLootAction.EQUIP : eLootAction.NONE
+	}
+
+	return as
+}
+
+LootActionStruct function GroundAction_ForGadget( entity player, LootRef lootRef )
+{
+	LootActionStruct as
+	LootData equippedData = EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT )
+
+	if ( equippedData.ref == "" )
+	{
+		as.action = eLootAction.EQUIP
+	}
+	else if ( equippedData.ref == lootRef.lootData.ref )
+	{
+		as.action = eLootAction.NONE
+		as.displayString = "#REASON_YOU_HAVE_THIS"
+		#if CLIENT
+			as.displayString = Localize( as.displayString, Localize( "#GADGET_SLOT" ) )
+		#endif
+	}
+	else
+	{
+		as.action = eLootAction.SWAP
+		as.additionalData = equippedData
+	}
+
+	return as
+}
+
+LootActionStruct function GroundLongAction_ForGadget( entity player, LootRef lootRef )
+{
+	LootActionStruct as = GroundAction_ForGadget( player, lootRef )
+	if ( as.action != eLootAction.SWAP )
+		as.action = eLootAction.NONE
 
 	return as
 }
@@ -367,6 +415,21 @@ LootActionStruct function GroundAltAction_ForWeapons( entity player, LootRef loo
 	}
 
 	as.action = action
+	return as
+}
+
+// Pick a weapon up into the other hand (akimbo) or into Ballistic's sling.
+LootActionStruct function GroundAltAction_ForSecondWeapon( entity player, LootRef lootRef )
+{
+	LootActionStruct as
+	as.displayString = ""
+	as.action = eLootAction.NONE
+
+	if ( IsValid( Akimbo_GetHeldSingle( player, lootRef.lootData ) ) )
+		as.action = eLootAction.EQUIP_AKIMBO
+	else if ( DoesPlayerHaveWeaponSling( player ) && IsValid( lootRef.lootEnt ) && CanPlayerEquipLootEntToSling( player, lootRef.lootEnt ) )
+		as.action = eLootAction.EQUIP_TO_SLING
+
 	return as
 }
 

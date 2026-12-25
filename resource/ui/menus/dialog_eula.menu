@@ -45,7 +45,7 @@ resource/ui/menus/dialog_eula.menu
 			ControlName				RuiPanel
 			wide					%100
 			tall					722
-			rui                     "ui/s25/basic_image.rpak"
+			rui                     "ui/basic_image.rpak"
 			visible					1
 
 			pin_to_sibling			DarkenBackground
@@ -96,7 +96,7 @@ resource/ui/menus/dialog_eula.menu
 			ypos                    10
 			wide					1100
 			tall					78
-            rui                     "ui/s25/eula_acknowledgement.rpak"
+            rui                     "ui/eula_acknowledgement.rpak"
 			visible					1
 
 			pin_to_sibling			Agreement

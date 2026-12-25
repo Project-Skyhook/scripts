@@ -1724,7 +1724,7 @@ WeaponSprings
 	}
 
 	// Private Arenas Nemesis and 30-30 source tuning.
-	"arenas_3030_vkp"
+	"3030_vkp"
 	{
 		"hipfire_pitch_springConstant" "45.000000"
 		"hipfire_pitch_damping" "12.000000"
@@ -1739,7 +1739,7 @@ WeaponSprings
 		"ADS_roll_springConstant" "30000.000000"
 		"ADS_roll_damping" "25.000000"
 	}
-	"arenas_3030_vkp_hot"
+	"3030_vkp_hot"
 	{
 		"hipfire_pitch_springConstant" "30.000000"
 		"hipfire_pitch_damping" "25.000000"
@@ -1754,7 +1754,7 @@ WeaponSprings
 		"ADS_roll_springConstant" "20000.000000"
 		"ADS_roll_damping" "25.000000"
 	}
-	"arenas_3030_viewmodel_jolt"
+	"3030_viewmodel_jolt"
 	{
 		"hipfire_pitch_springConstant" "80.000000"
 		"hipfire_pitch_damping" "20.000000"
@@ -1769,7 +1769,7 @@ WeaponSprings
 		"ADS_roll_springConstant" "450.000000"
 		"ADS_roll_damping" "25.000000"
 	}
-	"arenas_nemesis_vkp"
+	"nemesis_vkp"
 	{
 		"hipfire_pitch_springConstant" "40.000000"
 		"hipfire_pitch_damping" "20.000000"
@@ -1784,7 +1784,7 @@ WeaponSprings
 		"ADS_roll_springConstant" "20000.000000"
 		"ADS_roll_damping" "20.000000"
 	}
-	"arenas_nemesis_vkp_hot"
+	"nemesis_vkp_hot"
 	{
 		"hipfire_pitch_springConstant" "40.000000"
 		"hipfire_pitch_damping" "20.000000"
@@ -1800,7 +1800,7 @@ WeaponSprings
 		"ADS_roll_damping" "20.000000"
 	}
 
-	"arenas_wingman_akimbo"
+	"wingman_akimbo"
 	{
 		"hipfire_pitch_springConstant" "120.000000"
 		"hipfire_pitch_damping" "30.000000"
@@ -1817,7 +1817,7 @@ WeaponSprings
 	}
 
 
-	"arenas_re45_fusion"
+	"re45_fusion"
 	{
 		"hipfire_pitch_springConstant" "40.000000"
 		"hipfire_pitch_damping" "20.000000"
@@ -1833,7 +1833,7 @@ WeaponSprings
 		"ADS_roll_damping" "20.000000"
 	}
 
-	"arenas_re45_fusion_hot"
+	"re45_fusion_hot"
 	{
 		"hipfire_pitch_springConstant" "60.000000"
 		"hipfire_pitch_damping" "20.000000"

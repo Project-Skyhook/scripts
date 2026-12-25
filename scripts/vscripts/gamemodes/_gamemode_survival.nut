@@ -458,7 +458,7 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 
 	int currentHealth = victim.GetHealth()
 	if ( !( DamageInfo_GetCustomDamageType( damageInfo ) & DF_BYPASS_SHIELD ) )
-		currentHealth += victim.GetShieldHealth()
+		currentHealth += victim.GetShieldHealth() + GetPlayerExtraShields( victim )
 
 	entity attacker = DamageInfo_GetAttacker( damageInfo )
 
@@ -466,9 +466,13 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 	int damageType = DamageInfo_GetCustomDamageType( damageInfo )
 
 	StoreDamageHistoryAndUpdate( victim, Time() + 30, damage, damagePosition, damageType, sourceId, attacker )
+	UpgradeCore_PlayerDealtDamage( attacker, victim, min( damage, float( currentHealth ) ) )
+	DeathRecap_RecordHit( attacker, victim, damageInfo, min( damage, float( currentHealth ) ) )
 
 	if ( currentHealth - damage <= 0 && PlayerRevivingEnabled() && !IsInstantDeath( damageInfo ) )
 	{
+		DeathRecap_PlayerDowned( victim )
+
 		// Supposed to be bleeding
 		Bleedout_StartPlayerBleedout( victim, attacker, damageInfo )
 
@@ -517,6 +521,17 @@ array<ConsumableInventoryItem> function GetAllDroppableItems( entity player )
 
 		item.type = data.index
 		item.count = weapon.GetWeaponPrimaryClipCount()
+
+		// A pair of pistols is left behind as two single ones.
+		if ( IsAkimboRef( data.ref ) && !IsArenaMode() )
+		{
+			item.type = SURVIVAL_Loot_GetLootDataByRef( GetWeaponFamily( data.ref ) ).index
+
+			ConsumableInventoryItem secondItem
+			secondItem.type = item.type
+			secondItem.count = maxint( 0, Akimbo_GetMateClip( weapon ) )
+			final.append( secondItem )
+		}
 
 		final.append( item )
 
@@ -636,6 +651,8 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 			return
 		}
 	}
+
+	DeathRecap_Send( victim, creditedKiller )
 
 	SetPlayerEliminated( victim )
 	PlayerStartSpectating( victim, IsValid( creditedKiller ) ? creditedKiller : attacker )

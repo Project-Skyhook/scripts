@@ -81,7 +81,7 @@ void function ShipPanelUseThink( entity ent, entity playerUser )
 	#if CLIENT
 		settings.loopSound       = "survival_titan_linking_loop"
 		settings.successSound    = "ui_menu_store_purchase_success"
-		settings.displayRui      = $"ui/s25/extended_use_hint.rpak"
+		settings.displayRui      = $"ui/extended_use_hint.rpak"
 		settings.displayRuiFunc  = DefaultExtendedUseRui
 		settings.icon            = $""
 		settings.hint            = "#PROMPT_ACTIVATE"
