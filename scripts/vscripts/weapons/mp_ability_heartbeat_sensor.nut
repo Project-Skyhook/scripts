@@ -1280,11 +1280,8 @@ void function DoVictimHeartbeat_Thread( entity player, entity victim, float watc
 				if ( playAudio )
 				{
 					file.heartbeatsHeardWhileActive++
-					if ( GetConVarBool( "player_setting_enable_heartbeat_sounds" ) )
-					{
-						EmitSoundOnEntity( victim, HEARTBEAT_SENSOR_HEARTBEAT_SOUND_3P )
-						file.lastHeardHeartbeatTime = Time()
-					}
+					EmitSoundOnEntity( victim, HEARTBEAT_SENSOR_HEARTBEAT_SOUND_3P )
+					file.lastHeardHeartbeatTime = Time()
 				}
 
 				UpdateDataForHeartseekerRadarWaveformRadial( player, victim, true, false )
