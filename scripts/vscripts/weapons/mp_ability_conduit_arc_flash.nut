@@ -81,7 +81,6 @@ const asset DEBUG_SPHERE_SOFT_FX = $"debug_sphere_soft"
 const asset DEBUG_SPHERE_ADD_EDGE_FX = $"debug_sphere_add_edge"
 
 global const string CONDUIT_ARC_FLASH_BEST_TARGET_NETVAR = "conduit_arc_flash_bestTarget"
-global const string TEMPSHIELD_ACTIVE_NETVAR = "tempshields_active"
 
 const bool ARC_FLASH_DEBUG = false
 
@@ -153,7 +152,6 @@ void function MpAbilityConduitArcFlash_Init()
 	RegisterSignal( "RefreshTempshield" )
 
 	RegisterNetworkedVariable( CONDUIT_ARC_FLASH_BEST_TARGET_NETVAR, SNDC_PLAYER_EXCLUSIVE, SNVT_ENTITY )
-	RegisterNetworkedVariable( TEMPSHIELD_ACTIVE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
 
 	#if SERVER
 		RegisterSignal( "ArcFlashCompleted" )
@@ -664,7 +662,7 @@ void function TempshieldRegen_Thread( entity player, entity target , float multi
 	}
 	int statusEffectHandle = StatusEffect_AddTimed( target, eStatusEffect.shields_repairing, ARC_FLASH_REGEN_SEVERITY, duration, 0.0 )
 
-	target.SetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR, true )
+	LegendFlag_Set( target, eLegendFlag.TEMP_SHIELD, true )
 
 	OnThreadEnd(
 		function() : ( player, target,  statusEffectHandle )
@@ -681,7 +679,7 @@ void function TempshieldRegen_Thread( entity player, entity target , float multi
 				StopSoundOnEntity( target, SOUND_TEMPSHIELD_CHARGE_1P )
 				StopSoundOnEntity( target, SOUND_TEMPSHIELD_CHARGE_3P )
 
-				target.SetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR, false )
+				LegendFlag_Set( target, eLegendFlag.TEMP_SHIELD, false )
 			}
 		}
 	)
@@ -716,7 +714,7 @@ void function TempshieldRegen_Thread( entity player, entity target , float multi
 			if ( statusEffectHandle != 0 )
 				StatusEffect_Stop( target, statusEffectHandle )
 
-			target.SetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR, false )
+			LegendFlag_Set( target, eLegendFlag.TEMP_SHIELD, false )
 
 			return
 		}
@@ -764,7 +762,7 @@ void function TempshieldRegen_Thread( entity player, entity target , float multi
 	if ( statusEffectHandle != 0 )
 		StatusEffect_Stop( target, statusEffectHandle )
 
-	target.SetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR, false )
+	LegendFlag_Set( target, eLegendFlag.TEMP_SHIELD, false )
 
 	#if DEVELOPER
 		DEV_LogArcFlashState( target )
@@ -1232,7 +1230,7 @@ void function SingleTargetRui_Thread(  entity player, entity target )
 		}
 
 		/// Active state
-		if ( target.IsPlayer() && target.GetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR ) )
+		if ( target.IsPlayer() && LegendFlag_Get( target, eLegendFlag.TEMP_SHIELD ) )
 		{
 			// Don't update if we're "none" (there are brief periods of time between states where severity is 0)
 			if ( state != eArcFlashState.NONE )
@@ -1366,7 +1364,7 @@ void function ArcFlash_ShieldsRepairingThread( entity player )
 			if ( EffectDoesExist( fxHandle ) )
 				EffectStop( fxHandle, false, true )
 
-			if ( state == eArcFlashState.DECAY && !player.GetPlayerNetBool( TEMPSHIELD_ACTIVE_NETVAR ) )
+			if ( state == eArcFlashState.DECAY && !LegendFlag_Get( player, eLegendFlag.TEMP_SHIELD ) )
 				AddPlayerHint( 4.0, 0.5, $"", "#HINT_CONDUIT_SHIELDS_DEPLETED" )
 		}
 	)

@@ -31,7 +31,7 @@ void function RemoteFunctions_Init_Begin()
 	Remote_RegisterClientFunction( "ServerCallback_SkydiveTrailStart", "entity" )
 	Remote_RegisterClientFunction( "ServerCallback_SkydiveTrailEnd", "entity" )
 
-	RegisterNetworkedVariable( "skyDiveTrailOverrideIndex", SNDC_PLAYER_GLOBAL, SNVT_INT, -1 )
+	RegisterNetworkedVariable( "skyDiveTrailOverrideIndex", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 
 
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_EventNotification" )
@@ -191,7 +191,7 @@ void function RemoteFunctions_Init_Begin()
 			RegisterNetworkedVariable( "championSquad1EEH", SNDC_GLOBAL, SNVT_BIG_INT, EncodedEHandle_null )
 			RegisterNetworkedVariable( "championSquad2EEH", SNDC_GLOBAL, SNVT_BIG_INT, EncodedEHandle_null )
 
-			RegisterNetworkedVariable( "ultimateCredits", SNDC_PLAYER_GLOBAL, SNVT_UNSIGNED_INT, 0 )
+			RegisterNetworkedVariable( "ultimateCredits", SNDC_PLAYER_EXCLUSIVE, SNVT_UNSIGNED_INT, 0 )
 			Remote_RegisterClientFunction( "ServerCallback_Mirage_DecoysDeployed", "bool" )
 			Remote_RegisterClientFunction( "ServerCallback_MatchEndAnnouncement", "bool", "int", INT_MIN, INT_MAX )
 
@@ -304,11 +304,11 @@ void function RemoteFunctions_Init_Begin()
 			RegisterNetworkedVariable( "playerObservedCount", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 0 )
 
 			// RANKED & APEX ELITE
-			RegisterNetworkedVariable( "currentEliteStreak", SNDC_PLAYER_GLOBAL, SNVT_INT, -1 )
+			RegisterNetworkedVariable( "currentEliteStreak", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 			Remote_RegisterClientFunction( "ServerCallback_UpdateEliteBadge", "int", INT_MIN, INT_MAX, "bool" )
 
-			RegisterNetworkedVariable( "currentRankedScore", SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, -1 )
-			RegisterNetworkedVariable( "currentRankedLadderPosition", SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, -1 )
+			RegisterNetworkedVariable( "currentRankedScore", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, -1 )
+			RegisterNetworkedVariable( "currentRankedLadderPosition", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, -1 )
 			RegisterNetworkedVariable( "inMatchRankScoreProgress", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 			RegisterNetworkedVariable( "rankedKillAssistMultiplier", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 10 )
 

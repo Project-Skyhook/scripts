@@ -50,7 +50,7 @@ void function ArenaDuels_Init()
 	RegisterNetworkedVariableSafe( DUELS_RESULT_END, SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, -1.0 )
 	RegisterNetworkedVariableSafe( DUELS_READY_TIME, SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, -1.0 )
 	RegisterNetworkedVariableSafe( DUELS_STATE, SNDC_PLAYER_EXCLUSIVE, SNVT_INT, eArenaDuelState.WAITING )
-	RegisterNetworkedVariableSafe( DUELS_OPPONENT, SNDC_PLAYER_EXCLUSIVE, SNVT_ENTITY )
+	RegisterNetworkedVariableSafe( DUELS_OPPONENT, SNDC_PLAYER_GLOBAL, SNVT_ENTITY )
 	RegisterNetworkedVariableSafe( DUELS_MATCH_END, SNDC_GLOBAL, SNVT_TIME, -1.0 )
 	RegisterNetworkedVariableSafe( DUELS_LOCATION, SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 

@@ -124,6 +124,17 @@ global enum eRarityTier
 	ICONIC = 5,
 }
 
+// On/off states of the legends that everyone has to see. The engine only has room
+// for 8 networked bools per player, so these share one networked int.
+global enum eLegendFlag
+{
+	JET_DRIVE			= 1,
+	TEMP_SHIELD			= 2,
+	ECHO_MOVEMENT_INPUT	= 4,
+	BALLISTIC_ULT		= 8,
+	VALK_TRACKING		= 16,
+}
+
 global enum eSkywardState
 {
 	NONE,
@@ -347,6 +358,12 @@ global function SetUnitFrameOvershieldChargingState
 
 #if SERVER || CLIENT
 global function LegendsLate_Init
+global function LegendFlag_Get
+#if SERVER
+global function LegendFlag_Set
+#else
+global function LegendFlag_AddChangedCallback
+#endif
 global function SniperRangeAutoSet_Init
 global function Player_IsSkywardLaunching
 global function Player_IsSkywardFollowing
@@ -1909,7 +1926,7 @@ void function SetUnitFrameOvershieldChargingState( entity player, bool state )
 #endif
 
 #if SERVER || CLIENT
-const string JETDRIVE_ACTIVE_NETVAR = "jetDriveActive"
+const string LEGEND_FLAGS_NETVAR = "legendFlags"
 
 struct JetDriveJump
 {
@@ -1928,6 +1945,9 @@ struct
 		table<entity, entity> skywardRig
 		table<entity, table<string, int> > cameraLerp
 	#endif
+	#if CLIENT
+		table<int, void functionref( entity, bool )> flagCallbacks
+	#endif
 } legendsC
 
 void function LegendsLate_Init()
@@ -1940,14 +1960,47 @@ void function LegendsLate_Init()
 	RegisterSignal( "JetDrive_Begin" )
 	RegisterSignal( SIGNAL_WAYPOINT_DESTROY )
 	RegisterNetworkedVariable( SKYWARD_STATE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_INT, eSkywardState.NONE )
-	RegisterNetworkedVariable( JETDRIVE_ACTIVE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
+	RegisterNetworkedVariable( LEGEND_FLAGS_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, 0 )
 	Remote_RegisterClientFunction( "ServerToClient_JetDriveWindow", "float", 0.0, 10.0, 16 )
 	Remote_RegisterClientFunction( "ServerToClient_JetDriveJumped" )
 	#if CLIENT
 		RegisterNetworkedVariableChangeCallback_int( SKYWARD_STATE_NETVAR, OnSkywardStateChanged )
-		RegisterNetVarBoolChangeCallback( JETDRIVE_ACTIVE_NETVAR, OnJetDriveActiveChanged )
+		RegisterNetworkedVariableChangeCallback_int( LEGEND_FLAGS_NETVAR, OnLegendFlagsChanged )
+		LegendFlag_AddChangedCallback( eLegendFlag.JET_DRIVE, OnJetDriveActiveChanged )
 	#endif
 }
+
+// ---- On/off states that share one networked int ----
+bool function LegendFlag_Get( entity player, int flag )
+{
+	return (player.GetPlayerNetInt( LEGEND_FLAGS_NETVAR ) & flag) != 0
+}
+
+#if SERVER
+void function LegendFlag_Set( entity player, int flag, bool on )
+{
+	int flags = player.GetPlayerNetInt( LEGEND_FLAGS_NETVAR )
+	player.SetPlayerNetInt( LEGEND_FLAGS_NETVAR, on ? (flags | flag) : (flags & ~flag) )
+}
+#endif
+
+#if CLIENT
+void function LegendFlag_AddChangedCallback( int flag, void functionref( entity, bool ) callback )
+{
+	legendsC.flagCallbacks[ flag ] <- callback
+}
+
+void function OnLegendFlagsChanged( entity player, int oldFlags, int newFlags, bool actuallyChanged )
+{
+	if ( !actuallyChanged )
+		return
+	foreach ( int flag, void functionref( entity, bool ) callback in legendsC.flagCallbacks )
+	{
+		if ( (oldFlags & flag) != (newFlags & flag) )
+			callback( player, (newFlags & flag) != 0 )
+	}
+}
+#endif
 
 // ---- Valkyrie: Skyward Dive ----
 int function GetSkywardState( entity player )
@@ -2049,7 +2102,7 @@ bool function JetDrive_IsActive( entity player )
 	#if SERVER
 		return player in legendsC.jetDriveActive
 	#else
-		return IsValid( player ) && player.GetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR )
+		return IsValid( player ) && LegendFlag_Get( player, eLegendFlag.JET_DRIVE )
 	#endif
 }
 
@@ -2362,7 +2415,7 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 	player.EndSignal( "JetDrive_End" )
 
 	legendsC.jetDriveActive[ player ] <- true
-	player.SetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR, true )
+	LegendFlag_Set( player, eLegendFlag.JET_DRIVE, true )
 	CodeCallback_OnJetDriveStart( player )
 	thread JetDrive_DoubleJumpThink( player, timeOut )
 
@@ -2371,7 +2424,7 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 		if ( player in legendsC.jetDriveActive )
 			delete legendsC.jetDriveActive[ player ]
 		if ( IsValid( player ) )
-			player.SetPlayerNetBool( JETDRIVE_ACTIVE_NETVAR, false )
+			LegendFlag_Set( player, eLegendFlag.JET_DRIVE, false )
 	} )
 
 	float startTime = Time()

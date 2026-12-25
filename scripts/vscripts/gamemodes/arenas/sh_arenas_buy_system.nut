@@ -244,7 +244,7 @@ void function ShArenasBuy_RegisterNetworkingV2()
 			printt( "[Arenas BuySystem] RegisterNetworkingV2 called" )
 	#endif
 
-	RegisterNetworkedVariableSafe( "passiveCharges", SNDC_PLAYER_GLOBAL, SNVT_INT, 1 )
+	RegisterNetworkedVariableSafe( "passiveCharges", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 1 )
 	RegisterNetworkedVariableSafe( "ultimateCooldown", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 1 )
 #if(CLIENT)
 	RegisterNetworkedVariableChangeCallback_int( "passiveCharges", OnBuyScreenVarUpdate )

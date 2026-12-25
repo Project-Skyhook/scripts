@@ -62,14 +62,13 @@ void function MpAbilityValkJets_Init()
 	RegisterSignal( "ValkFlightReveal" )
 	RegisterSignal( "ValkTeammateStartTracking" )
 
-	RegisterNetworkedVariable( "valkTrackingActive", SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
 
 	#if SERVER
 		Survival_AddCallback_PlayerFreefallBegin( ValkUlt_FreefallBegin )
 		Survival_AddCallback_PlayerFreefallEnd( ValkUlt_FreefallEnd )
 	#endif
 	#if CLIENT
-		RegisterNetVarBoolChangeCallback( "valkTrackingActive", OnValkTrackingChanged )
+		LegendFlag_AddChangedCallback( eLegendFlag.VALK_TRACKING, OnValkTrackingChanged )
 		AddCallback_CreatePlayerPassiveRui( Valk_CreateJetPackRui )
 		AddCallback_DestroyPlayerPassiveRui( Valk_DestroyJetPackRui )
 		file.colorCorrection = ColorCorrection_Register( "materials/correction/launch_hud.raw_hdr" )
@@ -481,7 +480,7 @@ void function Thread_ValkJetHud( entity valk )
 	if ( !valkPasEnemyReveal )
 		return
 
-	if ( valk.GetPlayerNetBool( "valkTrackingActive" ) )
+	if ( LegendFlag_Get( valk, eLegendFlag.VALK_TRACKING ) )
 		return
 
 	valk.EndSignal( "ValkFreefallEnd" )
@@ -498,12 +497,12 @@ void function Thread_ValkJetHud( entity valk )
 		EndSignal( svGlobal.levelEnt, "RoundEnd" )
 	}
 
-	valk.SetPlayerNetBool( "valkTrackingActive", true )
+	LegendFlag_Set( valk, eLegendFlag.VALK_TRACKING, true )
 
 	OnThreadEnd(
 		function() : ( valk )
 		{
-			valk.SetPlayerNetBool( "valkTrackingActive", false )
+			LegendFlag_Set( valk, eLegendFlag.VALK_TRACKING, false )
 		}
 	)
 

@@ -57,7 +57,6 @@ global const string ECHO_LOCATOR_SCRIPT_NAME = "echo_locator_script"
 global const string ECHO_LOCATOR_TARGET_NAME = "echo_locator_target"
 global const string ECHO_LOCATOR_WEAPON_NAME = "mp_ability_echo_locator"
 const string ECHO_LOCATOR_DESTRUCTION_SOUND = "Seer_Ultimate_Dome_Destroy"
-const string ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR = "echoLocatorPlayerHasMovementInput"
 
 #if DEVELOPER
 const bool ECHO_LOCATOR_DEBUG = false
@@ -152,7 +151,6 @@ void function MpWeaponEchoLocator_Init()
 
 	RegisterSignal( "EchoLocator_Exit" )
 	RegisterSignal( "EchoLocatorShuttingDown" )
-	RegisterNetworkedVariable( ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BOOL )
 
 	file.echoLocatorRadius           = GetEchoLocatorRadius()
 	file.echoLocatorRadiusSqr        = int( pow( file.echoLocatorRadius, 2 ) )
@@ -818,7 +816,7 @@ void function EchoLocatorTriggerTouching_Thread( entity trigger, entity ent )
 
 				if ( ent.IsPlayer() )
 				{
-					ent.SetPlayerNetBool( ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR, false )
+					LegendFlag_Set( ent, eLegendFlag.ECHO_MOVEMENT_INPUT, false )
 				}
 			}
 		}
@@ -874,7 +872,7 @@ void function EchoLocatorTriggerTouching_Thread( entity trigger, entity ent )
 			if ( ent.IsPlayer() )
 			{
 				bool doesPlayerHaveMovementInput = (ent.GetInputAxisForward() != 0 || ent.GetInputAxisRight() != 0)
-				ent.SetPlayerNetBool( ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR, doesPlayerHaveMovementInput )
+				LegendFlag_Set( ent, eLegendFlag.ECHO_MOVEMENT_INPUT, doesPlayerHaveMovementInput )
 			}
 		}
 
@@ -920,7 +918,7 @@ void function EchoLocatorTriggerTouching_Thread( entity trigger, entity ent )
 
 			if ( ent.IsPlayer() )
 			{
-				ent.SetPlayerNetBool( ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR, false )
+				LegendFlag_Set( ent, eLegendFlag.ECHO_MOVEMENT_INPUT, false )
 			}
 		}
 
@@ -1328,7 +1326,7 @@ float function GetPlayerSpeedForEchoLocator( entity player )
 		else
 		{
 			//player isn't actively pressing any input movements so we just return 0 as their GetVelocity() could return some BaseVelocity from a mover (WE train, etc)
-			bool playerMovementInput = player.GetPlayerNetBool( ECHO_LOCATOR_PLAYER_HAS_MOVEMENT_INPUT_NETVAR )
+			bool playerMovementInput = LegendFlag_Get( player, eLegendFlag.ECHO_MOVEMENT_INPUT )
 
 			if ( !playerMovementInput )
 			{

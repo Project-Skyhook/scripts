@@ -41,7 +41,6 @@ const string BALLISTIC_FRIEDNLY_NOTIFY_1P = "Ballistic_Ult_Activate_Teammate_1P"
 const string BALLISTIC_FRIEDNLY_NOTIFY_3P = "Ballistic_Ult_Activate_Teammate_3P"
 const string BALLISTIC_FRIENDLY_BUFF_DEACTIVATE = "Ballistic_Ult_Deactivate_Teammate_1P"
 
-const string BALLISTIC_ULT_ACTIVE_NETVAR = "ballisticUltIsActive"
 
 struct
 {
@@ -64,7 +63,6 @@ void function MpAbilityPortableAutoLoader_Init()
 	RegisterSignal( "AutoLoaderEnded" )
 	RegisterSignal( "EndUltBackpackVFX" )
 
-	RegisterNetworkedVariable( BALLISTIC_ULT_ACTIVE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BOOL )
 
 	file.autoLoaderDuration = GetCurrentPlaylistVarFloat( "ballistic_ult_auto_loader_duration", AUTO_LOADER_DURATION )
 	file.additionalTime = GetCurrentPlaylistVarFloat( "ballistic_ult_additional_time", ADDITIONAL_TIME )
@@ -78,7 +76,7 @@ void function MpAbilityPortableAutoLoader_Init()
 		RegisterConCommandTriggeredCallback( "+offhand4", AttemptSwapToSlingWhileUltIsActive )
 		StatusEffect_RegisterEnabledCallback( eStatusEffect.has_auto_loader, AutoLoaderScreenVFXEnabled )
 		StatusEffect_RegisterDisabledCallback( eStatusEffect.has_auto_loader, AutoLoaderScreenVFXDisabled )
-		RegisterNetVarBoolChangeCallback( BALLISTIC_ULT_ACTIVE_NETVAR, OnBallisticUltStatusChange )
+		LegendFlag_AddChangedCallback( eLegendFlag.BALLISTIC_ULT, OnBallisticUltStatusChange )
 	#endif
 }
 
@@ -92,7 +90,7 @@ void function OnWeaponActivate_ability_portable_auto_loader( entity weapon )
 
 bool function IsBallisticUltActive( entity player )
 {
-	return player.GetPlayerNetBool( BALLISTIC_ULT_ACTIVE_NETVAR )
+	return LegendFlag_Get( player, eLegendFlag.BALLISTIC_ULT )
 }
 
 bool function DoesPlayerHaveAutoLoaderBuff( entity player )
@@ -171,7 +169,7 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 	EmitSoundOnEntityToTeamExceptPlayer( player, BALLISTIC_ULT_ACTIVATED_3P_FRIENDLY, team, player )
 	EmitSoundOnEntityToEnemies( player, BALLISTIC_ULT_ACTIVATED_3P_ENEMY, team )
 
-	player.SetPlayerNetBool( BALLISTIC_ULT_ACTIVE_NETVAR, true )
+	LegendFlag_Set( player, eLegendFlag.BALLISTIC_ULT, true )
 
 	thread ConvertSlingWeaponToGold( player )
 
@@ -190,7 +188,7 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 			EmitSoundOnEntityToTeamExceptPlayer( player, BALLISTIC_ULT_DEACTIVATED_3P_FRIENDLY, team, player )
 			EmitSoundOnEntityToEnemies( player, BALLISTIC_ULT_DEACTIVATED_3P_ENEMY, team )
 
-			player.SetPlayerNetBool( BALLISTIC_ULT_ACTIVE_NETVAR, false )
+			LegendFlag_Set( player, eLegendFlag.BALLISTIC_ULT, false )
 
 			if ( !IsPlayerWeaponSlingEmpty( player ) )
 			{
