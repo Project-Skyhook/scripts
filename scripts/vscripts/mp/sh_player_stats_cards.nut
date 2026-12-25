@@ -322,7 +322,7 @@ void function StatCard_UpdateAndDisplayRemoteStats( var panel, int level, int xp
 	var rui = Hud_GetRui( panel )
 	file.statsRui = rui
 
-	int accountLevel = level > 0 ? level : 1
+	int accountLevel = maxint( 0, level - 1 )
 	float accountFrac = float( xp % 18000 ) / 18000.0
 	StatCard_ConstructAccountProgressBar( panel, accountLevel, accountFrac )
 	StatCard_ClearToolTipStringTables()
