@@ -204,7 +204,7 @@
   FooterButtons
   {
    ControlName CNestedPanel
-   controlSettingsFile "scripts/resource/ui/menus/panels/footer_buttons.res"
+   controlSettingsFile "resource/ui/menus/panels/footer_buttons.res"
    xpos 90
    ypos 1000
    wide f0
