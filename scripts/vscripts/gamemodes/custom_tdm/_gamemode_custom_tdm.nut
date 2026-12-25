@@ -12,6 +12,10 @@ struct {
     int tdmState = eTDMState.IN_PROGRESS
     array<entity> playerSpawnedProps
     LocationSettings& selectedLocation
+    bool hasSelectedLocation = false
+    bool inIntroCutscene = false
+    table<entity, bool> weaponsHolstered
+    int roundSpawnCursor = -1
 
     array<LocationSettings> locationSettings
 
@@ -153,6 +157,9 @@ void function DestroyPlayerProps()
 void function VotingPhase()
 {
     DestroyPlayerProps();
+    file.inIntroCutscene = false
+    file.weaponsHolstered.clear()
+    SkyhookBot_SetArenaBounds( false, <0, 0, 0>, 0.0 )
     SetGameState(eGameState.MapVoting)
 
     //Reset scores
@@ -165,15 +172,18 @@ void function VotingPhase()
             continue
 
         _HandleRespawn(player)
-        MakeInvincible(player)
-        HolsterAndDisableWeapons( player )
+        TDM_SafeMakeInvincible(player)
+        TDM_SafeHolsterWeapons( player )
 
         player.ForceStand()
 
-        if ( IsGunGameMode() )
-            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 6, eTDMAnnounce.VOTING_PHASE_GG)
-        else
-            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 2, eTDMAnnounce.VOTING_PHASE)
+        if ( !player.IsBot() )
+        {
+            if ( IsGunGameMode() )
+                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 6, eTDMAnnounce.VOTING_PHASE_GG)
+            else
+                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 2, eTDMAnnounce.VOTING_PHASE)
+        }
 
         TpPlayerToSpawnPoint(player)
 
@@ -187,23 +197,77 @@ void function VotingPhase()
     int choice = RandomIntRangeInclusive(0, file.locationSettings.len() - 1)
 
     file.selectedLocation = file.locationSettings[choice]
+    file.hasSelectedLocation = true
 
     foreach(player in GetPlayerArray())
     {
-        Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_SetSelectedLocation", choice)
+        if ( IsValid( player ) && !player.IsBot() )
+            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_SetSelectedLocation", choice)
+    }
+}
+
+void function TDM_SafeMakeInvincible( entity player )
+{
+    if ( IsValid( player ) && IsAlive( player ) && !player.IsInvulnerable() )
+        MakeInvincible( player )
+}
+
+void function TDM_SafeClearInvincible( entity player )
+{
+    if ( !IsValid( player ) )
+        return
+    int guard = 0
+    while ( player.IsInvulnerable() && guard < 10 )
+    {
+        ClearInvincible( player )
+        guard++
+    }
+}
+
+void function TDM_SafeHolsterWeapons( entity player )
+{
+    if ( !IsValid( player ) )
+        return
+    if ( !(player in file.weaponsHolstered) || !file.weaponsHolstered[ player ] )
+    {
+        HolsterAndDisableWeapons( player )
+        file.weaponsHolstered[ player ] <- true
+    }
+}
+
+void function TDM_SafeDeployWeapons( entity player )
+{
+    if ( !IsValid( player ) )
+        return
+    if ( player in file.weaponsHolstered && file.weaponsHolstered[ player ] )
+    {
+        DeployAndEnableWeapons( player )
+        file.weaponsHolstered[ player ] = false
+    }
+    else
+    {
+        player.DeployWeapon()
+        player.Server_TurnOffhandWeaponsDisabledOff()
     }
 }
 
 void function StartRound()
 {
+    file.inIntroCutscene = true
     SetGameState(eGameState.Playing)
 
     foreach( player in GetPlayerArray() )
     {
         if( IsValid( player ) )
         {
-            thread ScreenFadeToFromBlack(player)
-            AddCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
+            if ( !player.IsBot() )
+            {
+                thread ScreenFadeToFromBlack(player)
+                AddCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
+            }
+            if ( IsAlive( player ) )
+                TDM_SafeMakeInvincible( player )
+            TDM_SafeHolsterWeapons( player )
             player.FreezeControlsOnServer()
         }
 
@@ -211,36 +275,43 @@ void function StartRound()
     wait 1
     foreach(player in GetPlayerArray())
     {
-        if( IsValid( player ) )
+        if( IsValid( player ) && !player.IsBot() )
             Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoLocationIntroCutscene")
     }
 
     foreach(player in GetPlayerArray())
     {
-        if( IsValid( player ) )
+        if( IsValid( player ) && !player.IsBot() )
             Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 4, eTDMAnnounce.MAP_FLYOVER)
     }
     wait Deathmatch_GetIntroCutsceneSpawnDuration() * Deathmatch_GetIntroCutsceneNumSpawns()
 
+    file.inIntroCutscene = false
+    file.roundSpawnCursor = 0
 
     foreach(player in GetPlayerArray())
     {
         if( IsValid( player ) )
         {
-            thread ScreenFadeFromBlack(player, 0.5, 0.5)
-            RemoveCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
-
-            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START)
-            ClearInvincible(player)
-            DeployAndEnableWeapons(player)
+            if ( !player.IsBot() )
+            {
+                thread ScreenFadeFromBlack(player, 0.5, 0.5)
+                RemoveCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
+                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START)
+            }
+            if ( !IsAlive( player ) )
+                _HandleRespawn( player )
+            TDM_SafeClearInvincible(player)
+            TDM_SafeDeployWeapons(player)
             player.UnforceStand()
             player.UnfreezeControlsOnServer()
+            if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) )
+                player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
             TpPlayerToSpawnPoint(player)
-
-            //AddPlayerMovementEventCallback(player, ePlayerMovementEvents.TOUCH_GROUND, _HandleRespawnOnLand)
         }
 
     }
+    file.roundSpawnCursor = -1
 
 
     file.bubbleBoundary = CreateBubbleBoundary(file.selectedLocation)
@@ -258,8 +329,10 @@ void function StartRound()
         WaitFrame()
     }
     file.tdmState = eTDMState.IN_PROGRESS
+    SkyhookBot_SetArenaBounds( false, <0, 0, 0>, 0.0 )
 
-    file.bubbleBoundary.Destroy()
+    if ( IsValid( file.bubbleBoundary ) )
+        file.bubbleBoundary.Destroy()
 }
 
 // END MAIN FUNCTIONS
@@ -289,17 +362,36 @@ LocPair function _GetVotingLocation()
         case "mp_rr_canyonlands_mu1":
         case "mp_rr_canyonlands_mu1_night":
             return NewLocPair(<-6252, -16500, 3296>, <0, 0, 0>)
+        case "mp_rr_canyonlands_mu2":
+        case "mp_rr_canyonlands_mu2_tt":
+            return NewLocPair(<-110, -9977, 2987>, <0, 0, 0>)
         case "mp_rr_desertlands_64k_x_64k":
+        case "mp_rr_desertlands_64k_x_64k_mv":
         case "mp_rr_desertlands_64k_x_64k_nx":
-                return NewLocPair(<1763, 5463, -3145>, <5, -95, 0>)
-		case "mp_rr_desertlands_64k_x_64k_tt":
-                return NewLocPair(<-25197, -4278, -2138>, <0, -34, 0>)
+        case "mp_rr_desertlands_holiday":
+        case "mp_rr_desertlands_mu1":
+        case "mp_rr_desertlands_mu1_tt":
+        case "mp_rr_desertlands_mu2":
+            return NewLocPair(<1763, 5463, -3145>, <5, -95, 0>)
+        case "mp_rr_desertlands_64k_x_64k_tt":
+            return NewLocPair(<-25197, -4278, -2138>, <0, -34, 0>)
         case "mp_rr_arena_composite":
-                return NewLocPair(<0, 4780, 220>, <0, -90, 0>)
+            return NewLocPair(<0, 4780, 220>, <0, -90, 0>)
+        case "mp_rr_party_crasher":
+            return NewLocPair(<575, 1280, 760>, <0, 0, 0>)
+        case "mp_rr_arena_phase_runner":
+            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
+        case "mp_rr_arena_empty":
+            return NewLocPair(<0, 0, 128>, <0, 0, 0>)
+        case "mp_rr_olympus":
+        case "mp_rr_olympus_tt":
+            return NewLocPair(<-5512, -34676, -2300>, <0, 90, 0>)
         default:
-            Assert(false, "No voting location for the map!")
+            if ( file.locationSettings.len() > 0 && file.locationSettings[0].spawns.len() > 0 )
+                return file.locationSettings[0].spawns[0]
+            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
     }
-    unreachable
+    return NewLocPair(<0, 0, 512>, <0, 0, 0>)
 }
 
 void function _OnPropDynamicSpawned(entity prop)
@@ -330,6 +422,10 @@ void function _OnPlayerConnected(entity player)
     if( !IsValid( player ) )
     return
 
+    // Ensure bots receive a distinct legend before first respawn in custom_tdm
+    if ( player.IsBot() )
+        SkyhookBots_AssignLegendToBot( player, false )
+
     //Give passive regen (pilot blood)
     GivePassive( player, ePassives.PAS_PILOT_BLOOD )
 
@@ -343,10 +439,28 @@ void function _OnPlayerConnected(entity player)
     case eGameState.WaitingForPlayers:
         player.FreezeControlsOnServer()
         break
+    case eGameState.MapVoting:
+        if ( IsAlive( player ) )
+            TDM_SafeMakeInvincible( player )
+        TDM_SafeHolsterWeapons( player )
+        player.UnfreezeControlsOnServer()
+        break
     case eGameState.Playing:
-        player.UnfreezeControlsOnServer();
-        Remote_CallFunction_NonReplay( player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START )
-
+        if ( file.inIntroCutscene )
+        {
+            if ( IsAlive( player ) )
+                TDM_SafeMakeInvincible( player )
+            TDM_SafeHolsterWeapons( player )
+            player.FreezeControlsOnServer()
+        }
+        else
+        {
+            TDM_SafeClearInvincible( player )
+            TDM_SafeDeployWeapons( player )
+            player.UnfreezeControlsOnServer()
+            if ( !player.IsBot() )
+                Remote_CallFunction_NonReplay( player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START )
+        }
         break
     default:
         break
@@ -356,10 +470,13 @@ void function _OnPlayerConnected(entity player)
 // purpose: internal function for handling player death
 void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
 {
-    if( victim.GetObserverTarget() != null )
-		victim.SetObserverTarget( null )
+    if( !victim.IsBot() )
+    {
+        if( victim.GetObserverTarget() != null )
+            victim.SetObserverTarget( null )
 
-	victim.StartObserverMode( OBS_MODE_DEATHCAM )
+        victim.StartObserverMode( OBS_MODE_DEATHCAM )
+    }
     
     switch( GetGameState() )
     {
@@ -372,6 +489,21 @@ void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
                 return
 
             victim.p.storedWeapons = StoreWeapons(victim)
+
+            if ( victim.IsBot() )
+            {
+                wait min( Deathmatch_GetRespawnDelay(), 3.0 )
+                if ( IsValid( victim ) )
+                {
+                    _HandleRespawn( victim )
+                    if ( !file.inIntroCutscene )
+                    {
+                        TDM_SafeDeployWeapons( victim )
+                        victim.UnfreezeControlsOnServer()
+                    }
+                }
+                return
+            }
 
             float reservedTime = max(1, Deathmatch_GetRespawnDelay() - 1) // so we dont immediately go to killcam
             wait reservedTime
@@ -438,8 +570,11 @@ void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
                     if ( GetCurrentPlaylistVarBool( "double_weapon", false ) )
                         attacker.GiveWeapon( weapon.weapon, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon.mods )
 
+                    attacker.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+
                     wait 0.8
-                    EmitSoundOnEntityOnlyToPlayer( attacker, attacker, "pilot_collectible_pickup" )
+                    if ( IsValid( attacker ) && !attacker.IsBot() )
+                        EmitSoundOnEntityOnlyToPlayer( attacker, attacker, "pilot_collectible_pickup" )
                 }
 
                 if(score >= SCORE_GOAL_TO_WIN)
@@ -459,7 +594,8 @@ void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
         //Tell each player to update their Score RUI
         foreach( player in GetPlayerArray() )
         {
-            Remote_CallFunction_NonReplay( player, "ServerCallback_TDM_PlayerKilled" )
+            if ( IsValid( player ) && !player.IsBot() )
+                Remote_CallFunction_NonReplay( player, "ServerCallback_TDM_PlayerKilled" )
         }
         break
     default:
@@ -528,6 +664,9 @@ void function _HandleRespawn(entity player, bool forceGive = false)
                 if ( GetCurrentPlaylistVarBool( "double_weapon", false ) ){
                     player.GiveWeapon( weapon.weapon, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon.mods )}
             }
+
+        if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) )
+            player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
     }
 
     if ( IsGunGameMode() )
@@ -563,6 +702,8 @@ entity function CreateBubbleBoundary(LocationSettings location)
     }
 
     bubbleRadius += GetCurrentPlaylistVarFloat("bubble_radius_padding", 800)
+
+    SkyhookBot_SetArenaBounds( true, bubbleCenter, bubbleRadius )
 
     entity bubbleShield = CreateEntity( "prop_dynamic" )
     bubbleShield.SetValueForModelKey( BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
@@ -614,11 +755,12 @@ void function PlayerRestoreHP(entity player, float health, float shields)
 
 void function GrantSpawnImmunity(entity player, float duration)
 {
-    if(!IsValid(player)) return;
-    MakeInvincible(player)
+    if(!IsValid(player) || !IsAlive(player)) return;
+    TDM_SafeMakeInvincible(player)
     wait duration
     if(!IsValid(player)) return;
-    ClearInvincible(player)
+    if ( GetGameState() == eGameState.Playing && !file.inIntroCutscene )
+        TDM_SafeClearInvincible(player)
 }
 
 
@@ -634,7 +776,26 @@ LocPair function _GetAppropriateSpawnLocation(entity player)
         selectedSpawn = _GetVotingLocation()
         break
     case eGameState.Playing:
-        float maxDistToEnemy = 0
+        if ( !file.hasSelectedLocation || file.selectedLocation.spawns.len() == 0 )
+            break
+
+        // Spread initial round spawns across all location spawn points so players & bots never fall back to voting spawn
+        if ( file.roundSpawnCursor >= 0 )
+        {
+            LocPair baseSpawn = file.selectedLocation.spawns[ file.roundSpawnCursor % file.selectedLocation.spawns.len() ]
+            int ringIdx = file.roundSpawnCursor / file.selectedLocation.spawns.len()
+            file.roundSpawnCursor++
+            if ( ringIdx > 0 )
+            {
+                float ang = float( file.roundSpawnCursor ) * 1.7
+                float rad = 64.0 * float( ringIdx )
+                return NewLocPair( baseSpawn.origin + <cos( ang ) * rad, sin( ang ) * rad, 16.0>, baseSpawn.angles )
+            }
+            return baseSpawn
+        }
+
+        float maxDistToEnemy = -1.0
+        selectedSpawn = file.selectedLocation.spawns[ RandomInt( file.selectedLocation.spawns.len() ) ]
         foreach(spawn in file.selectedLocation.spawns)
         {
             vector enemyOrigin = GetClosestEnemyToOrigin(spawn.origin, ourTeam)

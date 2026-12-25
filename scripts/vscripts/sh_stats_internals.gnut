@@ -725,7 +725,7 @@ void function __IncrementStat_Int( entity player, StatEntry entry, int increment
 	Assert( entry.type == eStatType.INT )
 	Assert( entry.behavior == eStatBehavior.ACCUMULATED )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Int.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Int[entry.indexWithinType] += incrementAmount
@@ -779,7 +779,7 @@ void function __SetStat_Bool( entity player, StatEntry entry, bool newValue, boo
 	Assert( entry.type == eStatType.BOOL )
 	Assert( entry.behavior == eStatBehavior.VARIABLE || (entry.type == eStatType.BOOL && entry.behavior == eStatBehavior.ACCUMULATED && newValue) || DEV_alwaysAllowSet, "Cannot set a bool to false unless its behavior is VARIABLE" )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Bool.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Bool[entry.indexWithinType] = newValue
@@ -805,7 +805,7 @@ void function __SetStat_Int( entity player, StatEntry entry, int newValue, bool 
 	Assert( entry.type == eStatType.INT )
 	Assert( entry.behavior == eStatBehavior.VARIABLE || DEV_alwaysAllowSet )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Int.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Int[entry.indexWithinType] = newValue

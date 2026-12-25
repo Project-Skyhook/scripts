@@ -276,13 +276,13 @@ bool function CustomizeMenus_IsFocusedItem()
 
 bool function CustomizeMenus_IsFocusedItemEquippable()
 {
-	if ( !GRX_IsInventoryReady() )
-		return false
-
 	foreach( var button, CustomizeButtonContext cbc in fileLevel.activeCustomizeButtons )
 	{
 		if ( Hud_IsFocused( button ) )
 		{
+			if ( !GRX_IsInventoryReady() && !GRX_IsItemOwnedByPlayer_AllowOutOfDateData( cbc.itemFlavor ) )
+				return false
+
 			//bool isOwned = GRX_IsItemOwnedByPlayer( cbc.itemFlavor )
 			bool isEquippable = false
 			foreach ( loadoutEntry in cbc.loadoutEntries )
@@ -307,13 +307,13 @@ bool function CustomizeMenus_IsFocusedItemEquippable()
 
 bool function CustomizeMenus_IsFocusedItemUnlocked()
 {
-	if ( !GRX_IsInventoryReady() )
-		return false
-
 	foreach( var button, CustomizeButtonContext cbc in fileLevel.activeCustomizeButtons )
 	{
 		if ( Hud_IsFocused( button ) )
 		{
+			if ( !GRX_IsInventoryReady() && !GRX_IsItemOwnedByPlayer_AllowOutOfDateData( cbc.itemFlavor ) )
+				return false
+
 			bool isEquippable = false
 			foreach ( loadoutEntry in cbc.loadoutEntries )
 				isEquippable = isEquippable || IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), loadoutEntry, cbc.itemFlavor )
@@ -328,13 +328,16 @@ bool function CustomizeMenus_IsFocusedItemUnlocked()
 
 bool function CustomizeMenus_IsFocusedItemLocked()
 {
-	if ( !GRX_IsInventoryReady() )
-		return false
-
 	foreach( var button, CustomizeButtonContext cbc in fileLevel.activeCustomizeButtons )
 	{
 		if ( Hud_IsFocused( button ) )
+		{
+			if ( GRX_IsItemOwnedByPlayer_AllowOutOfDateData( cbc.itemFlavor ) )
+				return false
+			if ( !GRX_IsInventoryReady() )
+				return false
 			return !GRX_IsItemOwnedByPlayer( cbc.itemFlavor )
+		}
 	}
 
 	return false
@@ -355,9 +358,6 @@ bool function CustomizeMenus_IsFocusedItemParentItemLocked()
 
 bool function IsParentItemOwned( CustomizeButtonContext cbc )
 {
-	if ( !GRX_IsInventoryReady() )
-		return false
-
 	int canEquipCanBuyStatus = eItemCanEquipCanBuyStatus.CAN_EQUIP_CAN_BUY
 	if ( cbc.getItemCanEquipCanBuyStatusFunc != null )
 		canEquipCanBuyStatus = cbc.getItemCanEquipCanBuyStatusFunc( cbc.itemFlavor )
@@ -697,8 +697,17 @@ void function UpdateCustomizeItemButton( CustomizeButtonContext cbc, bool justAd
 	bool isOwned = false
 	if ( ItemFlavor_GetGRXMode( cbc.itemFlavor ) == GRX_ITEMFLAVORMODE_NONE )
 	{
+		Hud_SetEnabled( cbc.button, true )
+		RuiSetBool( rui, "isLoading", false )
 		foreach ( loadoutEntry in cbc.loadoutEntries )
 			isOwned = isOwned || IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), loadoutEntry, cbc.itemFlavor, false )
+	}
+	else if ( GRX_IsItemOwnedByPlayer_AllowOutOfDateData( cbc.itemFlavor ) )
+	{
+		// Unlocked locally (e.g. badges & stat trackers) without needing EA GRX store servers
+		Hud_SetEnabled( cbc.button, true )
+		RuiSetBool( rui, "isLoading", false )
+		isOwned = true
 	}
 	else // GRX item
 	{
@@ -936,6 +945,10 @@ array<LoadoutEntry> function GetAppropriateLoadoutSlotsForItemFlavor( ItemFlavor
 
 		case eItemType.loadscreen:
 			return [ Loadout_Loadscreen() ]
+			break
+
+		case eItemType.skydive_trail:
+			return [ Loadout_SkydiveTrail() ]
 			break
 	}
 

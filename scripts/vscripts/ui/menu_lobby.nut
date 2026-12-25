@@ -13,6 +13,7 @@ struct
 	bool inputsRegistered = false
 	bool tabsInitialized = false
 	bool newnessInitialized = false
+	bool autoOpenedPostGame = false
 
 	var postGameButton
 	var gameMenuButton
@@ -146,6 +147,8 @@ void function OnLobbyMenu_Open()
 	thread ServerBrowser_RefreshServerListing()
 
 	//ClientCommand( "gameCursor_ModeActive 1" )
+	file.autoOpenedPostGame = false
+	SetConVarBool( "party_readyToSearch", false )
 
 	if ( !file.tabsInitialized )
 	{
@@ -217,16 +220,16 @@ void function OnLobbyMenu_Close()
 
 void function OnGRXStateChanged()
 {
-	bool ready = GRX_IsInventoryReady()
-
-	array<var> panels = [
+	array<var> alwaysEnabled = [
 		GetPanel( "CharactersPanel" ),
 		GetPanel( "ArmoryPanel" ),
+		GetPanel( "ServerBrowserPanel" ),
 	]
 
-	foreach ( var panel in panels )
+	foreach ( var panel in alwaysEnabled )
 	{
-		SetPanelTabEnabled( panel, ready )
+		if ( panel != null )
+			SetPanelTabEnabled( panel, true )
 	}
 }
 
@@ -274,6 +277,15 @@ void function LobbyMenuUpdate()
 
 	while ( true )
 	{
+		if ( !file.autoOpenedPostGame && GetActiveMenu() == file.menu && IsFullyConnected() && IsPersistenceAvailable() )
+		{
+			if ( GetPersistentVarAsInt( "showGameSummary" ) != 0 && IsPostGameMenuValid( true ) )
+			{
+				file.autoOpenedPostGame = true
+				thread PostGameFlow()
+			}
+		}
+
 		PlayPanelUpdate()
 		UpdateCornerButtons()
 		UpdateTabs()
@@ -311,16 +323,19 @@ void function UpdateCornerButtons()
 
 	Hud_SetEnabled( file.gameMenuButton, !IsDialog( GetActiveMenu() ) )
 
-	{
-		bool datacenterButtonVisible = false
-		if ( Lobby_GetSelectedPlaylist() != "" && IsFullyConnected() )
-		{
-			bool lowPop = IsLowPopPlaylist( Lobby_GetSelectedPlaylist() )
-			bool sameDC = GetCurrentMatchmakingDatacenterETA( Lobby_GetSelectedPlaylist() ).datacenterIdx == GetCurrentRankedMatchmakingDatacenterETA( Lobby_GetSelectedPlaylist() ).datacenterIdx
-			datacenterButtonVisible = isPlayPanelActive && lowPop && !sameDC && !AreWeMatchmaking()
-		}
+	Hud_SetVisible( file.datacenterButton, false )
 
-		Hud_SetVisible( file.datacenterButton, datacenterButtonVisible )
+	// Update native MatchmakingStatus RUI from live Steam Quick Match status
+	var mmStatusPanel = Hud_GetChild( file.menu, "MatchmakingStatus" )
+	if ( mmStatusPanel != null )
+	{
+		var mmRui = Hud_GetRui( mmStatusPanel )
+		bool qmActive = QuickMatch_IsActive()
+		MMStatusRui_SetSearchVisible( mmRui, qmActive )
+		if ( qmActive )
+			MMStatusRui_SetSearchText( mmRui, QuickMatch_GetStatus(), "", "", "", "" )
+		else
+			MMStatusRui_SetSearchText( mmRui, "", "", "", "", "" )
 	}
 }
 

@@ -1,0 +1,160 @@
+global function ServerCallback_Skyhook_CacheLastMatch
+
+string function SkyhookClient_EscapeJson( string s )
+{
+	string out = ""
+	for ( int i = 0; i < s.len(); i++ )
+	{
+		string ch = s.slice( i, i + 1 )
+		if ( ch == "\\" )
+			out += "\\\\"
+		else if ( ch == "\"" )
+			out += "\\\""
+		else if ( ch == "\n" || ch == "\r" || ch == "\t" )
+			out += " "
+		else
+			out += ch
+	}
+	return out
+}
+
+string function SkyhookClient_GetCharacterGuid( entity player )
+{
+	EHI ehi = ToEHI( player )
+	if ( LoadoutSlot_IsReady( ehi, Loadout_CharacterClass() ) )
+	{
+		ItemFlavor flav = LoadoutSlot_GetItemFlavor( ehi, Loadout_CharacterClass() )
+		return ItemFlavor_GetGUIDString( flav )
+	}
+	return ""
+}
+
+string function SkyhookClient_GetLegendRef( entity player )
+{
+	EHI ehi = ToEHI( player )
+	if ( LoadoutSlot_IsReady( ehi, Loadout_CharacterClass() ) )
+	{
+		ItemFlavor flav = LoadoutSlot_GetItemFlavor( ehi, Loadout_CharacterClass() )
+		return ItemFlavor_GetHumanReadableRef( flav )
+	}
+	return "character_wraith"
+}
+
+void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSquads, int totalPlayers, int kills, int damage, int revives, int respawns, int survivalSec, int prevXP, int xpEarned )
+{
+	entity player = GetLocalClientPlayer()
+	if ( !IsValid( player ) )
+		return
+
+	string sid = SkyhookStats_GetLocalSteamID()
+	if ( sid.len() != 17 )
+		return
+
+	string charGuid = SkyhookClient_GetCharacterGuid( player )
+	string legendRef = SkyhookClient_GetLegendRef( player )
+	int newXP = prevXP + xpEarned
+	bool won = (placement == 1)
+	bool topFive = (placement <= 5 && totalSquads >= 6)
+
+	int[20] xpMatch
+	int[20] xpCount
+	for ( int i = 0; i < 20; i++ )
+	{
+		xpMatch[i] = 0
+		xpCount[i] = 0
+	}
+	xpCount[ XP_TYPE.SURVIVAL_DURATION ] = survivalSec
+	xpMatch[ XP_TYPE.SURVIVAL_DURATION ] = minint( 6000, survivalSec * 3 )
+	xpCount[ XP_TYPE.KILL ] = kills
+	xpMatch[ XP_TYPE.KILL ] = kills * 50
+	xpCount[ XP_TYPE.DAMAGE_DEALT ] = damage
+	xpMatch[ XP_TYPE.DAMAGE_DEALT ] = damage / 4
+	xpCount[ XP_TYPE.REVIVE_ALLY ] = revives
+	xpMatch[ XP_TYPE.REVIVE_ALLY ] = revives * 25
+	xpCount[ XP_TYPE.RESPAWN_ALLY ] = respawns
+	xpMatch[ XP_TYPE.RESPAWN_ALLY ] = respawns * 200
+	if ( won )
+	{
+		xpCount[ XP_TYPE.WIN_MATCH ] = 1
+		xpMatch[ XP_TYPE.WIN_MATCH ] = 900
+	}
+	if ( topFive )
+	{
+		xpCount[ XP_TYPE.TOP_FIVE ] = 1
+		xpMatch[ XP_TYPE.TOP_FIVE ] = 300
+	}
+
+	string xpMatchJson = "["
+	string xpCountJson = "["
+	for ( int i = 0; i < 20; i++ )
+	{
+		if ( i > 0 )
+		{
+			xpMatchJson += ","
+			xpCountJson += ","
+		}
+		xpMatchJson += string( xpMatch[i] )
+		xpCountJson += string( xpCount[i] )
+	}
+	xpMatchJson += "]"
+	xpCountJson += "]"
+
+	array<entity> teamMembers = [ player ]
+	foreach ( entity mate in GetPlayerArrayOfTeam( player.GetTeam() ) )
+	{
+		if ( IsValid( mate ) && mate != player && teamMembers.len() < 3 )
+			teamMembers.append( mate )
+	}
+
+	string squadJson = "["
+	for ( int k = 0; k < teamMembers.len(); k++ )
+	{
+		entity m = teamMembers[k]
+		int mKills = (m == player) ? kills : m.GetPlayerNetInt( "kills" )
+		int mDamage = (m == player) ? damage : 0
+		int mRev = (m == player) ? revives : 0
+		int mResp = (m == player) ? respawns : 0
+		string mChar = SkyhookClient_GetCharacterGuid( m )
+		if ( k > 0 )
+			squadJson += ","
+		squadJson += "{"
+		squadJson += "\"name\":\"" + SkyhookClient_EscapeJson( m.GetPlayerName() ) + "\","
+		squadJson += "\"character_guid\":\"" + SkyhookClient_EscapeJson( mChar ) + "\","
+		squadJson += "\"platform_uid\":\"\","
+		squadJson += "\"kills\":" + mKills + ","
+		squadJson += "\"damage\":" + mDamage + ","
+		squadJson += "\"survival_sec\":" + survivalSec + ","
+		squadJson += "\"revives\":" + mRev + ","
+		squadJson += "\"respawns\":" + mResp
+		squadJson += "}"
+	}
+	squadJson += "]"
+
+	string summaryJson = "{"
+	summaryJson += "\"source\":\"client\","
+	summaryJson += "\"steam_id\":\"" + SkyhookClient_EscapeJson( sid ) + "\","
+	summaryJson += "\"unseen\":true,"
+	summaryJson += "\"timestamp\":" + GetUnixTimestamp() + ","
+	summaryJson += "\"map\":\"" + SkyhookClient_EscapeJson( GetMapName() ) + "\","
+	summaryJson += "\"playlist\":\"" + SkyhookClient_EscapeJson( GetCurrentPlaylistName() ) + "\","
+	summaryJson += "\"character_guid\":\"" + SkyhookClient_EscapeJson( charGuid ) + "\","
+	summaryJson += "\"legend\":\"" + SkyhookClient_EscapeJson( legendRef ) + "\","
+	summaryJson += "\"placement\":" + placement + ","
+	summaryJson += "\"total_squads\":" + totalSquads + ","
+	summaryJson += "\"total_players\":" + totalPlayers + ","
+	summaryJson += "\"won\":" + (won ? "true" : "false") + ","
+	summaryJson += "\"kills\":" + kills + ","
+	summaryJson += "\"damage\":" + damage + ","
+	summaryJson += "\"revives\":" + revives + ","
+	summaryJson += "\"respawns\":" + respawns + ","
+	summaryJson += "\"survival_sec\":" + survivalSec + ","
+	summaryJson += "\"xp_earned\":" + xpEarned + ","
+	summaryJson += "\"previous_xp\":" + prevXP + ","
+	summaryJson += "\"new_xp\":" + newXP + ","
+	summaryJson += "\"xp_match\":" + xpMatchJson + ","
+	summaryJson += "\"xp_count\":" + xpCountJson + ","
+	summaryJson += "\"squad\":" + squadJson
+	summaryJson += "}"
+
+	SkyhookStats_RecordLastMatchJson( summaryJson )
+}

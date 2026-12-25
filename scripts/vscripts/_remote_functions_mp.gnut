@@ -351,6 +351,18 @@ void function RemoteFunctions_Init_Begin()
 
 	Remote_RegisterClientFunction( "ServerCallback_YouDied", "entity", "float", -1.0, 1.0, 10, "int", -1, eDamageSourceId.len(), "float", 0.0, 200.0, 32 )
 	Remote_RegisterClientFunction( "ServerCallback_YouRespawned" )
+	Remote_RegisterClientFunction( "ServerCallback_Skyhook_CacheLastMatch",
+		"int", 1, 64,
+		"int", 1, 64,
+		"int", 1, 64,
+		"int", 0, 200,
+		"int", 0, 50000,
+		"int", 0, 50,
+		"int", 0, 20,
+		"int", 0, 10000,
+		"int", 0, 10000000,
+		"int", 0, 50000
+	)
 
 	if ( !IsLobby() )
 		Remote_RegisterClientFunction( "ServerCallback_ShowDeathHint", "int", 0, MAX_DEATH_HINTS )

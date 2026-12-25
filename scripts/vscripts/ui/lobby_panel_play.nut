@@ -34,6 +34,8 @@ global function ShowMatchmakingDelayDialog
 global function ShouldShowLastGameRankedAbandonForgivenessDialog
 global function ShowLastGameRankedAbandonForgivenessDialog
 global function PulseModeButton
+global function UICodeCallback_OnSteamPartyUpdated
+global function UICodeCallback_OnStatsProfileUpdated
 
 #if DEVELOPER
 global function DEV_PrintPartyInfo
@@ -316,7 +318,7 @@ void function UpdateLastPlayedPlayerInfo()
 	for ( int i = 0; i < maxTrackedSquadMembers; i++ )
 	{
 		string lastPlayedPlayerUid      = expect string( GetPersistentVar( "lastGameSquadStats[" + i + "].platformUid" ) )
-		string lastPlayedPlayerHardware = expect string( GetPersistentVar( "lastGameSquadStats[" + i + "].hardware" ) )
+		string lastPlayedPlayerHardware = string( GetPersistentVarAsInt( "lastGameSquadStats[" + i + "].hardwareID" ) )
 
 		if ( lastPlayedPlayerUid == "" || lastPlayedPlayerHardware == "" )
 		{
@@ -591,6 +593,18 @@ bool function Lobby_IsPlaylistAvailable( string playlistName )
 	return Lobby_GetPlaylistState( playlistName ) == ePlaylistState.AVAILABLE
 }
 
+
+void function UICodeCallback_OnSteamPartyUpdated()
+{
+	if ( file.panel != null )
+		UpdateLobbyButtons()
+}
+
+void function UICodeCallback_OnStatsProfileUpdated()
+{
+	if ( file.panel != null )
+		UpdateFriendButtons()
+}
 
 void function Lobby_SetSelectedPlaylist( string playlistName )
 {

@@ -437,6 +437,7 @@ Scripts:
 	mp/_changemap.nut
 	mp/_codecallbacks.gnut
 	mp/_gamestate.nut
+	mp/_skyhook_persistence.gnut
 	mp/_goblin_dropship.nut
 	//mp/_loadout_crate.nut
 	mp/_music.gnut
@@ -572,6 +573,7 @@ Scripts:
 	client/cl_obituary.gnut
 	client/cl_announcement.gnut
 	client/cl_gamestate.gnut
+	client/cl_skyhook_persistence.gnut
 	client/cl_kill_replay_hud.gnut
 	client/cl_player.gnut
 	client/cl_respawnselect.gnut
@@ -986,6 +988,7 @@ Scripts:
 
 	gamemodes/custom_ctf/sh_gamemode_custom_ctf.nut
 	gamemodes/custom_ctf/custom_ctf_settings.nut
+	autoplayer/sh_autoplayer.gnut
 ]
 
 When: "SERVER"

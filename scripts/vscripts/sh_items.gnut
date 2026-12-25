@@ -947,14 +947,24 @@ int function ItemFlavor_GetQuality( ItemFlavor flavor, int ornull fallbackValue 
 {
 	Assert( IsItemFlavorStructValid( flavor, eValidation.ASSERT ) )
 	string enumKey = GetGlobalSettingsString( ItemFlavor_GetAsset( flavor ), "quality" )
-	if ( enumKey == "NONE" )
+	if ( enumKey == "NONE" || enumKey == "" )
 	{
 		if ( fallbackValue != null )
 			return expect int(fallbackValue)
 		else
-			Assert( false, format( "Item flavor %s has no quality.", ItemFlavor_GetHumanReadableRef( flavor ) ) )
+			return eQuality.COMMON
 	}
-	Assert( enumKey in eQuality, "Invalid eQuality enum value: " + enumKey )
+
+	if ( !(enumKey in eQuality) )
+	{
+		if ( enumKey == "FANMADE" )
+			return eQuality.LEGENDARY
+		if ( enumKey == "MYTHIC" || enumKey == "PRESTIGE" )
+			return eQuality.HEIRLOOM
+		if ( fallbackValue != null )
+			return expect int(fallbackValue)
+		return eQuality.COMMON
+	}
 
 	return eQuality[enumKey]
 }

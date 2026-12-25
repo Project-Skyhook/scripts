@@ -9,7 +9,9 @@ void function MenuCallbacks_Init()
 
 bool function ClientCommandCallback_LeaveMatch( entity player, array<string> args )
 {
-    // Maybe save persistent data here.
+    if ( IsValid( player ) && !player.IsBot() )
+        SkyhookPersistence_OnPlayerLeaveMatch( player )
+
     ClientCommand( player, "disconnect" )
     return true
 }

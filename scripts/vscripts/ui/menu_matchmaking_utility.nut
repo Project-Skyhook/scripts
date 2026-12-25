@@ -29,21 +29,37 @@ void function LeaveMatch()
 
 void function LoadLobbyAfterLeave()
 {
-	//Set the main menus blackscreen visibility to true
-	SetMainMenuBlackScreenVisible(true)
+	// Set the main menus blackscreen visibility to true
+	SetMainMenuBlackScreenVisible( true )
 
-	//Just incase the player leaving is the host of the game, we wana make sure the hostgame is shut down
+	// Reset lobby state before disconnecting so we ALWAYS wait for full server shutdown
+	g_isAtMainMenu = false
+	QuickMatch_Cancel()
+	SetConVarBool( "party_readyToSearch", false )
+
+	// Give remote servers ~150ms (3 server ticks) to process ClientCommand("LeaveMatch") before disconnecting/teardown
+	wait 0.15
+
+	// Just in case the player leaving is the host of the game, shut down the active match cleanly
 	DestroyServer()
 
-	//wait until fully disconnected
-	while(!g_isAtMainMenu) {
+	// Wait until fully disconnected and returned to main menu (ensures server snapshot worker threads are stopped)
+	while ( !g_isAtMainMenu || IsConnected() )
+	{
 		WaitFrame()
 	}
 
-	//Create lobby server
-	CreateServer("Lobby VM", "", "mp_lobby", "menufall", eServerVisibility.HIDDEN)
+	// Give the host state machine a couple frames to finish tearing down server memory
+	WaitFrame()
+	WaitFrame()
 
-	//No longer at main menu
+	// Create local offline lobby server
+	CreateServer( "Lobby VM", "", "mp_lobby", "menufall", eServerVisibility.OFFLINE )
+
+	// Refresh Server Browser
+	ServerBrowser_RefreshServerListing()
+
+	// No longer at main menu
 	g_isAtMainMenu = false
 }
 

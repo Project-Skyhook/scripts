@@ -101,6 +101,7 @@ function GameState_Init()
 
 	#if MP
 	AddCallback_EntitiesDidLoad( GameState_EntitiesDidLoad )
+	SkyhookPersistence_Init()
 	#endif
 }
 

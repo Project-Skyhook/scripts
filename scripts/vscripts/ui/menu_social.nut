@@ -197,7 +197,7 @@ void function SocialMenuThink( var menu )
 	else
 		HudElem_SetRuiArg( s_socialFile.partyPrivacyButton, "buttonText", Localize( "#PARTY_PRIVACY_N", Localize( "#SETTING_INVITE" ) ) )
 
-	Hud_SetVisible( s_socialFile.leavePartyButton, AmIPartyMember() || (AmIPartyLeader() && GetPartySize() > 1) )
+	Hud_SetVisible( s_socialFile.leavePartyButton, SteamParty_IsInParty() )
 
 	if ( s_socialFile.cachedMatchPreferenceFlags & eMatchPreferenceFlags.LAST_SQUAD_INVITE_OPT_OUT )
 		HudElem_SetRuiArg( s_socialFile.lastSquadInvitePrivacyButton, "buttonText", Localize( "#LAST_SQUAD_N", Localize( "#SETTING_OPT_OUT" ) ) )
@@ -208,7 +208,7 @@ void function SocialMenuThink( var menu )
 
 bool function CurrentlyInParty()
 {
-	return AmIPartyMember() || AmIPartyLeader() && GetPartySize() > 1
+	return SteamParty_IsInParty()
 }
 
 
@@ -315,33 +315,32 @@ void function SocialMenu_OnShow()
 
 void function SocialMenu_Update()
 {
-	s_socialFile.friendsData = GetFriendsData( true )
+	s_socialFile.friends.clear()
 
-	if ( s_socialFile.friendsData.friends.len() > 0 )
+	int steamCount = RefreshSkyhookFriends()
+	for ( int i = 0; i < steamCount; i++ )
+	{
+		Friend f
+		f.id = string( i )
+		f.name = GetSkyhookFriendName( i )
+		f.hardware = "PC"
+		f.status = eFriendStatus.ONLINE_INGAME
+		f.ingame = GetSkyhookFriendInServer( i ) || GetSkyhookFriendInParty( i )
+		f.inparty = false
+		f.presence = GetSkyhookFriendStatus( i )
+		s_socialFile.friends.append( f )
+	}
+
+	s_socialFile.friendsData.isValid = true
+
+	if ( s_socialFile.friends.len() > 0 )
 		Hud_Hide( s_socialFile.gridSpinner )
 	else
 		Hud_Show( s_socialFile.gridSpinner )
 
-	if ( !s_socialFile.friendsData.isValid )
-		return // TEMP HACK
-
-	s_socialFile.friends.clear()
-	s_socialFile.friends.extend( s_socialFile.friendsData.friends )
-
-	int ingameCount = 0
-	int onlineCount = 0
-	for ( int index = 0; index < s_socialFile.friends.len(); index++ )
-	{
-		if ( s_socialFile.friends[index].status != eFriendStatus.OFFLINE )
-			onlineCount++
-
-		if ( s_socialFile.friends[index].status == eFriendStatus.ONLINE_INGAME )
-			ingameCount++
-	}
-
-	RuiSetArg( s_socialFile.menuHeaderRui, "ingameCount", GetInGameFriendCount() )
-	RuiSetArg( s_socialFile.menuHeaderRui, "onlineCount", GetOnlineFriendCount() )
-	RuiSetArg( s_socialFile.menuHeaderRui, "totalCount", s_socialFile.friends.len() )
+	RuiSetArg( s_socialFile.menuHeaderRui, "ingameCount", steamCount )
+	RuiSetArg( s_socialFile.menuHeaderRui, "onlineCount", steamCount )
+	RuiSetArg( s_socialFile.menuHeaderRui, "totalCount", steamCount )
 
 	BindPageButtons( GetNumPanePages(), s_socialFile.pagerPageIndex )
 	GridPanel_Refresh( s_socialFile.friendGrid )
@@ -561,26 +560,23 @@ void function FriendButton_Init( var button, Friend friend )
 void function FriendButton_OnActivate( var panel, var button, int index )
 {
 	int friendOffset = s_socialFile.panePageIndex * FRIEND_GRID_ROWS * FRIEND_GRID_COLUMNS
-	Friend friend    = s_socialFile.friends[friendOffset + index]
+	int friendIdx = friendOffset + index
+	if ( friendIdx < 0 || friendIdx >= s_socialFile.friends.len() )
+		return
+
+	Friend friend = s_socialFile.friends[friendIdx]
 	s_socialFile.actionFriend = friend
 	s_socialFile.actionButton = button
-
-	if ( friend.inparty || friend.status == eFriendStatus.OFFLINE )
-	{
-		printt( "Not inviting Friend is inparty or offline " + friend.id )
-		return
-	}
-
-	if ( !CanInvite() )
-		return
-
 
 	if ( !CanPlayerInviteDebounce( button ) )
 		return
 
-	HudElem_SetRuiArg( button, "actionSendTime", Time(), eRuiArgType.GAMETIME )
-	HudElem_SetRuiArg( button, "actionString", "#INVITE_SENT" )
-	InviteFriend( friend )
+	if ( SteamParty_InviteFriend( friendIdx ) )
+	{
+		HudElem_SetRuiArg( button, "actionSendTime", Time(), eRuiArgType.GAMETIME )
+		HudElem_SetRuiArg( button, "actionString", "#INVITE_SENT" )
+		EmitUISound( "menu_accept" )
+	}
 }
 
 
@@ -657,58 +653,16 @@ void function InspectFriend( Friend friend )
 void function FriendButton_OnJoin( var panel, var button, int index )
 {
 	int friendOffset = s_socialFile.panePageIndex * FRIEND_GRID_ROWS * FRIEND_GRID_COLUMNS
-	Friend friend    = s_socialFile.friends[friendOffset + index]
-	s_socialFile.actionFriend = friend
-	s_socialFile.actionButton = button
-
-	if ( !friend.ingame || friend.inparty || friend.status == eFriendStatus.OFFLINE )
+	int friendIdx = friendOffset + index
+	if ( friendIdx < 0 || friendIdx >= s_socialFile.friends.len() )
 		return
 
-	CommunityUserInfo ornull userInfo = GetUserInfo( friend.hardware, friend.id )
-	if ( userInfo != null )
+	if ( GetSkyhookFriendCanJoin( friendIdx ) || GetSkyhookFriendCanJoinParty( friendIdx ) )
 	{
-		expect CommunityUserInfo( userInfo )
-		if ( !userInfo.isJoinable )
-			return
+		EmitUISound( "menu_accept" )
+		ConnectToSkyhookFriend( friendIdx )
+		CloseActiveMenuNoParms()
 	}
-
-	if ( CurrentlyInParty() )
-	{
-		if ( GetParty().numFreeSlots == 0 )
-		{
-			ConfirmDialogData data
-			data.headerText = "#LEAVE_PARTY"
-			data.messageText = "#LEAVE_PARTY_DESC"
-			data.resultCallback = OnLeavePartyDialogResult
-
-			OpenConfirmDialogFromData( data )
-			AdvanceMenu( GetMenu( "ConfirmDialog" ) )
-		}
-		else
-		{
-			ConfirmDialogData data
-			data.headerText = Localize( "#BRING_PARTY", friend.name )
-			data.messageText = Localize( "#BRING_PARTY_DESC", friend.name )
-			data.resultCallback = OnBringPartyDialogResult
-			data.contextImage = $"ui/menu/common/dialog_notice"
-			data.noText = ["#B_BUTTON_NO", "#NO"]
-
-			OpenConfirmDialogFromData( data )
-			AdvanceMenu( GetMenu( "ConfirmDialog" ) )
-		}
-	}
-	else
-	{
-		ConfirmDialogData data
-		data.headerText = "#JOIN_USER"
-		data.messageText = Localize( "#JOIN_USER_DESC", friend.name )
-		data.resultCallback = OnJoinUserDialogResult
-
-		OpenConfirmDialogFromData( data )
-		AdvanceMenu( GetMenu( "ConfirmDialog" ) )
-	}
-
-	EmitUISound( "menu_accept" )
 }
 
 
@@ -806,7 +760,8 @@ void function FriendButton_OnGetFocus( var panel, var button, int index )
 
 void function OnLeavePartyButton_Activate( var button )
 {
-	LeavePartyDialog()
+	SteamParty_Leave()
+	EmitUISound( "menu_back" )
 }
 
 

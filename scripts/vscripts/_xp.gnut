@@ -60,6 +60,10 @@ void function SvXP_OnPersistentDataReady( entity player )
 	if ( !IsValid( player ) )
 		return
 
+	// Never wipe previousXP / xp_match / xp_count in mp_lobby — PostGameMenu reads them there!
+	if ( IsLobby() )
+		return
+
 	PlayerMatchXPData data = GetOrCreatePlayerXPData( player )
 	data.persistentReady = true
 	InitXP( player )
