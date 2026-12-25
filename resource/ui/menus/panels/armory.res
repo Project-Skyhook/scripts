@@ -19,8 +19,8 @@
         InheritProperties		WeaponCategoryButton
         classname               WeaponCategoryButtonClass
         scriptID				0
-        xpos                    173
-        ypos                    189
+        xpos                    347
+        ypos                    137
         tabPosition             1
         cursorVelocityModifier  0.7
 
@@ -127,7 +127,7 @@
         ControlName				RuiButton
         InheritProperties		WeaponCategoryButton
         classname               WeaponCategoryButtonClass
-        scriptID				5
+        scriptID				6
         xpos                    -121
         cursorVelocityModifier  0.7
         ruiArgs

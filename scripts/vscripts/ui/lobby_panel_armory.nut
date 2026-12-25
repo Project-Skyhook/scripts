@@ -13,11 +13,8 @@ void function InitArmoryPanel( var panel )
 {
 	file.panel = panel
 	file.buttons = GetPanelElementsByClassname( panel, "WeaponCategoryButtonClass" )
-	Assert( file.buttons.len() == 6 )
 
-	SetPanelTabTitle( panel, "#ARMORY" )
 	SetPanelTabTitle( panel, "#LOADOUT" )
-	Hud_SetY( file.buttons[0], 120 )
 
 	AddPanelEventHandler( panel, eUIEvent.PANEL_SHOW, ArmoryPanel_OnShow )
 	AddPanelEventHandler( panel, eUIEvent.PANEL_HIDE, ArmoryPanel_OnHide )
@@ -56,10 +53,21 @@ void function ArmoryPanel_OnShow( var panel )
 
 	UI_SetPresentationType( ePresentationType.WEAPON_CATEGORY )
 
-	array<ItemFlavor> categories = GetAllWeaponCategories()
+	// Launchers have no weapon to customize yet, an empty category gets no tile.
+	array<ItemFlavor> categories
+	foreach ( ItemFlavor category in GetAllWeaponCategories() )
+	{
+		if ( GetWeaponsInCategory( category ).len() > 0 )
+			categories.append( category )
+	}
 
 	foreach ( index, button in file.buttons )
-		CategoryButton_Init( button, categories[index] )
+	{
+		bool isUsed = index < categories.len()
+		Hud_SetVisible( button, isUsed )
+		if ( isUsed )
+			CategoryButton_Init( button, categories[index] )
+	}
 
 	MiscCustomizeButton_Init( file.miscCustomizeButton )
 }
