@@ -144,6 +144,14 @@ global enum eDamageSourceId
 	mp_ability_octane_stim
 	mp_ability_mobile_respawn_beacon
 	mp_ability_redeploy_balloon
+	mp_ability_copycat_kit_bloodhound_sonar
+	mp_ability_copycat_kit_horizon_elevator
+	mp_ability_copycat_kit_mirage_holopilot
+	mp_ability_copycat_kit_wraith_phase_walk
+	mp_ability_copycat_kit_catalyst_wall
+	mp_ability_copycat_kit_octane_pad
+	mp_ability_copycat_kit_ash_phase_blade
+	mp_ability_copycat_kit_caustic_grenade_gas
 	mp_ability_crypto_drone_emp
 	mp_ability_crypto_drone_emp_trap
 	// AI only Weapons
@@ -575,6 +583,14 @@ void function DamageTypes_Init()
 		[ eDamageSourceId.mp_ability_octane_stim ] 					= "#WPN_OCTANE_STIM_SHORT",
 		[ eDamageSourceId.mp_ability_mobile_respawn_beacon ] 		= "#SURVIVAL_PICKUP_MOBILE_RESPAWN",
 		[ eDamageSourceId.mp_ability_redeploy_balloon ] 			= "#SURVIVAL_PICKUP_REDEPLOY_BALLOON",
+		[ eDamageSourceId.mp_ability_copycat_kit_bloodhound_sonar ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_BLOODHOUND",
+		[ eDamageSourceId.mp_ability_copycat_kit_horizon_elevator ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_HORIZON",
+		[ eDamageSourceId.mp_ability_copycat_kit_mirage_holopilot ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_MIRAGE",
+		[ eDamageSourceId.mp_ability_copycat_kit_wraith_phase_walk ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_WRAITH",
+		[ eDamageSourceId.mp_ability_copycat_kit_catalyst_wall ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_CATALYST",
+		[ eDamageSourceId.mp_ability_copycat_kit_octane_pad ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_OCTANE",
+		[ eDamageSourceId.mp_ability_copycat_kit_ash_phase_blade ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_ASH",
+		[ eDamageSourceId.mp_ability_copycat_kit_caustic_grenade_gas ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_CAUSTIC",
 
 		[ eDamageSourceId.mp_weapon_tesla_trap ] 					= "#DEATH_TESLA_TRAP"
 

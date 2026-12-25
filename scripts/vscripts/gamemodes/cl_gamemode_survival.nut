@@ -1153,6 +1153,7 @@ void function UpdateDpadHud( entity player )
 		RuiSetInt( file.dpadMenuRui, "maxGadgetCount", 1 )
 		RuiSetBool( file.dpadMenuRui, "gadgetHint", false )
 		RuiSetBool( file.dpadMenuRui, "showGadgetButtonText", true )
+		CopycatKit_UpdateHud( player, file.dpadMenuRui, gadgetData.ref )
 	}
 }
 

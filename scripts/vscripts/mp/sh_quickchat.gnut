@@ -132,6 +132,7 @@ void function LoadCommsActionsFromDatatable()
 	// Survival items came after the table was made.
 	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_RESPAWN_MOBILE, "#PING_LOOT", "ping_foundAccelerant" )
 	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_REDEPLOY_BALLOON, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ITEM_COPYCAT_KIT, "#PING_LOOT", "ping_foundAccelerant" )
 	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_GADGET, "#INVENTORY_NEED_GADGET", "" )
 
 	// So did sniper ammo.

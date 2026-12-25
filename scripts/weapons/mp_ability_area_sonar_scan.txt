@@ -132,6 +132,11 @@ WeaponData
 
 	Mods
 	{
+		copycat_mod
+		{
+			"weapon_type_flags"	"WPT_SURVIVAL"
+		}
+
 		tac_cd_in_ult
 		{
 			"regen_ammo_refill_rate"		"*2.0"

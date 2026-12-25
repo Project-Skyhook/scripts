@@ -9,17 +9,23 @@ void function Bombardment_Init()
 {
 }
 
+// The weapon that fires the shells sits in the ordnance slot.
 entity function VerifyBombardmentWeapon( entity owner, string weapon )
 {
 	if ( !IsValid( owner ) )
 		return null
 
-	foreach ( entity w in GetAllPlayerWeapons( owner ) )
-	{
-		if ( IsValid( w ) && w.GetWeaponClassName() == weapon )
-			return w
-	}
-	return null
+	entity held = owner.GetOffhandWeapon( OFFHAND_RIGHT )
+	if ( IsValid( held ) && held.GetWeaponClassName() == weapon )
+		return held
+
+	CopycatKit_LendSlot( owner, OFFHAND_RIGHT )
+
+	if ( IsValid( owner.GetOffhandWeapon( OFFHAND_RIGHT ) ) )
+		owner.TakeOffhandWeapon( OFFHAND_RIGHT )
+
+	owner.GiveOffhandWeapon( weapon, OFFHAND_RIGHT, [] )
+	return owner.GetOffhandWeapon( OFFHAND_RIGHT )
 }
 
 void function Bombardment_MortarBarrageFocused( entity weapon, asset effect, vector origin, float radius, int intensity, float duration, float delay )

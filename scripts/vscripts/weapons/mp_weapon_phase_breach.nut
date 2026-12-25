@@ -391,6 +391,9 @@ void function MoveEntAndCreateTunnel( entity player, PortalTunnelPathData data, 
 		{
 			Signal( player, "PhaseTunnel_CancelPhaseTunnelUse" )
 			entity weapon = player.GetOffhandWeapon( OFFHAND_ULTIMATE )
+			if ( !IsValid( weapon ) || weapon.GetWeaponClassName() != "mp_weapon_phase_breach" )
+				weapon = CopycatKit_GetWeapon( player )
+
 			if ( IsValid( weapon ) && weapon.GetWeaponClassName() == "mp_weapon_phase_breach" )
 			{
 				Weapon_AddSingleCharge( weapon )

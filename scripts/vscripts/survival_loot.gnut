@@ -24,6 +24,7 @@ global function SpawnNothing
 global function SpawnAllOptics
 global function SURVIVAL_DropMainWeapon
 global function SURVIVAL_DropBackpackItem
+global function PlayerThrowLoot
 global function Loot_AddCallback_OnPlayerLootPickup
 global function Loot_AddCallback_OnPolicyDeathBoxPickup
 global function Loot_DispatchPolicyDeathBoxPickup

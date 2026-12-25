@@ -248,6 +248,11 @@ WeaponData
 
 	Mods
 	{
+		copycat_mod
+		{
+			"weapon_type_flags"	"WPT_SURVIVAL"
+		}
+
 		upgrade_core_tac_cooldown_reduction
 		{
 			"regen_ammo_refill_rate"		"*1.25"

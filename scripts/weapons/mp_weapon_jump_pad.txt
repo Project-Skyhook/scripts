@@ -191,6 +191,12 @@ WeaponData
 
 	Mods
 	{
+		copycat_mod
+		{
+			"regen_ammo_refill_rate"	"*1.10"
+			"weapon_type_flags"	"WPT_SURVIVAL"
+		}
+
 		upgrade_ult_one
 		{
 			"ammo_clip_size"		"180"

@@ -265,7 +265,15 @@ LootActionStruct function GroundAction_ForGadget( entity player, LootRef lootRef
 	LootActionStruct as
 	LootData equippedData = EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT )
 
-	if ( equippedData.ref == "" )
+	if ( CopycatKit_IsKit( lootRef.lootData.ref ) && CopycatKit_IsOwnAbility( player, lootRef.lootData.ref ) )
+	{
+		as.action = eLootAction.NONE
+		as.displayString = "#SURVIVAL_PICKUP_COPYCAT_KIT_DUPE_LEGEND_ERROR"
+		#if CLIENT
+			as.displayString = Localize( as.displayString )
+		#endif
+	}
+	else if ( equippedData.ref == "" )
 	{
 		as.action = eLootAction.EQUIP
 	}

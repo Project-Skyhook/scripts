@@ -46,6 +46,9 @@ void function GadgetSlot_AddToLootPools()
 	AddCustomItemToLootPool( "mp_ability_redeploy_balloon", "survival_items", 60.0 )
 	AddCustomItemToLootPool( "mp_ability_mobile_respawn_beacon", "survival_items", 40.0 )
 
+	if ( GetCurrentPlaylistVarBool( "survival_copycat_kits_enabled", true ) )
+		CopycatKit_AddToLootPools()
+
 	AddCustomItemToLootPool( "survival_items", "zone_low", 0.4 )
 	AddCustomItemToLootPool( "survival_items", "zone_medium", 1.0 )
 	AddCustomItemToLootPool( "survival_items", "zone_high", 1.0 )
@@ -92,7 +95,9 @@ void function Equipment_ApplyGadget( entity player, string itemRef )
 		player.TakeWeaponByEntNow( held )
 	}
 
-	if ( itemRef != "" )
+	CopycatKit_Equip( player, itemRef )
+
+	if ( itemRef != "" && !CopycatKit_IsKit( itemRef ) )
 		player.GiveWeapon( itemRef, WEAPON_INVENTORY_SLOT_GADGET, ["survival_finite_ordnance"] )
 }
 
@@ -168,8 +173,15 @@ void function GadgetSlot_Equip( entity player )
 	if ( !IsAlive( player ) || Bleedout_IsBleedingOut( player ) || !SURVIVAL_PlayerCanSwitchOrdnance( player ) )
 		return
 
-	if ( EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT ).ref == "" )
+	string itemRef = EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT ).ref
+	if ( itemRef == "" )
 		return
+
+	if ( CopycatKit_IsKit( itemRef ) )
+	{
+		CopycatKit_Activate( player )
+		return
+	}
 
 	player.ClientCommand( "Sur_EquipGadget" )
 }

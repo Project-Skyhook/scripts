@@ -323,7 +323,7 @@ void function SURVIVAL_Loot_All_InitShared()
 	}
 	else
 	{
-		file.disabledRefs.extend( split( GADGET_LOOT_REFS, " " ) )
+		file.disabledRefs.extend( split( GADGET_LOOT_REFS + " " + COPYCAT_KIT_REFS, " " ) )
 	}
 
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( SNIPER_AMMO_LOOT_DATATABLE ), true )
@@ -542,6 +542,8 @@ void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
 
 			case eLootType.GADGET:
 				RegisterWeaponForUse( data.baseWeapon )
+				if ( CopycatKit_IsKit( data.ref ) )
+					RegisterWeaponForUse( CopycatKit_GetAbility( data.ref ) )
 				break
 
 			case eLootType.ORDNANCE:

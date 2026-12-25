@@ -138,6 +138,7 @@ Scripts:
 	pilot/sh_upgrade_core_data.gnut
 	pilot/sh_upgrade_core_effects.gnut
 	pilot/sh_gadget_slot.gnut
+	weapons/mp_ability_copycat_kit.nut
 	pilot/sh_sniper_ammo.gnut
 	mp/sh_upgrade_selection_menu.nut
 
