@@ -103,9 +103,6 @@ void function SniperUlt_Init()
 	#endif
 
 	#if CLIENT
-		//Setting this temporarily wherever Vantage is enabled to get the proper laser FX
-		SetConVarBool( "rope_visibility_fx_enable", true )
-
 		RegisterSignal( "SniperUlt_Mark_StopSignal" )
 
 		//Status Effects
