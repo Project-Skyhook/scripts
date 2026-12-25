@@ -89,6 +89,12 @@ struct
 
 void function MpAbilitySonicBlast_Init()
 {
+	Remote_RegisterClientFunction( "ServerToClient_SpawnedSonicBlast", "entity", "int", TEAM_INVALID, 128,
+		"vector", -MAX_WORLD_COORD, MAX_WORLD_COORD, 32, "vector", -MAX_WORLD_COORD, MAX_WORLD_COORD, 32, "float", 0.0, 1000000.0, 32 )
+	Remote_RegisterClientFunction( "ServerToClient_ShowHealthRUI", "entity", "entity", "float", 0.0, 1000000.0, 32 )
+	Remote_RegisterClientFunction( "ServerCallback_ApplyScreenShake", "entity", "vector", -1.0, 1.0, 32 )
+	Remote_RegisterClientFunction( "ServerCallback_DoDamageIndicator", "entity", "entity" )
+
 	PrecacheParticleSystem( SONIC_BLAST_FX_IMPACT )
 	PrecacheParticleSystem( SONIC_BLAST_FX_CAST_FP )
 	PrecacheParticleSystem( SONIC_BLAST_FX_WARNING_BEAM )
