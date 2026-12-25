@@ -1401,11 +1401,11 @@ playlists
 				arenas_round_8_currency                        2500
 				arenas_max_currency                            3500
 				arenas_canister_reward                         200
-				bullet_dt_override_inventorySlotCount          240
+				bullet_dt_override_inventorySlotCount          120
 				bullet_dt_override_countPerDrop                30
-				highcal_dt_override_inventorySlotCount         240
+				highcal_dt_override_inventorySlotCount         120
 				highcal_dt_override_countPerDrop               30
-				special_dt_override_inventorySlotCount         240
+				special_dt_override_inventorySlotCount         120
 				special_dt_override_countPerDrop               30
 				shotgun_dt_override_inventorySlotCount         64
 				sniper_dt_override_inventorySlotCount          64

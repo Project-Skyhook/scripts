@@ -308,17 +308,22 @@ void function SURVIVAL_Loot_All_InitShared()
 	if ( UpgradeCore_IsEnabled() )
 		file.disabledRefs.extend( split( UPGRADE_CORE_REPLACED_ARMOR, " " ) )
 
+	// All loot is registered in every mode. The modes only decide what may spawn.
+
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( $"datatable/survival_loot.rpak" ), false )
 
-	if ( UpgradeCore_IsEnabled() )
-		SURVIVAL_Loot_RegFromDataTable( GetDataTable( UPGRADE_CORE_LOOT_DATATABLE ), true )
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( UPGRADE_CORE_LOOT_DATATABLE ), true )
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( GADGET_LOOT_DATATABLE ), true )
 
 	if ( GadgetSlot_IsEnabled() )
 	{
-		SURVIVAL_Loot_RegFromDataTable( GetDataTable( GADGET_LOOT_DATATABLE ), true )
 		#if SERVER || CLIENT
 			GadgetSlot_AddToLootPools()
 		#endif
+	}
+	else
+	{
+		file.disabledRefs.extend( split( GADGET_LOOT_REFS, " " ) )
 	}
 
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( SNIPER_AMMO_LOOT_DATATABLE ), true )

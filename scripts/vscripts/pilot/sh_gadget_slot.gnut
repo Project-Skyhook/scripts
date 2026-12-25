@@ -20,6 +20,7 @@ global function GadgetSlot_Equip
 global const string GADGET_SLOT = "gadgetslot"
 global const string GADGET_SLOT_BIND_COMMAND = "+scriptCommand6"
 global const asset GADGET_LOOT_DATATABLE = $"datatable/survival/loot.rpak"
+global const string GADGET_LOOT_REFS = "mp_ability_redeploy_balloon mp_ability_mobile_respawn_beacon"
 
 const string GADGET_SLOT_DEFAULT_KEY = "y"
 const float GADGET_USED_REMOVE_DELAY = 0.7
