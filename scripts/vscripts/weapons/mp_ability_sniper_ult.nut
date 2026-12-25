@@ -286,11 +286,7 @@ bool function OnWeaponAttemptOffhandSwitch_ability_sniper_ult( entity weapon )
 	return true
 }
 
-#if SERVER
 void function OnProjectileCollision_sniper_ult( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
-#else
-void function OnProjectileCollision_sniper_ult( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
-#endif
 {
 		// If we hit a person then find geo and plant the dome there.
 		if ( !IsValid( hitEnt ) )

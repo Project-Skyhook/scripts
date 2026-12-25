@@ -361,11 +361,7 @@ void function DebuffZone_FireMissileLogic( entity weapon, WeaponPrimaryAttackPar
 	#endif
 }
 
-#if SERVER
 void function OnProjectileCollision_DebuffZone( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
-#else
-void function OnProjectileCollision_DebuffZone( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical, bool isPassthrough )
-#endif
 {
 	entity player = projectile.GetOwner()
 	if( IsValid( player ) )

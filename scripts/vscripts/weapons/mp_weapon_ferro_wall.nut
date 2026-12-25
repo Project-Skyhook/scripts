@@ -636,7 +636,7 @@ void function OnWeaponChargeEnd_weapon_ferro_wall( entity weapon )
 }
 
 #if CLIENT
-void function OnProjectileCollision_weapon_ferro_wall( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
+void function OnProjectileCollision_weapon_ferro_wall( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
 {
 	projectile.SetVelocity( ZERO_VECTOR )
 }

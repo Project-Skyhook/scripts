@@ -284,11 +284,7 @@ var function OnWeaponTossReleaseAnimEvent_ability_spike_strip( entity weapon, We
 	return Grenade_OnWeaponTossReleaseAnimEvent( weapon, attackParams )
 }
 
-#if SERVER
 void function OnProjectileCollision_ability_spike_strip( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
-#else
-void function OnProjectileCollision_ability_spike_strip( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical, bool isPassthrough )
-#endif
 {
 	entity owner = projectile.GetOwner()
 

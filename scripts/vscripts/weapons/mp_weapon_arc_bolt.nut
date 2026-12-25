@@ -342,11 +342,7 @@ entity function CreateBolt( entity owner, entity weapon, WeaponFireBoltParams fi
 	return bolt
 }
 
-#if SERVER
 void function OnProjectileCollision_arc_bolt( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
-#else
-void function OnProjectileCollision_arc_bolt( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical, bool isPassthrough )
-#endif
 {
 	#if SERVER
 		if ( !IsValid( projectile ) || !(projectile in file.boltStateTable) )

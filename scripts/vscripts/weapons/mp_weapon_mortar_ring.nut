@@ -199,11 +199,7 @@ var function OnWeaponPrimaryAttack_ability_mortar_ring( entity weapon, WeaponPri
 	return ammo
 }
 
-#if SERVER
 void function OnProjectileCollision_ability_mortar_ring( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
-#else
-void function OnProjectileCollision_ability_mortar_ring( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
-#endif
 {
 	#if SERVER
 	entity player = projectile.GetOwner()

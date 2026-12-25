@@ -304,11 +304,7 @@ void function BombFlightThread( entity projectile, entity weapon, entity player,
 	unreachable
 }
 
-#if SERVER
 void function OnProjectileCollision_ability_shield_mines( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
-#else
-void function OnProjectileCollision_ability_shield_mines( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical, bool isPassthrough )
-#endif
 {
 	entity player = projectile.GetOwner()
 	if ( hitEnt == player )

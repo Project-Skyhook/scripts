@@ -90,11 +90,7 @@ void function OnWeaponOwnerChanged_weapon_cluster_bomb_launcher( entity weapon, 
 	#endif
 }
 
-#if SERVER
 void function OnProjectileCollision_weapon_cluster_bomb_launcher( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
-#else
-void function OnProjectileCollision_weapon_cluster_bomb_launcher( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
-#endif
 {
 	if ( !IsValid( hitEnt ) )
 		return

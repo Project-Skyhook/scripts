@@ -159,11 +159,7 @@ void function MpWeapon_Mortar_Ring_Missile_Init()
 	PrecacheWeapon( MORTAR_RING_MISSILE_WEAPON )
 }
 
-#if SERVER
 void function OnProjectileCollision_ability_mortar_ring_missile( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
-#else
-void function OnProjectileCollision_ability_mortar_ring_missile( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
-#endif
 {
 	#if SERVER
 		entity player = projectile.GetOwner()

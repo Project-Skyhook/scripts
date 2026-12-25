@@ -360,11 +360,7 @@ bool function OnWeaponAttemptOffhandSwitch_ability_WreckingBall( entity weapon )
 	return true
 }
 
-#if SERVER
 void function OnProjectileCollision_ability_WreckingBall( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical )
-#else
-void function OnProjectileCollision_ability_WreckingBall( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical, bool isPassthrough )
-#endif
 {
 #if SERVER
 	entity player = projectile.GetOwner()

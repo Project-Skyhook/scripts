@@ -1273,11 +1273,7 @@ void function OnWeaponDeactivate_riot_drill( entity weapon )
 	#endif
 }
 
-#if SERVER
 void function OnProjectileCollision_weapon_riot_drill( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
-#else
-void function OnProjectileCollision_weapon_riot_drill( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical, bool isPassthrough )
-#endif
 {
 	bool isBounceTarget = ( hitEnt.IsPlayer() || hitEnt.IsNPC() || file.bounceOffSpecialCaseNames.contains( hitEnt.GetScriptName() ) )
 	// check for entities parented to the target, e.g. Gibraltar Shield
