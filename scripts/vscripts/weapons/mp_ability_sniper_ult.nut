@@ -273,10 +273,33 @@ var function OnWeaponPrimaryAttack_ability_sniper_ult( entity weapon, WeaponPrim
 	#if SERVER
 	entity player  = weapon.GetOwner()
 	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_VANTAGE_ULTIMATE_FIRED, player, player.GetOrigin(), player.GetTeam(), player )
+	thread SniperUlt_FinishHolster_Thread( player, weapon )
 	#endif
 
 	return ammoUsed
 }
+
+#if SERVER
+void function SniperUlt_FinishHolster_Thread( entity player, entity weapon )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	weapon.EndSignal( "OnDestroy" )
+
+	// A pending bolt cycle can interrupt the offhand holster and fire another shot.
+	WaitFrame()
+	bool holstering = false
+	while ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon && weapon.GetRechamberMilestone() >= 0 )
+	{
+		int activity = weapon.GetWeaponActivity()
+		if ( holstering && activity == ACT_VM_RECHAMBER )
+			Weapon_Holster( weapon )
+
+		holstering = activity == ACT_VM_HOLSTER
+		WaitFrame()
+	}
+}
+#endif
 
 bool function OnWeaponAttemptOffhandSwitch_ability_sniper_ult( entity weapon )
 {
