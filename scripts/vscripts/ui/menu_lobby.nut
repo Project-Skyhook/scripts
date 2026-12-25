@@ -151,7 +151,12 @@ void function OnLobbyMenu_Open()
 	{
 		array<var> panels = GetAllMenuPanels( file.menu )
 		foreach ( panel in panels )
+		{
+			// The "connecting to server" overlay, not a tab
+			if ( Hud_GetHudName( panel ) == "ConnectingPanel" )
+				continue
 			AddTab( file.menu, panel, GetPanelTabTitle( panel ) )
+		}
 
 		file.tabsInitialized = true
 	}
