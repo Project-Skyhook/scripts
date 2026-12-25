@@ -548,7 +548,6 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 	entity owner = weapon.GetWeaponOwner()
 
 	owner.SetActivateJetpack( true )
-	owner.Signal("JumpPadStart") //Ends grav cannon/jump pad threads
 
 	#if CLIENT
 		if ( GetLocalViewPlayer() != owner )
@@ -559,6 +558,7 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 	#endif
 
 	#if SERVER
+		owner.Signal( "JumpPadStart" )
 		array<string> attachments = [ "vent_left", "vent_right" ]
 		CreateValkJumpJetEffects( owner, attachments, SKYWARD_JUMPJETS_FRIENDLY, SKYWARD_JUMPJETS_ENEMY, false ) // todo: don't use a single file struct field for all players
 		// todo: Do FX in thread?
