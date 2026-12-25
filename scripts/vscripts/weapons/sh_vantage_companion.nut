@@ -748,7 +748,7 @@ vector function VantageCompanion_FindAndDisplayOrderPos( entity player )
 	return companionOrderData.orderPos
 }
 
-void function VantageCompanion_OrderCompanion( entity player, bool showAR = true, vector ornull overrideOrderPos = null)
+vector function VantageCompanion_OrderCompanion( entity player, bool showAR = true, vector ornull overrideOrderPos = null)
 {
 	OrderPosData companionOrderData
 	if ( overrideOrderPos != null )
@@ -771,6 +771,7 @@ void function VantageCompanion_OrderCompanion( entity player, bool showAR = true
 	#if SERVER
 		SetSendPos( player, companionOrderData.orderPos )
 	#endif
+	return companionOrderData.orderPos
 }
 
 void function VantageCompanion_SetPlayerLaunchState( entity player, int launchState )

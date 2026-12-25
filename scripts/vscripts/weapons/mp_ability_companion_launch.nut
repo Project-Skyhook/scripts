@@ -285,7 +285,7 @@ var function OnWeaponPrimaryAttack_companion_launch( entity weapon, WeaponPrimar
 				if ( JET_DRIVE_DEBUG_DRAW_FLOW_PRINTS )
 					printt( "---VANTAGE TAC: PRIMATK PERCHED ORDER" )
 				//If companion is perched then lets get it out in preparation for launch
-				VantageCompanion_OrderCompanion( player )
+				file.cachedOrderPos[player] <- VantageCompanion_OrderCompanion( player )
 				#if SERVER
 				VantageCompanion_ShowAndSetToShoulder( player )
 				#endif
@@ -414,7 +414,10 @@ var function OnWeaponPrimaryAttackAnimEvent_companion_launch( entity weapon, Wea
 		if ( IsValid( companionEnt ) )
 		{
 			entity tacWeapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
-			int canLaunch = CanLaunchToCompanion ( player, companionEnt )
+			// A launch from the shoulder can fire before Echo has flown clear of the player.
+			bool fromPerch = player in file.cachedOrderPos
+			vector goal = fromPerch ? file.cachedOrderPos[player] : companionEnt.GetOrigin()
+			int canLaunch = CanLaunchToCompanion( player, companionEnt, goal )
 			int ammoReq  = tacWeapon.GetAmmoPerShot()
 			int currAmmo = tacWeapon.GetWeaponPrimaryClipCount()
 			bool hasAmmo  = currAmmo >= ammoReq
@@ -424,7 +427,7 @@ var function OnWeaponPrimaryAttackAnimEvent_companion_launch( entity weapon, Wea
 				if ( JET_DRIVE_DEBUG_DRAW_FLOW_PRINTS )
 					printt( "--VANTAGE TAC: ATK ANIM LAUNCH" )
 
-				thread JetDrive_Thread( player, companionEnt )
+				thread JetDrive_Thread( player, companionEnt, goal, fromPerch )
 
 				int newAmmo = currAmmo - ammoReq
 				tacWeapon.SetWeaponPrimaryClipCount( newAmmo )
@@ -630,7 +633,7 @@ void function CheckForHoldInput_Thread( entity player, entity weapon )
 	}
 }
 
-int function CanLaunchToCompanion( entity player, entity companion )
+int function CanLaunchToCompanion( entity player, entity companion, vector ornull goal = null )
 {
 	if ( !IsValid( companion) )
 		return eCanLaunchResult.INVALID
@@ -646,7 +649,7 @@ int function CanLaunchToCompanion( entity player, entity companion )
 	if ( HoverVehicle_IsPlayerInAnyVehicle( player ) )
 		return eCanLaunchResult.PLAYER_STATE
 
-	vector companionPos = companion.GetOrigin()
+	vector companionPos = goal != null ? expect vector( goal ) : companion.GetOrigin()
 
 	bool shouldCheckOnScreen = GetCurrentPlaylistVarBool( "vantage_los_check_onscreen", true )
 	if ( shouldCheckOnScreen )
@@ -663,7 +666,7 @@ int function CanLaunchToCompanion( entity player, entity companion )
 	{
 		//Do Trace
 		vector startTrace = player.EyePosition()
-		vector endTrace = companion.GetOrigin()
+		vector endTrace = companionPos
 		TraceResults tr = TraceLine( startTrace, endTrace , [],TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER, player )
 		//DebugDrawSphere( endTrace, 10, (tr.fraction < 1.0) ? COLOR_RED : COLOR_GREEN,true, 0.1)
 		if ( tr.fraction < 1.0 )
@@ -763,7 +766,7 @@ void function PreLaunch_Thread( entity player )
 }
 
 #if SERVER
-void function JetDrive_Thread( entity player, entity companion )
+void function JetDrive_Thread( entity player, entity companion, vector goal, bool fromPerch )
 {
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "OnDeath" )
@@ -773,7 +776,7 @@ void function JetDrive_Thread( entity player, entity companion )
 	VantageCompanion_SetPlayerLaunchState( player, ePlayerLaunchState.LAUNCHING )
 
 	vector startingPosition = player.GetOrigin()
-	vector playerToCompanionPos = companion.GetOrigin() - player.GetOrigin()
+	vector playerToCompanionPos = goal - player.GetOrigin()
 
 	vector offset = (FlattenNormalizeVec( playerToCompanionPos ) * LAUNCH_TARGET_FWD_OFFSET) +  <0.0, 0.0, LAUNCH_TARGET_UP_OFFSET>
 
@@ -783,7 +786,7 @@ void function JetDrive_Thread( entity player, entity companion )
 	float timeOut = 2* approxTravelDistance / travelSpeed
 	timeOut = Round( timeOut, 1)
 
-	JetDrive_Begin( player, travelSpeed, JET_DRIVE_PATH_ACCEL, companion.GetOrigin(), companion, offset, timeOut )
+	JetDrive_Begin( player, travelSpeed, JET_DRIVE_PATH_ACCEL, goal, fromPerch ? null : companion, offset, timeOut )
 
 	if ( PlayerHasPassive( player, ePassives.PAS_TAC_UPGRADE_ONE ) ) // upgrade_vantage_tac_jump
 		JetDrive_EnableDoubleJump( player, JET_DRIVE_DOUBLE_JUMP_VEL_UPGRADE, JET_DRIVE_DOUBLE_JUMP_BACK_VEL_FRAC_UPGRADE, JET_DRIVE_DOUBLE_JUMP_1P, JET_DRIVE_DOUBLE_JUMP_3P )
