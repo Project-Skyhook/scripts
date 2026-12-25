@@ -1255,7 +1255,8 @@ bool function PlantStickyEntity( entity ent, table collisionParams, vector angle
 	#if SERVER
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
@@ -1322,7 +1323,8 @@ bool function PlantStickyGrenade( entity ent, vector pos, vector normal, entity 
 	#if SERVER
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
@@ -1382,7 +1384,8 @@ bool function PlantSuperStickyGrenade( entity ent, vector pos, vector normal, en
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
 		ent.NotSolid() // Without this, shooting the same spot with the softball would cause later shots to fail to stick
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
