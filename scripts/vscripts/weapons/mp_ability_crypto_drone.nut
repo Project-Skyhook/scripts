@@ -896,7 +896,6 @@ void function NeurolinkThink( entity camera )
 	cameraOwner.EndSignal( "OnDestroy" )
 
 	int sonarTeam = camera.GetTeam()
-	IncrementSonarPerTeam( sonarTeam )
 
 	array<entity> sonarEnts
 	table< entity, int > detectedHandles
@@ -926,8 +925,6 @@ void function NeurolinkThink( entity camera )
 						StatusEffect_Stop( sonarEnt, detectedHandles[ sonarEnt ] )
 				}
 			}
-
-			DecrementSonarPerTeam( sonarTeam )
 		}
 	)
 
