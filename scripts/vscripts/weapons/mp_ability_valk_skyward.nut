@@ -25,8 +25,7 @@ global function CodeCallback_PlayerSkywardDeployBegin
 global function CodeCallback_PlayerSkywardLaunchBegin
 global function CodeCallback_PlayerSkywardLaunchEnd
 
-const asset SKYWARD_JUMPJETS_FRIENDLY = $"P_valk_jet_fly_ON"
-const asset SKYWARD_JUMPJETS_ENEMY = $"P_valk_jet_fly_ON"
+const asset SKYWARD_JUMPJETS = $"P_valk_jet_fly_ON"
 const asset SKYWARD_AFTERBURNER_FX = $"P_valk_launch_eng"
 const asset SKYWARD_RADIUS_FX = $"P_radius_marker"
 const float SKYWARD_LAUNCH_TIME = 5.0
@@ -80,8 +79,7 @@ struct
 
 void function MpAbilityValkSkyward_Init()
 {
-	PrecacheParticleSystem( SKYWARD_JUMPJETS_FRIENDLY )
-	PrecacheParticleSystem( SKYWARD_JUMPJETS_ENEMY )
+	PrecacheParticleSystem( SKYWARD_JUMPJETS )
 	PrecacheParticleSystem( SKYWARD_AFTERBURNER_FX )
 	PrecacheParticleSystem( SKYWARD_RADIUS_FX )
 	PrecacheParticleSystem( $"P_valk_launch_engage" )
@@ -479,13 +477,27 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 		thread ValkUlt_DeployStateJetwashVFXAndSFX( valk )
 	}
 
+	array<entity> jumpJets
+	foreach ( attachment in [ "valk_vent_left", "valk_vent_right" ] )
+	{
+		entity jet = StartParticleEffectOnEntity_ReturnEntity( valk, GetParticleSystemIndex( SKYWARD_JUMPJETS ), FX_PATTACH_POINT_FOLLOW, valk.LookupAttachment( attachment ) )
+		jet.SetStopType( "destroyImmediately" )
+		jumpJets.append( jet )
+	}
+
 	table<string, bool> e
 	e["launched"] <- false
 	e["finishedSuccessfully"] <- false
 
 	OnThreadEnd(
-		function() : ( valk, e )
+		function() : ( valk, e, jumpJets )
 		{
+			foreach ( jet in jumpJets )
+			{
+				if ( IsValid( jet ) )
+					jet.Destroy()
+			}
+
 			// --- some cleanup in case we get to thread end before we launched; otherwise this is done below ---
 			if ( !e["launched"] )
 			{
