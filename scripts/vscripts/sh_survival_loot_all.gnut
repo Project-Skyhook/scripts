@@ -364,6 +364,21 @@ void function SURVIVAL_Loot_All_InitShared()
 		#endif
 	}
 
+	// Newcastle borrows a tier-zero shield during a revive if the equipment slot is empty.
+	LootData reviveShield = clone file.lootData[ "incapshield_pickup_lv1" ]
+	reviveShield.ref = "incapshield_pickup_lv0"
+	reviveShield.baseWeapon = reviveShield.ref
+	reviveShield.tier = 0
+	reviveShield.minInWorld = -1.0
+	reviveShield.desc = ""
+	#if SERVER || CLIENT
+		reviveShield.pingCommsAction = eCommsAction.BLANK
+	#endif
+	reviveShield.index = file.lootIndexToString.len()
+	file.lootIndexToString.append( reviveShield.ref )
+	file.lootData[ reviveShield.ref ] <- reviveShield
+	file.disabledRefs.append( reviveShield.ref )
+
 	file.initialized = true
 }
 
@@ -979,7 +994,7 @@ array<LootData> function SURVIVAL_Loot_GetByType( int lootType )
 	array<LootData> lootOfType = []
 	foreach ( string lootRef, LootData lootData in file.lootData )
 	{
-		if ( lootData.lootType != lootType )
+		if ( lootData.lootType != lootType || lootRef == "incapshield_pickup_lv0" )
 			continue
 
 		lootOfType.append( lootData )
