@@ -154,6 +154,8 @@ global const bool PROJECTILE_NOT_PREDICTED = false
 global const bool PROJECTILE_LAG_COMPENSATED = true
 global const bool PROJECTILE_NOT_LAG_COMPENSATED = false
 
+global const string SIGNAL_TELEPORTED = "Teleported"
+
 global const PRO_SCREEN_IDX_MATCH_KILLS 					= 1
 global const PRO_SCREEN_IDX_AMMO_COUNTER_OVERRIDE_HACK 		= 2
 
@@ -288,6 +290,7 @@ void function WeaponUtility_Init()
 	RegisterSignal( "ArcStunned" )
 	RegisterSignal( "CleanupPlayerPermanents" )
 	RegisterSignal( "PlayerChangedClass" )
+	RegisterSignal( SIGNAL_TELEPORTED )
 	RegisterSignal( "OnSustainedDischargeEnd" )
 	RegisterSignal( "EnergyWeapon_ChargeStart" )
 	RegisterSignal( "EnergyWeapon_ChargeReleased" )
