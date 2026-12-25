@@ -35,6 +35,11 @@ void function Sh_ShadowRoyale_Init()
 	if ( !IsShadowRoyaleMode() && !IsFallLTM() )
 		return
 
+	#if SERVER || CLIENT
+		PrecacheWeapon( "melee_shadowsquad_hands" )
+		PrecacheWeapon( "mp_weapon_shadow_squad_hands_primary" )
+	#endif
+
 	#if SERVER
 		AddCallback_GameStateEnter( eGameState.Playing, ShadowMode_OnPlaying )
 		AddDamageCallback( "player", ShadowMode_OnPlayerDamaged )

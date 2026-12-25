@@ -21,7 +21,7 @@
 #if SERVER
 void function CodeCallback_MapInit()
 {
-	if ( IsFallLTM() )
+	if ( IsFallLTM() || IsShadowRoyaleMode() )
 	{
 		SharedInit()
 		SURVIVAL_AddCallback_OnDeathFieldStopShrink( OnDeathFieldStopShrink_ShadowSquad )
@@ -41,7 +41,7 @@ void function CodeCallback_MapInit()
 #if CLIENT
 void function ClientCodeCallback_MapInit()
 {
-	if ( IsFallLTM() )
+	if ( IsFallLTM() || IsShadowRoyaleMode() )
 		SharedInit()
 	Canyonlands_MapInit_Common()
 	MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_canyonlands_mu1_night.rpak" )

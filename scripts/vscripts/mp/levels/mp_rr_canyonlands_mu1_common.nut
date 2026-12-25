@@ -140,7 +140,10 @@ struct{
 void function Canyonlands_MU1_CommonMapInit()
 {
 	Canyonlands_MapInit_Common()
-	MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_canyonlands_mu1.rpak" )
+	if ( GetMapName() == "mp_rr_canyonlands_mu1_night" )
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_canyonlands_mu1_night.rpak" )
+	else
+		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_canyonlands_mu1.rpak" )
 
 	AddCallback_EntitiesDidLoad( MU1_EntitiesDidLoad )
 	AddCallback_GameStateEnter( eGameState.Playing, Leviathan_OptimizeUpperBoneFollowersWhenAllPlayersHaveLanded )
