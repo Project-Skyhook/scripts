@@ -98,7 +98,7 @@ void function PassiveWarlordsIre_OnDamagedPlayer( entity victim, var damageInfo 
 #endif
 
 #if CLIENT
-void function PassiveWarlordsIre_OnLocalPlayerDidDamage( entity attacker, entity target, vector damagePosition, int damageType, float damageAmount )
+void function PassiveWarlordsIre_OnLocalPlayerDidDamage( entity attacker, entity target, vector damagePosition, int damageType )
 {
 	if ( !PassiveWarlordsIre_ValidWarlordsIreHighlightPostDamage( attacker, target ) )
 		return
@@ -150,7 +150,7 @@ void function ServerCallback_WarlordsIre_HighlightTargetRemote( entity attacker,
 {
 	if( IsValid( attacker ) && IsValid( target ) )
 	{
-		PassiveWarlordsIre_OnLocalPlayerDidDamage( attacker, target, target.GetOrigin(), damageType, 0 )
+		PassiveWarlordsIre_OnLocalPlayerDidDamage( attacker, target, target.GetOrigin(), damageType )
 	}
 }
 #endif
