@@ -83,7 +83,6 @@ void function MpAbilityValkSkyward_Init()
 	PrecacheParticleSystem( SKYWARD_AFTERBURNER_FX )
 	PrecacheParticleSystem( SKYWARD_RADIUS_FX )
 	PrecacheParticleSystem( $"P_valk_launch_engage" )
-	PrecacheParticleSystem( $"P_valk_launch_eng" )
 
 	#if SERVER || CLIENT
 	PrecacheModel( VALK_SKYWARD_USE_MODEL )
@@ -477,12 +476,12 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 		thread ValkUlt_DeployStateJetwashVFXAndSFX( valk )
 	}
 
-	array<entity> jumpJets
+	array<entity> launchEffects
 	foreach ( attachment in [ "valk_vent_left", "valk_vent_right" ] )
 	{
 		entity jet = StartParticleEffectOnEntity_ReturnEntity( valk, GetParticleSystemIndex( SKYWARD_JUMPJETS ), FX_PATTACH_POINT_FOLLOW, valk.LookupAttachment( attachment ) )
 		jet.SetStopType( "destroyImmediately" )
-		jumpJets.append( jet )
+		launchEffects.append( jet )
 	}
 
 	table<string, bool> e
@@ -490,12 +489,12 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 	e["finishedSuccessfully"] <- false
 
 	OnThreadEnd(
-		function() : ( valk, e, jumpJets )
+		function() : ( valk, e, launchEffects )
 		{
-			foreach ( jet in jumpJets )
+			foreach ( fx in launchEffects )
 			{
-				if ( IsValid( jet ) )
-					jet.Destroy()
+				if ( IsValid( fx ) )
+					fx.Destroy()
 			}
 
 			// --- some cleanup in case we get to thread end before we launched; otherwise this is done below ---
@@ -663,10 +662,12 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 	// this is handled in PlayValkUltSoundsOnePlayerOnly
 
 	CreateAirShake( valk.GetOrigin(), 12, 400, 0.5, 800 )
-	entity launchFx = StartParticleEffectOnEntity_ReturnEntity( valk, GetParticleSystemIndex( $"P_valk_launch_eng" ), FX_PATTACH_POINT_FOLLOW, valk.LookupAttachment( "vent_center" ) )
+	entity launchFx = StartParticleEffectOnEntity_ReturnEntity( valk, GetParticleSystemIndex( SKYWARD_AFTERBURNER_FX ), FX_PATTACH_POINT_FOLLOW, valk.LookupAttachment( "vent_center" ) )
 	launchFx.DisableHibernation()
-	launchFx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( $"P_valk_launch_engage" ), valk.GetOrigin(), valk.GetAngles() )
-	launchFx.DisableHibernation()
+	launchEffects.append( launchFx )
+	entity groundFx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( $"P_valk_launch_engage" ), valk.GetOrigin(), valk.GetAngles() )
+	groundFx.DisableHibernation()
+	launchEffects.append( groundFx )
 
 	// ============= wait for rest of climb =============
 	WaitSignal( valk, "OnSkywardDone" )
