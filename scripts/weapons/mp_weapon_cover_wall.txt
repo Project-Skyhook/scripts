@@ -12,8 +12,8 @@ WeaponData
 	"menu_icon"										"rui/hud/tactical_icons/tactical_rampart"
 	"hud_icon"										"rui/hud/tactical_icons/tactical_rampart"
 
-	"readymessage"              					"#HUD_BURNMETER_READY_BUBBLE_BUNKER"
-	"readyhint"                 					"#HUD_BURNMETER_READY_BUBBLE_BUNKER_HINT"
+	"readymessage"              					"#WPN_COVER_WALL"
+	"readyhint"                 					"#WPN_COVER_WALL_PLAYER_DEPLOY_HINT"
 
 	"weapon_type_flags"								"WPT_TACTICAL"
 	"fire_mode"   									"offhandHybrid"

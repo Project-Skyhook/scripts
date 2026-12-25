@@ -981,7 +981,7 @@ void function DeathTotem_SetupDecoy( entity player, entity decoy )
 	decoy.SetFadeDistance( DECOY_FADE_DISTANCE )
 	decoy.SetNoTarget( true )
 	decoy.SetNoTargetSmartAmmo( true )
-	decoy.SetTitle( "#WPN_DEATH_TOTEM_TITLE" )
+	decoy.SetTitle( "#ABL_DEATH_TOTEM" )
 	//decoy.SetHasMovement( false )
 
 	int friendlyTeam = decoy.GetTeam()

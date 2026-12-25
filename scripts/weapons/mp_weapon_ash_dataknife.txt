@@ -1,9 +1,9 @@
 "WeaponData"
 {
-	"printname" "#ABL_JETS"
-	"shortprintname" "#ABL_JETS_SHORT"
-	"description" "#ABL_JETS_DESC"
-	"longdesc" "#ABL_JETS_LONGDESC"
+	"printname" "#PAS_ASH"
+	"shortprintname" "#PAS_ASH"
+	"description" "#PAS_ASH_DESC"
+	"longdesc" "#PAS_ASH_LONGDESC"
 	"weapon_type_flags" "WPT_TACTICAL"
 	"weaponType" "shoulder"
 	"fire_mode" "offhand"

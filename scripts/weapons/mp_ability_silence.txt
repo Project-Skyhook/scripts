@@ -4,15 +4,15 @@ WeaponData
 {
 	// General
 	"printname"   									"#ABL_SILENCE"
-	"shortprintname"								"#ABL_SILENCE_SHORT"
+	"shortprintname"								"#ABL_SILENCE"
 	"description" 									"#ABL_SILENCE_DESC"
 	"longdesc" 										"#ABL_SILENCE_LONGDESC"
 
 	"menu_icon"										"rui/titan_loadout/passive/scorch_inferno_shield"
 	"hud_icon"										"rui/hud/tactical_icons/tactical_revenant"
 
-	"readymessage"              					"#HUD_BURNMETER_READY_DEFENSIVE_BOMBARDMENT"
-	"readyhint"                 					"#HUD_BURNMETER_READY_DEFENSIVE_BOMBARDMENT_HINT"
+	"readymessage"              					"#ABL_SILENCE"
+	"readyhint"                 					"#HUD_ULTIMATE_DEPLOY_HINT"
 
 	"fx_muzzle_flash_attach"						"muzzle_flash"
 

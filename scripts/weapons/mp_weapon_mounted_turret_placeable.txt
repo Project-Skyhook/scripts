@@ -12,8 +12,8 @@ WeaponData
 	"menu_icon"										"rui/hud/ultimate_icons/ultimate_rampart"
 	"hud_icon"										"rui/hud/ultimate_icons/ultimate_rampart"
 
-	"readymessage"              					"#HUD_BURNMETER_READY_BUBBLE_BUNKER"
-	"readyhint"                 					"#HUD_BURNMETER_READY_BUBBLE_BUNKER_HINT"
+	"readymessage"              					"#WPN_MOUNTED_TURRET_PLACEABLE"
+	"readyhint"                 					"#WPN_MOUNTED_TURRET_PLAYER_DEPLOY_HINT"
 
 	"weapon_type_flags"								"WPT_ULTIMATE"
 	"fire_mode"   									"offhandHybrid"

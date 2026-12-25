@@ -4,7 +4,7 @@ WeaponData
 {
 	// General
 	"printname"   									"#ABL_DEATH_TOTEM"
-	"shortprintname"								"#ABL_DEATH_TOTEM_SHORT"
+	"shortprintname"								"#ABL_DEATH_TOTEM"
 	"description" 									"#ABL_DEATH_TOTEM_DESC"
 	"longdesc" 										"#ABL_DEATH_TOTEM_LONGDESC"
 

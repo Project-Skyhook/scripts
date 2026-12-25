@@ -1,7 +1,7 @@
 "WeaponData"
 {
 	"printname" "#ABL_JETS"
-	"shortprintname" "#ABL_JETS_SHORT"
+	"shortprintname" "#ABL_JETS"
 	"description" "#ABL_JETS_DESC"
 	"longdesc" "#ABL_JETS_LONGDESC"
 	"weapon_type_flags" "WPT_TACTICAL"
