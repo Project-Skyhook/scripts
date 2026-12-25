@@ -14,6 +14,7 @@
 	"offhand_holster_primary" "1"
 	"hide_holstered_sidearm_when_active" "1"
 	"offhand_hold_enabled" "0"
+	"offhand_interupts_weapon_anims" "1"
 	"play_one_handed_alt_hand_anim_on_mainhand" "1"
 	"OnWeaponActivate" "OnWeaponActivate_companion_launch"
 	"OnWeaponDeactivate" "OnWeaponDeactivate_companion_launch"
