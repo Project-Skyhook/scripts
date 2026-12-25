@@ -32,7 +32,7 @@
 	"grenade_radius_horizontal" "16.000000"
 	"projectile_launch_pitch_offset" "2"
 	"grenade_view_launch_offset" "15.0 0.0 0.0"
-	"projectilemodel" "mdl/weapons/void_ring/projectile_void_ring.rmdl"
+	"projectilemodel" "mdl/weapons_r5/loot/w_loot_misc_copycat_kit.rmdl"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"projectile_ignores_vortex" "fall_vortex"
 	"projectile_adjust_to_gun_barrel" "0"
