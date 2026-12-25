@@ -739,7 +739,7 @@ entity function SelectBestTargetFromArray( entity player, array<entity> potentia
 
 void function AcquireLockon_Thread( entity player, entity bestTarget )
 {
-	EndSignal( player, "OnDestroy", "OnDeath", "EndLockon", "EndTargeting", "StartPhaseShift", "EnterMountedTurret", "hasBeenSilenced", "CraftingPlayerAttaching", "OnSkywardAllyUse", "BleedOut_OnStartDying", "HitBySeerTact" )
+	EndSignal( player, "OnDestroy", "OnDeath", "EndLockon", "EndTargeting", "StartPhaseShift", "EnterMountedTurret", "hasBeenSilenced", "OnSkywardAllyUse", "BleedOut_OnStartDying", "HitBySeerTact" )
 	EndSignal( bestTarget, "OnDestroy", "OnDeath", SIGNAL_TELEPORTED )
 
 	int targetlockOnFxId  = GetParticleSystemIndex( LOCK_ON_INIT )
@@ -770,7 +770,7 @@ void function AcquireLockon_Thread( entity player, entity bestTarget )
 
 void function TrackingTargetLogic_Thread( entity player, entity bestTarget )
 {
-	EndSignal( player, "OnDestroy", "OnDeath", "EndLockon", "StartPhaseShift", "EnterMountedTurret", "hasBeenSilenced", "CraftingPlayerAttaching", "OnSkywardAllyUse", "BleedOut_OnStartDying", "HitBySeerTact" )
+	EndSignal( player, "OnDestroy", "OnDeath", "EndLockon", "StartPhaseShift", "EnterMountedTurret", "hasBeenSilenced", "OnSkywardAllyUse", "BleedOut_OnStartDying", "HitBySeerTact" )
 	EndSignal( bestTarget, "OnDestroy", "OnDeath", SIGNAL_TELEPORTED )
 
 	int targetMarkerFxId  = GetParticleSystemIndex( LOCK_ON_MARKER )

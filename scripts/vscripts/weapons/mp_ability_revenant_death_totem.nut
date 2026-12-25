@@ -724,11 +724,6 @@ void function DeathTotem_RecallPlayer( entity player )
 	// ========================================
 
 
-		//if player is crafting, wait for detach
-		if ( player.GetParent() != null && player.GetParent().GetScriptName() == "crafting_workbench_cluster" )
-			player.WaitSignal( "CraftingPlayerDetached" )
-
-
 	PreparePlayerForPositionReset( player )
 
 	//if this is after player.Signal( "DeathTotem_PreRecallPlayer" ), then ValkUlt_DeployToPeakStateForValk will end as it has it as a thread endSignal.
