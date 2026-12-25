@@ -142,9 +142,6 @@ var function OnWeaponTossReleaseAnimEvent_ability_portable_auto_loader( entity w
 	Assert( ownerPlayer.IsPlayer() )
 
 	#if SERVER
-		int backpackChargeParam = ownerPlayer.LookupPoseParameterIndex( "characterScriptParam" )
-		ownerPlayer.SetPoseParameter( backpackChargeParam, 1.0 )
-
 		thread AutoLoader_Deploy( ownerPlayer, weapon )
 		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_BALLISTIC_PORTABLE_AUTO_LOADER, ownerPlayer, ownerPlayer.GetOrigin(), ownerPlayer.GetTeam(), ownerPlayer )
 	#endif
@@ -182,8 +179,6 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 	OnThreadEnd(
 		function() : ( player, team )
 		{
-			thread TurnoffBackpackFX( player )
-
 			EmitSoundOnEntityOnlyToPlayer( player, player, BALLISTIC_ULT_DEACTIVATED_1P )
 			EmitSoundOnEntityToTeamExceptPlayer( player, BALLISTIC_ULT_DEACTIVATED_3P_FRIENDLY, team, player )
 			EmitSoundOnEntityToEnemies( player, BALLISTIC_ULT_DEACTIVATED_3P_ENEMY, team )
@@ -304,16 +299,6 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 			break
 		}
 	}
-}
-
-void function TurnoffBackpackFX( entity player )
-{
-	WaitEndFrame()
-	if( !IsValid( player ) )
-		return
-
-	int backpackChargeParam = player.LookupPoseParameterIndex( "characterScriptParam" )
-	player.SetPoseParameter( backpackChargeParam, 0.0 )
 }
 
 void function ConvertSlingWeaponToGold( entity player )
@@ -761,13 +746,6 @@ void function AutoLoader_1PFX_Thread( entity player )
 
 void function OnBallisticUltStatusChange( entity player, bool ultIsActive )
 {
-	if( !ultIsActive )
-	{
-		entity slingWeapon = GetPlayerSlingWeapon( player )
-		if( IsValid( slingWeapon ) )
-		{
-			{}
-		}
-	}
+	player.SetPoseParameter( "characterScriptParam", ultIsActive ? 1.0 : 0.0 )
 }
 #endif //CLIENT
