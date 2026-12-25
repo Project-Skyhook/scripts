@@ -1313,7 +1313,7 @@ bool function ClientCommand_BackpackClosed( entity player, array<string> args )
 
 bool function LootTypeHasAnyChanceToSpawn( string ref )
 {
-	if ( ref == "blank" )
+	if ( ref == "blank" || SURVIVAL_Loot_IsRefDisabled( ref ) )
 		return false
 
 	LootData itemData = SURVIVAL_Loot_GetLootDataByRef( ref )
