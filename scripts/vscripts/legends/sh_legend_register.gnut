@@ -48,6 +48,8 @@ void function Legends_InitAbilities()
 	// Conduit
 	ShPassiveConduit_Init()
 	MpAbilityConduitArcFlash_Init()
+	Mp_ability_shield_mines_init()
+	Mp_ability_shield_mines_line_init()
 
 	// Valkyrie
 	MpAbilityValkJets_Init()
