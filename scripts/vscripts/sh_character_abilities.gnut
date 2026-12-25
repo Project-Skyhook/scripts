@@ -13,6 +13,7 @@ global function CharacterClass_GetPassiveAbility
 global function CharacterAbility_GetWeaponClassname
 global function CharacterAbility_GetPassiveIndex
 global function IsRevenantReborn
+global function CharacterClass_IsOriginalRevenant
 #endif
 
 
@@ -157,6 +158,12 @@ void function OnItemFlavorRegistered_Character( ItemFlavor character )
 bool function IsRevenantReborn()
 {
 	return GetConVarBool( "sv_revenant_reborn" )
+}
+
+// True for Revenant while the server runs him as he was before his rework
+bool function CharacterClass_IsOriginalRevenant( ItemFlavor character )
+{
+	return ItemFlavor_GetAsset( character ) == REVENANT_ASSET && !IsRevenantReborn()
 }
 #endif
 

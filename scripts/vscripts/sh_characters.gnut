@@ -335,6 +335,9 @@ asset function CharacterClass_GetGalleryPortrait( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character )
 
+	if ( CharacterClass_IsOriginalRevenant( flavor ) )
+		return $"rui/menu/buttons/lobby_character_select/revenant"
+
 	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "galleryPortrait" )
 }
 
@@ -350,6 +353,9 @@ asset function CharacterClass_GetGalleryPortraitBackground( ItemFlavor flavor )
 asset function CharacterClass_GetCharacterSelectPortrait( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character )
+
+	if ( CharacterClass_IsOriginalRevenant( flavor ) )
+		return $"rui/menu/buttons/lobby_character_select/revenant"
 
 	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "characterSelectIcon" )
 }

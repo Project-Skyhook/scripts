@@ -30,12 +30,12 @@
     SkinBlurb
     {
         ControlName             RuiPanel
-        xpos                    0
-        ypos                    -50
+        xpos                    -96
+        ypos                    -143
         zpos                    0
-        wide                    390
-        tall                    180
-        rui                     "ui/generic_popup_button.rpak"
+        wide                    308
+        tall                    308
+        rui                     "ui/character_skin_blurb.rpak"
         visible                 0
 
         pin_to_sibling			PanelFrame

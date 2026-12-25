@@ -9,6 +9,7 @@ struct
 	var               listPanel
 	array<ItemFlavor> characterSkinList
 	var heirloomButton
+	var blurbPanel
 } file
 
 void function InitCharacterSkinsPanel( var panel )
@@ -16,6 +17,7 @@ void function InitCharacterSkinsPanel( var panel )
 	file.panel = panel
 	file.listPanel = Hud_GetChild( panel, "CharacterSkinList" )
 	file.headerRui = Hud_GetRui( Hud_GetChild( panel, "Header" ) )
+	file.blurbPanel = Hud_GetChild( panel, "SkinBlurb" )
 
 	SetPanelTabTitle( panel, "#SKINS" )
 	RuiSetString( file.headerRui, "title", Localize( "#OWNED" ).toupper() )
@@ -86,6 +88,7 @@ void function CharacterSkinsPanel_Update( var panel )
 	CustomizeMenus_SetActionButton( null )
 
 	RunMenuClientFunction( "ClearAllCharacterPreview" )
+	Hud_SetVisible( file.blurbPanel, false )
 
 	// setup, but only if we're active
 	if ( IsPanelActive( file.panel ) && IsTopLevelCustomizeContextValid() )
@@ -125,6 +128,27 @@ void function CharacterSkinsPanel_OnFocusChanged( var panel, var oldFocus, var n
 void function PreviewCharacterSkin( ItemFlavor flav )
 {
 	RunClientScript( "UIToClient_PreviewCharacterSkinFromCharacterSkinPanel", ItemFlavor_GetNetworkIndex_DEPRECATED( flav ), ItemFlavor_GetNetworkIndex_DEPRECATED( GetTopLevelCustomizeContext() ) )
+	UpdateStoryBlurb( flav )
+}
+
+
+void function UpdateStoryBlurb( ItemFlavor skin )
+{
+	bool hasStory = CharacterSkin_HasStoryBlurb( skin )
+	Hud_SetVisible( file.blurbPanel, hasStory )
+	if ( !hasStory )
+		return
+
+	ItemFlavor character = CharacterSkin_GetCharacterFlavor( skin )
+	CharacterHudUltimateColorData colorData = CharacterClass_GetHudUltimateColorData( character )
+
+	var rui = Hud_GetRui( file.blurbPanel )
+	RuiSetString( rui, "characterName", ItemFlavor_GetShortName( character ) )
+	RuiSetString( rui, "skinNameText", ItemFlavor_GetLongName( skin ) )
+	RuiSetString( rui, "bodyText", CharacterSkin_GetStoryBlurbBodyText( skin ) )
+	RuiSetImage( rui, "portraitIcon", CharacterClass_GetGalleryPortrait( character ) )
+	RuiSetFloat3( rui, "characterColor", SrgbToLinear( colorData.ultimateColor ) )
+	RuiSetGameTime( rui, "startTime", Time() )
 }
 
 

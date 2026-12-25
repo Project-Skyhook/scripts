@@ -18,6 +18,8 @@ global function CharacterExecution_GetVictimPreviewAnimSeq
 global function CharacterExecution_GetSortOrdinal
 global function CharacterSkin_GetCharacterFlavor
 global function CharacterSkin_GetBodyModel
+global function CharacterSkin_HasStoryBlurb
+global function CharacterSkin_GetStoryBlurbBodyText
 global function CharacterSkin_GetArmsModel
 global function CharacterSkin_GetSkinName
 global function CharacterSkin_GetCamoIndex
@@ -60,6 +62,7 @@ global function DEV_TestCharacterSkinData
 //
 
 global const int MAX_SKYDIVE_EMOTES = 8
+const asset ORIGINAL_REVENANT_SKIN = $"settings/itemflav/character_skin/revenant/legacy.rpak"
 
 ///////////////////////
 ///////////////////////
@@ -118,6 +121,14 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		entry.DEV_name = ItemFlavor_GetHumanReadableRef( characterClass ) + " Skin"
 		entry.stryderCharDataArrayIndex = ePlayerStryderCharDataArraySlots.CHARACTER_SKIN
 		entry.defaultItemFlavor = skinList[0]
+		if ( CharacterClass_IsOriginalRevenant( characterClass ) )
+		{
+			foreach ( ItemFlavor skin in skinList )
+			{
+				if ( ItemFlavor_GetAsset( skin ) == ORIGINAL_REVENANT_SKIN )
+					entry.defaultItemFlavor = skin
+			}
+		}
 		entry.validItemFlavorList = skinList
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()
@@ -451,6 +462,19 @@ int function CharacterSkin_GetSortOrdinal( ItemFlavor flavor )
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
 	return fileLevel.cosmeticFlavorSortOrdinalMap[flavor]
+}
+
+// Skins with a story have it as their long description, "#..._blurb"
+bool function CharacterSkin_HasStoryBlurb( ItemFlavor flavor )
+{
+	return CharacterSkin_GetStoryBlurbBodyText( flavor ).find( "_blurb" ) != -1
+}
+
+string function CharacterSkin_GetStoryBlurbBodyText( ItemFlavor flavor )
+{
+	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
+
+	return GetGlobalSettingsString( ItemFlavor_GetAsset( flavor ), "localizationKey_DESCRIPTION_LONG" )
 }
 
 ItemFlavor function CharacterSkin_GetCharacterFlavor( ItemFlavor flavor )
