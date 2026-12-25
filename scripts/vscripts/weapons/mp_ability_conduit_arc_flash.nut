@@ -386,9 +386,10 @@ var function OnWeaponPrimaryAttackAnimEvent_ability_conduit_arc_flash( entity we
 		return
 	#endif
 
-	weapon.PlayWeaponEffect( FX_TAC_MUZZLE_FLASH, FX_TAC_MUZZLE_FLASH, MUZZLE_ATTACH )
+	weapon.PlayWeaponEffect( FX_TAC_MUZZLE_FLASH, $"", MUZZLE_ATTACH )
 
 	#if SERVER
+		PlayFXOnEntityForEveryoneExceptPlayer( FX_TAC_MUZZLE_FLASH, weaponOwner, weaponOwner, "attach_l_drone_w_arm_b" )
 		weaponOwner.Signal( "ArcFlashCompleted" )
 		file.shouldConsumeAmmoOnDeactivate[ weaponOwner ] <- false
 		if ( weaponOwner.IsPlayer() )
