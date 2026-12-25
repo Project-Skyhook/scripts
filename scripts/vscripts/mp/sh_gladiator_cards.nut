@@ -1236,12 +1236,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 			entry.defaultItemFlavor = entry.validItemFlavorList[ 0 ]
 		}
 		entry.isItemFlavorUnlocked = (bool function( EHI playerEHI, ItemFlavor badge, bool shouldIgnoreOtherSlots ) : ( characterClass, badgeIndex ) {
-			int tierIndex = GetPlayerBadgeDataInteger( playerEHI, badge, badgeIndex, characterClass )
-
-			if ( IsEverythingUnlocked() )
-				return true
-
-			return (tierIndex >= 0)
+			return true
 		})
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()

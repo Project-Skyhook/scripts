@@ -89,7 +89,8 @@ void function InitSquadDataDisplay( var squadDataRui )
 
 	for ( int k = 0 ; k < maxTrackedSquadMembers ; k++ )
 	{
-		RuiSetString( squadDataRui, "playerName" + k, string(GetPersistentVar( "lastGameSquadStats[" + k + "].playerName" )) )
+		string pName = string( GetPersistentVar( "lastGameSquadStats[" + k + "].playerName" ) )
+		RuiSetString( squadDataRui, "playerName" + k, pName )
 
 		int playerSecondsAlive = GetPersistentVarAsInt( "lastGameSquadStats[" + k + "].survivalTime" )
 		string m               = string( playerSecondsAlive / 60 )
@@ -103,12 +104,19 @@ void function InitSquadDataDisplay( var squadDataRui )
 		RuiSetInt( squadDataRui, "playerDamage" + k, GetPersistentVarAsInt( "lastGameSquadStats[" + k + "].damageDealt" ) )
 		RuiSetInt( squadDataRui, "playerRevives" + k, GetPersistentVarAsInt( "lastGameSquadStats[" + k + "].revivesGiven" ) )
 
-		string characterGUIDString = string( GetPersistentVar( "lastGameSquadStats[" + k + "].character" ) )
-		int characterGUID          = ConvertItemFlavorGUIDStringToGUID( characterGUIDString )
-		if ( IsValidItemFlavorGUID( characterGUID ) )
+		if ( pName != "" )
 		{
-			ItemFlavor squadCharacterClass = GetItemFlavorByGUID( characterGUID )
-			RuiSetImage( squadDataRui, "playerImage" + k, CharacterClass_GetCharacterSelectPortrait( squadCharacterClass ) )
+			string characterGUIDString = string( GetPersistentVar( "lastGameSquadStats[" + k + "].character" ) )
+			int characterGUID          = ConvertItemFlavorGUIDStringToGUID( characterGUIDString )
+			if ( IsValidItemFlavorGUID( characterGUID ) )
+			{
+				ItemFlavor squadCharacterClass = GetItemFlavorByGUID( characterGUID )
+				RuiSetImage( squadDataRui, "playerImage" + k, CharacterClass_GetCharacterSelectPortrait( squadCharacterClass ) )
+			}
+		}
+		else
+		{
+			RuiSetImage( squadDataRui, "playerImage" + k, $"" )
 		}
 	}
 }
@@ -282,21 +290,30 @@ var function DisplayPostGameSummary( bool isFirstTime )
 	)
 
 	// Update the pilot model to be the character the player used in the last match
-	int characterPDefEnumIndex = player.GetPersistentVarAsInt( "characterForXP" ) // todo(dw): fix this
-	Assert( characterPDefEnumIndex >= 0 && characterPDefEnumIndex < PersistenceGetEnumCount( "eCharacterFlavor" ) )
-	string characterGUIDString = PersistenceGetEnumItemNameForIndex( "eCharacterFlavor", characterPDefEnumIndex )
+	int characterPDefEnumIndex = player.GetPersistentVarAsInt( "characterForXP" )
+	int enumCount = PersistenceGetEnumCount( "eCharacterFlavor" )
+	string characterGUIDString = ""
+	if ( characterPDefEnumIndex >= 0 && characterPDefEnumIndex < enumCount )
+		characterGUIDString = PersistenceGetEnumItemNameForIndex( "eCharacterFlavor", characterPDefEnumIndex )
 
 	int characterGUID = ConvertItemFlavorGUIDStringToGUID( characterGUIDString )
 	ItemFlavor ornull character
 
 	if ( !IsValidItemFlavorGUID( characterGUID ) )
 	{
-		Warning( "Cannot display post-game summary banner because character \"" + characterGUIDString + "\" is not registered right now." ) //
-		character = null
+		EHI ehi = LocalClientEHI()
+		if ( LoadoutSlot_IsReady( ehi, Loadout_CharacterClass() ) )
+			character = LoadoutSlot_GetItemFlavor( ehi, Loadout_CharacterClass() )
+		else
+			character = null
 	}
 	else
 	{
 		character = GetItemFlavorByGUID( characterGUID )
+	}
+
+	if ( character != null )
+	{
 		expect ItemFlavor( character )
 
 		RunMenuClientFunction( "UpdateMenuCharacterModel", ItemFlavor_GetNetworkIndex_DEPRECATED( character ) )
@@ -307,8 +324,8 @@ var function DisplayPostGameSummary( bool isFirstTime )
 		Ranked_SetupMenuGladCard( player )
 	}
 
-	int previousAccountXP = GetPersistentVarAsInt( "previousXP" )
-	int currentAccountXP  = GetPersistentVarAsInt( "xp" )
+	int previousAccountXP = maxint( 0, GetPersistentVarAsInt( "previousXP" ) )
+	int currentAccountXP  = maxint( previousAccountXP, GetPersistentVarAsInt( "xp" ) )
 	int totalXP           = currentAccountXP - previousAccountXP
 
 	var matchRankRui = Hud_GetRui( Hud_GetChild( file.menu, "MatchRank" ) )

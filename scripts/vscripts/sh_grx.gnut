@@ -778,6 +778,9 @@ bool function IsItemOwnedByPlayerInternal( ItemFlavor flav, entity player = null
 	if ( ItemFlavor_GetType( flav ) == eItemType.character )
 		return true
 
+	if ( ItemFlavor_GetType( flav ) == eItemType.gladiator_card_badge || ItemFlavor_GetType( flav ) == eItemType.gladiator_card_stat_tracker || ItemFlavor_GetType( flav ) == eItemType.skydive_trail )
+		return true
+
 	return false
 
 	if ( !GRX_IsGRXEnabled() )

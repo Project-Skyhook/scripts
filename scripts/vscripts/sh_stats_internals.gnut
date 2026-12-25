@@ -296,12 +296,12 @@ bool function GetStat_Bool( entity player, StatEntry entry, int when = eStatGetW
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return false }
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
-			return expect bool(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
+			catch ( e ) { try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return false } }
 		}
 		unreachable
 	#endif
@@ -335,12 +335,12 @@ int function GetStat_Int( entity player, StatEntry entry, int when = eStatGetWhe
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return 0 }
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
-			return expect int(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
+			catch ( e ) { try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return 0 } }
 		}
 		unreachable
 	#endif
@@ -372,12 +372,12 @@ float function GetStat_Float( entity player, StatEntry entry, int when = eStatGe
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return 0.0 }
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
-			return expect float(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
+			catch ( e ) { try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return 0.0 } }
 		}
 		unreachable
 	#endif
@@ -725,7 +725,7 @@ void function __IncrementStat_Int( entity player, StatEntry entry, int increment
 	Assert( entry.type == eStatType.INT )
 	Assert( entry.behavior == eStatBehavior.ACCUMULATED )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Int.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Int[entry.indexWithinType] += incrementAmount
@@ -779,7 +779,7 @@ void function __SetStat_Bool( entity player, StatEntry entry, bool newValue, boo
 	Assert( entry.type == eStatType.BOOL )
 	Assert( entry.behavior == eStatBehavior.VARIABLE || (entry.type == eStatType.BOOL && entry.behavior == eStatBehavior.ACCUMULATED && newValue) || DEV_alwaysAllowSet, "Cannot set a bool to false unless its behavior is VARIABLE" )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Bool.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Bool[entry.indexWithinType] = newValue
@@ -805,7 +805,7 @@ void function __SetStat_Int( entity player, StatEntry entry, int newValue, bool 
 	Assert( entry.type == eStatType.INT )
 	Assert( entry.behavior == eStatBehavior.VARIABLE || DEV_alwaysAllowSet )
 
-	if(player.p.statValues_Float.len() <= entry.indexWithinType)
+	if(player.p.statValues_Int.len() <= entry.indexWithinType)
 		return
 
 	//player.p.statValues_Int[entry.indexWithinType] = newValue

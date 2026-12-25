@@ -31,6 +31,8 @@ global function ShowMatchmakingDelayDialog
 global function ShouldShowLastGameRankedAbandonForgivenessDialog
 global function ShowLastGameRankedAbandonForgivenessDialog
 global function PulseModeButton
+global function UICodeCallback_OnSteamPartyUpdated
+global function UICodeCallback_OnStatsProfileUpdated
 
 #if DEVELOPER
 global function DEV_PrintPartyInfo
@@ -264,7 +266,7 @@ void function UpdateLastPlayedPlayerInfo()
 	for ( int i = 0; i < maxTrackedSquadMembers; i++ )
 	{
 		string lastPlayedPlayerUid      = expect string( GetPersistentVar( "lastGameSquadStats[" + i + "].platformUid" ) )
-		string lastPlayedPlayerHardware = expect string( GetPersistentVar( "lastGameSquadStats[" + i + "].hardware" ) )
+		string lastPlayedPlayerHardware = string( GetPersistentVarAsInt( "lastGameSquadStats[" + i + "].hardwareID" ) )
 
 		if ( lastPlayedPlayerUid == "" || lastPlayedPlayerHardware == "" )
 		{
@@ -529,6 +531,30 @@ bool function Lobby_IsPlaylistAvailable( string playlistName )
 }
 
 
+string function Skyhook_GetDefaultMapForPlaylist( string playlistName )
+{
+	string p = playlistName.tolower()
+	if ( p.find( "firing" ) >= 0 || p.find( "staging" ) >= 0 || p.find( "training" ) >= 0 )
+		return "mp_rr_canyonlands_staging"
+	if ( p.find( "tdm" ) >= 0 || p.find( "arena" ) >= 0 )
+		return "mp_rr_aqueduct"
+	if ( p.find( "solo" ) >= 0 || p.find( "canyon" ) >= 0 || p.find( "fall" ) >= 0 || p.find( "shadow" ) >= 0 )
+		return "mp_rr_canyonlands_mu1"
+	return "mp_rr_desertlands_64k_x_64k"
+}
+
+void function UICodeCallback_OnSteamPartyUpdated()
+{
+	if ( file.panel != null )
+		UpdateLobbyButtons()
+}
+
+void function UICodeCallback_OnStatsProfileUpdated()
+{
+	if ( file.panel != null )
+		UpdateFriendButtons()
+}
+
 void function Lobby_SetSelectedPlaylist( string playlistName )
 {
 	printt( "Lobby_SetSelectedPlaylist " + playlistName )
@@ -537,7 +563,10 @@ void function Lobby_SetSelectedPlaylist( string playlistName )
 	Lobby_UpdateLoadscreenFromPlaylist()
 
 	if ( playlistName.len() > 0 )
+	{
 		SetMatchmakingPlaylist( playlistName )
+		SteamParty_SetPlaylist( playlistName, Skyhook_GetDefaultMapForPlaylist( playlistName ) )
+	}
 }
 
 
@@ -655,95 +684,98 @@ void function UpdateFriendButtons()
 {
 	Signal( uiGlobal.signalDummy, "UpdateFriendButtons" )
 
-	Hud_SetVisible( file.inviteFriendsButton0, !file.personInLeftSpot )
-	Hud_SetVisible( file.inviteFriendsButton1, !file.personInRightSlot )
+	// Sync Steam Party members (slots 0 & 1) alongside local player (SelfButton)
+	string myUid = GetLocalSteamID()
+	if ( myUid == "" )
+		myUid = GetPlayerUID()
+
+	int partyCount = SteamParty_GetMemberCount()
+	bool hasLeft = false
+	bool hasRight = false
+
+	int friendCount = GetSkyhookFriendCount()
+	RuiSetInt( Hud_GetRui( file.inviteFriendsButton0 ), "onlineFriendCount", friendCount )
+	RuiSetInt( Hud_GetRui( file.inviteFriendsButton1 ), "onlineFriendCount", friendCount )
+
+	// Local player nameplate (with real Cloudflare D1 Level & XP!)
+	{
+		var selfRui = Hud_GetRui( file.selfButton )
+		RuiSetBool( selfRui, "canViewStats", true )
+		RuiSetString( selfRui, "playerName", GetPlayerName() )
+		RuiSetBool( selfRui, "isLeader", partyCount > 1 && SteamParty_IsLeader() )
+		RuiSetBool( selfRui, "isReady", QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" ) )
+		RuiSetBool( selfRui, "inMatch", false )
+		RuiSetString( selfRui, "footerText", "" )
+
+		int myLevel = SkyhookStats_GetLevel()
+		int myXP = SkyhookStats_GetXP()
+		float xpFrac = float( myXP % 18000 ) / 18000.0
+		RuiSetString( selfRui, "accountLevel", GetAccountDisplayLevel( myLevel ) )
+		RuiSetImage( selfRui, "accountBadge", GetAccountDisplayBadge( myLevel ) )
+		RuiSetFloat( selfRui, "accountXPFrac", xpFrac )
+		RuiSetBool( selfRui, "showRanked", false )
+	}
 
 	Hud_SetVisible( file.friendButton0, false )
 	Hud_SetVisible( file.friendButton1, false )
 
-	int count = GetInGameFriendCount( true )
-	RuiSetInt( Hud_GetRui( file.inviteFriendsButton0 ), "onlineFriendCount", count )
-	RuiSetInt( Hud_GetRui( file.inviteFriendsButton1 ), "onlineFriendCount", count )
-
-	Party party = GetParty()
-	foreach ( PartyMember partyMember in party.members )
+	int remoteSlot = 0
+	for ( int i = 0; i < partyCount && remoteSlot < 2; i++ )
 	{
-		if ( partyMember.uid == GetPlayerUID() )
+		string mUid = SteamParty_GetMemberSteamID( i )
+		if ( mUid == myUid )
+			continue
+
+		string mName = SteamParty_GetMemberName( i )
+		bool mReady = SteamParty_GetMemberReady( i )
+		bool mLeader = SteamParty_GetMemberIsLeader( i )
+		int mLevel = SteamParty_GetMemberLevel( i )
+
+		var btn = (remoteSlot == 0) ? file.friendButton0 : file.friendButton1
+		var rui = Hud_GetRui( btn )
+		RuiSetString( rui, "playerName", mName )
+		RuiSetBool( rui, "isLeader", mLeader )
+		RuiSetBool( rui, "isReady", mReady )
+		RuiSetBool( rui, "inMatch", false )
+		RuiSetString( rui, "footerText", "" )
+		RuiSetString( rui, "accountLevel", GetAccountDisplayLevel( mLevel ) )
+		RuiSetImage( rui, "accountBadge", GetAccountDisplayBadge( mLevel ) )
+		RuiSetFloat( rui, "accountXPFrac", 0.0 )
+		RuiSetBool( rui, "showRanked", false )
+		Hud_SetVisible( btn, true )
+
+		if ( remoteSlot == 0 )
 		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			Hud_SetToolTipData( file.selfButton, toolTipData )
-
-			var friendRui = Hud_GetRui( file.selfButton )
-
-			RuiSetBool( friendRui, "canViewStats", true )
-
-			UpdateFriendButton( friendRui, partyMember, false )
+			hasLeft = true
+			file.friendInLeftSpot.id = mUid
+			file.friendInLeftSpot.name = mName
+			if ( file.leftWasReady != mReady )
+				EmitUISound( mReady ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
+			file.leftWasReady = mReady
 		}
-		else if ( partyMember.uid == file.friendInLeftSpot.id )
+		else
 		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			toolTipData.actionHint2 = IsPlayerVoiceMutedForUID( partyMember.uid ) ? "#X_BUTTON_UNMUTE" : "#X_BUTTON_MUTE"
-			Hud_SetToolTipData( file.friendButton0, toolTipData )
-
-			var friendRui = Hud_GetRui( file.friendButton0 )
-			UpdateFriendButton( friendRui, partyMember, file.friendInLeftSpot.ingame )
-			Hud_SetVisible( file.friendButton0, true )
-			if ( file.leftWasReady != partyMember.ready )
-				EmitUISound( partyMember.ready ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
-
-			file.leftWasReady = partyMember.ready
+			hasRight = true
+			file.friendInRightSpot.id = mUid
+			file.friendInRightSpot.name = mName
+			if ( file.rightWasReady != mReady )
+				EmitUISound( mReady ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
+			file.rightWasReady = mReady
 		}
-		else if ( partyMember.uid == file.friendInRightSpot.id )
-		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			toolTipData.actionHint2 = IsPlayerVoiceMutedForUID( partyMember.uid ) ? "#X_BUTTON_UNMUTE" : "#X_BUTTON_MUTE"
-			Hud_SetToolTipData( file.friendButton1, toolTipData )
 
-			var friendRui = Hud_GetRui( file.friendButton1 )
-			UpdateFriendButton( friendRui, partyMember, file.friendInRightSpot.ingame )
-			Hud_SetVisible( file.friendButton1, true )
-
-			if ( file.rightWasReady != partyMember.ready )
-				EmitUISound( partyMember.ready ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
-
-			file.rightWasReady = partyMember.ready
-		}
+		remoteSlot++
 	}
+
+	file.personInLeftSpot = hasLeft
+	file.personInRightSlot = hasRight
+	Hud_SetVisible( file.inviteFriendsButton0, !hasLeft )
+	Hud_SetVisible( file.inviteFriendsButton1, !hasRight )
 
 	ToolTipData toolTipData
 	toolTipData.titleText = "#INVITE"
-	toolTipData.descText = "#INVITE_HINT"
-
-	entity player = GetUIPlayer()
-	if ( IsLocalClientEHIValid() && IsValid( player ) )
-	{
-		bool hasPremiumPass                = false
-		ItemFlavor ornull activeBattlePass = GetPlayerActiveBattlePass( ToEHI( player ) )
-		bool hasActiveBattlePass           = activeBattlePass != null
-		if ( hasActiveBattlePass && GRX_IsInventoryReady() )
-		{
-			expect ItemFlavor( activeBattlePass )
-			hasPremiumPass = DoesPlayerOwnBattlePass( player, activeBattlePass )
-			if ( hasPremiumPass )
-				toolTipData.descText = Localize( "#INVITE_HINT_BP" )
-		}
-	}
-
-	#if PC_PROG
-		if ( !Origin_IsOverlayAvailable() && !GetCurrentPlaylistVarBool( "social_menu_enabled", true ) )
-		{
-			toolTipData.descText = "#ORIGIN_INGAME_REQUIRED"
-			Hud_SetLocked( file.inviteFriendsButton0, true )
-			Hud_SetLocked( file.inviteFriendsButton1, true )
-		}
-	#endif //PC_PROG
-
+	toolTipData.descText = IsSteamReady() ? "Invite Steam Friends to your Squad" : "Start Steam to invite friends"
+	Hud_SetLocked( file.inviteFriendsButton0, !IsSteamReady() )
+	Hud_SetLocked( file.inviteFriendsButton1, !IsSteamReady() )
 	Hud_SetToolTipData( file.inviteFriendsButton0, toolTipData )
 	Hud_SetToolTipData( file.inviteFriendsButton1, toolTipData )
 }
@@ -1030,27 +1062,25 @@ bool function CanActivateReadyButton()
 	if ( IsConnectingToMatch() )
 		return false
 
-	// just checking the if it's the lobby menu broke the progressive dowload dialog box.
-	// It tries to run ReadyButtonActivate() from inside the callback of the ConfirmDialog... but it would fail since the active menu was still the dialog.
 	if ( GetActiveMenu() == GetMenu( "ModeSelectDialog" ) )
 		return false
 
-	bool isReady = GetConVarBool( "party_readyToSearch" )
-
-	// always allow unready
-	if ( isReady )
+	if ( QuickMatch_IsActive() )
 		return true
 
-	if ( !Lobby_IsPlaylistAvailable( GetSelectedPlaylist() ) )
-		return false
-
-	return true
+	return GetSelectedPlaylist() != ""
 }
 
 
 string function GetSelectedPlaylist()
 {
-	return IsPartyLeader() ? file.selectedPlaylist : GetParty().playlistName
+	if ( SteamParty_IsInParty() && !SteamParty_IsLeader() )
+	{
+		string partyPl = SteamParty_GetPlaylist()
+		if ( partyPl != "" )
+			return partyPl
+	}
+	return file.selectedPlaylist != "" ? file.selectedPlaylist : "survival"
 }
 
 
@@ -1058,29 +1088,6 @@ int function Lobby_GetPlaylistState( string playlistName )
 {
 	if ( playlistName == "" )
 		return ePlaylistState.NO_PLAYLIST
-
-	if ( playlistName != PLAYLIST_TRAINING && GetPartySize() == 1 && !IsExemptFromTraining() && !IsTrainingCompleted() )
-	{
-		if ( GetCurrentPlaylistVarBool( "full_training_required", true ) )
-			return ePlaylistState.COMPLETED_TRAINING_REQUIRED
-		else
-			return ePlaylistState.TRAINING_REQUIRED
-	}
-
-	if ( file.currentMaxMatchmakingDelayEndTime > 0 )
-		return ePlaylistState.RANKED_MATCH_ABANDON_DELAY
-
-	if ( GetPartySize() > GetMaxTeamSizeForPlaylist( playlistName ) )
-		return ePlaylistState.PARTY_SIZE_OVER
-
-	if ( IsElitePlaylist( playlistName ) && !PartyHasEliteAccess() )
-		return ePlaylistState.ELITE_ACCESS_REQUIRED
-
-	if ( IsRankedPlaylist( playlistName ) )
-	{
-		if ( !PartyHasRankedAccess() )
-			return ePlaylistState.RANKED_LEVEL_REQUIRED
-	}
 
 	return ePlaylistState.AVAILABLE
 }
@@ -1094,70 +1101,28 @@ string function Lobby_GetPlaylistStateString( int playlistState )
 
 void function UpdateReadyButton()
 {
-	bool isLeader = IsPartyLeader()
+	bool isLeader = SteamParty_IsLeader()
+	bool isReady  = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" )
+	string buttonText = isReady ? "#CANCEL" : "#READY"
+	string buttonDescText = QuickMatch_IsActive() ? QuickMatch_GetStatus() : ""
+	float buttonDescFontHeight = QuickMatch_IsActive() ? 22.0 : 0.0
 
-	bool isReady               = GetConVarBool( "party_readyToSearch" )
-	string buttonText
-	string buttonDescText
-	float buttonDescFontHeight = 0.0
-
-		float timeRemaining = 0
-		if ( file.currentMaxMatchmakingDelayEndTime > 0 )
-			timeRemaining = file.currentMaxMatchmakingDelayEndTime - Time()
-
-		if ( timeRemaining > 0 )
-		{
-			buttonText = "#RANKED_ABANDON_PENALTY_PLAY_BUTTON_LABEL"
-			HudElem_SetRuiArg( file.readyButton, "expireTime", Time() + timeRemaining, eRuiArgType.GAMETIME )
-		}
-		else
-		{
-			file.currentMaxMatchmakingDelayEndTime = 0
-			if ( isReady )
-			{
-				buttonText = IsControllerModeActive() ? "#B_BUTTON_CANCEL" : "#CANCEL"
-			}
-			else
-			{
-				buttonText = IsControllerModeActive() ? "#Y_BUTTON_READY" : "#READY"
-			}
-
-			if ( Dev_CommandLineHasParm( "-auto_ezlaunch" ) )
-			{
-				buttonDescText = "-auto_ezlaunch"
-				buttonDescFontHeight = 24
-			}
-
-			HudElem_SetRuiArg( file.readyButton, "expireTime", RUI_BADGAMETIME, eRuiArgType.GAMETIME )
-		}
-
-	HudElem_SetRuiArg( file.readyButton, "isLeader", isLeader ) // TEMP
+	HudElem_SetRuiArg( file.readyButton, "expireTime", RUI_BADGAMETIME, eRuiArgType.GAMETIME )
+	HudElem_SetRuiArg( file.readyButton, "isLeader", isLeader )
 	HudElem_SetRuiArg( file.readyButton, "isReady", isReady )
 	HudElem_SetRuiArg( file.readyButton, "buttonText", Localize( buttonText ) )
 	HudElem_SetRuiArg( file.readyButton, "buttonDescText", buttonDescText )
 	HudElem_SetRuiArg( file.readyButton, "buttonDescFontHeight", buttonDescFontHeight )
 
 	Hud_SetLocked( file.readyButton, !CanActivateReadyButton() )
-
-	if ( !CanActivateReadyButton() )
-	{
-		ToolTipData toolTipData
-		toolTipData.titleText = IsConnectingToMatch() ? "#UNAVAILABLE" : "#READY_UNAVAILABLE"
-		toolTipData.descText = IsConnectingToMatch() ? "#LOADINGPROGRESS_CONNECTING" : Lobby_GetPlaylistStateString( Lobby_GetPlaylistState( GetSelectedPlaylist() ) )
-
-		Hud_SetToolTipData( file.readyButton, toolTipData )
-	}
-	else
-	{
-		Hud_ClearToolTipData( file.readyButton )
-	}
+	Hud_ClearToolTipData( file.readyButton )
 }
 
 
 bool function CanActivateModeButton()
 {
-	bool isReady  = GetConVarBool( "party_readyToSearch" )
-	bool isLeader = IsPartyLeader()
+	bool isReady  = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" )
+	bool isLeader = SteamParty_IsLeader()
 
 	return !isReady && isLeader
 }
@@ -1343,72 +1308,17 @@ void function ReadyButton_OnActivate( var button )
 	if ( Hud_IsLocked( file.readyButton ) || !CanActivateReadyButton() )
 		return
 
-	bool isReady                   = GetConVarBool( "party_readyToSearch" )
-	bool requireConsensusForSearch = GetConVarBool( "party_requireConsensusForSearch" )
-
-	if ( AreWeMatchmaking() || isReady )
+	if ( QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" ) )
 	{
-		CancelMatchmaking()
-		ClientCommand( "CancelMatchSearch" )
+		QuickMatch_Cancel()
+		SetConVarBool( "party_readyToSearch", false )
+		SteamParty_SetLocalState( "", "", false )
 		EmitUISound( SOUND_STOP_MATCHMAKING_1P )
+		UpdateReadyButton()
+		return
 	}
-	else
-	{
-		if ( !IsGameFullyInstalled() || HasNonFullyInstalledAssetsLoaded() )
-		{
-			ConfirmDialogData data
-			data.headerText = "#TEXTURE_STREAM_HEADER"
-			data.messageText = Localize( "#TEXTURE_STREAM_MESSAGE", floor( GetGameFullyInstalledProgress() * 100 ) )
-			data.yesText = ["#TEXTURE_STREAM_PLAY", "#TEXTURE_STREAM_PLAY_PC"]
-			data.noText = ["#TEXTURE_STREAM_WAIT", "#TEXTURE_STREAM_WAIT_PC"]
-			if ( GetGameFullyInstalledProgress() >= 1 && HasNonFullyInstalledAssetsLoaded() )
-			{
-				// hd textured fully loaded, requires disconnect to use
-				data.headerText = "#TEXTURE_STREAM_REBOOT_HEADER"
-				data.messageText = "#TEXTURE_STREAM_REBOOT_MESSAGE"
-				data.yesText = ["#TEXTURE_STREAM_REBOOT", "#TEXTURE_STREAM_REBOOT_PC"]
-				data.noText = ["#TEXTURE_STREAM_PLAY_ON_NO", "#TEXTURE_STREAM_PLAY_PC"]
-			}
 
-			data.resultCallback = void function ( int result ) : ()
-			{
-				if ( GetGameFullyInstalledProgress() >= 1 && HasNonFullyInstalledAssetsLoaded() )
-				{
-					// hd textured fully loaded, should we return to the main menu?
-					if ( result == eDialogResult.YES )
-					{
-						// hd textured fully loaded, return to the main menu
-						ClientCommand( "disconnect" )
-						return
-					}
-				}
-				else if ( result != eDialogResult.YES )
-				{
-					// still downloading HD textures, elected to wait.
-					return
-
-				}
-
-				// play without HD textures
-				ReadyButtonActivate()
-			}
-
-			if ( !IsDialog( GetActiveMenu() ) )
-				OpenConfirmDialogFromData( data )
-			return
-		}
-
-		bool isLeader = IsPartyLeader()
-
-		if ( isLeader && ShouldShowLowPopDialog( file.selectedPlaylist ) )
-		{
-			OpenLowPopDialog( ReadyButtonActivateForDataCenter )
-		}
-		else
-		{
-			ReadyButtonActivate()
-		}
-	}
+	ReadyButtonActivate()
 }
 
 
@@ -1424,15 +1334,19 @@ void function ReadyButtonActivate()
 	if ( Hud_IsLocked( file.readyButton ) || !CanActivateReadyButton() )
 		return
 
-	else
-	{
-		EmitUISound( SOUND_START_MATCHMAKING_1P )
+	EmitUISound( SOUND_START_MATCHMAKING_1P )
+	SetConVarBool( "party_readyToSearch", true )
+	SteamParty_SetLocalState( "", "", true )
 
-		if ( GetConVarBool( "match_teamNoFill" ) && DoesPlaylistSupportNoFillTeams( file.selectedPlaylist ) )
-			StartMatchmakingWithNoFillTeams( file.selectedPlaylist )
-		else
-			StartMatchmakingStandard( file.selectedPlaylist )
+	// Party leader (or solo) launches Steam Quick Match with lowest-ping listen-host election!
+	if ( SteamParty_IsLeader() )
+	{
+		string playlist = GetSelectedPlaylist()
+		string defaultMap = Skyhook_GetDefaultMapForPlaylist( playlist )
+		QuickMatch_Start( playlist, defaultMap )
 	}
+
+	UpdateReadyButton()
 }
 
 
@@ -1441,20 +1355,10 @@ void function InviteFriendsButton_OnActivate( var button )
 	if ( Hud_IsLocked( button ) )
 		return
 
-	#if PC_PROG
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText   = "#UNAVAILABLE"
-			dialogData.messageText  = "#ORIGIN_UNDERAGE_ONLINE"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
+	if ( SteamParty_OpenInviteDialog() )
+		return
 
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-	#endif
-
-	thread CreatePartyAndInviteFriends()
+	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
 
 
@@ -1743,19 +1647,10 @@ bool function ChatroomIsVisibleAndNotFocused()
 
 bool function CanInvite()
 {
-	if ( GetParty().amIInThis == false )
+	if ( !IsSteamReady() )
 		return false
 
-	if ( GetParty().numFreeSlots == 0 )
-		return false
-
-	#if DURANGO_PROG
-		return (GetMenuVarBool( "isFullyConnected" ) && GetMenuVarBool( "DURANGO_canInviteFriends" ) && GetMenuVarBool( "DURANGO_isJoinable" ))
-	#elseif PS4_PROG
-		return GetMenuVarBool( "PS4_canInviteFriends" )
-	#elseif PC_PROG
-		return (GetMenuVarBool( "isFullyConnected" ) && GetMenuVarBool( "ORIGIN_isEnabled" ) && GetMenuVarBool( "ORIGIN_isJoinable" ))
-	#endif
+	return SteamParty_GetMemberCount() < 3
 }
 
 
@@ -1898,31 +1793,21 @@ void function AllChallengesButton_OnActivate( var button )
 void function Lobby_UpdatePlayPanelPlaylists()
 {
 	file.playlists = GetVisiblePlaylistNames()
-	Assert( file.playlists.len() > 0 )
+	if ( file.playlists.len() == 0 )
+		file.playlists = [ "survival", "duos", "survival_solos", "custom_tdm", "survival_firingrange", "ranked" ]
 
 	if ( !IsFullyConnected() )
 		return
 
-	if ( AreWeMatchmaking() )
+	if ( QuickMatch_IsActive() )
 		return
 
-	//if ( !file.playlists.contains( file.selectedPlaylist ) )
-	string compareString = "#MATCHMAKING_LOADING"
-	string mmStatus     = GetMyMatchmakingStatus()
-	if ( mmStatus.len() >= compareString.len() && mmStatus.slice( 0, compareString.len() ) == compareString )
-		return
-
-	if ( IsPartyLeader() && GetPartySize() == 1 && !IsExemptFromTraining() && !IsTrainingCompleted() )
-	{
-		Lobby_SetSelectedPlaylist( PLAYLIST_TRAINING )
-		SetMatchmakingPlaylist( PLAYLIST_TRAINING ) //
-	}
-	else if ( !file.playlists.contains( file.selectedPlaylist ) || (file.selectedPlaylist == PLAYLIST_TRAINING) )
+	if ( !file.playlists.contains( file.selectedPlaylist ) || file.selectedPlaylist == "" || file.selectedPlaylist == PLAYLIST_TRAINING )
 	{
 		bool foundDefault = false
 		foreach ( playlist in file.playlists )
 		{
-			if ( GamemodeSelectV2_PlaylistIsDefaultSlot( playlist ) )
+			if ( playlist == "survival" || GamemodeSelectV2_PlaylistIsDefaultSlot( playlist ) )
 			{
 				Lobby_SetSelectedPlaylist( playlist )
 				foundDefault = true
@@ -1941,16 +1826,6 @@ void function Lobby_UpdatePlayPanelPlaylists()
 				break
 			}
 		}
-	}
-
-	if ( PartyHasEliteAccess() )
-	{
-		if ( GetPersistentVar( "shouldForceElitePlaylist" ) )
-			ForceElitePlaylist()
-	}
-	else if ( IsElitePlaylist( file.selectedPlaylist ) )
-	{
-		ForceNonElitePlaylist()
 	}
 }
 

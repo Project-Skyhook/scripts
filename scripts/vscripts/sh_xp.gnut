@@ -105,7 +105,7 @@ string[XP_TYPE._NUM_TYPES] xpDisplayNames = ["Unhandled", ...]
 
 bool function DEV_ShouldIgnorePersistence_Local()
 {
-	return true
+	return false
 }
 
 void function ShXP_Init()
@@ -113,22 +113,19 @@ void function ShXP_Init()
 	#if CLIENT
 		PrecacheParticleSystem( PLAYER_LEVELUP_FX )
 	#endif
-	// ACCOUNT XP DATA
-	// var accountXPDataTable = GetDataTable( $"datatable/progression_account.rpak" )
-	// int numRows            = GetDatatableRowCount( accountXPDataTable )
-	// file.totalXPToCompleteLevel.resize( numRows )
-	// int cumulativeXP = 0
-	// for ( int levelIndex = 0; levelIndex < numRows; levelIndex++ )
-	// {
-	// 	int xpToCompleteLevel = GetDataTableInt( accountXPDataTable, levelIndex, GetDataTableColumnByName( accountXPDataTable, "xpPerLevel" ) )
 
-	// 	SetXPForLevel( levelIndex + 1, cumulativeXP )
-	// 	//printt( "SetXPForLevel( levelIndex, cumulativeXP )", levelIndex, cumulativeXP )
-
-	// 	cumulativeXP += xpToCompleteLevel
-	// 	file.totalXPToCompleteLevel[levelIndex] = cumulativeXP
-	// 	file.xpForBonusLevels = xpToCompleteLevel
-	// }
+	// Populate monotonic Apex account level XP curve (18,000 XP/level, matching Skyhook D1 worker)
+	const int SKYHOOK_XP_PER_LEVEL = 18000
+	const int SKYHOOK_MAX_LEVELS = 500
+	file.totalXPToCompleteLevel.resize( SKYHOOK_MAX_LEVELS )
+	int cumulativeXP = 0
+	for ( int levelIndex = 0; levelIndex < SKYHOOK_MAX_LEVELS; levelIndex++ )
+	{
+		cumulativeXP += SKYHOOK_XP_PER_LEVEL
+		file.totalXPToCompleteLevel[levelIndex] = cumulativeXP
+	}
+	file.xpForBonusLevels = SKYHOOK_XP_PER_LEVEL
+	file.maxAccountLevel = SKYHOOK_MAX_LEVELS
 
 	#if SERVER
 		AddCallback_GameStateEnter( eGameState.Playing, XP_GameStartedPlaying )
@@ -226,31 +223,36 @@ int function GetNextAccountLevel( entity player )
 int function GetTotalXPToCompleteAccountLevel( int levelIndex )
 {
 	Assert( levelIndex >= -1 )
-	if ( levelIndex == -1 )
+	if ( levelIndex <= -1 )
 		return 0
 
 	if ( levelIndex < file.totalXPToCompleteLevel.len() )
 		return file.totalXPToCompleteLevel[levelIndex]
 
+	int baseXP = file.totalXPToCompleteLevel.len() > 0 ? file.totalXPToCompleteLevel[file.totalXPToCompleteLevel.len() - 1] : 0
+	int bonusPerLevel = file.xpForBonusLevels > 0 ? file.xpForBonusLevels : 18000
 	int numBonusLevels = 1 + (levelIndex - file.totalXPToCompleteLevel.len())
-	return 0//file.totalXPToCompleteLevel[file.totalXPToCompleteLevel.len() - 1] + (numBonusLevels * file.xpForBonusLevels)
+	return baseXP + (numBonusLevels * bonusPerLevel)
 }
 
 
 
 int function GetAccountLevelForXP( int xp )
 {
-	Assert( xp >= 0, "XP " + xp + " too low" )
+	if ( xp < 0 )
+		xp = 0
+
 	int levelIndex = 0
-	for ( ; levelIndex < file.totalXPToCompleteLevel.len(); levelIndex ++ )
+	for ( ; levelIndex < file.totalXPToCompleteLevel.len(); levelIndex++ )
 	{
 		if ( xp < file.totalXPToCompleteLevel[levelIndex] )
 			return levelIndex
 	}
 
-	// TEMP:
-	int bonusXP = xp - 0//file.totalXPToCompleteLevel[file.totalXPToCompleteLevel.len() - 1]
-	return 0//int( levelIndex + ceil( bonusXP / file.xpForBonusLevels ) )
+	int baseXP = file.totalXPToCompleteLevel.len() > 0 ? file.totalXPToCompleteLevel[file.totalXPToCompleteLevel.len() - 1] : 0
+	int bonusPerLevel = file.xpForBonusLevels > 0 ? file.xpForBonusLevels : 18000
+	int bonusXP = xp - baseXP
+	return levelIndex + (bonusXP / bonusPerLevel)
 }
 
 
@@ -415,14 +417,21 @@ array<RewardData> function GetRewardsForAccountLevel( int levelIndex )
 
 array<RewardData> function GetRewardsFromDataTable( var dataTable, int levelIndex )
 {
-	int numRows      = GetDatatableRowCount( dataTable )
-	int row          = minint( levelIndex, numRows - 1 )
-	asset itemAsset1 = GetDataTableAsset( dataTable, row, GetDataTableColumnByName( dataTable, "reward1" ) )
-	asset itemAsset2 = GetDataTableAsset( dataTable, row, GetDataTableColumnByName( dataTable, "reward2" ) )
-	int quantity1    = GetDataTableInt( dataTable, row, GetDataTableColumnByName( dataTable, "reward1qty" ) )
-	int quantity2    = GetDataTableInt( dataTable, row, GetDataTableColumnByName( dataTable, "reward2qty" ) )
-
 	array<RewardData> rewards = []
+	int numRows = GetDatatableRowCount( dataTable )
+	if ( numRows <= 0 )
+		return rewards
+
+	int row = minint( maxint( levelIndex, 0 ), numRows - 1 )
+	int colReward1 = GetDataTableColumnByName( dataTable, "reward1" )
+	int colReward2 = GetDataTableColumnByName( dataTable, "reward2" )
+	int colQty1    = GetDataTableColumnByName( dataTable, "reward1qty" )
+	int colQty2    = GetDataTableColumnByName( dataTable, "reward2qty" )
+
+	asset itemAsset1 = colReward1 >= 0 ? GetDataTableAsset( dataTable, row, colReward1 ) : $""
+	asset itemAsset2 = colReward2 >= 0 ? GetDataTableAsset( dataTable, row, colReward2 ) : $""
+	int quantity1    = colQty1 >= 0 ? GetDataTableInt( dataTable, row, colQty1 ) : 0
+	int quantity2    = colQty2 >= 0 ? GetDataTableInt( dataTable, row, colQty2 ) : 0
 
 	if ( IsValidItemFlavorSettingsAsset( itemAsset1 ) )
 	{
@@ -580,10 +589,23 @@ void function UpdateXPEvents()
 
 void function InitXpEventTypeData( int xpType, string playlistVar, string displayString )
 {
-	// file.xpEventTypeData[xpType]._playlistVarName = playlistVar // AMOS TEMP REMOVE
-	// file.xpEventTypeData[xpType].displayString = displayString
-	// file.xpEventTypeData[xpType].xpAmount = GetCurrentPlaylistVarFloat( playlistVar + "_amount", 0 )
-	// file.xpEventTypeData[xpType].xpFrac = GetCurrentPlaylistVarFloat( playlistVar + "_frac", 1.0 )
+	file.xpEventTypeData[xpType]._playlistVarName = playlistVar
+	file.xpEventTypeData[xpType].displayString = displayString
+	#if UI
+		if ( IsConnected() )
+		{
+			file.xpEventTypeData[xpType].xpAmount = GetCurrentPlaylistVarFloat( playlistVar + "_amount", 0.0 )
+			file.xpEventTypeData[xpType].xpFrac = GetCurrentPlaylistVarFloat( playlistVar + "_frac", 1.0 )
+		}
+		else
+		{
+			file.xpEventTypeData[xpType].xpAmount = 0.0
+			file.xpEventTypeData[xpType].xpFrac = 1.0
+		}
+	#else
+		file.xpEventTypeData[xpType].xpAmount = GetCurrentPlaylistVarFloat( playlistVar + "_amount", 0.0 )
+		file.xpEventTypeData[xpType].xpFrac = GetCurrentPlaylistVarFloat( playlistVar + "_frac", 1.0 )
+	#endif
 
 	Assert( file.xpEventTypeData[xpType].xpAmount > -1 )
 }
@@ -645,19 +667,23 @@ string function GetXPEventNameDisplay( entity player, int xpType )
 	XPEventData eventData = file.xpEventTypeData[xpType]
 	if ( eventData.characterSpecific )
 	{
-		int characterPDefEnumIndex = player.GetPersistentVarAsInt( "characterForXP" ) // todo(dw): fix this
-		Assert( characterPDefEnumIndex >= 0 && characterPDefEnumIndex < PersistenceGetEnumCount( "eCharacterFlavor" ) )
-		string characterRef = PersistenceGetEnumItemNameForIndex( "eCharacterFlavor", characterPDefEnumIndex )
-		string characterName
-		if ( !IsValidItemFlavorHumanReadableRef( characterRef ) )
+		int characterPDefEnumIndex = player.GetPersistentVarAsInt( "characterForXP" )
+		int enumCount = PersistenceGetEnumCount( "eCharacterFlavor" )
+		string characterName = "Legend"
+		if ( characterPDefEnumIndex >= 0 && characterPDefEnumIndex < enumCount )
 		{
-			Warning( "Cannot display post-game summary because character \"" + characterRef + "\" is not registered right now." )
-			characterName = characterRef + " not registered"
-		}
-		else
-		{
-			ItemFlavor characterClass = GetItemFlavorByHumanReadableRef( characterRef )
-			characterName = ItemFlavor_GetLongName( characterClass )
+			string characterRef = PersistenceGetEnumItemNameForIndex( "eCharacterFlavor", characterPDefEnumIndex )
+			int guid = ConvertItemFlavorGUIDStringToGUID( characterRef )
+			if ( IsValidItemFlavorGUID( guid ) )
+			{
+				ItemFlavor characterClass = GetItemFlavorByGUID( guid )
+				characterName = ItemFlavor_GetLongName( characterClass )
+			}
+			else if ( IsValidItemFlavorHumanReadableRef( characterRef ) )
+			{
+				ItemFlavor characterClass = GetItemFlavorByHumanReadableRef( characterRef )
+				characterName = ItemFlavor_GetLongName( characterClass )
+			}
 		}
 
 		return Localize( eventData.displayString, Localize( characterName ), GetFormattedIntByType( count, eventData.countDisplayType ) )

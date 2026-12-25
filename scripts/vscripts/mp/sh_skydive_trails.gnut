@@ -115,6 +115,11 @@ void function RegisterSkydiveTrails()
 			trailFX.controlPoint = GetSettingsBlockVector( smokeColorFXBlock, "controlPoint" )
 			trailFX.attachType = 7 //
 
+			#if SERVER || CLIENT
+				if ( trailFX.fx != $"" )
+					PrecacheParticleSystem( trailFX.fx )
+			#endif
+
 			smokeColorFX.append( trailFX )
 		}
 
@@ -130,6 +135,11 @@ void function RegisterSkydiveTrails()
 			trailFX.useSkyDiveSmokeColorForTeam = !GetSettingsBlockBool( friendlyJumpJetFXBlock, "useCustomControlPoint" )
 			trailFX.controlPoint = GetSettingsBlockVector( friendlyJumpJetFXBlock, "controlPoint" )
 			trailFX.attachType = 7 //
+
+			#if SERVER || CLIENT
+				if ( trailFX.fx != $"" )
+					PrecacheParticleSystem( trailFX.fx )
+			#endif
 
 			friendlyJumpJetFX.append( trailFX )
 		}
@@ -147,6 +157,11 @@ void function RegisterSkydiveTrails()
 			trailFX.controlPoint = GetSettingsBlockVector( enemyJumpJetFXBlock, "controlPoint" )
 			trailFX.attachType = 7 //
 
+			#if SERVER || CLIENT
+				if ( trailFX.fx != $"" )
+					PrecacheParticleSystem( trailFX.fx )
+			#endif
+
 			enemyJumpJet.append( trailFX )
 		}
 
@@ -162,6 +177,11 @@ void function RegisterSkydiveTrails()
 			trailFX.useSkyDiveSmokeColorForTeam = !GetSettingsBlockBool( jumpJetLandFxBlock, "useCustomControlPoint" )
 			trailFX.controlPoint = GetSettingsBlockVector( jumpJetLandFxBlock, "controlPoint" )
 			trailFX.attachType = 7 //
+
+			#if SERVER || CLIENT
+				if ( trailFX.fx != $"" )
+					PrecacheParticleSystem( trailFX.fx )
+			#endif
 
 			jumpJetLandFX.append( trailFX )
 		}

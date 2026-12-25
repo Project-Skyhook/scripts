@@ -1,0 +1,1008 @@
+//=============================================================================//
+//
+// Purpose: Backported AutoPlayer Gameplay Glue, Loot/Heal/Ability Intelligence,
+//          Deathbox & Banner Helpers, and Path Exclusion Hooks for Skyhook Bots
+//
+//=============================================================================//
+
+global function AutoPlayer_Init
+global function AutoPlayer_IsAutoPlayer
+global function AutoPlayer_GetForbiddenCharacters
+global function AutoPlayer_GetEquipmentSlotEquippedTier
+global function AutoPlayer_GetCurrentAttachmentTier
+global function AutoPlayer_DropBackpackItem
+global function AutoPlayer_DropEquipment
+global function AutoPlayer_DropInventory
+global function AutoPlayer_DropUselessItems
+global function AutoPlayer_HasVaultKey
+global function AutoPlayer_GetCarePackagePlacementPosition
+global function AutoPlayer_LootItemFromDeathbox
+global function AutoPlayer_ForceLegend
+global function AutoPlayer_GetLegend
+global function AutoPlayer_SetLegend
+global function AutoPlayer_GetLegendSkin
+global function AutoPlayer_GetPlayerNetInt
+global function AutoPlayer_TranslateLootType
+global function AutoPlayer_TranslateItemType
+global function AutoPlayer_GetLootTier
+global function AutoPlayer_GetLootRef
+global function AutoPlayer_GetAllLootData
+global function AutoPlayer_GetPlayerInventory
+global function AutoPlayer_GetWeaponCount
+global function AutoPlayer_GetNeededAmmoTypes
+global function AutoPlayer_IsLootUseful
+global function AutoPlayerScript_IsAttachmentAnUpgrade
+global function AutoPlayerScript_CheckLootPriority
+global function AutoPlayerScript_CountItemStacksInInventory
+global function AutoPlayer_CompareHealData
+global function AutoPlayerScript_ShouldStartHealing
+global function AutoPlayerScript_PickBestHealingItem
+global function AutoPlayer_ShouldUseTechnicalAbility
+global function AutoPlayer_ShouldUseUltimateAbility
+global function AutoPlayer_PickBestWeapon
+global function AutoPlayer_IsDoorClosed
+global function AutoPlayer_GetLootbinDetails
+global function AutoPlayer_IsPointOutOfBounds
+global function AutoPlayer_GetPrematchGameState
+global function AutoPlayer_GetPlayingGameState
+global function AutoPlayer_GetSuddenDeathGameState
+
+#if SERVER
+global function AutoPlayer_GiftRespawnBannerToTeammates
+global function AutoPlayer_RespawnDeathboxSpawned
+global function AutoPlayer_GetTeamPendingBannerBox
+global function AutoPlayer_PingOnDown
+global function Autoplayer_AddPathExclusionZone
+global function Autoplayer_RemovePathExclusionZone
+global function AutoPlayer_GetBestDeathboxLoot
+#endif
+
+global const int AUTO_PLAYER_LOOT_TYPE_OTHER        = 0
+global const int AUTO_PLAYER_LOOT_TYPE_WEAPON       = 1
+global const int AUTO_PLAYER_LOOT_TYPE_AMMO         = 2
+global const int AUTO_PLAYER_LOOT_TYPE_ARMOR        = 3
+global const int AUTO_PLAYER_LOOT_TYPE_HELMET       = 4
+global const int AUTO_PLAYER_LOOT_TYPE_ATTACHMENT   = 5
+global const int AUTO_PLAYER_LOOT_TYPE_HEALTH       = 6
+global const int AUTO_PLAYER_LOOT_TYPE_BACKPACK     = 7
+global const int AUTO_PLAYER_LOOT_TYPE_ORDNANCE     = 8
+global const int AUTO_PLAYER_LOOT_TYPE_INCAPSHIELD  = 9
+global const int AUTO_PLAYER_LOOT_TYPE_VAULTKEYCARD = 10
+
+const int TYPE1_AMMO_MAX_STACK    = 5
+const int TYPE2_AMMO_MAX_STACK    = 2
+const int GRENADES_MAX_STACK      = 2
+const int SHIELD_CELL_MAX_STACK   = 2
+const int SHIELD_BATTERY_MAX_STACK = 3
+const int HEALTH_ITEMS_MAX_STACK  = 2
+
+struct
+{
+	bool initialized = false
+	array<ItemFlavor> forbiddenCharacters
+	int latestPingTicketID = 100
+	#if SERVER
+		table<int, array<entity> > teamPendingBannerBoxes
+	#endif
+} file
+
+void function AutoPlayer_Init()
+{
+	if ( file.initialized )
+		return
+	file.initialized = true
+
+	#if SERVER
+		AddCallback_EntitiesDidLoad( AutoPlayer_EntitiesDidLoad )
+		AddCallback_GameStatePostEnter( eGameState.PickLoadout, AutoPlayer_PickLoadoutCallback )
+	#endif
+
+	string allowedStr = GetCurrentPlaylistVarString( "ap_characters_allowed", "" )
+	if ( allowedStr.len() > 0 )
+	{
+		array<string> allowedChars = split( allowedStr, " \t\n\r" )
+		if ( allowedChars.len() > 0 )
+		{
+			file.forbiddenCharacters = clone GetAllCharacters()
+			foreach ( string allowedChar in allowedChars )
+			{
+				if ( IsValidItemFlavorHumanReadableRef( allowedChar ) )
+				{
+					ItemFlavor flav = GetItemFlavorByHumanReadableRef( allowedChar )
+					file.forbiddenCharacters.fastremovebyvalue( flav )
+				}
+			}
+		}
+	}
+}
+
+#if SERVER
+void function AutoPlayer_EntitiesDidLoad()
+{
+	file.teamPendingBannerBoxes.clear()
+}
+#endif
+
+bool function AutoPlayer_IsAutoPlayer( entity player )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() )
+		return false
+	return player.IsBot()
+}
+
+array<ItemFlavor> function AutoPlayer_GetForbiddenCharacters()
+{
+	return file.forbiddenCharacters
+}
+
+int function AutoPlayer_GetEquipmentSlotEquippedTier( entity player, string slot )
+{
+	LootData currentEquipment = EquipmentSlot_GetEquippedLootDataForSlot( player, slot )
+	return currentEquipment.tier
+}
+
+#if SERVER
+void function AutoPlayer_PickLoadoutCallback()
+{
+	bool forcePlayerLoadout = GetCurrentPlaylistVarBool( "ap_designated_loadout", false )
+	ItemFlavor ornull designatedChar = null
+	ItemFlavor ornull designatedSkin = null
+
+	if ( forcePlayerLoadout )
+	{
+		string legendNameStr = GetCurrentPlaylistVarString( "ap_designated_legend", "" )
+		string skinFlavorStr = GetCurrentPlaylistVarString( "ap_designated_legendskin", "" )
+		if ( legendNameStr != "" && IsValidItemFlavorHumanReadableRef( legendNameStr ) )
+		{
+			designatedChar = GetItemFlavorByHumanReadableRef( legendNameStr )
+			if ( skinFlavorStr != "" && IsValidItemFlavorHumanReadableRef( skinFlavorStr ) )
+				designatedSkin = GetItemFlavorByHumanReadableRef( skinFlavorStr )
+		}
+	}
+
+	foreach ( entity player in GetPlayerArray() )
+	{
+		if ( !IsValid( player ) )
+			continue
+
+		if ( !AutoPlayer_IsAutoPlayer( player ) && !forcePlayerLoadout )
+			continue
+
+		if ( designatedChar != null )
+		{
+			ItemFlavor charFlav = expect ItemFlavor( designatedChar )
+			SetItemFlavorLoadoutSlot( ToEHI( player ), Loadout_CharacterClass(), charFlav )
+			if ( designatedSkin != null )
+			{
+				LoadoutEntry skinEntry = Loadout_CharacterSkin( charFlav )
+				SetItemFlavorLoadoutSlot( ToEHI( player ), skinEntry, expect ItemFlavor( designatedSkin ) )
+			}
+		}
+	}
+}
+#endif
+
+void function AutoPlayer_DropBackpackItem( entity player, string item, int dropCount )
+{
+	if ( !IsValid( player ) || !SURVIVAL_Loot_IsRefValid( item ) || dropCount <= 0 )
+		return
+
+	#if SERVER
+		SURVIVAL_DropBackpackItem( player, item, dropCount )
+	#elseif CLIENT
+		player.ClientCommand( "Sur_DropBackpackItem " + item + " " + dropCount )
+	#endif
+}
+
+void function AutoPlayer_DropEquipment( entity player, string slot )
+{
+	if ( !IsValid( player ) )
+		return
+
+	#if SERVER
+		if ( slot == "main_weapon0" || slot == "main_weapon1" )
+		{
+			SURVIVAL_DropMainWeapon( player, slot, player.GetOrigin(), <0, 0, 0> )
+			return
+		}
+		LootData eq = EquipmentSlot_GetEquippedLootDataForSlot( player, slot )
+		if ( eq.ref != "" )
+			Inventory_SetPlayerEquipment( player, "", slot )
+	#elseif CLIENT
+		EquipmentAction( eLootAction.DROP, slot )
+	#endif
+}
+
+void function AutoPlayer_DropInventory( entity player, string item, int dropCount )
+{
+	if ( !IsValid( player ) || !SURVIVAL_Loot_IsRefValid( item ) )
+		return
+
+	string matchedSlot = ""
+	foreach ( string equipSlot, EquipmentSlot es in EquipmentSlot_GetAllEquipmentSlots() )
+	{
+		LootData lootData = EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot )
+		if ( lootData.ref == item )
+		{
+			matchedSlot = equipSlot
+			break
+		}
+	}
+
+	AutoPlayer_DropBackpackItem( player, item, dropCount )
+	if ( matchedSlot != "" )
+		AutoPlayer_DropEquipment( player, matchedSlot )
+}
+
+bool function AutoPlayer_HasVaultKey( entity player )
+{
+	if ( !IsValid( player ) )
+		return false
+	return SURVIVAL_CountItemsInInventory( player, "data_knife" ) > 0
+}
+
+vector function AutoPlayer_GetCarePackagePlacementPosition( entity player )
+{
+	CarePackagePlacementInfo placementInfo = GetCarePackagePlacementInfo( player )
+	return placementInfo.origin
+}
+
+void function AutoPlayer_LootItemFromDeathbox( entity player, entity item, entity deathBox )
+{
+	if ( !IsValid( player ) || !IsValid( item ) || !IsValid( deathBox ) )
+		return
+
+	#if SERVER
+		Survival_PickupItem( item, player, 0, deathBox )
+	#elseif CLIENT
+		player.ClientCommand( "Sur_PickupItem " + item.GetEncodedEHandle() + " 0 " + deathBox.GetEncodedEHandle() )
+	#endif
+}
+
+void function AutoPlayer_ForceLegend( entity player, string legendReadableRef )
+{
+	#if SERVER
+		if ( !IsValid( player ) || !IsValidItemFlavorHumanReadableRef( legendReadableRef ) )
+			return
+		ItemFlavor character = GetItemFlavorByHumanReadableRef( legendReadableRef )
+		SetItemFlavorLoadoutSlot( ToEHI( player ), Loadout_CharacterClass(), character )
+	#endif
+}
+
+string function AutoPlayer_GetLegend( entity player )
+{
+	if ( !IsValid( player ) )
+		return ""
+	if ( !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return ""
+	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
+	return ItemFlavor_GetHumanReadableRef( character )
+}
+
+void function AutoPlayer_SetLegend( entity player, string legendReadableRef )
+{
+	if ( !IsValid( player ) || !IsValidItemFlavorHumanReadableRef( legendReadableRef ) )
+		return
+	ItemFlavor character = GetItemFlavorByHumanReadableRef( legendReadableRef )
+	#if SERVER
+		SetItemFlavorLoadoutSlot( ToEHI( player ), Loadout_CharacterClass(), character )
+	#elseif CLIENT
+		RequestSetItemFlavorLoadoutSlot( LocalClientEHI(), Loadout_CharacterClass(), character )
+	#endif
+}
+
+string function AutoPlayer_GetLegendSkin( entity player )
+{
+	if ( !IsValid( player ) || !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return ""
+	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
+	ItemFlavor skin = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterSkin( character ) )
+	return string( ItemFlavor_GetAsset( skin ) )
+}
+
+int function AutoPlayer_GetPlayerNetInt( entity player, string name )
+{
+	if ( !IsValid( player ) )
+		return 0
+	return player.GetPlayerNetInt( name )
+}
+
+int function AutoPlayer_TranslateLootType( int lootType )
+{
+	switch ( lootType )
+	{
+		case eLootType.MAINWEAPON:   return AUTO_PLAYER_LOOT_TYPE_WEAPON
+		case eLootType.AMMO:         return AUTO_PLAYER_LOOT_TYPE_AMMO
+		case eLootType.ARMOR:        return AUTO_PLAYER_LOOT_TYPE_ARMOR
+		case eLootType.HELMET:       return AUTO_PLAYER_LOOT_TYPE_HELMET
+		case eLootType.DATAKNIFE:    return AUTO_PLAYER_LOOT_TYPE_VAULTKEYCARD
+		case eLootType.ATTACHMENT:   return AUTO_PLAYER_LOOT_TYPE_ATTACHMENT
+		case eLootType.HEALTH:       return AUTO_PLAYER_LOOT_TYPE_HEALTH
+		case eLootType.BACKPACK:     return AUTO_PLAYER_LOOT_TYPE_BACKPACK
+		case eLootType.ORDNANCE:     return AUTO_PLAYER_LOOT_TYPE_ORDNANCE
+		case eLootType.INCAPSHIELD:  return AUTO_PLAYER_LOOT_TYPE_INCAPSHIELD
+	}
+	return AUTO_PLAYER_LOOT_TYPE_OTHER
+}
+
+int function AutoPlayer_TranslateItemType( int lootTableIndex )
+{
+	return AutoPlayer_TranslateLootType( SURVIVAL_Loot_GetLootDataByIndex( lootTableIndex ).lootType )
+}
+
+int function AutoPlayer_GetLootTier( int lootTableIndex )
+{
+	return SURVIVAL_Loot_GetLootDataByIndex( lootTableIndex ).tier
+}
+
+string function AutoPlayer_GetLootRef( int lootTableIndex )
+{
+	return SURVIVAL_Loot_GetLootDataByIndex( lootTableIndex ).ref
+}
+
+string function AutoPlayer_GetAllLootData()
+{
+	string allLootData = ""
+	int i = 0
+	while ( SURVIVAL_Loot_IsLootIndexValid( i ) )
+	{
+		LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( i )
+		allLootData += lootData.ref + ","
+		allLootData += lootData.tier.tostring() + ","
+		allLootData += AutoPlayer_TranslateLootType( lootData.lootType ).tostring() + ","
+		allLootData += AmmoType_GetTypeFromRef( lootData.ref ).tostring()
+		allLootData += "|"
+		i++
+	}
+	return allLootData
+}
+
+string function AutoPlayer_GetPlayerInventory( entity player )
+{
+	string items = ""
+	if ( !IsValid( player ) )
+		return items
+
+	foreach ( string equipSlot, EquipmentSlot es in EquipmentSlot_GetAllEquipmentSlots() )
+	{
+		LootData lootData = EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot )
+		items += equipSlot + "," +
+			lootData.lootType.tostring() + "," +
+			(SURVIVAL_Loot_IsRefValid( lootData.ref ) ? "1," : "0,") +
+			lootData.ref + "," +
+			lootData.tier.tostring() + "|||"
+	}
+
+	array<ConsumableInventoryItem> playerInventory = SURVIVAL_GetPlayerInventory( player )
+	foreach ( int index, ConsumableInventoryItem item in playerInventory )
+	{
+		LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( item.type )
+		items += item.slot.tostring() + "," +
+			item.type.tostring() + "," +
+			item.count.tostring() + "," +
+			lootData.ref + "," +
+			lootData.tier.tostring() + "|||"
+	}
+	return items
+}
+
+int function AutoPlayer_GetCurrentAttachmentTier( int lootIndex, entity weapon )
+{
+	if ( !IsValid( weapon ) )
+		return -1
+
+	LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( lootIndex )
+	string attachPoint = GetAttachPointForAttachment( lootData.ref )
+	if ( attachPoint == "" )
+		return -1
+
+	string installed = GetInstalledWeaponAttachment( weapon, attachPoint )
+	if ( SURVIVAL_Loot_IsRefValid( installed ) )
+		return SURVIVAL_Loot_GetLootDataByRef( installed ).tier
+
+	return -1
+}
+
+int function AutoPlayer_GetWeaponCount( entity player )
+{
+	int count = 0
+	if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) )
+		++count
+	if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) ) )
+		++count
+	return count
+}
+
+array<string> function AutoPlayer_GetNeededAmmoTypes( entity player )
+{
+	array<string> neededAmmoTypes
+	for ( int slot = 0; slot < 2; ++slot )
+	{
+		entity weapon = player.GetNormalWeapon( slot )
+		if ( !IsValid( weapon ) )
+			continue
+
+		string ammoType = GetWeaponAmmoType( weapon.GetWeaponClassName() )
+		if ( ammoType != "" && !neededAmmoTypes.contains( ammoType ) )
+			neededAmmoTypes.append( ammoType )
+	}
+	return neededAmmoTypes
+}
+
+int function AutoPlayerScript_CountItemStacksInInventory( entity player, LootData item )
+{
+	int itemStacksCount = 0
+	array<ConsumableInventoryItem> playerInventory = SURVIVAL_GetPlayerInventory( player )
+	for ( int i = 0; i < playerInventory.len(); ++i )
+	{
+		LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( playerInventory[ i ].type )
+		if ( item.ref == lootData.ref )
+			itemStacksCount++
+	}
+	return itemStacksCount
+}
+
+bool function AutoPlayerScript_IsAttachmentAnUpgrade( entity player, LootData lootData, entity weapon )
+{
+	if ( !IsValid( weapon ) || lootData.lootType != eLootType.ATTACHMENT )
+		return false
+
+	string wpnClass = weapon.GetWeaponClassName()
+	if ( !CanAttachToWeapon( lootData.ref, wpnClass ) )
+		return false
+
+	string attachPoint = GetAttachPointForAttachment( lootData.ref )
+	if ( attachPoint == "" )
+		return false
+
+	int installedTier = -1
+	string installed = GetInstalledWeaponAttachment( weapon, attachPoint )
+	if ( SURVIVAL_Loot_IsRefValid( installed ) )
+		installedTier = SURVIVAL_Loot_GetLootDataByRef( installed ).tier
+
+	return installedTier < lootData.tier
+}
+
+bool function AutoPlayer_IsLootUseful( entity player, LootData lootData, array<string> neededAmmoTypes )
+{
+	if ( lootData.ref == "" )
+		return false
+
+	if ( lootData.lootType == eLootType.AMMO )
+	{
+		if ( neededAmmoTypes.len() == 0 )
+			return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < 1
+
+		if ( neededAmmoTypes.contains( lootData.ref ) )
+		{
+			if ( lootData.ref == "bullet" || lootData.ref == "highcal" || lootData.ref == "special" )
+				return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < TYPE1_AMMO_MAX_STACK
+			else
+				return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < TYPE2_AMMO_MAX_STACK
+		}
+		return false
+	}
+	else if ( lootData.lootType == eLootType.MAINWEAPON )
+	{
+		int weaponCount = AutoPlayer_GetWeaponCount( player )
+		if ( weaponCount >= 2 )
+			return false
+
+		// Skip weak starter pistols once we already hold a real primary
+		if ( weaponCount >= 1 && (lootData.ref == "mp_weapon_shotgun_pistol" || lootData.ref == "mp_weapon_semipistol") )
+			return false
+
+		if ( weaponCount == 1 )
+		{
+			entity w0 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+			if ( IsValid( w0 ) && lootData.ref == w0.GetWeaponClassName() )
+				return false
+		}
+		return true
+	}
+	else if ( lootData.lootType == eLootType.ATTACHMENT )
+	{
+		for ( int slot = 0; slot < 2; ++slot )
+		{
+			entity w = player.GetNormalWeapon( slot )
+			if ( IsValid( w ) && AutoPlayerScript_IsAttachmentAnUpgrade( player, lootData, w ) )
+				return true
+		}
+		return false
+	}
+	else if ( lootData.lootType == eLootType.ORDNANCE )
+	{
+		int ordnanceCount = 0
+		array<ConsumableInventoryItem> playerInventory = SURVIVAL_GetPlayerInventory( player )
+		foreach ( ConsumableInventoryItem invItem in playerInventory )
+		{
+			LootData lData = SURVIVAL_Loot_GetLootDataByIndex( invItem.type )
+			if ( lData.lootType == eLootType.ORDNANCE )
+				ordnanceCount++
+		}
+		return ordnanceCount < GRENADES_MAX_STACK
+	}
+	else if ( lootData.lootType == eLootType.HEALTH )
+	{
+		if ( lootData.ref == "health_pickup_combo_small" )
+			return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < SHIELD_CELL_MAX_STACK
+		else if ( lootData.ref == "health_pickup_combo_large" )
+			return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < SHIELD_BATTERY_MAX_STACK
+		else if ( lootData.ref == "health_pickup_health_small" || lootData.ref == "health_pickup_health_large" )
+			return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < HEALTH_ITEMS_MAX_STACK
+		else if ( lootData.ref == "health_pickup_combo_full" )
+			return AutoPlayerScript_CountItemStacksInInventory( player, lootData ) < 1
+		else if ( lootData.ref == "health_pickup_ultimate" )
+			return false
+		return false
+	}
+	else if ( lootData.lootType == eLootType.ARMOR )
+	{
+		return EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ).tier < lootData.tier
+	}
+	else if ( lootData.lootType == eLootType.BACKPACK )
+	{
+		return EquipmentSlot_GetEquippedLootDataForSlot( player, "backpack" ).tier < lootData.tier
+	}
+	else if ( lootData.lootType == eLootType.INCAPSHIELD )
+	{
+		return EquipmentSlot_GetEquippedLootDataForSlot( player, "incapshield" ).tier < lootData.tier
+	}
+	else if ( lootData.lootType == eLootType.HELMET )
+	{
+		return EquipmentSlot_GetEquippedLootDataForSlot( player, "helmet" ).tier < lootData.tier
+	}
+
+	return false
+}
+
+int function AutoPlayerScript_CheckLootPriority( entity player, LootData item )
+{
+	array<string> neededAmmoTypes = AutoPlayer_GetNeededAmmoTypes( player )
+	if ( !AutoPlayer_IsLootUseful( player, item, neededAmmoTypes ) )
+		return -1
+
+	switch ( item.lootType )
+	{
+		case eLootType.MAINWEAPON:  return 1
+		case eLootType.ARMOR:       return 2
+		case eLootType.BACKPACK:    return 2
+		case eLootType.HELMET:      return 2
+		case eLootType.INCAPSHIELD: return 2
+		case eLootType.AMMO:        return 3
+		case eLootType.HEALTH:      return 4
+		case eLootType.ATTACHMENT:  return 5
+		case eLootType.ORDNANCE:    return 6
+	}
+	return -1
+}
+
+bool function AutoPlayer_DropUselessItems( entity player )
+{
+	array<ConsumableInventoryItem> playerInventory = SURVIVAL_GetPlayerInventory( player )
+	int inventoryLimit = SURVIVAL_GetInventoryLimit( player )
+	if ( (inventoryLimit - playerInventory.len()) > 1 )
+		return false
+
+	array<string> neededAmmoTypes = AutoPlayer_GetNeededAmmoTypes( player )
+	bool itemsDropped = false
+
+	foreach ( ConsumableInventoryItem item in playerInventory )
+	{
+		LootData lootData = SURVIVAL_Loot_GetLootDataByIndex( item.type )
+		if ( lootData.lootType == eLootType.AMMO && neededAmmoTypes.len() > 0 && !neededAmmoTypes.contains( lootData.ref ) )
+		{
+			AutoPlayer_DropBackpackItem( player, lootData.ref, item.count )
+			itemsDropped = true
+		}
+		else if ( lootData.ref == "health_pickup_ultimate" )
+		{
+			AutoPlayer_DropBackpackItem( player, lootData.ref, item.count )
+			itemsDropped = true
+		}
+	}
+	return itemsDropped
+}
+
+int function AutoPlayer_CompareHealData( KitHealData a, KitHealData b )
+{
+	if ( a.totalAppliedHeal < 75 && a.totalOverheal > 75 && a.totalOverheal > b.totalOverheal )
+		return 1
+	else if ( b.totalAppliedHeal < 75 && b.totalOverheal > 75 && b.totalOverheal > a.totalOverheal )
+		return -1
+
+	if ( a.totalAppliedHeal > 0 && b.totalAppliedHeal == 0 )
+		return -1
+	else if ( b.totalAppliedHeal > 0 && a.totalAppliedHeal == 0 )
+		return 1
+
+	if ( a.possibleShieldAdd == 0 && b.possibleShieldAdd == 0 )
+	{
+		if ( a.possibleHealthAdd > b.possibleHealthAdd )
+			return -1
+		else if ( b.possibleHealthAdd > a.possibleHealthAdd )
+			return 1
+	}
+
+	if ( a.healthKit.interactionTime < b.healthKit.interactionTime )
+		return -1
+	else if ( a.healthKit.interactionTime > b.healthKit.interactionTime )
+		return 1
+
+	return 0
+}
+
+bool function AutoPlayerScript_ShouldStartHealing( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return false
+	if ( player.GetShieldHealthMax() - player.GetShieldHealth() >= 25 )
+		return true
+	if ( player.GetHealth() <= 75 )
+		return true
+	return false
+}
+
+// 0 = Shield Cell, 1 = Shield Battery, 2 = Syringe, 3 = Medkit, 4 = Phoenix Kit, -1 = none
+int function AutoPlayerScript_PickBestHealingItem( entity player )
+{
+	int pShield = player.GetShieldHealth()
+	int pShieldMax = player.GetShieldHealthMax()
+	int pHealth = player.GetHealth()
+
+	LootData batSmall = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_combo_small" )
+	LootData batLarge = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_combo_large" )
+	LootData healthSmall = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_health_small" )
+	LootData healthLarge = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_health_large" )
+	LootData phoenix = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_combo_full" )
+
+	if ( pShield + pHealth < 75 && AutoPlayerScript_CountItemStacksInInventory( player, phoenix ) > 0 )
+		return 4
+
+	if ( pShield < pShieldMax )
+	{
+		if ( AutoPlayerScript_CountItemStacksInInventory( player, batLarge ) > 0 )
+		{
+			if ( pShieldMax - pShield >= 50 )
+				return 1
+			else if ( AutoPlayerScript_CountItemStacksInInventory( player, batSmall ) > 0 )
+				return 0
+			else
+				return 1
+		}
+		else if ( AutoPlayerScript_CountItemStacksInInventory( player, batSmall ) > 0 )
+		{
+			return 0
+		}
+	}
+
+	if ( pHealth < 100 )
+	{
+		if ( AutoPlayerScript_CountItemStacksInInventory( player, healthLarge ) > 0 )
+		{
+			if ( 100 - pHealth >= 50 )
+				return 3
+			else if ( AutoPlayerScript_CountItemStacksInInventory( player, healthSmall ) > 0 )
+				return 2
+			else
+				return 3
+		}
+		else if ( AutoPlayerScript_CountItemStacksInInventory( player, healthSmall ) > 0 )
+		{
+			return 2
+		}
+	}
+
+	return -1
+}
+
+float function AutoPlayer_GetWeaponIdealRange( string weaponClass )
+{
+	if ( weaponClass.find( "shotgun" ) >= 0 || weaponClass.find( "mastiff" ) >= 0 ||
+		weaponClass.find( "peacekeeper" ) >= 0 || weaponClass.find( "eva" ) >= 0 ||
+		weaponClass.find( "mozambique" ) >= 0 )
+		return 300.0
+
+	if ( weaponClass.find( "r97" ) >= 0 || weaponClass.find( "alternator" ) >= 0 ||
+		weaponClass.find( "pdw" ) >= 0 || weaponClass.find( "volt" ) >= 0 ||
+		weaponClass.find( "pistol" ) >= 0 || weaponClass.find( "re45" ) >= 0 )
+		return 550.0
+
+	if ( weaponClass.find( "sniper" ) >= 0 || weaponClass.find( "kraber" ) >= 0 ||
+		weaponClass.find( "longbow" ) >= 0 || weaponClass.find( "dmr" ) >= 0 ||
+		weaponClass.find( "g2" ) >= 0 || weaponClass.find( "doubletake" ) >= 0 ||
+		weaponClass.find( "charge_rifle" ) >= 0 )
+		return 1800.0
+
+	return 950.0
+}
+
+entity function AutoPlayer_PickBestWeapon( entity player )
+{
+	if ( !IsValid( player ) )
+		return null
+
+	entity w0 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	entity w1 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+
+	if ( !IsValid( w0 ) )
+		return IsValid( w1 ) ? w1 : null
+	if ( !IsValid( w1 ) )
+		return w0
+
+	#if SERVER
+		int targetIdx = SkyhookBot_GetTargetEntIndex( player.GetEntIndex() )
+		if ( targetIdx <= 0 )
+			return w0
+
+		entity target = GetEntByIndex( targetIdx )
+		if ( !IsValid( target ) )
+			return w0
+
+		float dist = Distance( target.GetOrigin(), player.GetOrigin() )
+		float diff0 = fabs( AutoPlayer_GetWeaponIdealRange( w0.GetWeaponClassName() ) - dist )
+		float diff1 = fabs( AutoPlayer_GetWeaponIdealRange( w1.GetWeaponClassName() ) - dist )
+
+		if ( diff1 + 200.0 < diff0 && w1.GetWeaponPrimaryClipCount() > 0 )
+			return w1
+		if ( w0.GetWeaponPrimaryClipCount() <= 0 && w1.GetWeaponPrimaryClipCount() > 0 )
+			return w1
+	#endif
+
+	return w0
+}
+
+bool function AutoPlayer_ShouldUseTechnicalAbility( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return false
+
+	entity tac = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( !IsValid( tac ) || !tac.IsReadyToFire() )
+		return false
+
+	#if SERVER
+		int entIdx = player.GetEntIndex()
+		int targetIdx = SkyhookBot_GetTargetEntIndex( entIdx )
+		bool hasTarget = (targetIdx > 0)
+		bool hasLOS = SkyhookBot_HasTargetLOS( entIdx )
+		int hp = player.GetHealth()
+		int sh = player.GetShieldHealth()
+		int maxSh = player.GetShieldHealthMax()
+		bool cracked = (maxSh > 0 && sh <= 0) || (hp < 65)
+		string wName = tac.GetWeaponClassName()
+
+		switch ( wName )
+		{
+			case "mp_ability_area_sonar_scan":
+				return hasTarget && !hasLOS
+			case "mp_weapon_deployable_medic":
+				return !hasTarget && hp <= 60
+			case "mp_weapon_bubble_bunker":
+				return hasTarget && cracked
+			case "mp_weapon_grenade_bangalore":
+				return hasTarget && cracked
+			case "mp_ability_phase_walk":
+				return hasTarget && (cracked || hp < 55)
+			case "mp_ability_stim":
+				return hp > 60 && hasTarget
+			case "mp_ability_holopilot":
+				return hasTarget
+			case "mp_weapon_dirty_bomb":
+				return hasTarget && !hasLOS
+			case "mp_ability_3dash":
+				return hasTarget
+		}
+	#endif
+
+	return false
+}
+
+bool function AutoPlayer_ShouldUseUltimateAbility( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return false
+
+	entity ult = player.GetOffhandWeapon( OFFHAND_ULTIMATE )
+	if ( !IsValid( ult ) || !ult.IsReadyToFire() )
+		return false
+
+	#if SERVER
+		int entIdx = player.GetEntIndex()
+		int targetIdx = SkyhookBot_GetTargetEntIndex( entIdx )
+		bool hasTarget = (targetIdx > 0)
+		bool hasLOS = SkyhookBot_HasTargetLOS( entIdx )
+		float dist = 99999.0
+		if ( hasTarget )
+		{
+			entity target = GetEntByIndex( targetIdx )
+			if ( IsValid( target ) )
+				dist = Distance( target.GetOrigin(), player.GetOrigin() )
+		}
+
+		string uName = ult.GetWeaponClassName()
+		switch ( uName )
+		{
+			case "mp_ability_hunt_mode":
+				return hasTarget && dist < 2400.0
+			case "mp_ability_care_package":
+				return !hasTarget && GetCarePackagePlacementInfo( player ).failed == false
+			case "mp_weapon_defensive_bombardment":
+			case "mp_weapon_creeping_bombardment":
+			case "mp_weapon_creeping_barrage":
+				return hasTarget && dist > 350.0 && dist < 1800.0
+			case "mp_ability_mirage_ultimate":
+				return hasTarget && (player.GetHealth() < 65 || dist < 600.0)
+			case "mp_weapon_grenade_gas":
+				return hasTarget && dist < 1100.0
+			case "mp_ability_phase_walk":
+				return hasTarget && player.GetHealth() < 55
+		}
+	#endif
+
+	return false
+}
+
+bool function AutoPlayer_IsDoorClosed( entity ent )
+{
+	if ( !IsValid( ent ) )
+		return false
+	if ( IsDoor( ent ) )
+		return !IsDoorOpen( ent )
+	return false
+}
+
+string function AutoPlayer_GetLootbinDetails( entity ent )
+{
+	if ( !IsValid( ent ) || ent.GetScriptName() != LOOT_BIN_SCRIPTNAME )
+		return "000"
+
+	string items = LootBin_IsOpen( ent ) ? "0" : "1"
+	items += "00"
+	return items
+}
+
+bool function AutoPlayer_IsPointOutOfBounds( vector position, entity player )
+{
+	if ( !IsValid( player ) )
+		return false
+
+	#if SERVER
+		foreach ( entity trigger in GetEntArrayByClass_Expensive( "trigger_out_of_bounds" ) )
+		{
+			if ( IsValid( trigger ) && trigger.ContainsPoint( position ) )
+				return true
+		}
+	#endif
+
+	return false
+}
+
+int function AutoPlayer_GetPrematchGameState()
+{
+	return eGameState.Prematch
+}
+
+int function AutoPlayer_GetPlayingGameState()
+{
+	return eGameState.Playing
+}
+
+int function AutoPlayer_GetSuddenDeathGameState()
+{
+	return eGameState.SuddenDeath
+}
+
+#if SERVER
+void function AutoPlayer_GiftRespawnBannerToTeammates( entity player, entity deathbox )
+{
+	if ( !IsValid( player ) || !IsValid( deathbox ) )
+		return
+
+	entity dna = deathbox.e.ownerWeapon
+	if ( !IsValid( dna ) )
+		return
+
+	entity owner = dna.GetOwner()
+	if ( !IsValid( owner ) || owner.GetTeam() != player.GetTeam() )
+		return
+
+	owner.SetPlayerNetInt( "respawnStatus", eRespawnStatus.WAITING_FOR_DELIVERY )
+	owner.SetPlayerNetTime( "respawnBannerPickedUpTime", Time() )
+	owner.SetPlayerNetTime( "respawnStatusEndTime", 0 )
+	owner.p.respawnBeacon = null
+	SetTeam( deathbox, TEAM_UNASSIGNED )
+
+	if ( IsValid( dna ) )
+		dna.Destroy()
+}
+
+void function AutoPlayer_RespawnDeathboxSpawned( entity player, entity deathbox )
+{
+	if ( !IsValid( player ) || !IsValid( deathbox ) )
+		return
+
+	int team = player.GetTeam()
+	if ( !(team in file.teamPendingBannerBoxes) )
+		file.teamPendingBannerBoxes[ team ] <- []
+
+	file.teamPendingBannerBoxes[ team ].append( deathbox )
+}
+
+entity function AutoPlayer_GetTeamPendingBannerBox( int team )
+{
+	if ( !(team in file.teamPendingBannerBoxes) )
+		return null
+
+	array<entity> boxes = file.teamPendingBannerBoxes[ team ]
+	for ( int i = boxes.len() - 1; i >= 0; --i )
+	{
+		entity box = boxes[ i ]
+		if ( !IsValid( box ) || !IsValid( box.e.ownerWeapon ) )
+		{
+			boxes.remove( i )
+			continue
+		}
+		return box
+	}
+	return null
+}
+
+entity function AutoPlayer_GetBestDeathboxLoot( entity player, entity deathBox )
+{
+	if ( !IsValid( player ) || !IsValid( deathBox ) )
+		return null
+
+	array<string> neededAmmoTypes = AutoPlayer_GetNeededAmmoTypes( player )
+	array<entity> boxItems = deathBox.GetLinkEntArray()
+	entity bestItem = null
+	int bestPrio = 999
+
+	foreach ( entity item in boxItems )
+	{
+		if ( !IsValid( item ) )
+			continue
+		LootData data = SURVIVAL_Loot_GetLootDataByIndex( item.GetSurvivalInt() )
+		int prio = AutoPlayerScript_CheckLootPriority( player, data )
+		if ( prio > 0 && prio < bestPrio )
+		{
+			bestPrio = prio
+			bestItem = item
+		}
+	}
+	return bestItem
+}
+
+void function AutoPlayer_PingOnDown( entity player, int pingType, vector pingPosition, entity pingEntity )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	int gs = GetGameState()
+	if ( gs == eGameState.WinnerDetermined || gs > eGameState.Epilogue || gs == eGameState.PickLoadout )
+		return
+
+	if ( gs == eGameState.WaitingForPlayers && !GetCurrentPlaylistVarBool( "survival_staging_area_enabled", false ) )
+		return
+
+	if ( player.GetPlayerNetBool( "pingEnabled" ) == false )
+		return
+
+	file.latestPingTicketID++
+	player.p.pingQueuedTraceIsValid = true
+	player.p.pingQueuedTraceEnt = pingEntity
+	player.p.pingQueuedTraceOrigin = pingPosition
+
+	CodeCallback_PingCommandExecuteQueued( player, pingType, file.latestPingTicketID )
+}
+
+void function Autoplayer_AddPathExclusionZone( vector origin, float radius, float duration = 12.0 )
+{
+	SkyhookBot_AddExclusionZone( origin, radius, duration )
+}
+
+void function Autoplayer_RemovePathExclusionZone( vector origin, float radius )
+{
+	SkyhookBot_RemoveExclusionZone( origin, radius )
+}
+#endif // SERVER

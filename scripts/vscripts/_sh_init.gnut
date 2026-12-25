@@ -186,6 +186,7 @@ void function SV_CL_Init()
 
 	ShTutorial_Init()
 	Sh_PassiveVoices_Init()
+	AutoPlayer_Init()
 
 	#if CLIENT
 		Cl_DeathScreen_Init()
@@ -491,6 +492,7 @@ void function Server_Lobby_Init()
 	UIVars_Init()
 	MenuCallbacks_Init()
 	Lobby_Init()
+	SkyhookPersistence_Init()
 }
 #endif // SERVER
 

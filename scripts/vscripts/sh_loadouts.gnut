@@ -1527,6 +1527,12 @@ array<ItemFlavor> function TEMP_FilterItemsForGRX( EHI playerEHI, array<ItemFlav
 	{
 		if ( ItemFlavor_GetGRXMode( itemFlavor ) == eItemFlavorGRXMode.REGULAR || ItemFlavor_GetGRXMode( itemFlavor ) == eItemFlavorGRXMode.OWNERSHIP_TARGET )
 		{
+			if ( GRX_IsItemOwnedByPlayer_AllowOutOfDateData( itemFlavor ) )
+			{
+				filteredItems.append( itemFlavor )
+				continue
+			}
+
 			if ( !GRX_AreOffersReady() )
 				continue
 
@@ -1807,6 +1813,13 @@ void function ValidateAndFixAllLoadoutSlots( EHI playerEHI, bool isInitialValida
 		RefreshLoadoutSlotInternal( playerEHI, entry, null )
 	}
 	ehiss.HACK_wasJustValidated = false
+
+	if ( isInitialValidation )
+	{
+		entity p = FromEHI( playerEHI )
+		if ( IsValid( p ) && !p.IsBot() )
+			SkyhookPersistence_HydrateLoadout( p )
+	}
 }
 #endif
 
@@ -1990,6 +2003,10 @@ bool function ClientCommand_loadouts_set( entity player, array<string> args )
 		return true
 	}
 	SetItemFlavorLoadoutSlotContentsInternal( playerEHI, entry, itemFlavor )
+
+	// Persist equipped cosmetics & legend selection to local disk + Cloudflare D1
+	if ( IsValid( player ) && !player.IsBot() )
+		SkyhookPersistence_OnLoadoutSlotChanged( player, entry, itemFlavor )
 
 	return true
 }

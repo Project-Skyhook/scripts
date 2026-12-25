@@ -226,7 +226,7 @@ void function UICodeCallback_ToggleInGameMenu()
 	if ( isLobby )
 	{
 		if ( activeMenu == null )
-			AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+			AdvanceMenu( GetMenu( "LobbyMenu" ) )
 		else if ( activeMenu == GetMenu( "SystemMenu" ) )
 			CloseActiveMenu()
 		return
@@ -1052,7 +1052,7 @@ void function UpdateMenusOnConnectThread( string levelname )
 
 	if ( isLobby )
 	{
-		AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+		AdvanceMenu( GetMenu( "LobbyMenu" ) )
 
 		UIMusicUpdate()
 
@@ -1520,12 +1520,10 @@ void function InitMenus()
 
 	var r5rlobbymenu = AddMenu( "R5RLobbyMenu", $"scripts/resource/ui/menus/R5R/lobbymenu.res", InitR5RLobbyMenu )
 	AddPanel( r5rlobbymenu, "R5RHomePanel", InitR5RHomePanel )
-	AddPanel( r5rlobbymenu, "R5RServerBrowserPanel", InitR5RServerBrowserPanel )
 	AddPanel( r5rlobbymenu, "R5RNamePanel", InitR5RNamePanel )
 	AddPanel( r5rlobbymenu, "R5RDescPanel", InitR5RDescPanel )
 	AddPanel( r5rlobbymenu, "R5RKickPanel", InitR5RKickPanel )
 	AddPanel( r5rlobbymenu, "R5RStartingPanel", InitR5RStartingPanel )
-	AddPanel( r5rlobbymenu, "R5RConnectingPanel", InitR5RConnectingPanel )
 
 	var privatematchmenu = AddPanel( r5rlobbymenu, "R5RPrivateMatchPanel", InitR5RPrivateMatchMenu )
 	AddPanel( privatematchmenu, "R5RPlaylistPanel", InitR5RPlaylistPanel )
@@ -1546,6 +1544,8 @@ void function InitMenus()
 	AddPanel( lobbyMenu, "PlayPanel", InitPlayPanel )
 	AddPanel( lobbyMenu, "CharactersPanel", InitCharactersPanel )
 	AddPanel( lobbyMenu, "ArmoryPanel", InitArmoryPanel )
+	AddPanel( lobbyMenu, "R5RServerBrowserPanel", InitR5RServerBrowserPanel )
+	AddPanel( lobbyMenu, "R5RConnectingPanel", InitR5RConnectingPanel )
 	AddPanel( lobbyMenu, "PassPanelV2", InitPassPanel )
 
 	var storePanel = AddPanel( lobbyMenu, "StorePanel", InitStorePanel )

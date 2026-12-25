@@ -8,6 +8,7 @@ global function GetRespawnStyle
 global function RespawnBeacons_OnSquadEliminated
 global function RespawnBeacon_PutPlayerInDropship
 global function AddCallback_OnDNAPickupDestroyed
+global function GetClosestValidStation
 #if DEVELOPER
 global function RespawnPlayersInDropship
 global function RespawnPlayersInDropshipAtPoint
@@ -924,6 +925,7 @@ void function OnDeathBoxSpawned( entity deathbox, entity attacker, int damageSou
 	Remote_CallFunction_NonReplay( player, "ServerCallback_DisplayWaitingForRespawn", respawnBeacon, Time(), player.GetPlayerNetTime( "respawnStatusEndTime" ) )
 	thread DelayedDestroyDNA( respawnBeacon, RESPAWN_DNA_LIFETIME )
 	thread DeathBoxThink_RespawnBeacon( deathbox, respawnBeacon )
+	AutoPlayer_RespawnDeathboxSpawned( player, deathbox )
 }
 
 void function DeathBoxThink_RespawnBeacon( entity box, entity dna ) // todo(dh) rename?

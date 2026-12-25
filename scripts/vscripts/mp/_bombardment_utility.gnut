@@ -35,6 +35,7 @@ void function Bombardment_MortarBarrageFocused( entity weapon, asset effect, vec
 
 	// Register live bombardment threat zone for Wraith passive & squadmate airstrike callouts
 	ThreatDetection_CreateThreatZoneForBombardment( owner, origin, owner.GetTeam(), radius + 256.0, duration + 2.5 )
+	Autoplayer_AddPathExclusionZone( origin, radius * 0.85, duration + 4.0 )
 
 	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
 	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )
@@ -116,6 +117,7 @@ void function Bombardment_MortarBarrageDetCord( entity weapon, asset effect, vec
 	vector barrageCenter = projectileOrigin + ( direction * perStep * ( count * 0.5 ) )
 	float barrageRadius = max( width * 0.65, perStep * count * 0.55 )
 	ThreatDetection_CreateThreatZoneForBombardment( owner, barrageCenter, owner.GetTeam(), barrageRadius, ( interval * count ) + 8.0 )
+	Autoplayer_AddPathExclusionZone( barrageCenter, barrageRadius * 0.8, ( interval * count ) + 8.0 )
 
 	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
 	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )

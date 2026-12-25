@@ -1820,31 +1820,47 @@ bool function Consumable_ServerBotTryHeal( entity player )
 	if ( !IsValid( player ) || !IsAlive( player ) || !player.IsBot() )
 		return false
 
+	int bestApHeal = AutoPlayerScript_PickBestHealingItem( player )
 	int chosenType = -1
-	int hp = player.GetHealth()
-	int maxHp = player.GetMaxHealth()
-	int sh = player.GetShieldHealth()
-	int maxSh = player.GetShieldHealthMax()
-	bool needHp = (maxHp > 0 && hp < int( maxHp * 0.75 ))
-	bool needSh = (maxSh > 0 && sh < int( maxSh * 0.60 ))
-
-	if ( !needHp && !needSh )
-		return false
-
-	array<int> priorityOrder
-	if ( needHp && needSh )
-		priorityOrder = [ eConsumableType.COMBO_FULL, eConsumableType.SHIELD_LARGE, eConsumableType.HEALTH_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.HEALTH_SMALL ]
-	else if ( needSh )
-		priorityOrder = [ eConsumableType.SHIELD_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.COMBO_FULL ]
-	else
-		priorityOrder = [ eConsumableType.HEALTH_LARGE, eConsumableType.HEALTH_SMALL, eConsumableType.COMBO_FULL ]
-
-	foreach ( int cType in priorityOrder )
+	switch ( bestApHeal )
 	{
-		if ( Consumable_CanUseConsumable( player, cType, false ) )
+		case 0: chosenType = eConsumableType.SHIELD_SMALL; break
+		case 1: chosenType = eConsumableType.SHIELD_LARGE; break
+		case 2: chosenType = eConsumableType.HEALTH_SMALL; break
+		case 3: chosenType = eConsumableType.HEALTH_LARGE; break
+		case 4: chosenType = eConsumableType.COMBO_FULL;   break
+	}
+
+	if ( chosenType >= 0 && !Consumable_CanUseConsumable( player, chosenType, false ) )
+		chosenType = -1
+
+	if ( chosenType < 0 )
+	{
+		int hp = player.GetHealth()
+		int maxHp = player.GetMaxHealth()
+		int sh = player.GetShieldHealth()
+		int maxSh = player.GetShieldHealthMax()
+		bool needHp = (maxHp > 0 && hp < int( maxHp * 0.75 ))
+		bool needSh = (maxSh > 0 && sh < int( maxSh * 0.60 ))
+
+		if ( !needHp && !needSh )
+			return false
+
+		array<int> priorityOrder
+		if ( needHp && needSh )
+			priorityOrder = [ eConsumableType.COMBO_FULL, eConsumableType.SHIELD_LARGE, eConsumableType.HEALTH_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.HEALTH_SMALL ]
+		else if ( needSh )
+			priorityOrder = [ eConsumableType.SHIELD_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.COMBO_FULL ]
+		else
+			priorityOrder = [ eConsumableType.HEALTH_LARGE, eConsumableType.HEALTH_SMALL, eConsumableType.COMBO_FULL ]
+
+		foreach ( int cType in priorityOrder )
 		{
-			chosenType = cType
-			break
+			if ( Consumable_CanUseConsumable( player, cType, false ) )
+			{
+				chosenType = cType
+				break
+			}
 		}
 	}
 

@@ -7,6 +7,7 @@ struct
 	bool inputsRegistered = false
 	bool tabsInitialized = false
 	bool newnessInitialized = false
+	bool autoOpenedPostGame = false
 
 	var postGameButton
 	var newsButton
@@ -94,12 +95,24 @@ void function InitLobbyMenu( var newMenuArg )
 void function OnLobbyMenu_Open()
 {
 	//ClientCommand( "gameCursor_ModeActive 1" )
+	g_isAtMainMenu = false
+	file.autoOpenedPostGame = false
+	SetConVarBool( "party_readyToSearch", false )
 
 	if ( !file.tabsInitialized )
 	{
-		array<var> panels = GetAllMenuPanels( file.menu )
-		foreach ( panel in panels )
-			AddTab( file.menu, panel, GetPanelTabTitle( panel ) )
+		// Restore classic Apex lobby tabs: PLAY, LEGENDS, LOADOUT, SERVERS (Create / Store / Pass hidden)
+		array<var> desiredPanels = [
+			GetPanel( "PlayPanel" ),
+			GetPanel( "CharactersPanel" ),
+			GetPanel( "ArmoryPanel" ),
+			GetPanel( "R5RServerBrowserPanel" )
+		]
+		foreach ( panel in desiredPanels )
+		{
+			if ( panel != null )
+				AddTab( file.menu, panel, GetPanelTabTitle( panel ) )
+		}
 
 		file.tabsInitialized = true
 	}
@@ -160,29 +173,17 @@ void function OnLobbyMenu_Close()
 
 void function OnGRXStateChanged()
 {
-	bool ready = GRX_IsInventoryReady() && GRX_AreOffersReady()
-
-	string bpPanel = "PassPanelV2"
-
-	array<var> panels = [
+	// Keep Legends, Loadout, and Servers always enabled without requiring EA GRX servers
+	array<var> alwaysEnabled = [
 		GetPanel( "CharactersPanel" ),
 		GetPanel( "ArmoryPanel" ),
-		GetPanel( bpPanel ),
-		GetPanel( "StorePanel" ),
+		GetPanel( "R5RServerBrowserPanel" ),
 	]
 
-	foreach ( var panel in panels )
+	foreach ( var panel in alwaysEnabled )
 	{
-		if ( panel == GetPanel( bpPanel ) )
-			SetPanelTabEnabled( panel, ready && ShouldBattlePassTabBeEnabled() )
-		else
-			SetPanelTabEnabled( panel, ready )
-	}
-
-	if ( ready )
-	{
-		if ( ShouldShowPremiumCurrencyDialog() )
-			ShowPremiumCurrencyDialog( false )
+		if ( panel != null )
+			SetPanelTabEnabled( panel, true )
 	}
 }
 
@@ -193,7 +194,6 @@ void function UpdateNewnessCallbacks()
 
 	Newness_AddCallbackAndCallNow_OnRerverseQueryUpdated( NEWNESS_QUERIES.GladiatorTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "CharactersPanel" ) )
 	Newness_AddCallbackAndCallNow_OnRerverseQueryUpdated( NEWNESS_QUERIES.ArmoryTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "ArmoryPanel" ) )
-	Newness_AddCallbackAndCallNow_OnRerverseQueryUpdated( NEWNESS_QUERIES.StoreTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "StorePanel" ) )
 	file.newnessInitialized = true
 }
 
@@ -205,7 +205,6 @@ void function ClearNewnessCallbacks()
 
 	Newness_RemoveCallback_OnRerverseQueryUpdated( NEWNESS_QUERIES.GladiatorTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "CharactersPanel" ) )
 	Newness_RemoveCallback_OnRerverseQueryUpdated( NEWNESS_QUERIES.ArmoryTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "ArmoryPanel" ) )
-	Newness_RemoveCallback_OnRerverseQueryUpdated( NEWNESS_QUERIES.StoreTab, OnNewnessQueryChangedUpdatePanelTab, GetPanel( "StorePanel" ) )
 	file.newnessInitialized = false
 }
 
@@ -232,6 +231,15 @@ void function LobbyMenuUpdate()
 
 	while ( true )
 	{
+		if ( !file.autoOpenedPostGame && GetActiveMenu() == file.menu && IsFullyConnected() && IsPersistenceAvailable() )
+		{
+			if ( GetPersistentVarAsInt( "showGameSummary" ) != 0 && IsPostGameMenuValid( true ) )
+			{
+				file.autoOpenedPostGame = true
+				thread PostGameFlow()
+			}
+		}
+
 		PlayPanelUpdate()
 		UpdateCornerButtons()
 		UpdateTabs()
@@ -252,7 +260,7 @@ void function UpdateCornerButtons()
 	else
 		Hud_SetX( postGameButton, Hud_GetBaseX( postGameButton ) - Hud_GetWidth( postGameButton ) - Hud_GetBaseX( postGameButton ) )
 
-	Hud_SetVisible( file.newsButton, isPlayPanelActive )
+	Hud_SetVisible( file.newsButton, false )
 	Hud_SetVisible( file.socialButton, isPlayPanelActive )
 	Hud_SetVisible( file.gameMenuButton, isPlayPanelActive )
 
@@ -261,7 +269,7 @@ void function UpdateCornerButtons()
 
 	Hud_SetEnabled( file.gameMenuButton, !IsDialog( GetActiveMenu() ) )
 
-	int count = GetOnlineFriendCount( false )
+	int count = GetSkyhookFriendCount()
 	if ( count > 0 )
 	{
 		HudElem_SetRuiArg( file.socialButton, "buttonText", "" + count )
@@ -275,16 +283,19 @@ void function UpdateCornerButtons()
 		InitButtonRCP( file.socialButton )
 	}
 
-	{
-		bool datacenterButtonVisible = false
-		if ( Lobby_GetSelectedPlaylist() != "" && IsFullyConnected() )
-		{
-			bool lowPop = IsLowPopPlaylist( Lobby_GetSelectedPlaylist() )
-			bool sameDC = GetCurrentMatchmakingDatacenterETA( Lobby_GetSelectedPlaylist() ).datacenterIdx == GetCurrentRankedMatchmakingDatacenterETA( Lobby_GetSelectedPlaylist() ).datacenterIdx
-			datacenterButtonVisible = isPlayPanelActive && lowPop && !sameDC && !AreWeMatchmaking()
-		}
+	Hud_SetVisible( file.datacenterButton, false )
 
-		Hud_SetVisible( file.datacenterButton, datacenterButtonVisible )
+	// Update native MatchmakingStatus RUI from live Steam Quick Match status
+	var mmStatusPanel = Hud_GetChild( file.menu, "MatchmakingStatus" )
+	if ( mmStatusPanel != null )
+	{
+		var mmRui = Hud_GetRui( mmStatusPanel )
+		bool qmActive = QuickMatch_IsActive()
+		MMStatusRui_SetSearchVisible( mmRui, qmActive )
+		if ( qmActive )
+			MMStatusRui_SetSearchText( mmRui, QuickMatch_GetStatus(), "", "", "", "" )
+		else
+			MMStatusRui_SetSearchText( mmRui, "", "", "", "", "" )
 	}
 }
 

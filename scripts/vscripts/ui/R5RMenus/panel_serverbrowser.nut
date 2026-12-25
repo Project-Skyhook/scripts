@@ -148,6 +148,7 @@ void function InitR5RServerBrowserPanel( var panel )
 {
 	file.panel = panel
 	file.menu = GetParentMenu( file.panel )
+	SetPanelTabTitle( panel, "SERVERS" )
 
 	file.browserFrameRui = Hud_GetRui( Hud_GetChild( file.panel, "BrowserFrame" ) )
 	file.colHeaderPanel = Hud_GetChild( file.panel, "ColHeaderPanel" )
@@ -276,6 +277,8 @@ void function InitR5RServerBrowserPanel( var panel )
 
 void function ServerBrowser_OnPanelShow( var panel )
 {
+	UI_SetPresentationType( ePresentationType.NO_MODELS )
+
 	if ( !file.wheelRegistered )
 	{
 		RegisterButtonPressedCallback( MOUSE_WHEEL_DOWN, ServerBrowser_OnMouseWheelDown )
@@ -287,6 +290,7 @@ void function ServerBrowser_OnPanelShow( var panel )
 	ServerBrowser_UpdateTabVisuals()
 	ServerBrowser_UpdateFilterBarVisibility()
 	ServerBrowser_ApplyFiltersAndRender( false )
+	RequestServerList()
 }
 
 void function ServerBrowser_OnPanelHide( var panel )
@@ -338,7 +342,8 @@ void function ServerBrowser_RefreshBtnClicked( var button )
 
 void function ServerBrowser_InviteFriendsClicked( var button )
 {
-	OpenSteamLobbyInviteDialog()
+	if ( !SteamParty_OpenInviteDialog() )
+		OpenSteamLobbyInviteDialog()
 }
 
 void function ServerBrowser_TabClicked( var button )
@@ -450,10 +455,13 @@ void function ServerBrowser_ToggleFavoriteClicked( var button )
 		return
 
 	expect ServerListing( sel )
-	if ( sel.svListKey in file.favorites && file.favorites[sel.svListKey] )
-		delete file.favorites[sel.svListKey]
-	else
+	bool nowFav = !(sel.svListKey in file.favorites && file.favorites[sel.svListKey])
+	SetServerFavorite( sel.svServerID, nowFav )
+
+	if ( nowFav )
 		file.favorites[sel.svListKey] <- true
+	else if ( sel.svListKey in file.favorites )
+		delete file.favorites[sel.svListKey]
 
 	ServerBrowser_UpdateFavoriteButtonVisual( sel.svListKey )
 	ServerBrowser_UpdateTabVisuals()
@@ -519,10 +527,17 @@ void function ServerBrowser_FriendBtnClicked( var button )
 	FriendListing fl = m_vFilteredFriendList[idx]
 	file.selectedFriendIdx = fl.friendIdx
 
-	// 1-click Join whenever the friend is in a joinable match!
-	if ( fl.inServer && fl.canJoin )
+	// 1-click Join whenever the friend is in a joinable match OR joinable Steam Party!
+	if ( fl.canJoin || GetSkyhookFriendCanJoinParty( fl.friendIdx ) )
 	{
-		ServerBrowser_StartFriendConnection( fl.friendIdx )
+		if ( fl.inServer )
+		{
+			ServerBrowser_StartFriendConnection( fl.friendIdx )
+		}
+		else
+		{
+			ConnectToSkyhookFriend( fl.friendIdx )
+		}
 		return
 	}
 
@@ -722,7 +737,7 @@ void function ServerBrowser_UpdateFilterBarVisibility()
 	foreach ( var ctrl in file.friendFilterCtrls )
 		Hud_SetVisible( ctrl, isFriends )
 
-	bool canInvite = (isFriends && GetHostedLobbyID() != "")
+	bool canInvite = (isFriends && IsSteamReady())
 	Hud_SetVisible( file.btnInviteFriends, canInvite )
 
 	// Update top-right FILTERS toggle visual
@@ -1238,6 +1253,7 @@ void function ServerBrowser_RefreshServerListing( bool refresh = true )
 	ServerBrowser_ReloadFriends()
 	m_vAllPlayers = 0
 	m_vServerList.clear()
+	file.favorites.clear()
 
 	int svServerCount = GetServerCount()
 	for ( int i = 0; i < svServerCount; i++ )
@@ -1259,6 +1275,9 @@ void function ServerBrowser_RefreshServerListing( bool refresh = true )
 		sv.svTransport = GetServerTransport( i )
 		sv.svFriendCount = GetServerFriendCount( i )
 		sv.svFriendNames = GetServerFriendNames( i )
+
+		if ( IsServerFavorite( i ) )
+			file.favorites[sv.svListKey] <- true
 
 		m_vAllPlayers += sv.svCurrentPlayers
 		m_vServerList.append( sv )
