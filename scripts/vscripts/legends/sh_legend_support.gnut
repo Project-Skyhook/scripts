@@ -1763,7 +1763,7 @@ ScreenSpaceData function GetScreenSpaceData( entity player, vector position )
 	ScreenSpaceData data
 	int screenWidth = GetScreenSize().width
 	int screenHeight = GetScreenSize().height
-	array<int> results = Hud.ToScreenSpaceClamped( position )
+	array<int> results = GetScreenPositionClamped( position )
 	data.deltaCenterX = ClampInt( results[0], 0, screenWidth ) - screenWidth / 2
 	data.deltaCenterY = screenHeight / 2 - ClampInt( results[1], 0, screenHeight )
 	data.degsFromCenter = RadToDeg( atan2( data.deltaCenterX, data.deltaCenterY ) )

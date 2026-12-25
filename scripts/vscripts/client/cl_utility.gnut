@@ -669,18 +669,12 @@ void function ClientCodeCallback_OnDevnetBugScreenshot()
 	player.ClientCommand( "OnDevnetBugScreenshot" )
 }
 
-//float[2] function GetScreenSpaceClamped( vector origin )
-//{
-//	UISize screenSize = GetScreenSize()
-//	var result = Hud.ToScreenSpaceClamped( origin )
-//	result = Hud.ClipScreenPositionToBox( result[0], result[1], 0, screenSize.width, 0, screenSize.height )
-//
-//	float[2] coordinates
-//	coordinates[0] = float( result[0] ) / float( screenSize.width )
-//	coordinates[1] = float( result[1] ) / float( screenSize.height )
-//
-//	return coordinates
-//}
+// Where a point in the world lies on the screen, in pixels. Hud is only usable in untyped files like this one.
+array<int> function GetScreenPositionClamped( vector origin )
+{
+	array result = expect array( Hud.ToScreenSpaceClamped( origin ) )
+	return [ int( result[0] ), int( result[1] ) ]
+}
 
 float function GetNextRespawnTime( entity player )
 {
