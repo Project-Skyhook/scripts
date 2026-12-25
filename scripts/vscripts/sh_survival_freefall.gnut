@@ -979,7 +979,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 		if ( slowZone && !_lastFrameSlowZone )
 		{
 			if ( freefallEnabled )
-				player.Anim_PlayOnly( "mp_pilot_freefall_fall2anticipate" )
+				player.Anim_PlayOnly( "ACT_MP_FREEFALL_TRANSITION_TO_ANTICIPATE" )
 
 			player.Anim_DisableUpdatePosition()
 			if ( player.Player_IsFreefalling() && !player.Player_IsFreefallAnticipating() )
@@ -1025,7 +1025,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 		}
 		else if ( !slowZone && _lastFrameSlowZone )
 		{
-			player.Anim_PlayOnly( "mp_pilot_freefall_landing2fall" )
+			player.Anim_PlayOnly( "ACT_MP_FREEFALL_TRANSITION_FROM_ANTICIPATE" )
 			player.Anim_DisableUpdatePosition()
 			if ( player.Player_IsFreefalling() && player.Player_IsFreefallAnticipating() )
 				player.Player_EndFreefallAnticipate()
