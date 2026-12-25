@@ -116,7 +116,7 @@ void function Akimbo_Init()
 	#if DEVELOPER
 		printt( "[Arenas Akimbo] Native backend available:", Akimbo_NativeAvailable() )
 	#endif
-	PrecacheModel( $"mdl/weapons/arms/arenas_revenant_pair.rmdl" )
+	PrecacheModel( $"mdl/weapons/arms/revenant_pair.rmdl" )
 	PrecacheWeapon( WPN_AKIMBO_P2020 )
 	PrecacheWeapon( WPN_AKIMBO_MOZAMBIQUE )
 	RegisterSignal( "Akimbo_Think" )
@@ -192,7 +192,7 @@ void function Akimbo_PlayerThink( entity player )
 					&& player.GetPlayerSettings() == $"settings/player/mp/pilot_survival_stealthy.rpak"
 				if ( needsPairArms != pairArms[0] )
 				{
-					player.SetArmsModelOverride( needsPairArms ? $"mdl/weapons/arms/arenas_revenant_pair.rmdl" : $"" )
+					player.SetArmsModelOverride( needsPairArms ? $"mdl/weapons/arms/revenant_pair.rmdl" : $"" )
 					pairArms[0] = needsPairArms
 				}
 				if ( !IsAlive( player ) )

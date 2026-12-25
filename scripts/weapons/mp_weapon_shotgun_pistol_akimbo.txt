@@ -5,7 +5,7 @@ WeaponData
 {
 	// The ADS shield would take the occupied alternate hand.
 	"allow_gibraltar_shield" "0"
-	"viewmodel" "mdl/weapons/arenas_akimbo/mozambique/ptpov_mozambique.rmdl"
+	"viewmodel" "mdl/weapons/akimbo/mozambique/ptpov_mozambique.rmdl"
 	"hud_icon" "rui/duels/65bbd199863eb59b"
 	"menu_icon" "rui/duels/65bbd199863eb59b"
 	"printname" "#WPN_AKIMBO_MOZAMBIQUE"
@@ -99,6 +99,6 @@ WeaponData
 			"viewkick_perm_pitch_base" "0.000000"
 			"viewkick_perm_pitch_random" "-0.250000"
 		}
-		legendary1 { "viewmodel" "mdl/weapons/arenas_akimbo/mozambique/ptpov_mozambique.rmdl" }
+		legendary1 { "viewmodel" "mdl/weapons/akimbo/mozambique/ptpov_mozambique.rmdl" }
 	}
 }

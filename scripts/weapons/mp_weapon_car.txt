@@ -147,10 +147,10 @@ WeaponData
 	"fire_rate" "15.500000"
 	"fire_mode" "automatic"
 	"is_semi_auto" "0"
-	"viewmodel" "mdl/weapons/arenas_akimbo/car/car_base_v.rmdl"
+	"viewmodel" "mdl/weapons/akimbo/car/car_base_v.rmdl"
 	"viewmodel_ads_rui_bottomleft_attachment" "RUI_BL_CROSSHAIR_CAR101"
 	"viewmodel_ads_centerpoint_attachment" "ADS_CENTER_SIGHT_CAR101"
-	"playermodel" "mdl/weapons/arenas_akimbo/car/car_base_w.rmdl"
+	"playermodel" "mdl/weapons/akimbo/car/car_base_w.rmdl"
 	"menu_icon" "rui/duels/377c6b2754f74489"
 	"hud_icon" "rui/duels/377c6b2754f74489"
 	"OnWeaponActivate" "Car_OnActivate"
@@ -180,7 +180,7 @@ WeaponData
 		highcal_mag_l2 { "ammo_clip_size" "25" }
 		highcal_mag_l3 { "ammo_clip_size" "28" }
 		highcal_mag_l4 { "ammo_clip_size" "28" }
-		legendary1 { "viewmodel" "mdl/weapons/arenas_akimbo/car/car_base_v.rmdl" "playermodel" "mdl/weapons/arenas_akimbo/car/car_base_w.rmdl" }
+		legendary1 { "viewmodel" "mdl/weapons/akimbo/car/car_base_v.rmdl" "playermodel" "mdl/weapons/akimbo/car/car_base_w.rmdl" }
 	}
 	UiData1
 	{

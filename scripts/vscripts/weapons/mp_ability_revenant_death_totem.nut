@@ -153,7 +153,7 @@ void function DeathTotem_RegisterSignals()
 
 void function MpAbilityRevenantDeathTotem_Init()
 {
-	PrecacheModel( $"mdl/props/revenant_totem/arenas_r_skull.rmdl" )
+	PrecacheModel( $"mdl/props/revenant_totem/r_skull.rmdl" )
 	#if CLIENT
 		RegisterSignal( "TotemSkullStop" )
 	#endif
@@ -1921,7 +1921,7 @@ void function TotemSkull( entity player, entity weapon )
 			current = clip
 			if ( clip != "" && view.LookupAttachment( "SPINE_C" ) > 0 )
 			{
-				entity prop = CreateClientSidePropDynamic( player.EyePosition(), player.EyeAngles(), $"mdl/props/revenant_totem/arenas_r_skull.rmdl" )
+				entity prop = CreateClientSidePropDynamic( player.EyePosition(), player.EyeAngles(), $"mdl/props/revenant_totem/r_skull.rmdl" )
 				if ( !IsValid( prop ) )
 					return
 				models.append( prop )

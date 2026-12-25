@@ -134,7 +134,7 @@ WeaponData
 //  Aesthetics
 //
 
-	viewmodel           "mdl/weapons/loba_rings/arenas_loba_ring.rmdl"
+	viewmodel           "mdl/weapons/loba_rings/loba_ring.rmdl"
 	playermodel         "mdl/weapons/loba_rings/w_loba_rings.rmdl"
 	projectilemodel     "mdl/weapons/loba_rings/w_loba_rings.rmdl"
 

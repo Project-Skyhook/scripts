@@ -61,13 +61,13 @@ const string MOUNTED_TURRET_CONFIRM_ACTIVITY = "ACT_VM_PRIMARYATTACK"
 const string MOUNTED_TURRET_DEPLOY_ANIM = "animseq/props/rampart_turret/rampart_turret/prop_rampart_turret_deploy.rseq"
 const string MOUNTED_TURRET_PROP_ANIM_PATH = "animseq/props/rampart_turret/rampart_turret/prop_rampart_turret_"
 const string MOUNTED_TURRET_REF = "REF"
-const asset MOUNTED_TURRET_CAMERA_MODEL = $"mdl/arenas/sheila_camera_offset.rmdl"
+const asset MOUNTED_TURRET_CAMERA_MODEL = $"mdl/props/sheila_camera_offset.rmdl"
 const asset MOUNTED_TURRET_STOCK_RAMPART_PROXY = $"mdl/Weapons/arms/pov_pilot_medium_rampart.rmdl"
-const asset MOUNTED_TURRET_OPERATOR_PROXY = $"mdl/arenas/sheila_operator/rampart.rmdl"
-const string MOUNTED_TURRET_OPERATOR_ANIM_PATH = "animseq/arenas/sheila_operator/"
+const asset MOUNTED_TURRET_OPERATOR_PROXY = $"mdl/props/sheila_operator/rampart.rmdl"
+const string MOUNTED_TURRET_OPERATOR_ANIM_PATH = "animseq/props/sheila_operator/"
 #if CLIENT
 const string MOUNTED_TURRET_STATIC_EYES = "STATIC_EYES"
-const string MOUNTED_TURRET_CAMERA_IDLE = "animseq/arenas/sheila_camera_offset/idle.rseq"
+const string MOUNTED_TURRET_CAMERA_IDLE = "animseq/props/sheila_camera_offset/idle.rseq"
 #endif
 const string MOUNTED_TURRET_USE_PROMPT = "#WPN_MOUNTED_TURRET_PLACEABLE_DYNAMIC"
 const float MOUNTED_TURRET_LEGACY_SEAT_DISTANCE = 39.0

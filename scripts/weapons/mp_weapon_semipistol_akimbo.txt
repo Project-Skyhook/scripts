@@ -7,7 +7,7 @@ WeaponData
 	"allow_gibraltar_shield" "0"
 	"zoom_time_in" "0.18"
 	"zoom_time_out" "0.16"
-	"viewmodel" "mdl/weapons/arenas_akimbo/p2020/ptpov_p2020.rmdl"
+	"viewmodel" "mdl/weapons/akimbo/p2020/ptpov_p2020.rmdl"
 	"hud_icon" "rui/duels/f829bb4eb26289ce"
 	"menu_icon" "rui/duels/f829bb4eb26289ce"
 	"printname" "#WPN_AKIMBO_P2020"
@@ -81,6 +81,6 @@ WeaponData
 			"spread_decay_delay" "0.150000"
 			"spread_decay_rate" "12"
 		}
-		legendary1 { "viewmodel" "mdl/weapons/arenas_akimbo/p2020/ptpov_p2020.rmdl" }
+		legendary1 { "viewmodel" "mdl/weapons/akimbo/p2020/ptpov_p2020.rmdl" }
 	}
 }
