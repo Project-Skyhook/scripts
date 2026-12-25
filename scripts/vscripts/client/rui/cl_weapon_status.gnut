@@ -662,7 +662,6 @@ void function ClearWeaponToggleHUD()
 	if ( rui != null )
 	{
 		RuiSetString( rui, "fireMode", "" )
-		RuiSetBool( rui, "hasFireMode", false )
 	}
 }
 
@@ -699,10 +698,8 @@ void function SetWeaponToggleHUD( asset icon, string modeName, bool hasFireMode,
 	var rui = ClWeaponStatus_GetWeaponHudRui( GetLocalViewPlayer() )
 	if ( rui != null )
 	{
-		RuiSetBool( rui, "hasFireMode", hasFireMode )
 		RuiSetString( rui, "fireMode", modeName )
 		RuiSetImage( rui, "fireModeIcon", icon )
-		RuiSetBool( rui, "isAltFire", isAltFire )
 	}
 }
 
