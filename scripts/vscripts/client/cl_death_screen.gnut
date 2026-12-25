@@ -615,13 +615,18 @@ void function UICallback_ShowSquadSummary( var headerElem, var headerDataElem )
 
 	if ( shouldFadeInData )
 	{
-		RuiSetFloat( nestedRui, "fadeInTime", 1.0 )
-		RuiSetFloat( nestedRui, "fadeInDelay", 1.0 )
+		RuiSetFloat( nestedRui, "fadeInTime", 0.5 )
+		RuiSetFloat( nestedRui, "fadeInDelay", 0.15 )
 		RuiSetFloat( nestedRui, "startTime", Time() )
 	}
 
-	RuiSetInt( nestedRui, "placementNum", squadSummaryData.squadPlacement )
-	RuiSetInt( nestedRui, "placementOutOf", clientPlayer.GetPersistentVarAsInt( "lastGameSquads" ) )
+	int placementNum = maxint( squadSummaryData.squadPlacement, 1 )
+	int placementOutOf = clientPlayer.GetPersistentVarAsInt( "lastGameSquads" )
+	if ( placementOutOf < placementNum )
+		placementOutOf = maxint( placementNum, GetGlobalNetInt( "squadsRemainingCount" ) + 1 )
+
+	RuiSetInt( nestedRui, "placementNum", placementNum )
+	RuiSetInt( nestedRui, "placementOutOf", placementOutOf )
 	RuiSetInt( nestedRui, "squadKills", squadKillCount )
 
 	if ( IsSoloMode() )
@@ -1045,8 +1050,8 @@ void function PopulatePlayerStatsRui( var gladCardRui, int index, bool connected
 
 	bool shouldFadeIn = !file.hasShownSquadSummary
 
-	float fadeInTime  = shouldFadeIn ? 1.5 : 0.0
-	float fadeInDelay = shouldFadeIn ? 2.0 : 0.0
+	float fadeInTime  = shouldFadeIn ? 0.5 : 0.0
+	float fadeInDelay = shouldFadeIn ? 0.2 : 0.0
 
 	RuiSetFloat( gladCardRui, "fadeInTime", fadeInTime )    //
 	RuiSetFloat( gladCardRui, "fadeInDelay", fadeInDelay )    //
@@ -1341,7 +1346,10 @@ void function DeathRecapShow( var recapElem )
 
 	//
 
-	Assert( file.recapGladCardDataTable.len() == 0, "recapGladCardDataTable wasn't empty " + file.recapGladCardDataTable.len() )
+	// Clean up any leftover gladiator cards before re-populating (prevents assert on rapid tab switches)
+	foreach ( cardData in file.recapGladCardDataTable )
+		CleanupNestedGladiatorCard( cardData.cardHandle )
+	file.recapGladCardDataTable.clear()
 
 	//
 	RuiDestroyNestedIfAlive( recapRui, "cardSlot0" )

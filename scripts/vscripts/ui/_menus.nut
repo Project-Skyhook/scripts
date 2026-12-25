@@ -433,6 +433,9 @@ bool function UICodeCallback_LevelLoadingStarted( string levelname )
 			return false
 	#endif
 
+	if ( SkyhookMigration_IsMigrating() )
+		return false
+
 	return true
 }
 
@@ -445,6 +448,9 @@ bool function UICodeCallback_UpdateLoadingLevelName( string levelname )
 		if ( !Console_IsSignedIn() )
 			return false
 	#endif
+
+	if ( SkyhookMigration_IsMigrating() )
+		return false
 
 	return true
 }
@@ -2386,7 +2392,7 @@ void function UpdateAmIPartyLeader()
 {
 	while ( true )
 	{
-		SetMenuVarBool( "isPartyLeader", AmIPartyLeader() )
+		SetMenuVarBool( "isPartyLeader", SteamParty_IsLeader() )
 		WaitFrame()
 	}
 }
@@ -2451,7 +2457,7 @@ void function UpdateOrigin_IsEnabled()
 {
 	while ( true )
 	{
-		SetMenuVarBool( "ORIGIN_isEnabled", Origin_IsEnabled() )
+		SetMenuVarBool( "ORIGIN_isEnabled", IsSteamReady() )
 		WaitFrame()
 	}
 }
@@ -2460,7 +2466,7 @@ void function UpdateOrigin_IsJoinable()
 {
 	while ( true )
 	{
-		SetMenuVarBool( "ORIGIN_isJoinable", Origin_IsJoinable() )
+		SetMenuVarBool( "ORIGIN_isJoinable", IsSteamReady() )
 		WaitFrame()
 	}
 }
@@ -2477,18 +2483,8 @@ void function UpdateIsGamepadActive()
 
 void function InviteFriends()
 {
-	#if PC_PROG
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText = "#UNAVAILABLE"
-			dialogData.messageText = "#ORIGIN_UNDERAGE_ONLINE"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
-
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-	#endif
+	if ( SteamParty_OpenInviteDialog() )
+		return
 
 	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
@@ -2637,10 +2633,10 @@ void function UICodeCallback_PartyUpdated()
 
 	ShowNotification()
 
-	if ( AmIPartyLeader() )
+	if ( SteamParty_IsLeader() )
 	{
 		string activeSearchingPlaylist = GetActiveSearchingPlaylist()
-		if ( activeSearchingPlaylist != "" && !CanPlaylistFitPartySize( activeSearchingPlaylist, GetPartySize(), IsSendOpenInviteTrue() ) )
+		if ( activeSearchingPlaylist != "" && !CanPlaylistFitPartySize( activeSearchingPlaylist, maxint( 1, SteamParty_GetMemberCount() ), IsSendOpenInviteTrue() ) )
 			CancelMatchSearch()
 	}
 }

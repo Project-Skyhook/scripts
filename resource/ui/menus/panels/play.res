@@ -80,7 +80,8 @@
         classname               "MenuButton"
         wide					367
         tall					38
-        ypos                    16
+        ypos                    8
+        zpos                    12
         rui                     "ui/generic_button.rpak"
         labelText               ""
         visible					1
@@ -88,11 +89,11 @@
 
         navUp                   InviteFriendsButton0
         navRight                InviteFriendsButton0
-        navDown                 ModeButton
+        navDown                 GamemodeSelectV2Button
 
         proportionalToParent    1
 
-        pin_to_sibling			ModeButton
+        pin_to_sibling			GamemodeSelectV2Button
         pin_corner_to_sibling	BOTTOM_LEFT
         pin_to_sibling_corner	TOP_LEFT
     }
@@ -125,12 +126,12 @@
     GamemodeSelectV2Button
     {
         ControlName				RuiButton
-        classname               "MenuButton MatchmakingStatusRui"
+        classname               "GamemodeSelectV2BtnClass"
         wide					367
         tall					168
         ypos                    13
         zpos                    10
-        rui                     "ui/gamemode_select_v2_lobby_button.rpak"
+        rui                     "ui/gm_lobby_button.rpak"
         labelText               ""
         visible					1
         cursorVelocityModifier  0.7
@@ -170,13 +171,16 @@
     RankedBadge
     {
         ControlName				RuiButton
+        classname               "RankedBadgeBtnClass"
         wide					367
-        tall					139
-        ypos                    0
+        tall					88
+        ypos                    8
         xpos                    0
-        rui                     "ui/ranked_badge_lobby.rpak"
+        zpos                    12
+        rui                     "ui/gm_ranked_badge.rpak"
         labelText               ""
         visible					0
+        cursorVelocityModifier  0.7
 
         proportionalToParent    1
 

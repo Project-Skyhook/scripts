@@ -106,7 +106,7 @@ ConfirmDialogData function GetSurveyDialogDataByRef( string surveyRef )
 array<string> function GetSurveysOfType( int surveyType )
 {
 	Assert( surveyType < eSurveyType._COUNT, "Invalid surveyType " + surveyType )
-	if ( surveyType < 0 || surveyType >= eSurveyType._COUNT )
+	if ( surveyType < 0 || surveyType >= eSurveyType._COUNT || !IsConnected() )
 		return []
 
 	string typeString = surveyTypeToNameMap[surveyType]
@@ -119,7 +119,7 @@ array<string> function GetSurveysOfType( int surveyType )
 float function GetSurveySampleRateByType( int surveyType )
 {
 	Assert( surveyType < eSurveyType._COUNT, "Invalid surveyType " + surveyType )
-	if ( surveyType < 0 || surveyType >= eSurveyType._COUNT )
+	if ( surveyType < 0 || surveyType >= eSurveyType._COUNT || !IsConnected() )
 		return 0.0
 
 	float sampleRate = GetCurrentPlaylistVarFloat( "survey_sample_rate", 0.0 )

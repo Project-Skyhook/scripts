@@ -192,29 +192,15 @@ void function ClientCallback_UpdatePlayerOverlayButton( var panel, var overlayBu
 	}
 
 
-	bool canAddFriend = CanSendFriendRequest( GetUIPlayer() )
-	bool canInviteParty = CanInviteSquadMate( uid ) && CanInviteToparty() == 0
-
-	if ( canAddFriend )
-	{
-		CommunityFriends friends = GetFriendInfo()
-		foreach ( id in friends.ids )
-		{
-			if ( uid == id )
-			{
-				canAddFriend = false
-				break
-			}
-		}
-	}
+	bool canAddFriend = IsSteamReady()
+	bool canInviteParty = IsSteamReady() && SteamParty_GetMemberCount() < 3
 
 	if ( canInviteParty )
 	{
-
-		Party myParty = GetParty()
-		foreach ( p in myParty.members )
+		int partyCount = SteamParty_GetMemberCount()
+		for ( int i = 0; i < partyCount; i++ )
 		{
-			if ( p.uid == uid )
+			if ( SteamParty_GetMemberSteamID( i ) == uid )
 			{
 				canInviteParty = false
 				break
@@ -257,17 +243,16 @@ void function OnOverlayClick( var button )
 {
 	string uid = GetUIDForButton( button )
 
-	if ( uid == "" )
+	if ( uid == "" || !IsSteamReady() )
 		return
 
-	bool canInviteParty = CanInviteSquadMate( uid ) && CanInviteToparty() == 0
-
+	bool canInviteParty = SteamParty_GetMemberCount() < 3
 	if ( canInviteParty )
 	{
-		Party myParty = GetParty()
-		foreach ( p in myParty.members )
+		int partyCount = SteamParty_GetMemberCount()
+		for ( int i = 0; i < partyCount; i++ )
 		{
-			if ( p.uid == uid )
+			if ( SteamParty_GetMemberSteamID( i ) == uid )
 			{
 				canInviteParty = false
 				break
@@ -278,42 +263,27 @@ void function OnOverlayClick( var button )
 	if ( !canInviteParty )
 		return
 
-	ToolTipData td = Hud_GetToolTipData( button )
-	td.actionHint2 = "#STATUS_PARTY_REQUEST_SENT"
-
-	DoInviteToParty( [ uid ] )
+	if ( SteamParty_InviteSteamID( uid ) )
+	{
+		ToolTipData td = Hud_GetToolTipData( button )
+		td.actionHint2 = "#STATUS_PARTY_REQUEST_SENT"
+		Hud_SetToolTipData( button, td )
+	}
 }
 
 void function OnOverlayClickRight( var button )
 {
 	string uid = GetUIDForButton( button )
 
-	if ( uid == "" )
-		return
-
-	bool canAddFriend = CanSendFriendRequest( GetUIPlayer() )
-
-	if ( canAddFriend )
-	{
-		CommunityFriends friends = GetFriendInfo()
-		foreach ( id in friends.ids )
-		{
-			if ( uid == id )
-			{
-				canAddFriend = false
-				break
-			}
-		}
-	}
-
-	if ( !canAddFriend )
+	if ( uid == "" || !IsSteamReady() )
 		return
 
 	ToolTipData td = Hud_GetToolTipData( button )
 	td.actionHint1 = "#STATUS_FRIEND_REQUEST_SENT"
+	Hud_SetToolTipData( button, td )
 
 	EmitUISound( "UI_Menu_InviteFriend_Send" )
-	DoInviteToBeFriend( uid )
+	Steam_OpenAddFriendOverlay( uid )
 }
 
 void function RegisterButtonForUID( var button )

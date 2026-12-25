@@ -789,8 +789,12 @@ void function PlayerOrNPCKilled( entity ent, var damageInfo )
 	// Respawn Kill INFECTION!!
 	if ( ent.IsPlayer() && attacker.IsPlayer() && !DEV_ShouldIgnorePersistence() )
 	{
-		if ( ent.GetPersistentVar( "respawnKillInfected" ) && !attacker.GetPersistentVar( "respawnKillInfected" ) )
-			attacker.SetPersistentVar( "respawnKillInfected", true )
+		try
+		{
+			if ( ent.GetPersistentVar( "respawnKillInfected" ) && !attacker.GetPersistentVar( "respawnKillInfected" ) )
+				attacker.SetPersistentVar( "respawnKillInfected", true )
+		}
+		catch ( eInfect ) {}
 	}
 
 	if ( gamePlayingOrSuddenDeath )
@@ -2072,8 +2076,12 @@ void function ClearPostGameScoreboardData( entity player )
 	if ( !IsValid( player ) || !player.IsPlayer() )
 		return
 
-	player.SetPersistentVar( "isPostGameScoreboardValid", false )
-	player.SetPersistentVar( "isFDPostGameScoreboardValid", false )
+	try
+	{
+		player.SetPersistentVar( "isPostGameScoreboardValid", false )
+		player.SetPersistentVar( "isFDPostGameScoreboardValid", false )
+	}
+	catch ( ePostSb ) {}
 }
 
 bool function ShouldShowLossProtectionOnEOG( entity player )

@@ -31,6 +31,7 @@ global function AutoPlayer_GetPlayerInventory
 global function AutoPlayer_GetWeaponCount
 global function AutoPlayer_GetNeededAmmoTypes
 global function AutoPlayer_IsLootUseful
+global function AutoPlayer_IsWeakStarterWeapon
 global function AutoPlayerScript_IsAttachmentAnUpgrade
 global function AutoPlayerScript_CheckLootPriority
 global function AutoPlayerScript_CountItemStacksInInventory
@@ -55,6 +56,9 @@ global function AutoPlayer_PingOnDown
 global function Autoplayer_AddPathExclusionZone
 global function Autoplayer_RemovePathExclusionZone
 global function AutoPlayer_GetBestDeathboxLoot
+global function AutoPlayer_GetArmorSwapFromDeathbox
+global function AutoPlayer_HasThrowableOrdnance
+global function AutoPlayer_GetWeaponAmmoTotal
 #endif
 
 global const int AUTO_PLAYER_LOOT_TYPE_OTHER        = 0
@@ -463,6 +467,11 @@ bool function AutoPlayerScript_IsAttachmentAnUpgrade( entity player, LootData lo
 	return installedTier < lootData.tier
 }
 
+bool function AutoPlayer_IsWeakStarterWeapon( string ref )
+{
+	return ref == "mp_weapon_shotgun_pistol" || ref == "mp_weapon_semipistol"
+}
+
 bool function AutoPlayer_IsLootUseful( entity player, LootData lootData, array<string> neededAmmoTypes )
 {
 	if ( lootData.ref == "" )
@@ -485,11 +494,25 @@ bool function AutoPlayer_IsLootUseful( entity player, LootData lootData, array<s
 	else if ( lootData.lootType == eLootType.MAINWEAPON )
 	{
 		int weaponCount = AutoPlayer_GetWeaponCount( player )
-		if ( weaponCount >= 2 )
-			return false
+		bool candIsWeak = AutoPlayer_IsWeakStarterWeapon( lootData.ref )
 
-		// Skip weak starter pistols once we already hold a real primary
-		if ( weaponCount >= 1 && (lootData.ref == "mp_weapon_shotgun_pistol" || lootData.ref == "mp_weapon_semipistol") )
+		if ( weaponCount >= 2 )
+		{
+			// Allow upgrading out of weak starter pistols (P2020 / Mozambique) into a real primary!
+			if ( candIsWeak )
+				return false
+			entity w0 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+			entity w1 = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+			bool hasWeak = (IsValid( w0 ) && AutoPlayer_IsWeakStarterWeapon( w0.GetWeaponClassName() )) ||
+				(IsValid( w1 ) && AutoPlayer_IsWeakStarterWeapon( w1.GetWeaponClassName() ))
+			if ( !hasWeak )
+				return false
+			if ( (IsValid( w0 ) && lootData.ref == w0.GetWeaponClassName()) || (IsValid( w1 ) && lootData.ref == w1.GetWeaponClassName()) )
+				return false
+			return true
+		}
+
+		if ( weaponCount >= 1 && candIsWeak )
 			return false
 
 		if ( weaponCount == 1 )
@@ -971,6 +994,72 @@ entity function AutoPlayer_GetBestDeathboxLoot( entity player, entity deathBox )
 		}
 	}
 	return bestItem
+}
+
+entity function AutoPlayer_GetArmorSwapFromDeathbox( entity player, entity deathBox )
+{
+	if ( !IsValid( player ) || !IsValid( deathBox ) )
+		return null
+
+	int curShield = player.GetShieldHealth()
+	int maxShield = player.GetShieldHealthMax()
+	if ( curShield >= 50 && curShield >= maxShield )
+		return null
+
+	int curTier = EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ).tier
+	entity bestArmor = null
+	int bestTier = -1
+
+	foreach ( entity item in deathBox.GetLinkEntArray() )
+	{
+		if ( !IsValid( item ) )
+			continue
+		LootData data = SURVIVAL_Loot_GetLootDataByIndex( item.GetSurvivalInt() )
+		if ( data.lootType != eLootType.ARMOR )
+			continue
+		// Any armor tier >= 1 gives instant 50+ fresh shield when cracked!
+		if ( data.tier > bestTier && (data.tier >= curTier || curShield < 25) )
+		{
+			bestTier = data.tier
+			bestArmor = item
+		}
+	}
+	return bestArmor
+}
+
+bool function AutoPlayer_HasThrowableOrdnance( entity player )
+{
+	if ( !IsValid( player ) )
+		return false
+	foreach ( ConsumableInventoryItem invItem in SURVIVAL_GetPlayerInventory( player ) )
+	{
+		LootData lData = SURVIVAL_Loot_GetLootDataByIndex( invItem.type )
+		if ( lData.lootType == eLootType.ORDNANCE && invItem.count > 0 )
+			return true
+	}
+	return false
+}
+
+int function AutoPlayer_GetWeaponAmmoTotal( entity player )
+{
+	if ( !IsValid( player ) )
+		return 0
+	int total = 0
+	array<int> countedPools
+	for ( int slot = 0; slot < 2; ++slot )
+	{
+		entity w = player.GetNormalWeapon( slot )
+		if ( !IsValid( w ) )
+			continue
+		total += w.GetWeaponPrimaryClipCount()
+		int poolType = w.GetWeaponAmmoPoolType()
+		if ( poolType >= 0 && !countedPools.contains( poolType ) )
+		{
+			countedPools.append( poolType )
+			total += player.AmmoPool_GetCount( poolType )
+		}
+	}
+	return total
 }
 
 void function AutoPlayer_PingOnDown( entity player, int pingType, vector pingPosition, entity pingEntity )

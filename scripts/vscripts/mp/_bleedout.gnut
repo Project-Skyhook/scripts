@@ -115,6 +115,23 @@ void function Bleedout_OnClientConnected( entity player )
 
 void function Bleedout_OnClientDisconnected( entity player )
 {
+	if ( IsValid( player ) )
+		player.ClearParent()
+
+	if ( player in file.IsGivingFirstAidTo )
+	{
+		entity target = file.IsGivingFirstAidTo[ player ]
+		if ( IsValid( target ) )
+			target.ClearParent()
+	}
+
+	if ( player in file.IsGettingFirstAidFrom )
+	{
+		entity healer = file.IsGettingFirstAidFrom[ player ]
+		if ( IsValid( healer ) )
+			healer.ClearParent()
+	}
+
 	if ( player in file.playerBleedoutWaypoint )
 	{
 		entity wp = file.playerBleedoutWaypoint[ player ]

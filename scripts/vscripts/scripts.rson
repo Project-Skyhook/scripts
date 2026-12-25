@@ -442,6 +442,7 @@ Scripts:
 	mp/_codecallbacks.gnut
 	mp/_gamestate.nut
 	mp/_skyhook_persistence.gnut
+	mp/_skyhook_host_migration.gnut
 	mp/_goblin_dropship.nut
 	//mp/_loadout_crate.nut
 	mp/_music.gnut

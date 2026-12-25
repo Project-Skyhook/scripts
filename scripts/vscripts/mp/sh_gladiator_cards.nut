@@ -9,6 +9,10 @@ global function ShGladiatorCards_LevelShutdown
 global function AreGladiatorCardsEnabled
 #endif
 
+#if SERVER
+global function GladiatorCards_RefreshPlayerBadgesAndTrackers
+#endif
+
 #if CLIENT
 global function CreateNestedGladiatorCard
 global function CleanupNestedGladiatorCard
@@ -1403,6 +1407,55 @@ void function ManageGladiatorCardBadgeState( EHI playerEHI, int badgeIndex, Item
 
 	int tier = GetPlayerBadgeDataInteger( playerEHI, badge, badgeIndex, character )
 	SetIntegerLoadoutSlot( playerEHI, entry, tier == -1 ? 0 : tier )
+}
+
+void function GladiatorCards_RefreshPlayerBadgesAndTrackers( entity player )
+{
+	if ( !IsValid( player ) )
+		return
+
+	EHI playerEHI = ToEHI( player )
+	if ( !LoadoutSlot_IsReady( playerEHI, Loadout_CharacterClass() ) )
+		return
+
+	ItemFlavor character = LoadoutSlot_GetItemFlavor( playerEHI, Loadout_CharacterClass() )
+	for ( int badgeIndex = 0; badgeIndex < GLADIATOR_CARDS_NUM_BADGES; badgeIndex++ )
+	{
+		LoadoutEntry badgeSlot = Loadout_GladiatorCardBadge( character, badgeIndex )
+		if ( LoadoutSlot_IsReady( playerEHI, badgeSlot ) )
+		{
+			ItemFlavor badge = LoadoutSlot_GetItemFlavor( playerEHI, badgeSlot )
+			ManageGladiatorCardBadgeState( playerEHI, badgeIndex, badge )
+		}
+	}
+
+	for ( int trackerIndex = 0; trackerIndex < GLADIATOR_CARDS_NUM_TRACKERS; trackerIndex++ )
+	{
+		LoadoutEntry trackerSlot = Loadout_GladiatorCardStatTracker( character, trackerIndex )
+		LoadoutEntry valueSlot = Loadout_GladiatorCardStatTrackerValue( character, trackerIndex )
+		if ( LoadoutSlot_IsReady( playerEHI, trackerSlot ) )
+		{
+			ItemFlavor tracker = LoadoutSlot_GetItemFlavor( playerEHI, trackerSlot )
+			if ( !GladiatorCardTracker_IsTheEmpty( tracker ) )
+			{
+				string desiredStatRef = GladiatorCardStatTracker_GetStatRef( tracker, character )
+				if ( IsValidStatEntryRef( desiredStatRef ) )
+				{
+					StatEntry desiredStat = GetStatEntryByRef( desiredStatRef )
+					if ( StatEntry_GetType( desiredStat ) == eStatType.INT )
+					{
+						int curVal = GetStat_Int( player, desiredStat )
+						SetIntegerLoadoutSlot( playerEHI, valueSlot, int( float( curVal ) * GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION ) )
+					}
+					else if ( StatEntry_GetType( desiredStat ) == eStatType.FLOAT )
+					{
+						float curVal = GetStat_Float( player, desiredStat )
+						SetIntegerLoadoutSlot( playerEHI, valueSlot, int( curVal * GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION ) )
+					}
+				}
+			}
+		}
+	}
 }
 #endif
 

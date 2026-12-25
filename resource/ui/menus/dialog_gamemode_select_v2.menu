@@ -21,210 +21,568 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 		ScreenBlur
 		{
 			ControlName				Label
-            labelText               ""
+			labelText				""
 		}
 
-        ScreenFrame
-        {
-            ControlName				RuiPanel
-            xpos					0
-            ypos					0
-            wide					%100
-            tall					%100
-            visible					1
-            enabled 				1
-            scaleImage				1
-            rui                     "ui/screen_blur.rpak"
-            drawColor				"255 255 255 255"
-        }
-
-        Cover
-        {
-            ControlName				ImagePanel
-            xpos					0
-            ypos					0
-            wide                    %200
-            tall					%200
-            visible					1
-            enabled 				1
-            scaleImage				1
-            image					"vgui/HUD/white"
-            drawColor				"0 0 0 200"
-
-            pin_to_sibling			ScreenFrame
-            pin_corner_to_sibling	CENTER
-            pin_to_sibling_corner	CENTER
-        }
-
-        CloseButton
-        {
-            ControlName             BaseModHybridButton
-            xpos					0
-            ypos					0
-            wide					%100
-            tall					%100
-            labelText               ""
-            visible                 1
-            sound_accept            "UI_Menu_SelectMode_Close"
-        }
-
-        GameModeSelectPanel
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					1500
-            tall					475
-            xpos                    -48
-            ypos                    -110
-            zpos                    5
-            rui                     "ui/gamemode_select_v2_bg_panel.rpak"
-            labelText               ""
-            visible					1
-            cursorVelocityModifier  0.7
-
-            pin_to_sibling			CloseButton
-            pin_corner_to_sibling	BOTTOM_LEFT
-            pin_to_sibling_corner	BOTTOM_LEFT
-        }
-
-		GameModeSelectAnchor
+		ScreenFrame
 		{
-			ControlName				Label
-            labelText               ""
-
-            wide					0
-            tall					0
-            xpos                    0
-            ypos                    -80
-
-            pin_to_sibling			GameModeSelectPanel
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_LEFT
+			ControlName				RuiPanel
+			xpos					0
+			ypos					0
+			zpos					0
+			wide					%100
+			tall					%100
+			visible					1
+			enabled					1
+			scaleImage				1
+			rui						"ui/screen_blur.rpak"
+			drawColor				"255 255 255 255"
 		}
 
-        GameModeButton0
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					160
-            tall					365
-            xpos                    48
-            zpos                    10
-            rui                     "ui/gamemode_select_v2_button.rpak"
-            labelText               ""
-            visible					1
-            tabPosition             1
-            cursorVelocityModifier  0.7
-            sound_accept            "UI_Menu_GameMode_Select"
+		CloseButton
+		{
+			ControlName				BaseModHybridButton
+			xpos					0
+			ypos					0
+			zpos					1
+			wide					%100
+			tall					%100
+			labelText				""
+			visible					1
+			sound_accept			"UI_Menu_SelectMode_Close"
+		}
 
-            ruiArgs
-            {
-                lockIconEnabled 0
-            }
+		// Main Full-Screen Modern Apex Frame (1920x1080)
+		GmSelectFrame
+		{
+			ControlName				RuiPanel
+			xpos					0
+			ypos					0
+			zpos					2
+			wide					1920
+			tall					1080
+			visible					1
+			rui						"ui/gm_select_frame.rpak"
 
+			ruiArgs
+			{
+				titleText			"SELECT A GAME MODE"
+				col0Hdr				"APEX GAMES - BATTLE ROYALE"
+				col1Hdr				"COMPETITIVE"
+				col2Hdr				"MIXTAPE"
+				col3Hdr				"PRACTICE"
+				layoutMode			0
+				activeModeLabel		"PLAY APEX - TRIOS"
+				activeMapLabel		"World's Edge S3"
+			}
+		}
 
-            navRight                GameModeButton1
+		// Native Apex Top Tab Bar (exact same RUI & slanted tabs as LobbyMenu)
+		TabsBg
+		{
+			ControlName				RuiPanel
+			xpos					0
+			ypos					0
+			zpos					10
+			wide					f0
+			tall					84
+			visible					1
+			enabled					1
+			rui						"ui/tabs_background.rpak"
+		}
 
-            pin_to_sibling			GameModeSelectAnchor
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_RIGHT
-        }
+		Logo
+		{
+			ControlName				RuiPanel
+			InheritProperties		Logo
+			zpos					14
+			pin_to_sibling			TabsBg
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
+		// 4 Centered Native Slanted Apex Lobby Tabs (284x84, 80px diagonal interlock, x=512..1408)
+		GmTab0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmTopTabClass
+			scriptID				0
+			wide					284
+			tall					84
+			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
+			xpos					-512
+			ypos					0
+			zpos					12
+			visible					1
+			enabled					1
+			labelText				""
+			rui						"ui/tab_button_lobby.rpak"
+			cursorVelocityModifier	0.7
+			sound_focus				"UI_Menu_Focus_Large"
+			sound_accept			"UI_Menu_ApexTab_Select"
+			ruiArgs { buttonText "PUBLIC MATCH" isInactive 0 }
+			pin_to_sibling			TabsBg
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-        GameModeButton1
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					160
-            tall					365
-            xpos                    48
-            zpos                    10
-            rui                     "ui/gamemode_select_v2_button.rpak"
-            labelText               ""
-            visible					1
-            cursorVelocityModifier  0.7
-            sound_accept            "UI_Menu_GameMode_Select"
+		GmTab1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmTopTabClass
+			scriptID				1
+			wide					284
+			tall					84
+			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
+			xpos					-716
+			ypos					0
+			zpos					12
+			visible					1
+			enabled					1
+			labelText				""
+			rui						"ui/tab_button_lobby.rpak"
+			cursorVelocityModifier	0.7
+			sound_focus				"UI_Menu_Focus_Large"
+			sound_accept			"UI_Menu_ApexTab_Select"
+			ruiArgs { buttonText "LTM & EVENTS" isInactive 0 }
+			pin_to_sibling			TabsBg
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            navLeft                 GameModeButton0
-            navRight                GameModeButton2
+		GmTab2
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmTopTabClass
+			scriptID				2
+			wide					284
+			tall					84
+			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
+			xpos					-920
+			ypos					0
+			zpos					12
+			visible					1
+			enabled					1
+			labelText				""
+			rui						"ui/tab_button_lobby.rpak"
+			cursorVelocityModifier	0.7
+			sound_focus				"UI_Menu_Focus_Large"
+			sound_accept			"UI_Menu_ApexTab_Select"
+			ruiArgs { buttonText "ARENAS" isInactive 0 }
+			pin_to_sibling			TabsBg
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            pin_to_sibling			GameModeButton0
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_RIGHT
-        }
+		GmTab3
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmTopTabClass
+			scriptID				3
+			wide					284
+			tall					84
+			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
+			xpos					-1124
+			ypos					0
+			zpos					12
+			visible					1
+			enabled					1
+			labelText				""
+			rui						"ui/tab_button_lobby.rpak"
+			cursorVelocityModifier	0.7
+			sound_focus				"UI_Menu_Focus_Large"
+			sound_accept			"UI_Menu_ApexTab_Select"
+			ruiArgs { buttonText "PRIVATE" isInactive 0 }
+			pin_to_sibling			TabsBg
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
+		// 4 Tall Showcase Mode Cards (386x650, y=212) — PUBLIC MATCH cols 0..2 + LTM cols 0..3
+		GmCard0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmModeCardClass
+			scriptID				0
+			wide					386
+			tall					650
+			xpos					-166
+			ypos					-212
+			zpos					10
+			visible					1
+			enabled					1
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "PLAY APEX" subtitleText "" mapText "" metaText "" accentType 0 isSelected 0 isFocused 0 isComingSoon 0 isVisible 1 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-        GameModeButton2
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					365
-            tall					365
-            xpos                    48
-            zpos                    10
-            rui                     "ui/gamemode_select_v2_button.rpak"
-            labelText               ""
-            visible					1
-            cursorVelocityModifier  0.7
-            sound_accept            "UI_Menu_GameMode_Select"
+		GmCard1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmModeCardClass
+			scriptID				1
+			wide					386
+			tall					650
+			xpos					-568
+			ypos					-212
+			zpos					10
+			visible					1
+			enabled					1
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "RANKED LEAGUES" subtitleText "" mapText "" metaText "" accentType 1 isSelected 0 isFocused 0 isComingSoon 0 isVisible 1 showRankCrest 1 crestText "SERIES 2" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            navLeft                 GameModeButton1
-            navRight                GameModeButton3
+		GmCard2
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmModeCardClass
+			scriptID				2
+			wide					386
+			tall					650
+			xpos					-970
+			ypos					-212
+			zpos					10
+			visible					1
+			enabled					1
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "MIXTAPE" subtitleText "" mapText "" metaText "" accentType 2 isSelected 0 isFocused 0 isComingSoon 0 isVisible 1 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            pin_to_sibling			GameModeButton1
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_RIGHT
-        }
+		GmCard3
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmModeCardClass
+			scriptID				3
+			wide					386
+			tall					650
+			xpos					-1372
+			ypos					-212
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "" subtitleText "" mapText "" metaText "" accentType 3 isSelected 0 isFocused 0 isComingSoon 0 isVisible 0 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
+		// 3 Centered Tall Arenas Cards (386x650, y=212, COMING SOON locked showcase!)
+		GmArena0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmArenaCardClass
+			scriptID				0
+			wide					386
+			tall					650
+			xpos					-366
+			ypos					-212
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			ruiArgs { titleText "ARENAS (3V3)" subtitleText "Round-based 3v3 tactical combat with buy phase." mapText "Phase Runner" metaText "3V3  ·  BUY PHASE" accentType 5 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-        GameModeButton3
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					365
-            tall					365
-            xpos                    48
-            zpos                    10
-            rui                     "ui/gamemode_select_v2_button.rpak"
-            labelText               ""
-            visible					1
-            cursorVelocityModifier  0.7
-            sound_accept            "UI_Menu_GameMode_Select"
+		GmArena1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmArenaCardClass
+			scriptID				1
+			wide					386
+			tall					650
+			xpos					-768
+			ypos					-212
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			ruiArgs { titleText "RANKED ARENAS" subtitleText "Climb the Arenas ranks in intense 3v3 sudden-death rounds." mapText "Party Crasher" metaText "COMPETITIVE  ·  3V3" accentType 1 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            navLeft                 GameModeButton2
-            navRight                GameModeButton4
+		GmArena2
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmArenaCardClass
+			scriptID				2
+			wide					386
+			tall					650
+			xpos					-1170
+			ypos					-212
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_mode_card.rpak"
+			cursorVelocityModifier	0.7
+			ruiArgs { titleText "ARENAS FLASH EVENT" subtitleText "Rotating Arena maps with custom loadouts and overtime." mapText "Overflow" metaText "ROTATING MAPS" accentType 4 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            pin_to_sibling			GameModeButton2
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_RIGHT
-        }
+		// 3 Inline Image-Backed BR Sub-Mode Tiles inside GmCard0 (346x84, zpos 18, x=186, y=248/342/436)
+		GmBrSub0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				0
+			wide					346
+			tall					84
+			xpos					-186
+			ypos					-248
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "TRIOS" subText "3-Player Squads" isSelected 1 isFocused 0 isVisible 1 accentType 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
+		GmBrSub1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				1
+			wide					346
+			tall					84
+			xpos					-186
+			ypos					-342
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "DUOS" subText "2-Player Squads" isSelected 0 isFocused 0 isVisible 1 accentType 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-        GameModeButton4
-        {
-            ControlName				RuiButton
-            classname               "MenuButton"
-            wide					365
-            tall					365
-            xpos                    48
-            zpos                    10
-            rui                     "ui/gamemode_select_v2_button.rpak"
-            labelText               ""
-            visible					1
-            cursorVelocityModifier  0.7
-            sound_accept            "UI_Menu_GameMode_Select"
+		GmBrSub2
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				2
+			wide					346
+			tall					84
+			xpos					-186
+			ypos					-436
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "SOLOS" subText "Solo · 1 Respawn Token" isSelected 0 isFocused 0 isVisible 1 accentType 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            navLeft                 GameModeButton3
+		// 3 Inline Image-Backed Mixtape Sub-Mode Tiles inside GmCard2 (346x84, zpos 18, x=990, y=248/342/436)
+		GmMixSub0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				3
+			wide					346
+			tall					84
+			xpos					-990
+			ypos					-248
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "TEAM DEATHMATCH" subText "6v6 · Overflow" isSelected 1 isFocused 0 isVisible 1 accentType 2 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
-            pin_to_sibling			GameModeButton3
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_RIGHT
-        }
+		GmMixSub1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				4
+			wide					346
+			tall					84
+			xpos					-990
+			ypos					-342
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "GUN GAME" subText "25 Weapons · Party Crasher" isSelected 0 isFocused 0 isVisible 1 accentType 2 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmMixSub2
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmSubTileClass
+			scriptID				5
+			wide					346
+			tall					84
+			xpos					-990
+			ypos					-436
+			zpos					18
+			visible					1
+			enabled					1
+			rui						"ui/gm_sub_tile.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "CAPTURE THE FLAG" subText "9v9 · Phase Runner" isSelected 0 isFocused 0 isVisible 1 accentType 2 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		// 2 Stacked Practice Cards in Col 3 (386x317 each, y=212 & y=545, total height 650px!)
+		GmPractice0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmPracticeCardClass
+			scriptID				0
+			wide					386
+			tall					317
+			xpos					-1372
+			ypos					-212
+			zpos					10
+			visible					1
+			enabled					1
+			rui						"ui/gm_practice_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "TRAINING" subText "Classic Apex fundamentals tutorial." badgeText "TUTORIAL" isSelected 0 isFocused 0 isVisible 1 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmPractice1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmPracticeCardClass
+			scriptID				1
+			wide					386
+			tall					317
+			xpos					-1372
+			ypos					-545
+			zpos					10
+			visible					1
+			enabled					1
+			rui						"ui/gm_practice_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { titleText "FIRING RANGE" subText "Solo or brings your full party." badgeText "SOLO / PARTY" isSelected 0 isFocused 0 isVisible 1 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		// 2 Wide Private / Custom Cards (778x480, y=258)
+		GmCustom0
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmCustomCardClass
+			scriptID				0
+			wide					778
+			tall					480
+			xpos					-166
+			ypos					-258
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_custom_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { tagText "COMMUNITY SERVERS" titleText "SERVER BROWSER" descText "Browse live SkyHook dedicated and listen servers with Steam SDR ping, regions, tickrate, favorites, and Steam friends." ctaText "OPEN SERVER BROWSER  >" isAccent 1 isFocused 0 isVisible 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmCustom1
+		{
+			ControlName				RuiButton
+			style					RuiButton
+			classname				GmCustomCardClass
+			scriptID				1
+			wide					778
+			tall					480
+			xpos					-976
+			ypos					-258
+			zpos					10
+			visible					0
+			enabled					0
+			rui						"ui/gm_custom_card.rpak"
+			cursorVelocityModifier	0.7
+			sound_accept			"UI_Menu_GameMode_Select"
+			ruiArgs { tagText "PRIVATE MATCH" titleText "CREATE MATCH" descText "Host a private, friends-only, or public match with full map, playlist, and visibility configuration." ctaText "HOST CUSTOM MATCH  >" isAccent 0 isFocused 0 isVisible 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
 
 		FooterButtons
 		{
 			ControlName				CNestedPanel
-			InheritProperties       FooterButtons
+			InheritProperties		FooterButtons
 		}
 	}
 }

@@ -68,6 +68,9 @@ struct PartyMemberDisplayThreadData
 	bool               partyMemberSeenThisUpdate
 	PartyMember&       partyMemberInfo
 	CommunityUserInfo& userInfo
+	string             steamLegendRef = ""
+	string             steamSkinRef = ""
+	bool               steamInMatch = false
 	bool               isReady
 	bool               isLeader
 	bool               isFocused
@@ -1166,6 +1169,15 @@ void function UpdateMenuCharacterModelInternal( int overrideCharacterFlavorNetwo
 	clGlobal.currentMenuPilotModels.characterSkin = LoadoutSlot_GetItemFlavor( playerEHI, Loadout_CharacterSkin( character ) )
 	//clGlobal.currentMenuPilotModels.idleAnim = "NOTUSED"
 
+	// Broadcast equipped Legend & Skin GUIDs to our Steam Party whenever our loadout updates
+	if ( overrideCharacterFlavorNetworkIndex == -1 )
+	{
+		SteamParty_SetLocalCosmetics(
+			ItemFlavor_GetGUIDString( character ),
+			ItemFlavor_GetGUIDString( expect ItemFlavor( clGlobal.currentMenuPilotModels.characterSkin ) )
+		)
+	}
+
 	if ( file.presentationData[ file.currentPresentationType ].useCharacterOffsets && file.presentationData[ file.currentPresentationType ].modelData != null )
 	{
 		entity refEnt = ModelData_GetPoseEntity( expect MenuModelData( file.presentationData[ file.currentPresentationType ].modelData ) )
@@ -1286,6 +1298,29 @@ void function UpdateMenuWithPartyMembers()
 	thread TrackPartyMembersAndDisplayModelsThread()
 }
 
+ItemFlavor ornull function ResolveSteamItemFlavorOrNull( string refOrGuid, int expectedType )
+{
+	if ( refOrGuid == "" )
+		return null
+
+	int guid = ConvertItemFlavorGUIDStringToGUID( refOrGuid )
+	if ( IsValidItemFlavorGUID( guid ) )
+	{
+		ItemFlavor flav = GetItemFlavorByGUID( guid )
+		if ( ItemFlavor_GetType( flav ) == expectedType )
+			return flav
+	}
+
+	if ( IsValidItemFlavorHumanReadableRef( refOrGuid ) )
+	{
+		ItemFlavor flav = GetItemFlavorByHumanReadableRef( refOrGuid )
+		if ( ItemFlavor_GetType( flav ) == expectedType )
+			return flav
+	}
+
+	return null
+}
+
 void function TrackPartyMembersAndDisplayModelsThread()
 {
 	EndSignal( level, "EndSetPresentationType" ) // if presentation type changes, stop monitoring teammates and also kill all existing models
@@ -1310,17 +1345,77 @@ void function TrackPartyMembersAndDisplayModelsThread()
 
 	bool didPartyMemberJoinOrLeave       = true
 	bool didPartyMemberReadyStatusChange = true
+	string lastBroadcastLegend           = ""
+	string lastBroadcastSkin             = ""
 
 	while ( true )
 	{
+		// Keep local player's equipped Legend & Skin synced to Steam Party
+		if ( LoadoutSlot_IsReady( LocalClientEHI(), Loadout_CharacterClass() ) )
+		{
+			ItemFlavor localChar = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterClass() )
+			string localLegendGuid = ItemFlavor_GetGUIDString( localChar )
+			string localSkinGuid = ""
+			if ( LoadoutSlot_IsReady( LocalClientEHI(), Loadout_CharacterSkin( localChar ) ) )
+			{
+				ItemFlavor localSkin = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterSkin( localChar ) )
+				localSkinGuid = ItemFlavor_GetGUIDString( localSkin )
+			}
+			if ( localLegendGuid != lastBroadcastLegend || localSkinGuid != lastBroadcastSkin )
+			{
+				lastBroadcastLegend = localLegendGuid
+				lastBroadcastSkin = localSkinGuid
+				SteamParty_SetLocalCosmetics( localLegendGuid, localSkinGuid )
+			}
+		}
+
 		foreach( string partyMemberUid, PartyMemberDisplayThreadData partyMemberDisplayThreadData in file.partyMemberUidCharacterDataMap )
 		{
 			partyMemberDisplayThreadData.partyMemberSeenThisUpdate = false
 		}
 
 		Party party           = GetParty()
-		//Assert( party.amIInThis )
-		string localClientUid = PROTO_GetLocalClientUIDFromUIVM()
+		string localClientUid = GetLocalSteamID()
+		if ( localClientUid == "" )
+			localClientUid = PROTO_GetLocalClientUIDFromUIVM()
+
+		// Prefer active Steam Pre-Game Party members over legacy Origin GetParty()
+		table<string, string> steamLegendMap = {}
+		table<string, string> steamSkinMap   = {}
+		table<string, bool> steamLeaderMap   = {}
+		table<string, bool> steamInMatchMap  = {}
+		table<string, int> steamLevelMap     = {}
+		table<string, int> steamXPMap        = {}
+
+		int steamPartyCount = SteamParty_GetMemberCount()
+		if ( steamPartyCount > 0 )
+		{
+			party.members.clear()
+			int remoteAdded = 0
+			for ( int i = 0; i < steamPartyCount; i++ )
+			{
+				string mUid = SteamParty_GetMemberSteamID( i )
+				if ( mUid == "" || mUid == localClientUid )
+					continue
+				if ( remoteAdded >= file.teammateRefEnts.len() )
+					break
+
+				PartyMember sm
+				sm.uid      = mUid
+				sm.name     = SteamParty_GetMemberName( i )
+				sm.hardware = "STEAM"
+				sm.ready    = SteamParty_GetMemberReady( i )
+				party.members.append( sm )
+
+				steamLegendMap[mUid]  <- SteamParty_GetMemberLegend( i )
+				steamSkinMap[mUid]    <- SteamParty_GetMemberSkin( i )
+				steamLeaderMap[mUid]  <- SteamParty_GetMemberIsLeader( i )
+				steamInMatchMap[mUid] <- SteamParty_GetMemberInMatch( i )
+				steamLevelMap[mUid]   <- SteamParty_GetMemberLevel( i )
+				steamXPMap[mUid]      <- SteamParty_GetMemberXP( i )
+				remoteAdded++
+			}
+		}
 
 		#if DEVELOPER
 			if ( file.DEV_previewSelfAsParty )
@@ -1352,15 +1447,30 @@ void function TrackPartyMembersAndDisplayModelsThread()
 			{
 				partyMemberDisplayThreadData.partyMemberInfo = partyMemberInfo
 				file.partyMemberUidCharacterDataMap[partyMemberInfo.uid] <- partyMemberDisplayThreadData
-				file.partyMemberUidCharacterDataMap[partyMemberInfo.uid].isLeader = partyMemberInfo.uid == party.originatorUID
 				didPartyMemberJoinOrLeave = true
 			}
 
-			if ( partyMemberInfo.hardware != "FAKE" )
+			if ( partyMemberInfo.hardware == "STEAM" )
 			{
-				CommunityUserInfo ornull userInfoOrNull = GetUserInfo( partyMemberInfo.hardware, partyMemberInfo.uid )
-				if ( userInfoOrNull != null )
-					partyMemberDisplayThreadData.userInfo = expect CommunityUserInfo( userInfoOrNull )
+				bool newLeader = (partyMemberInfo.uid in steamLeaderMap) ? steamLeaderMap[partyMemberInfo.uid] : false
+				if ( partyMemberDisplayThreadData.isLeader != newLeader )
+				{
+					partyMemberDisplayThreadData.isLeader = newLeader
+					partyMemberDisplayThreadData.isDirty = true
+				}
+				partyMemberDisplayThreadData.steamLegendRef = (partyMemberInfo.uid in steamLegendMap) ? steamLegendMap[partyMemberInfo.uid] : ""
+				partyMemberDisplayThreadData.steamSkinRef   = (partyMemberInfo.uid in steamSkinMap) ? steamSkinMap[partyMemberInfo.uid] : ""
+				partyMemberDisplayThreadData.steamInMatch   = (partyMemberInfo.uid in steamInMatchMap) ? steamInMatchMap[partyMemberInfo.uid] : false
+			}
+			else
+			{
+				partyMemberDisplayThreadData.isLeader = partyMemberInfo.uid == party.originatorUID
+				if ( partyMemberInfo.hardware != "FAKE" )
+				{
+					CommunityUserInfo ornull userInfoOrNull = GetUserInfo( partyMemberInfo.hardware, partyMemberInfo.uid )
+					if ( userInfoOrNull != null )
+						partyMemberDisplayThreadData.userInfo = expect CommunityUserInfo( userInfoOrNull )
+				}
 			}
 			partyMemberDisplayThreadData.userInfo.charData.resize( ePlayerStryderCharDataArraySlots.COUNT, 0 ) //
 
@@ -1372,10 +1482,25 @@ void function TrackPartyMembersAndDisplayModelsThread()
 					RuiSetBool( partyMemberDisplayThreadData.rui, "isLeader", partyMemberDisplayThreadData.isLeader )
 					RuiSetBool( partyMemberDisplayThreadData.rui, "isReady", partyMemberInfo.ready )
 					RuiSetBool( partyMemberDisplayThreadData.rui, "isFocused", partyMemberDisplayThreadData.isFocused )
-					RuiSetFloat( partyMemberDisplayThreadData.rui, "accountXPFrac", partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.ACCOUNT_PROGRESS_INT] / 100.0 )
-					RuiSetInt( partyMemberDisplayThreadData.rui, "accountLevel", partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.ACCOUNT_LEVEL] )
+					if ( partyMemberInfo.hardware == "STEAM" )
+					{
+						int sLvl = (partyMemberInfo.uid in steamLevelMap) ? steamLevelMap[partyMemberInfo.uid] : 1
+						int sXP  = (partyMemberInfo.uid in steamXPMap) ? steamXPMap[partyMemberInfo.uid] : 0
+						RuiSetFloat( partyMemberDisplayThreadData.rui, "accountXPFrac", float( sXP % 18000 ) / 18000.0 )
+						RuiSetInt( partyMemberDisplayThreadData.rui, "accountLevel", sLvl )
+					}
+					else
+					{
+						RuiSetFloat( partyMemberDisplayThreadData.rui, "accountXPFrac", partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.ACCOUNT_PROGRESS_INT] / 100.0 )
+						RuiSetInt( partyMemberDisplayThreadData.rui, "accountLevel", partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.ACCOUNT_LEVEL] )
+					}
 					partyMemberDisplayThreadData.isReady = partyMemberInfo.ready
 
+					partyMemberDisplayThreadData.isDirty = false
+				}
+				else
+				{
+					partyMemberDisplayThreadData.isReady = partyMemberInfo.ready
 					partyMemberDisplayThreadData.isDirty = false
 				}
 				didPartyMemberReadyStatusChange = true
@@ -1397,6 +1522,10 @@ void function TrackPartyMembersAndDisplayModelsThread()
 					if ( file.DEV_previewSelfAsParty )
 						characterOrNull = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterClass() )
 				#endif
+				if ( characterOrNull == null && partyMemberDisplayThreadData.partyMemberInfo.hardware == "STEAM" )
+				{
+					characterOrNull = ResolveSteamItemFlavorOrNull( partyMemberDisplayThreadData.steamLegendRef, eItemType.character )
+				}
 				if ( characterOrNull == null )
 				{
 					int characterGUID = partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.CHARACTER]
@@ -1424,18 +1553,24 @@ void function TrackPartyMembersAndDisplayModelsThread()
 				}
 
 				ItemFlavor ornull skinOrNull = null
+				if ( skinOrNull == null && partyMemberDisplayThreadData.partyMemberInfo.hardware == "STEAM" )
+				{
+					ItemFlavor ornull steamSkinCandidate = ResolveSteamItemFlavorOrNull( partyMemberDisplayThreadData.steamSkinRef, eItemType.character_skin )
+					if ( steamSkinCandidate != null && CharacterSkin_GetCharacterFlavor( expect ItemFlavor( steamSkinCandidate ) ) == character )
+						skinOrNull = steamSkinCandidate
+				}
 				if ( skinOrNull == null )
 				{
 					int skinGUID = partyMemberDisplayThreadData.userInfo.charData[ePlayerStryderCharDataArraySlots.CHARACTER_SKIN]
 					if ( IsValidItemFlavorGUID( skinGUID ) )
 					{
 						ItemFlavor candidateFlavor = GetItemFlavorByGUID( skinGUID )
-						if ( ItemFlavor_GetType( candidateFlavor ) == eItemType.character_skin )
+						if ( ItemFlavor_GetType( candidateFlavor ) == eItemType.character_skin && CharacterSkin_GetCharacterFlavor( candidateFlavor ) == character )
 							skinOrNull = candidateFlavor
 					}
 				}
 
-				if ( skinOrNull == null && IsItemFlavorStructValid( partyMemberDisplayThreadData.skin ) )
+				if ( skinOrNull == null && IsItemFlavorStructValid( partyMemberDisplayThreadData.skin ) && CharacterSkin_GetCharacterFlavor( partyMemberDisplayThreadData.skin ) == character )
 					skinOrNull = partyMemberDisplayThreadData.skin
 
 				if ( skinOrNull == null )
@@ -1479,15 +1614,16 @@ void function TrackPartyMembersAndDisplayModelsThread()
 
 					break
 				}
-				Assert( refEnt != null && IsValid( refEnt ), "Party too big for lobby model display!" )
+				if ( refEnt != null && IsValid( refEnt ) )
+				{
+					partyMemberDisplayThreadData.posRef = refEnt
+					partyMemberDisplayThreadData.idleActivity = idleActivity
 
-				partyMemberDisplayThreadData.posRef = refEnt
-				partyMemberDisplayThreadData.idleActivity = idleActivity
+					thread DisplayPartyMemberModelThread( partyMemberDisplayThreadData )
+					Assert( partyMemberDisplayThreadData.displayThreadActive )
 
-				thread DisplayPartyMemberModelThread( partyMemberDisplayThreadData )
-				Assert( partyMemberDisplayThreadData.displayThreadActive )
-
-				didCreate = true
+					didCreate = true
+				}
 			}
 		}
 
@@ -1549,6 +1685,13 @@ void function TellUIToUpdateInviteButtons()
 
 bool function PartyMemberInMatch( PartyMember partyMemberInfo )
 {
+	if ( partyMemberInfo.hardware == "STEAM" )
+	{
+		if ( partyMemberInfo.uid in file.partyMemberUidCharacterDataMap )
+			return file.partyMemberUidCharacterDataMap[partyMemberInfo.uid].steamInMatch
+		return false
+	}
+
 	CommunityUserInfo ornull userInfoOrNull = GetUserInfo( partyMemberInfo.hardware, partyMemberInfo.uid )
 	if ( userInfoOrNull != null )
 	{
@@ -2555,7 +2698,10 @@ string function PROTO_GetLocalClientUIDFromUIVM()
 #if UI
 void function ClientToUI_PROTO_UpdateClientWithLocalClientUID()
 {
-	RunClientScript( "UIToClient_PROTO_UpdateClientWithLocalClientUID", GetPlayerUID() )
+	string localUid = GetLocalSteamID()
+	if ( localUid == "" )
+		localUid = GetPlayerUID()
+	RunClientScript( "UIToClient_PROTO_UpdateClientWithLocalClientUID", localUid )
 }
 #endif
 

@@ -203,10 +203,25 @@ void function XP_GameStartedPlaying()
 	#endif
 
 	// Current character class being used (so XP gets added to this character, and EOG knows what you used)
+	int enumCount = PersistenceGetEnumCount( "eCharacterFlavor" )
 	foreach( entity player in GetPlayerArray() )
 	{
-		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
-		//player.SetPersistentVar( "characterForXP", ItemFlavor_GetGUIDString( character ) ) // TODO: FIX (needs persistent data)
+		if ( !IsValid( player ) || player.IsBot() )
+			continue
+		EHI ehi = ToEHI( player )
+		if ( !LoadoutSlot_IsReady( ehi, Loadout_CharacterClass() ) )
+			continue
+		ItemFlavor character = LoadoutSlot_GetItemFlavor( ehi, Loadout_CharacterClass() )
+		string charGuid = ItemFlavor_GetGUIDString( character ).tolower()
+		for ( int i = 0; i < enumCount; i++ )
+		{
+			string enumName = PersistenceGetEnumItemNameForIndex( "eCharacterFlavor", i )
+			if ( enumName.tolower() == charGuid )
+			{
+				try { player.SetPersistentVar( "characterForXP", enumName ) } catch ( eCharForXP ) {}
+				break
+			}
+		}
 	}
 }
 #endif

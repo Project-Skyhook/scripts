@@ -398,21 +398,50 @@ void function DecoyDropThink( entity player )
 
 	attachID = characterModel.LookupAttachment( "foot_R_sole" )
 	vector smokeColor = GetSkydiveSmokeColorForTeam( player.GetTeam() )
+	SkyDiveTrailPackage trailPackage = GetSkyDiveTrailPackageForPlayerWithOverrides( player )
 
-	entity smokeFX_enemy = StartParticleEffectOnEntityWithPos_ReturnEntity( characterModel, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, attachID, <0, 0, 0>, VectorToAngles( <0, 0, -1> ) )
-	EffectSetControlPointVector( smokeFX_enemy, 1, smokeColor * 0.7 )
-	SetTeam( smokeFX_enemy, player.GetTeam() )
-	smokeFX_enemy.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
-	fxArray.append( smokeFX_enemy )
+	if ( trailPackage.smokeColorFX.len() > 0 )
+	{
+		foreach ( SkyDiveTrailFXStruct fxStruct in trailPackage.smokeColorFX )
+		{
+			if ( fxStruct.fx == $"" )
+				continue
+			int fxIdx = GetParticleSystemIndex( fxStruct.fx )
+			int fxAttach = fxStruct.attachName != "" ? characterModel.LookupAttachment( fxStruct.attachName ) : attachID
+			if ( fxAttach <= 0 )
+				fxAttach = attachID
 
-	entity smokeFX_friendly = StartParticleEffectOnEntityWithPos_ReturnEntity( characterModel, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, attachID, <0, 0, 0>, VectorToAngles( <0, 0, -1> ) )
-	EffectSetControlPointVector( smokeFX_friendly, 1, smokeColor )
-	SetTeam( smokeFX_friendly, player.GetTeam() )
-	smokeFX_friendly.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
-	fxArray.append( smokeFX_friendly )
+			entity smokeFX_enemy = StartParticleEffectOnEntity_ReturnEntity( characterModel, fxIdx, fxStruct.attachType, fxAttach )
+			EffectSetControlPointVector( smokeFX_enemy, 1, fxStruct.useSkyDiveSmokeColorForTeam ? (smokeColor * 0.7) : fxStruct.controlPoint )
+			SetTeam( smokeFX_enemy, player.GetTeam() )
+			smokeFX_enemy.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
+			fxArray.append( smokeFX_enemy )
+
+			entity smokeFX_friendly = StartParticleEffectOnEntity_ReturnEntity( characterModel, fxIdx, fxStruct.attachType, fxAttach )
+			EffectSetControlPointVector( smokeFX_friendly, 1, fxStruct.useSkyDiveSmokeColorForTeam ? smokeColor : fxStruct.controlPoint )
+			SetTeam( smokeFX_friendly, player.GetTeam() )
+			smokeFX_friendly.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
+			fxArray.append( smokeFX_friendly )
+		}
+	}
+	else
+	{
+		entity smokeFX_enemy = StartParticleEffectOnEntityWithPos_ReturnEntity( characterModel, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, attachID, <0, 0, 0>, VectorToAngles( <0, 0, -1> ) )
+		EffectSetControlPointVector( smokeFX_enemy, 1, smokeColor * 0.7 )
+		SetTeam( smokeFX_enemy, player.GetTeam() )
+		smokeFX_enemy.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
+		fxArray.append( smokeFX_enemy )
+
+		entity smokeFX_friendly = StartParticleEffectOnEntityWithPos_ReturnEntity( characterModel, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, attachID, <0, 0, 0>, VectorToAngles( <0, 0, -1> ) )
+		EffectSetControlPointVector( smokeFX_friendly, 1, smokeColor )
+		SetTeam( smokeFX_friendly, player.GetTeam() )
+		smokeFX_friendly.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
+		fxArray.append( smokeFX_friendly )
+	}
 
 	//#################
-	EmitSoundOnEntity( characterModel, "Survival_DropSequence_Travel_3P" )
+	string decoyTravelSound = trailPackage.DropSequenceTravel3P != "" ? trailPackage.DropSequenceTravel3P : "Survival_DropSequence_Travel_3P"
+	EmitSoundOnEntity( characterModel, decoyTravelSound )
 
 	OnThreadEnd(
 		function() : ( characterModel, mover, fxArray )

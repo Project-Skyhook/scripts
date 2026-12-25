@@ -29,6 +29,8 @@ void function InitRankedInfoMenu( var newMenuArg ) //
 
 void function OpenRankedInfoPage( var button )
 {
+	if ( !IsConnected() )
+		return
 	AdvanceMenu( file.menu )
 }
 
@@ -43,6 +45,8 @@ void function OnRankedInfoMenu_Open()
 	RankedTierData ornull nextDivision = Ranked_GetNextTierData( currentRank.tier )
 
 	array< RankedDivisionData > divisionData = Ranked_GetRankedDivisionDataForTier( currentRank.tier )
+	if ( divisionData.len() == 0 )
+		return
 
 	array<var> panels = GetElementsByClassname( file.menu, "RankedInfoPanel" )
 
@@ -157,6 +161,8 @@ void function InitRankedScoreBarRui( var rui, int score, int ladderPosition )
 	RankedTierData ornull nextTier  = Ranked_GetNextTierData( currentRank.tier )
 
 	array< RankedDivisionData > divisionData = Ranked_GetRankedDivisionDataForTier( currentRank.tier )
+	if ( divisionData.len() == 0 )
+		return
 
 	RuiSetGameTime( rui, "animStartTime", RUI_BADGAMETIME )
 	RuiSetInt( rui, "currentDivisionIdx", currentTier.index )
@@ -238,14 +244,14 @@ void function InitRankedInfoPanel( var panel, array<RankedTierData> tiers )
 		ttd.descText = "#RANKED_REWARD"
 		Hud_SetToolTipData( button, ttd )
 
-		if ( GetCurrentPlaylistVarBool( "ranked_reward_show_button", true ) )
+		if ( IsConnected() && GetCurrentPlaylistVarBool( "ranked_reward_show_button", true ) )
 			Hud_Show( button )
 		else
 			Hud_Hide( button )
 
 		int idx = (i+1)
 
-		if ( GetCurrentPlaylistVarBool( "ranked_reward_show_text", false ) )
+		if ( IsConnected() && GetCurrentPlaylistVarBool( "ranked_reward_show_text", false ) )
 		{
 			string tierName = string( d.index )
 			string rewardString = GetCurrentPlaylistVarString( "ranked_reward_override_" + tierName + "_" + idx, reward.previewName )
@@ -282,11 +288,15 @@ void function TestScoreBar( int startScore = 370, int endScore = 450  )
 
 void function OnViewRewards( var button )
 {
+	if ( !IsConnected() )
+		return
 	string creditsURL = Localize( GetCurrentPlaylistVarString( "show_ranked_rewards_link", "https://www.ea.com/games/apex-legends" ) )
 	LaunchExternalWebBrowser( creditsURL, WEBBROWSER_FLAG_NONE )
 }
 
 bool function ShouldShowRewards()
 {
+	if ( !IsConnected() )
+		return false
 	return GetCurrentPlaylistVarString( "show_ranked_rewards_link", "" ) != ""
 }

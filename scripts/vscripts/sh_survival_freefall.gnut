@@ -235,17 +235,74 @@ vector function GetSkydiveSmokeColorForTeam( int team ) //
 SkyDiveTrailPackage function GetSkyDiveTrailPackageForPlayerWithOverrides( entity player ) //
 {
 	int index = player.GetPlayerNetInt( "skyDiveTrailOverrideIndex" )
-	printt( "player " + player + ", index : " + index )
-	if ( index == -1  )
-	{
-		SkyDiveTrailPackage package =  SkydiveTrail_GetSkyDiveTrailPackageForPlayer( player )
-		printt( "Package smokeColor 0th element? " + package.smokeColorFX[0].fx )
+	if ( index == -1 )
 		return SkydiveTrail_GetSkyDiveTrailPackageForPlayer( player )
-	}
-
 
 	return SkydiveTrail_GetPackageForIndex( index )
 }
+
+#if SERVER
+string function SkydiveTrail_SoundOrFallback( string customSound, string fallbackSound )
+{
+	return customSound != "" ? customSound : fallbackSound
+}
+
+void function SkydiveTrail_StartSmokeFX( entity player, SkyDiveTrailPackage trailPackage, vector smokeColor, array<entity> smokeFX )
+{
+	foreach ( SkyDiveTrailFXStruct fxStruct in trailPackage.smokeColorFX )
+	{
+		if ( fxStruct.fx == $"" )
+			continue
+
+		int attachID = fxStruct.attachName != "" ? player.LookupAttachment( fxStruct.attachName ) : player.LookupAttachment( "vent_center" )
+		entity smokeEnt
+		if ( attachID > 0 )
+			smokeEnt = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( fxStruct.fx ), fxStruct.attachType, attachID )
+		else
+			smokeEnt = StartParticleEffectOnEntityWithPos_ReturnEntity( player, GetParticleSystemIndex( fxStruct.fx ), FX_PATTACH_ABSORIGIN_FOLLOW, player.LookupAttachment( "vent_center" ), <0,0,0>, VectorToAngles( <0,0,-1> ) )
+
+		vector fxColor = fxStruct.useSkyDiveSmokeColorForTeam ? smokeColor : fxStruct.controlPoint
+		EffectSetControlPointVector( smokeEnt, 1, fxColor )
+		smokeFX.append( smokeEnt )
+	}
+
+	if ( smokeFX.len() == 0 )
+	{
+		int smokeAttachID = player.LookupAttachment( "vent_center" )
+		entity smokeTrailFX = StartParticleEffectOnEntityWithPos_ReturnEntity( player, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, smokeAttachID, <0,0,0>, VectorToAngles( <0,0,-1> ) )
+		EffectSetControlPointVector( smokeTrailFX, 1, smokeColor )
+		smokeFX.append( smokeTrailFX )
+	}
+}
+
+void function SkydiveTrail_StartLandingFX( entity player, SkyDiveTrailPackage trailPackage, vector landingFXColor, array<entity> landingFX )
+{
+	foreach ( SkyDiveTrailFXStruct fxStruct in trailPackage.jumpJetLandFX )
+	{
+		if ( fxStruct.fx == $"" )
+			continue
+
+		int attachID = player.LookupAttachment( fxStruct.attachName )
+		entity handle = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( fxStruct.fx ), fxStruct.attachType, attachID )
+		SetTeam( handle, player.GetTeam() )
+		vector fxColor = fxStruct.useSkyDiveSmokeColorForTeam ? landingFXColor : fxStruct.controlPoint
+		EffectSetControlPointVector( handle, 1, fxColor )
+		landingFX.append( handle )
+	}
+
+	if ( landingFX.len() == 0 )
+	{
+		foreach ( string attachment in file.jumpJetAttachments )
+		{
+			int landingFXID = GetParticleSystemIndex( JUMPJET_LAND_FX )
+			entity handle = StartParticleEffectOnEntity_ReturnEntity( player, landingFXID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
+			SetTeam( handle, player.GetTeam() )
+			EffectSetControlPointVector( handle, 1, landingFXColor )
+			landingFX.append( handle )
+		}
+	}
+}
+#endif
 
 #if SERVER
 
@@ -372,11 +429,12 @@ void function PlayerSkyDive( entity player, vector driverViewVector, array<entit
 
 	ItemFlavor musicPack = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_MusicPack() )
 	string skydiveMusicID = MusicPack_GetSkydiveMusic( musicPack )
+	SkyDiveTrailPackage trailPackage = GetSkyDiveTrailPackageForPlayerWithOverrides( player )
 
 	player.SetPlayerNetBool( "freefallEmoteAvailable", GetValidPlayerSkydiveEmotes( player ).len() > 0 )
 
 	OnThreadEnd(
-		function() : ( player, leaderPlayer, jumpJetFX, jumpingFromPlane, skydiveMusicID )
+		function() : ( player, leaderPlayer, jumpJetFX, jumpingFromPlane, skydiveMusicID, trailPackage )
 		{
 			if ( IsValid( player ) )
 			{
@@ -400,28 +458,28 @@ void function PlayerSkyDive( entity player, vector driverViewVector, array<entit
 				if ( jumpingFromPlane )
 					Remote_CallFunction_NonReplay( player, "ServerCallback_PlayerBootsOnGround" )
 
-				StopSoundOnEntity( player, "Survival_DropSequence_Launch_1P" )
-				StopSoundOnEntity( player, "Survival_DropSequence_Launch_3P" )
-				StopSoundOnEntity( player, "Survival_DropSequence_Travel_1P" )
-				StopSoundOnEntity( player, "Survival_DropSequence_Travel_3P" )
-				StopSoundOnEntity( player, "Survival_DropSequence_Land_Start_1P" )
-				StopSoundOnEntity( player, "Survival_DropSequence_Land_Start_3P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Launch_1P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Launch_3P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Travel_1P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Travel_3P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Land_Start_1P" )
-				StopSoundOnEntity( player, "Survival_InGameFlight_Land_Start_3P" )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLaunch1P, "Survival_DropSequence_Launch_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLaunch3P, "Survival_DropSequence_Launch_3P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel1P, "Survival_DropSequence_Travel_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel3P, "Survival_DropSequence_Travel_3P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart1P, "Survival_DropSequence_Land_Start_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart3P, "Survival_DropSequence_Land_Start_3P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLaunch1P, "Survival_InGameFlight_Launch_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLaunch3P, "Survival_InGameFlight_Launch_3P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel1P, "Survival_InGameFlight_Travel_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel3P, "Survival_InGameFlight_Travel_3P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart1P, "Survival_InGameFlight_Land_Start_1P" ) )
+				StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart3P, "Survival_InGameFlight_Land_Start_3P" ) )
 
 				if ( jumpingFromPlane )
 				{
-					EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_Land_Stop_1P" )
-					EmitSoundOnEntityExceptToPlayer( player, player, "Survival_DropSequence_Land_Stop_3P" )
+					EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStop1P, "Survival_DropSequence_Land_Stop_1P" ) )
+					EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStop3P, "Survival_DropSequence_Land_Stop_3P" ) )
 				}
 				else
 				{
-					EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_InGameFlight_Land_Stop_1P" )
-					EmitSoundOnEntityExceptToPlayer( player, player, "Survival_InGameFlight_Land_Stop_3P" )
+					EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStop1P, "Survival_InGameFlight_Land_Stop_1P" ) )
+					EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStop3P, "Survival_InGameFlight_Land_Stop_3P" ) )
 				}
 
 				player.p.skydiveFreelookEnabled = 0
@@ -522,53 +580,90 @@ void function PlayerSkyDive( entity player, vector driverViewVector, array<entit
 	Highlight_SetFriendlyHighlight( player, "survival_friendly_skydiving" )
 	// Highlight_SetEnemyHighlight( player, "survival_enemy_skydiving" )
 
-	// Jump Jet FX (Last entire jump duration)
+	// Jump Jet FX (Last entire jump duration — uses equipped Skydive Trail package)
 	vector smokeColor = GetSkydiveSmokeColorForTeam( player.GetTeam() )
 	int team = player.GetTeam()
-	foreach ( string attachment in file.jumpJetAttachments )
+	if ( trailPackage.friendlyJumpJet.len() > 0 )
 	{
-		int friendlyID = GetParticleSystemIndex( JUMPJET_FRIENDLY_SKYDIVE )
-		entity friendlyFX = StartParticleEffectOnEntity_ReturnEntity( player, friendlyID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
-		SetTeam( friendlyFX, team )
-		friendlyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
-		EffectSetControlPointVector( friendlyFX, 1, smokeColor )
-		jumpJetFX.append( friendlyFX )
+		foreach ( SkyDiveTrailFXStruct fxStruct in trailPackage.friendlyJumpJet )
+		{
+			if ( fxStruct.fx == $"" )
+				continue
+			int friendlyID = GetParticleSystemIndex( fxStruct.fx )
+			entity friendlyFX = StartParticleEffectOnEntity_ReturnEntity( player, friendlyID, fxStruct.attachType, player.LookupAttachment( fxStruct.attachName ) )
+			SetTeam( friendlyFX, team )
+			friendlyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
+			EffectSetControlPointVector( friendlyFX, 1, fxStruct.useSkyDiveSmokeColorForTeam ? smokeColor : fxStruct.controlPoint )
+			jumpJetFX.append( friendlyFX )
+		}
+	}
+	else
+	{
+		foreach ( string attachment in file.jumpJetAttachments )
+		{
+			int friendlyID = GetParticleSystemIndex( JUMPJET_FRIENDLY_SKYDIVE )
+			entity friendlyFX = StartParticleEffectOnEntity_ReturnEntity( player, friendlyID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
+			SetTeam( friendlyFX, team )
+			friendlyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
+			EffectSetControlPointVector( friendlyFX, 1, smokeColor )
+			jumpJetFX.append( friendlyFX )
+		}
+	}
 
-		int enemyID = GetParticleSystemIndex( JUMPJET_ENEMY_SKYDIVE )
-		entity enemyFX = StartParticleEffectOnEntity_ReturnEntity( player, enemyID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
-		SetTeam( enemyFX, team )
-		enemyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
-		EffectSetControlPointVector( enemyFX, 1, smokeColor * ENEMY_SMOKE_COLOR_MULT )
-		jumpJetFX.append( enemyFX )
+	if ( trailPackage.enemyJumpJet.len() > 0 )
+	{
+		foreach ( SkyDiveTrailFXStruct fxStruct in trailPackage.enemyJumpJet )
+		{
+			if ( fxStruct.fx == $"" )
+				continue
+			int enemyID = GetParticleSystemIndex( fxStruct.fx )
+			entity enemyFX = StartParticleEffectOnEntity_ReturnEntity( player, enemyID, fxStruct.attachType, player.LookupAttachment( fxStruct.attachName ) )
+			SetTeam( enemyFX, team )
+			enemyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
+			EffectSetControlPointVector( enemyFX, 1, fxStruct.useSkyDiveSmokeColorForTeam ? (smokeColor * ENEMY_SMOKE_COLOR_MULT) : fxStruct.controlPoint )
+			jumpJetFX.append( enemyFX )
+		}
+	}
+	else
+	{
+		foreach ( string attachment in file.jumpJetAttachments )
+		{
+			int enemyID = GetParticleSystemIndex( JUMPJET_ENEMY_SKYDIVE )
+			entity enemyFX = StartParticleEffectOnEntity_ReturnEntity( player, enemyID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
+			SetTeam( enemyFX, team )
+			enemyFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
+			EffectSetControlPointVector( enemyFX, 1, smokeColor * ENEMY_SMOKE_COLOR_MULT )
+			jumpJetFX.append( enemyFX )
+		}
 	}
 
 	//#################
 
 	if ( jumpingFromPlane )
-		EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_Launch_1P" )
+		EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLaunch1P, "Survival_DropSequence_Launch_1P" ) )
 
 	if ( player == leaderPlayer )
 	{
 		if ( jumpingFromPlane )
 		{
-			EmitSoundOnEntityExceptToPlayer( player, player, "Survival_DropSequence_Launch_3P" )
+			EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLaunch3P, "Survival_DropSequence_Launch_3P" ) )
 		}
 		else
 		{
-			EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_InGameFlight_Launch_1P" )
-			EmitSoundOnEntityExceptToPlayer( player, player, "Survival_InGameFlight_Launch_3P" )
+			EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLaunch1P, "Survival_InGameFlight_Launch_1P" ) )
+			EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLaunch3P, "Survival_InGameFlight_Launch_3P" ) )
 		}
 	}
 
 	if ( jumpingFromPlane )
 	{
-		EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_Travel_1P" )
-		EmitSoundOnEntityExceptToPlayer( player, player, "Survival_DropSequence_Travel_3P" )
+		EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel1P, "Survival_DropSequence_Travel_1P" ) )
+		EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel3P, "Survival_DropSequence_Travel_3P" ) )
 	}
 	else
 	{
-		EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_InGameFlight_Travel_1P" )
-		EmitSoundOnEntityExceptToPlayer( player, player, "Survival_InGameFlight_Travel_3P" )
+		EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel1P, "Survival_InGameFlight_Travel_1P" ) )
+		EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel3P, "Survival_InGameFlight_Travel_3P" ) )
 	}
 
 	waitthread SkyDiveMovement( player, skydiveData, driverViewVector, launchOffset, planeVelocity, leaderPlayer, jumpingFromPlane, freefallEnabled )
@@ -576,6 +671,7 @@ void function PlayerSkyDive( entity player, vector driverViewVector, array<entit
 
 void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vector driverViewVector, vector launchOffset, vector planeVelocity, entity leaderPlayer, bool jumpingFromPlane = true, bool freefallEnabled = true )
 {
+	SkyDiveTrailPackage trailPackage = GetSkyDiveTrailPackageForPlayerWithOverrides( player )
 	int forwardPoseID = player.LookupPoseParameterIndex( "freefall_pitch" )
 	int sidePoseID = player.LookupPoseParameterIndex( "freefall_yaw" )
 	Assert( forwardPoseID >= 0 )
@@ -615,7 +711,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 
 			player.SetPoseParameterOverTime( forwardPoseID, 50, SKYDIVE_LAUNCH_NO_CONTROL_DURATION * 0.5 )
 			player.SetVelocity( (launchEndPoint - player.GetOrigin()) / SKYDIVE_LAUNCH_NO_CONTROL_DURATION)
-			EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_CameraTransition_1P" )
+			EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceCameraTransition1P, "Survival_DropSequence_CameraTransition_1P" ) )
 			wait SKYDIVE_LAUNCH_NO_CONTROL_DURATION - 0.05
 		}
 	}
@@ -659,12 +755,9 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 		player.SetParent( leaderPlayer, "", false )
 	}
 
-	// Start up the smoke effects
-	int smokeAttachID = player.LookupAttachment( "vent_center" )
+	// Start up the smoke / skydive trail effects from equipped Skydive Trail package
 	vector smokeColor = GetSkydiveSmokeColorForTeam( player.GetTeam() )
-	entity smokeTrailFX = StartParticleEffectOnEntityWithPos_ReturnEntity( player, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, smokeAttachID, <0,0,0>, VectorToAngles( <0,0,-1> ) )
-	EffectSetControlPointVector( smokeTrailFX, 1, smokeColor )
-	smokeFX.append( smokeTrailFX )
+	SkydiveTrail_StartSmokeFX( player, trailPackage, smokeColor, smokeFX )
 
 	OnThreadEnd(
 		function() : ( player, landingFX, smokeFX, skydiveData )
@@ -699,23 +792,11 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 	)
 
 	float currentYaw = player.GetAngles().y
-
-	#if DEVELOPER
-		float botLastForwardInputTime = 0.0
-		float botNextForwardInputTime = 0.0
-		float botLastForwardInput = 0.0
-		float botNextForwardInput = 0.0
-
-		float botLastRightInputTime = 0.0
-		float botNextRightInputTime = 0.0
-		float botLastRightInput = 0.0
-		float botNextRightInput = 0.0
-
-		float botLastViewVecTime = Time()
-		float botNextViewVecTime = Time() + RandomFloatRange( 3.0, 5.0 )
-		vector botLastViewVec = driverViewVector
-		vector botNextViewVec = driverViewVector
-	#endif
+	bool botWaveDiving = true
+	float botSteerPitch = 58.0
+	float botSteerYaw = currentYaw
+	bool botHasSplitTarget = false
+	vector botSplitTarget = <0, 0, 0>
 
 	while( true )
 	{
@@ -733,6 +814,23 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 
 		if ( isFollowing )
 		{
+			// Follower bots naturally break off near landing (~2600u from ground) so squadmates spread out
+			// around nearby bins/buildings instead of stacking on top of the Jumpmaster.
+			bool botBreakOffForLanding = player.IsBot() && elapsedTime > 3.0 && IsValid( followPlayerData.player ) &&
+				followPlayerData.distanceFromLanding > 0.0 && followPlayerData.distanceFromLanding < 2600.0
+
+			if ( botBreakOffForLanding )
+			{
+				player.p.skydiveIsFollowing = false
+				if ( !followPlayerData.player.IsBot() )
+				{
+					// Breaking off from a human Jumpmaster: pick a nearby offset around their landing line
+					vector projected = followPlayerData.player.GetOrigin() + FlattenVector( followPlayerData.velocity ) * 1.4
+					botSplitTarget = projected + <RandomFloatRange( -650.0, 650.0 ), RandomFloatRange( -650.0, 650.0 ), -followPlayerData.distanceFromLanding>
+					botHasSplitTarget = true
+				}
+			}
+
 			// Player can break out of follow mode by giving some stick input, or if follow target isn't skydiving anymore
 			if ( !player.p.skydiveIsFollowing || !IsValid( player.GetParent() ) || !IsValid( leaderPlayer ) || !IsAlive( leaderPlayer ) || followPlayerData.skyDiveEnded )
 			{
@@ -741,28 +839,70 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 				player.ClearParent()
 				player.SetPlayerNetEnt( "skydiveFollowPlayer", null )
 				player.SetVelocity( followPlayerData.velocity )
+				botSteerYaw = currentYaw
+				botSteerPitch = clamp( actualDiveAngle, 35.0, 82.0 )
 
 				WaitFrame()
 				continue
 			}
 		}
 
-		#if DEVELOPER
-		// Bots steer cleanly toward their squad's chosen POI instead of flying randomly
-		if ( player == leaderPlayer && player.IsBot() )
+		// Bots steer cleanly with human-like wave-diving (dolphin dive) and fast steep terminal dives
+		if ( !isFollowing && player.IsBot() )
 		{
-			vector targetPos = SkyhookBots_GetSkydiveTarget( player )
+			vector targetPos = botHasSplitTarget ? botSplitTarget : SkyhookBots_GetSkydiveTarget( player )
 			vector delta = targetPos - player.GetOrigin()
 			float dist2D = Length2D( delta )
-			float yaw = VectorToAngles( <delta.x, delta.y, 0.0> ).y
-			// Shallow glide pitch when far, steep dive pitch as we approach the POI
-			float pitch = (dist2D > 6500.0) ? 20.0 : ((dist2D > 2500.0) ? 38.0 : 68.0)
+			float heightAbove = max( 0.0, player.GetOrigin().z - targetPos.z )
+			float directPitch = atan2( heightAbove, max( dist2D, 1.0 ) ) * RAD_TO_DEG
+
+			float desiredYaw = botSteerYaw
+			if ( dist2D > 300.0 )
+				desiredYaw = VectorToAngles( <delta.x, delta.y, 0.0> ).y
+
+			float desiredPitch
+			if ( dist2D > 3200.0 && directPitch < 42.0 )
+			{
+				// Wave-dive (dolphin dive): steep dive to hit ~1350+ speed, then shallow high-speed glide until ~1180
+				if ( botWaveDiving )
+				{
+					desiredPitch = 64.0
+					if ( movementSpeed >= 1345.0 )
+						botWaveDiving = false
+				}
+				else
+				{
+					desiredPitch = 16.0
+					if ( movementSpeed <= 1185.0 )
+						botWaveDiving = true
+				}
+			}
+			else
+			{
+				// Approaching or over the POI: dive steeply at max speed straight down into the landing spot
+				botWaveDiving = true
+				desiredPitch = (dist2D < 300.0) ? 84.0 : clamp( directPitch + 14.0, 54.0, 84.0 )
+			}
+
+			// Smooth pitch & yaw transitions so bot body/trails never snap or jitter
+			float maxPitchStep = 90.0 * max( dt, 0.016 )
+			float pitchDiff = desiredPitch - botSteerPitch
+			if ( fabs( pitchDiff ) <= maxPitchStep )
+				botSteerPitch = desiredPitch
+			else
+				botSteerPitch += (pitchDiff > 0.0 ? maxPitchStep : -maxPitchStep)
+
+			float maxYawStep = 140.0 * max( dt, 0.016 )
+			float yawDiff = AngleDiff( desiredYaw, botSteerYaw )
+			if ( fabs( yawDiff ) <= maxYawStep )
+				botSteerYaw = desiredYaw
+			else
+				botSteerYaw += (yawDiff > 0.0 ? maxYawStep : -maxYawStep)
 
 			inputForward = 1.0
 			inputRight = 0.0
-			viewAng = <pitch, yaw, 0.0>
+			viewAng = <botSteerPitch, botSteerYaw, 0.0>
 		}
-		#endif
 
 		skydiveData.inputForward = inputForward
 		skydiveData.inputRight = inputRight
@@ -976,33 +1116,26 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 			if ( player.Player_IsFreefalling() && !player.Player_IsFreefallAnticipating() )
 				player.Player_BeginFreefallAnticipate()
 
-			StopSoundOnEntity( player, "Survival_DropSequence_Travel_1P" )
-			StopSoundOnEntity( player, "Survival_DropSequence_Travel_3P" )
-			StopSoundOnEntity( player, "Survival_InGameFlight_Travel_1P" )
-			StopSoundOnEntity( player, "Survival_InGameFlight_Travel_3P" )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel1P, "Survival_DropSequence_Travel_1P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel3P, "Survival_DropSequence_Travel_3P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel1P, "Survival_InGameFlight_Travel_1P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel3P, "Survival_InGameFlight_Travel_3P" ) )
 
 			if ( jumpingFromPlane )
 			{
-				EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_Land_Start_1P" )
-				EmitSoundOnEntityExceptToPlayer( player, player, "Survival_DropSequence_Land_Start_3P" )
+				EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart1P, "Survival_DropSequence_Land_Start_1P" ) )
+				EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart3P, "Survival_DropSequence_Land_Start_3P" ) )
 			}
 			else
 			{
-				EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_InGameFlight_Land_Start_1P" )
-				EmitSoundOnEntityExceptToPlayer( player, player, "Survival_InGameFlight_Land_Start_3P" )
+				EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart1P, "Survival_InGameFlight_Land_Start_1P" ) )
+				EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart3P, "Survival_InGameFlight_Land_Start_3P" ) )
 			}
 
 			if ( !landingFXOn )
 			{
 				vector landingFXColor = GetSkydiveSmokeColorForTeam( player.GetTeam() )
-				foreach ( string attachment in file.jumpJetAttachments )
-				{
-					int landingFXID = GetParticleSystemIndex( JUMPJET_LAND_FX )
-					entity handle = StartParticleEffectOnEntity_ReturnEntity( player, landingFXID, FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( attachment ) )
-					SetTeam( handle, player.GetTeam() )
-					EffectSetControlPointVector( handle, 1, landingFXColor )
-					landingFX.append( handle )
-				}
+				SkydiveTrail_StartLandingFX( player, trailPackage, landingFXColor, landingFX )
 				landingFXOn = true
 
 				// Kill the smoke effects
@@ -1021,20 +1154,20 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 			if ( player.Player_IsFreefalling() && player.Player_IsFreefallAnticipating() )
 				player.Player_EndFreefallAnticipate()
 
-			StopSoundOnEntity( player, "Survival_DropSequence_Land_Start_1P" )
-			StopSoundOnEntity( player, "Survival_DropSequence_Land_Start_3P" )
-			StopSoundOnEntity( player, "Survival_InGameFlight_Land_Start_1P" )
-			StopSoundOnEntity( player, "Survival_InGameFlight_Land_Start_3P" )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart1P, "Survival_DropSequence_Land_Start_1P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceLandStart3P, "Survival_DropSequence_Land_Start_3P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart1P, "Survival_InGameFlight_Land_Start_1P" ) )
+			StopSoundOnEntity( player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightLandStart3P, "Survival_InGameFlight_Land_Start_3P" ) )
 
 			if ( jumpingFromPlane )
 			{
-				EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_DropSequence_Travel_1P" )
-				EmitSoundOnEntityExceptToPlayer( player, player, "Survival_DropSequence_Travel_3P" )
+				EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel1P, "Survival_DropSequence_Travel_1P" ) )
+				EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.DropSequenceTravel3P, "Survival_DropSequence_Travel_3P" ) )
 			}
 			else
 			{
-				EmitSoundOnEntityOnlyToPlayer( player, player, "Survival_InGameFlight_Travel_1P" )
-				EmitSoundOnEntityExceptToPlayer( player, player, "Survival_InGameFlight_Travel_3P" )
+				EmitSoundOnEntityOnlyToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel1P, "Survival_InGameFlight_Travel_1P" ) )
+				EmitSoundOnEntityExceptToPlayer( player, player, SkydiveTrail_SoundOrFallback( trailPackage.InGameFlightTravel3P, "Survival_InGameFlight_Travel_3P" ) )
 			}
 
 			if ( landingFXOn )
@@ -1050,9 +1183,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 				player.RumbleEffect( 0, 0, 0.0 )
 
 				// Start up the smoke effects again
-				smokeTrailFX = StartParticleEffectOnEntityWithPos_ReturnEntity( player, GetParticleSystemIndex( SKYDIVE_SMOKE_COLOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, smokeAttachID, <0,0,0>, VectorToAngles( <0,0,-1> ) )
-				EffectSetControlPointVector( smokeTrailFX, 1, smokeColor )
-				smokeFX.append( smokeTrailFX )
+				SkydiveTrail_StartSmokeFX( player, trailPackage, smokeColor, smokeFX )
 			}
 		}
 
@@ -2084,7 +2215,8 @@ void function Freefall_OnPlayerCreated_threaded( entity skyDivingPlayer )
 	WaitFrame()
 	if ( !IsValid( skyDivingPlayer  )  )
 		return
-	UpdatePlayerSkydiveTrailFriendlyEnemyFX( skyDivingPlayer  )
+	// Server-replicated jumpJetFX already covers friendly/enemy skydive trails with VisibilityFlags;
+	// skip duplicate client-side spawning here so trails don't double up on PVS entry.
 }
 
 void function UpdatePlayerSkydiveTrailFriendlyEnemyFX( entity player )

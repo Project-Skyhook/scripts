@@ -193,7 +193,7 @@ void function UpdateSystemPanel( var panel )
 	}
 	else // any other cases
 	{
-		if ( AmIPartyMember() || AmIPartyLeader() && GetPartySize() > 1 )
+		if ( SteamParty_IsInParty() )
 			SetButtonData( panel, buttonIndex++, file.leavePartyData[ panel ] )
 		SetButtonData( panel, buttonIndex++, file.settingsButtonData[ panel ] )
 		#if PC_PROG

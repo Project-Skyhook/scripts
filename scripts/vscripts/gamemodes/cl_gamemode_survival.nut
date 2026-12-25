@@ -3830,6 +3830,37 @@ void function SetSquadDataToLocalTeam()
 
 	file.squadSummaryData.squadPlacement = player.GetPersistentVarAsInt( "lastGameRank" )
 
+	// Fallback to live team entities if persistent squad stats haven't replicated yet so Summary never renders blank
+	if ( file.squadSummaryData.playerData.len() == 0 && IsValid( player ) )
+	{
+		array<entity> teamPlayers = GetPlayerArrayOfTeam( player.GetTeam() )
+		if ( !teamPlayers.contains( player ) )
+			teamPlayers.insert( 0, player )
+		else
+		{
+			teamPlayers.fastremovebyvalue( player )
+			teamPlayers.insert( 0, player )
+		}
+
+		foreach ( entity member in teamPlayers )
+		{
+			if ( !IsValid( member ) )
+				continue
+			SquadSummaryPlayerData fallbackData
+			fallbackData.eHandle = member.GetEncodedEHandle()
+			fallbackData.kills = member.GetPlayerNetInt( "kills" )
+			fallbackData.damageDealt = 0
+			float startT = GetGlobalNetTime( "pickLoadoutGamestateStartTime" )
+			fallbackData.survivalTime = (startT > 0.0) ? maxint( 0, int( Time() - startT ) ) : int( Time() )
+			fallbackData.revivesGiven = 0
+			fallbackData.respawnsGiven = 0
+			file.squadSummaryData.playerData.append( fallbackData )
+		}
+	}
+
+	if ( file.squadSummaryData.squadPlacement <= 0 )
+		file.squadSummaryData.squadPlacement = maxint( 1, GetGlobalNetInt( "squadsRemainingCount" ) + 1 )
+
 	#if DEVELOPER
 		printt( "PD: squadPlacement", player.GetPersistentVarAsInt( "lastGameRank" ) )
 	#endif

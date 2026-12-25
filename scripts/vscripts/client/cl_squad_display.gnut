@@ -313,7 +313,9 @@ void function UICallback_PopulateClientGladCard( var panel, var elem, var muteBu
 		nestedGCHandle = file.elemToGladCardHandle[ rui ]
 	}
 
-	RuiSetGameTime( rui, "startTime", startTime )
+	// Use Client VM Time() rather than UI VM startTime (UI Time() is app uptime and can be
+	// hundreds of seconds ahead of map Time(), leaving fade-in cards stuck invisible at alpha 0).
+	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetString( rui, "playerName", GetPlayerName( ehi ) )
 
 	ChangeNestedGladiatorCardOwner( nestedGCHandle, ehi, Time(), eGladCardLifestateOverride.ALIVE )
@@ -607,7 +609,7 @@ void function UICallback_InviteSquadMate( var button )
 
 	if ( foundTeammate )
 	{
-		DoInviteToParty( [ teammateInfo.uid ] )
+		SteamParty_InviteSteamID( teammateInfo.uid )
 		SetDefaultTooltipData( button, "#INVITE_SQUAD_MATE_DONE" )
 		SetIsSelected( button, true )
 	}

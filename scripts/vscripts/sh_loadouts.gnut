@@ -2118,6 +2118,9 @@ bool function ClientCommand_loadouts_devset( entity commandPlayer, array<string>
 
 			SetItemFlavorLoadoutSlotContentsInternal( playerEHI, entry, itemFlavor )
 
+			if ( IsValid( player ) && !player.IsBot() )
+				SkyhookPersistence_OnLoadoutSlotChanged( player, entry, itemFlavor )
+
 			printt( player, "loadouts_devset", entry.id, ItemFlavor_GetHumanReadableRef( itemFlavor ) )
 		}
 

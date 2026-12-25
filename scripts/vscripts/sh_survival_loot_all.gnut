@@ -1188,6 +1188,10 @@ void function SURVIVAL_UI_GatherFriendInfo()
 		if ( friend.ingame == true ) //
 			continue
 
+		// Steam friends don't use EA Stryder GetUserInfo queries
+		if ( friend.hardware == "STEAM" )
+			continue
+
 		OverrideDeathBoxRUI_NetworkOptimizedStruct profileData
 
 		file.overrideDeathBoxRUIProfilesTable[ friend.hardware + friend.id  ] <- profileData

@@ -429,6 +429,7 @@ void function PlayerStartsTraining( entity player )
 	}
 
 	PIN_Training( player, "complete", "training_complete" )
+	SkyhookPersistence_MarkTrainingCompleted( player )
 	player.SetPlayerNetTime( "TrainingEndTime", Time() + TRAINING_RETURN_TO_MENU_DURATION )
 }
 

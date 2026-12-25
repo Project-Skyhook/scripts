@@ -25,6 +25,7 @@ global function SURVIVAL_PosInsideDeathField
 global function SURVIVAL_GetSafeZoneCenter
 global function SURVIVAL_GetSafeZoneRadius
 global function SURVIVAL_GetDeathFieldShrinking
+global function SURVIVAL_SetRestoredDeathField
 global function SetSurveyBaconMinimapVisibility
 global function Pathfinder_SurveySuccess
 global function OnPanelUse_SurveyBeacon
@@ -117,6 +118,14 @@ struct
 		int                                          circlesCompleted = -1
         int                                          currentCircle = -1
         bool                                         isDeathFieldShrinking = false
+		bool                                         hasRestoredDeathField = false
+		int                                          restoredStage = 0
+		vector                                       restoredCenter = <0, 0, 0>
+		vector                                       restoredNextCenter = <0, 0, 0>
+		float                                        restoredCurRadius = 40000.0
+		float                                        restoredEndRadius = 40000.0
+		bool                                         restoredShrinking = false
+		float                                        restoredTimeRemaining = 30.0
 		table<vector, float>                         overrideCircleEndPos
 		array< void functionref ( DeathFieldData ) > ServerCallbacks_OnDeathFieldStartShrink
 		array< void functionref ( DeathFieldData ) > ServerCallbacks_OnDeathFieldStopShrink
@@ -406,11 +415,23 @@ void function DeathFieldShrinkThink( DeathFieldData data, entity deathField )
 }
 
 
+void function SURVIVAL_SetRestoredDeathField( int stage, vector center, vector nextCenter, float curRadius, float endRadius, bool shrinking, float timeRemaining )
+{
+	file.hasRestoredDeathField = true
+	file.restoredStage = maxint( 0, stage )
+	file.restoredCenter = center
+	file.restoredNextCenter = nextCenter
+	file.restoredCurRadius = max( 100.0, curRadius )
+	file.restoredEndRadius = max( 0.0, endRadius )
+	file.restoredShrinking = shrinking
+	file.restoredTimeRemaining = max( 1.0, timeRemaining )
+}
+
 void function SURVIVAL_RunArenaDeathField()
 {
 	FlagWait( "DeathCircleActive" )
 
-	if ( file.deathFieldStartStage == 0 )
+	if ( !file.hasRestoredDeathField && file.deathFieldStartStage == 0 )
 		waitthread DeathFieldCircleWait( START_WAIT_TIME )
 
 	FlagWaitClear( "DeathFieldPaused" )
@@ -419,9 +440,23 @@ void function SURVIVAL_RunArenaDeathField()
 	Assert( file.deathFieldStages.len() > 0 )
 
 	DeathFieldData data = file.deathFieldData
-	vector lastCenter   = file.deathFieldStages[file.deathFieldStartStage].endPos
-	data.center = lastCenter
-	data.nextCenter = lastCenter
+	int startStageIdx = file.deathFieldStartStage
+	vector lastCenter = file.deathFieldStages[startStageIdx].endPos
+	if ( file.hasRestoredDeathField )
+	{
+		startStageIdx = minint( file.restoredStage, file.deathFieldStages.len() - 1 )
+		lastCenter = file.restoredCenter
+		data.center = file.restoredCenter
+		data.nextCenter = file.restoredNextCenter
+		data.currentRadius = file.restoredCurRadius
+		data.startRadius = file.restoredCurRadius
+		data.endRadius = file.restoredCurRadius
+	}
+	else
+	{
+		data.center = lastCenter
+		data.nextCenter = lastCenter
+	}
 
 	float radius = min( 65536.0, data.startRadius )
 
@@ -469,17 +504,21 @@ void function SURVIVAL_RunArenaDeathField()
 
 	bool spawnedDeathfield = false
 
-	for ( int deathFieldStage = file.deathFieldStartStage; deathFieldStage < file.deathFieldStages.len(); deathFieldStage++ )
+	for ( int deathFieldStage = startStageIdx; deathFieldStage < file.deathFieldStages.len(); deathFieldStage++ )
 	{
 		FlagWaitClear( "DeathFieldPaused" )
+
+		bool isRestoredThisStage = file.hasRestoredDeathField && ( deathFieldStage == startStageIdx )
+		if ( isRestoredThisStage )
+			file.hasRestoredDeathField = false
 
 		vector startPos   = deathField.GetOrigin()
 		float startRadius = data.endRadius
 
 		SetCurrentDeathFieldStage( deathFieldStage )
-		bool shouldDoPreWait = true // ( i > file.deathFieldStartStage || file.deathFieldStartStage == 0 )
+		bool shouldDoPreWait = isRestoredThisStage ? !file.restoredShrinking : true
 
-		if ( file.deathFieldStartStage > 0 )
+		if ( file.deathFieldStartStage > 0 || isRestoredThisStage )
 		{
 			if ( !spawnedDeathfield )
 			{
@@ -489,12 +528,13 @@ void function SURVIVAL_RunArenaDeathField()
 		}
 
 		DeathFieldStageData stage = file.deathFieldStages[deathFieldStage]
-		float preShrinkDuration   = shouldDoPreWait ? stage.preShrinkDuration : 0.0
+		float preShrinkDuration   = shouldDoPreWait ? ( isRestoredThisStage ? file.restoredTimeRemaining : stage.preShrinkDuration ) : 0.0
+		float stageShrinkDuration = ( isRestoredThisStage && file.restoredShrinking ) ? file.restoredTimeRemaining : stage.shrinkDuration
 
-		data.startTime = Time() + preShrinkDuration + MARGIN_WAIT_TIME
-		data.endTime = data.startTime + stage.shrinkDuration
-		data.startRadius = data.endRadius
-		data.endRadius = stage.endRadius
+		data.startTime = Time() + preShrinkDuration + ( shouldDoPreWait ? MARGIN_WAIT_TIME : 0.0 )
+		data.endTime = data.startTime + stageShrinkDuration
+		data.startRadius = isRestoredThisStage ? file.restoredCurRadius : data.endRadius
+		data.endRadius = isRestoredThisStage ? file.restoredEndRadius : stage.endRadius
 
 		SetGlobalNetTime( "nextCircleStartTime", data.startTime - MARGIN_WAIT_TIME )
 
@@ -526,7 +566,7 @@ void function SURVIVAL_RunArenaDeathField()
 
 			AddSurvivalCommentaryEvent( eSurvivalEventType.ROUND_TIMER_STARTED )
 
-			waitthread DeathFieldCircleWait( stage.preShrinkDuration )
+			waitthread DeathFieldCircleWait( preShrinkDuration )
 
 			// only change these settings if we dev-skipped the previous circle since it will send an unwated message
 			#if DEVELOPER
@@ -565,7 +605,8 @@ void function SURVIVAL_RunArenaDeathField()
 			Remote_CallFunction_NonReplay( player, "ServerCallback_AnnounceCircleClosing" )
 		}
 
-		wait MARGIN_WAIT_TIME
+		if ( shouldDoPreWait )
+			wait MARGIN_WAIT_TIME
 
 		FlagSet( "SUR_DeathFieldShrinking" )
 
@@ -579,10 +620,10 @@ void function SURVIVAL_RunArenaDeathField()
 
 		vector finalPosition = < data.nextCenter.x, data.nextCenter.y, Survival_GetMapFloorZ( data.nextCenter ) >
 
-		mover.NonPhysicsMoveTo( finalPosition, stage.shrinkDuration, 0, 0 )
+		mover.NonPhysicsMoveTo( finalPosition, stageShrinkDuration, 0, 0 )
 
 		// time when circle stops moving.
-		SetGlobalNetTime( "circleCloseTime", Time() + stage.shrinkDuration )
+		SetGlobalNetTime( "circleCloseTime", Time() + stageShrinkDuration )
         
         file.isDeathFieldShrinking = true
 		waitthread DeathFieldShrinkThink( data, deathField )

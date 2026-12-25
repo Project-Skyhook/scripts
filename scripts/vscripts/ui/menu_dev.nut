@@ -17,8 +17,8 @@ global function DEV_InitCodeDevMenu
 global function AddLevelDevCommand
 
 const string DEV_MENU_NAME = "[LEVEL]"
-const int DEV_VISIBLE_ROWS = 15
-const int DEV_WHEEL_STEP   = 3
+const int DEV_VISIBLE_ROWS = 20
+const int DEV_WHEEL_STEP   = 4
 
 const int DEV_TAB_QUICK   = 0
 const int DEV_TAB_WEAPONS = 1
@@ -175,7 +175,7 @@ void function InitDevMenu( var newMenuArg )
 			Hud_AddEventHandler( uBtn, UIE_LOSE_FOCUS, OnUtilBtn_LoseFocus )
 		}
 
-		// 15 scrollable command & toggle rows
+		// 20 scrollable command & toggle rows
 		file.buttons = GetElementsByClassname( menu, "DevButtonClass" )
 		foreach ( button in file.buttons )
 		{
@@ -185,8 +185,6 @@ void function InitDevMenu( var newMenuArg )
 
 			var rui = Hud_GetRui( button )
 			RuiSetString( rui, "buttonText", "" )
-			RuiSetString( rui, "tagText", "" )
-			RuiSetInt( rui, "tagType", 0 )
 			RuiSetBool( rui, "isToggle", false )
 			RuiSetBool( rui, "toggleOn", false )
 			RuiSetBool( rui, "isSubmenu", false )
@@ -291,39 +289,37 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 	switch ( tabIdx )
 	{
 		case DEV_TAB_QUICK:
-			secs.append( MakeSec( "Cheats & Toggles", "CHEATS & TOGGLES", SetupSec_QuickCheats ) )
-			secs.append( MakeSec( "Camera & Move",    "CAMERA & MOVEMENT", SetupSec_QuickCamera ) )
-			secs.append( MakeSec( "Quick Actions",    "QUICK MATCH ACTIONS", SetupSec_QuickActions ) )
+			secs.append( MakeSec( "Cheats",    "CHEATS & TOGGLES", SetupSec_QuickCheats ) )
+			secs.append( MakeSec( "Camera",    "CAMERA & MOVEMENT", SetupSec_QuickCamera ) )
+			secs.append( MakeSec( "Actions",   "QUICK MATCH ACTIONS", SetupSec_QuickActions ) )
 			break
 
 		case DEV_TAB_WEAPONS:
-			secs.append( MakeSec( "Kitted (TDM)",    "KITTED LOADOUT WEAPONS", SetupTDMweapsons ) )
-			secs.append( MakeSec( "Base Weapons",    "BASE WEAPONS & GRENADES", SetupWeapons ) )
-			secs.append( MakeSecParm( "Ground Weapons", "SURVIVAL GROUND WEAPONS", SetupSurvivalLootSafe, "main_weapon", true ) )
-			secs.append( MakeSecParm( "Attachments",    "SURVIVAL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
-			secs.append( MakeSecParm( "Custom Weapons", "CUSTOM SURVIVAL WEAPONS", SetupSurvivalLootSafe, "weapon_custom", true ) )
-			secs.append( MakeSecParm( "Custom Optics",  "CUSTOM ATTACHMENTS", SetupSurvivalLootSafe, "attachment_custom", true ) )
+			secs.append( MakeSec( "Kitted",    "KITTED LOADOUT WEAPONS", SetupTDMweapsons ) )
+			secs.append( MakeSec( "Base",      "BASE WEAPONS & GRENADES", SetupWeapons ) )
+			secs.append( MakeSecParm( "Ground", "SURVIVAL GROUND WEAPONS", SetupSurvivalLootSafe, "main_weapon", true ) )
+			secs.append( MakeSecParm( "Optics", "SURVIVAL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
+			secs.append( MakeSecParm( "Custom", "CUSTOM SURVIVAL WEAPONS", SetupSurvivalLootSafe, "weapon_custom attachment_custom", true ) )
 			break
 
 		case DEV_TAB_LOOT:
-			secs.append( MakeSecParm( "Armor",       "BODY SHIELDS / ARMOR", SetupSurvivalLootSafe, "armor", true ) )
-			secs.append( MakeSecParm( "Helmets",     "HELMETS", SetupSurvivalLootSafe, "helmet", true ) )
-			secs.append( MakeSecParm( "Backpacks",   "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
-			secs.append( MakeSecParm( "Knockdown",   "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
-			secs.append( MakeSecParm( "Meds & Ammo", "MEDS, AMMO & ORDNANCE", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife", true ) )
-			secs.append( MakeSecParm( "Attachments", "ALL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
+			secs.append( MakeSecParm( "Armor",   "BODY SHIELDS / ARMOR", SetupSurvivalLootSafe, "armor", true ) )
+			secs.append( MakeSecParm( "Helmets", "HELMETS", SetupSurvivalLootSafe, "helmet", true ) )
+			secs.append( MakeSecParm( "Bags",    "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
+			secs.append( MakeSecParm( "Shields", "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
+			secs.append( MakeSecParm( "Meds",    "MEDS, AMMO & ORDNANCE", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife", true ) )
 			break
 
 		case DEV_TAB_LEGEND:
-			secs.append( MakeSec( "Switch Legend", "SWITCH ACTIVE LEGEND", SetupSec_LegendCharacters, "Legend switching is only available when Survival characters are loaded." ) )
-			secs.append( MakeSec( "Abilities",     "TACTICAL & ULTIMATE ABILITIES", SetupAbilities ) )
-			secs.append( MakeSec( "Respawn",       "RESPAWN PLAYERS & OVERRIDES", SetupSec_RespawnAll ) )
+			secs.append( MakeSec( "Legends",   "SWITCH ACTIVE LEGEND", SetupSec_LegendCharacters, "Legend switching is only available when Survival characters are loaded." ) )
+			secs.append( MakeSec( "Abilities", "TACTICAL & ULTIMATE ABILITIES", SetupAbilities ) )
+			secs.append( MakeSec( "Respawn",   "RESPAWN PLAYERS & OVERRIDES", SetupSec_RespawnAll ) )
 			break
 
 		case DEV_TAB_WORLD:
-			secs.append( MakeSec( "Survival & Ring",  "SURVIVAL & RING CONTROLS", SetupSurvival ) )
-			secs.append( MakeSec( "Bots & Prototypes","BOTS, MODELS & PROTOTYPES", SetupSec_WorldExtras ) )
-			secs.append( MakeSec( "Level Commands",   "MAP-SPECIFIC LEVEL COMMANDS", SetupSec_LevelCommands, "This map has not registered any custom level commands." ) )
+			secs.append( MakeSec( "Survival",  "SURVIVAL & RING CONTROLS", SetupSurvival ) )
+			secs.append( MakeSec( "Bots",      "BOTS, MODELS & PROTOTYPES", SetupSec_WorldExtras ) )
+			secs.append( MakeSec( "Level",     "MAP-SPECIFIC LEVEL COMMANDS", SetupSec_LevelCommands, "This map has not registered any custom level commands." ) )
 			break
 	}
 
@@ -382,6 +378,23 @@ void function SetupSec_RespawnAll()
 
 void function SetupSec_WorldExtras()
 {
+	SetupDevCommandEx( "Spawn 1 Bot", "bot_add 1", "BOTS", "Spawns 1 Skyhook AutoPlayer bot into the match." )
+	SetupDevCommandEx( "Spawn 6 Bots", "bot_add 6", "BOTS", "Spawns 6 Skyhook AutoPlayer bots across teams." )
+	SetupDevCommandEx( "Fill Lobby (12 Players)", "bot_fill 12", "BOTS", "Maintains 12 total players with bot autofill." )
+	SetupDevCommandEx( "Fill Lobby (60 Players)", "bot_fill 60", "BOTS", "Maintains full 60-player BR lobby with bot autofill." )
+	SetupDevCommandEx( "Kick All Bots", "bot_kick_all", "BOTS", "Disables autofill and kicks all AI bots." )
+	SetupDevCommandEx( "Bot Debug: OFF (0)", "bot_debug 0", "DEBUG", "Turns off all 3D bot debug overlays." )
+	SetupDevCommandEx( "Bot Debug: HUD + Paths (1)", "bot_debug 1", "DEBUG", "Shows overhead goal/task HUD, NavMesh corridors, and target LOS." )
+	SetupDevCommandEx( "Bot Debug: Full AI (2)", "bot_debug 2", "DEBUG", "Shows 12-ray steering feelers, cover/peek boxes, aim lead/miss-arcs, and utility scores." )
+	SetupDevCommandEx( "Bot Debug: Inspector + HUD (3)", "bot_debug 3", "DEBUG", "Full AI overlay + pinned top-left Brain Inspector HUD + console logs." )
+	SetupDevCommandEx( "Focus Nearest Bot Inspector", "bot_debug_focus 0", "DEBUG", "Focuses the Level 3 Inspector HUD on the bot closest to you." )
+	SetupDevCommandEx( "Show All Bots Overlay", "bot_debug_focus -1", "DEBUG", "Renders debug overlays for all active bots." )
+	SetupDevCommandEx( "Bot Skill: Easy (0.25)", "bot_difficulty 0.25", "BOTS", "Sets global bot combat skill to Easy." )
+	SetupDevCommandEx( "Bot Skill: Medium (0.55)", "bot_difficulty 0.55", "BOTS", "Sets global bot combat skill to Medium." )
+	SetupDevCommandEx( "Bot Skill: Hard (0.80)", "bot_difficulty 0.80", "BOTS", "Sets global bot combat skill to Hard." )
+	SetupDevCommandEx( "Bot Skill: Master (1.0)", "bot_difficulty 1.0", "BOTS", "Sets global bot combat skill to Master." )
+	SetupDevToggle( "Bot Combat Enabled", "bot_allow_combat 1", "bot_allow_combat 0", "bot_allow_combat", "BOTS", "Allows bots to acquire targets and shoot." )
+	SetupDevToggle( "Bot Cover & Peeking", "autoplayer_use_peeking_system 1", "autoplayer_use_peeking_system 0", "autoplayer_use_peeking_system", "BOTS", "Enables retail cover-seeking and peek-cycling combat." )
 	SetupPrototypesDevMenu()
 	SetupSurvivalIncapShieldBot()
 	SetupModelSpawner()
@@ -451,12 +464,13 @@ void function Dev_UpdateTabVisuals()
 
 void function Dev_RenderSectionRail()
 {
+	bool hideForSub = (file.pageHistory.len() > 0 && strip( file.searchFilter ) == "")
 	foreach ( secBtn in file.sectionButtons )
 	{
 		int sid = int( Hud_GetScriptID( secBtn ) )
 		var rui = Hud_GetRui( secBtn )
 
-		if ( sid < file.activeSections.len() )
+		if ( !hideForSub && sid < file.activeSections.len() )
 		{
 			DevSectionDef s = file.activeSections[sid]
 			RuiSetString( rui, "buttonText", s.title )
@@ -619,8 +633,6 @@ bool function Dev_GetToggleState( DevCommand cmd )
 {
 	if ( !cmd.isToggle )
 		return false
-	if ( cmd.convarName != "" )
-		return GetConVarInt( cmd.convarName ) != 0
 	if ( cmd.toggleKey in file.toggleStates )
 		return file.toggleStates[cmd.toggleKey]
 	return cmd.toggleDefault
@@ -888,23 +900,32 @@ void function Dev_RenderVisibleRows()
 {
 	int total = file.filteredCommands.len()
 	bool searching = (strip( file.searchFilter ) != "")
+	bool inSub = (file.pageHistory.len() > 0 && !searching)
 
 	string secHeader = searching
-		? ("SEARCH RESULTS:  \"" + strip( file.searchFilter ).toupper() + "\"")
+		? ("SEARCH: " + strip( file.searchFilter ).toupper())
 		: (file.currentPage.title != "" ? file.currentPage.title : Dev_GetTabName( file.activeTab ))
 
 	string emptyMsg = searching
-		? "No commands matched your search. Click CLEAR to return."
+		? "No matching commands."
 		: (file.activeSectionIdx < file.activeSections.len() ? file.activeSections[file.activeSectionIdx].emptyHint : "No commands available.")
 
-	string rangeStr = "SHOWING 0 OF 0"
+	bool canScroll = (total > DEV_VISIBLE_ROWS)
+	string rangeStr = ""
 	if ( total > 0 )
 	{
-		int firstShown = file.scrollOffset + 1
-		int lastShown = file.scrollOffset + DEV_VISIBLE_ROWS
-		if ( lastShown > total )
-			lastShown = total
-		rangeStr = format( "SHOWING %d - %d OF %d", firstShown, lastShown, total )
+		if ( canScroll )
+		{
+			int firstShown = file.scrollOffset + 1
+			int lastShown = file.scrollOffset + DEV_VISIBLE_ROWS
+			if ( lastShown > total )
+				lastShown = total
+			rangeStr = format( "%d-%d / %d", firstShown, lastShown, total )
+		}
+		else
+		{
+			rangeStr = format( "%d ITEMS", total )
+		}
 	}
 
 	Hud_SetText( file.header, secHeader )
@@ -914,11 +935,13 @@ void function Dev_RenderVisibleRows()
 	RuiSetBool( file.frameRui, "isEmpty", total == 0 )
 	RuiSetString( file.frameRui, "emptyText", emptyMsg )
 	RuiSetBool( file.frameRui, "isSearchEmpty", !searching )
+	RuiSetBool( file.frameRui, "inSubmenu", inSub )
+
+	Dev_RenderSectionRail()
 
 	Hud_SetVisible( file.btnClearSearch, searching )
-	Hud_SetVisible( file.btnBack, file.pageHistory.len() > 0 && !searching )
+	Hud_SetVisible( file.btnBack, inSub )
 
-	bool canScroll = (total > DEV_VISIBLE_ROWS)
 	Hud_SetVisible( file.btnPrevPage, canScroll )
 	Hud_SetVisible( file.btnNextPage, canScroll )
 	Hud_SetEnabled( file.btnPrevPage, canScroll && file.scrollOffset > 0 )
@@ -936,17 +959,13 @@ void function Dev_RenderVisibleRows()
 		{
 			DevCommand cmd = file.filteredCommands[cmdIdx]
 			string clean = Dev_CleanLabel( cmd.label )
-			string tag = Dev_InferTag( cmd )
 			bool togState = Dev_GetToggleState( cmd )
 
 			RuiSetString( rui, "buttonText", clean )
-			RuiSetString( rui, "tagText", tag )
-			RuiSetInt( rui, "tagType", Dev_GetTagColorType( tag ) )
 			RuiSetBool( rui, "isToggle", cmd.isToggle )
 			RuiSetBool( rui, "toggleOn", togState )
 			RuiSetBool( rui, "isSubmenu", cmd.isAMenuCommand )
 			RuiSetBool( rui, "isVisible", true )
-			RuiSetBool( rui, "isEvenRow", (rowSlot % 2) == 0 )
 			RuiSetBool( rui, "isFocused", false )
 			Hud_SetEnabled( button, true )
 
@@ -959,8 +978,6 @@ void function Dev_RenderVisibleRows()
 		else
 		{
 			RuiSetString( rui, "buttonText", "" )
-			RuiSetString( rui, "tagText", "" )
-			RuiSetInt( rui, "tagType", 0 )
 			RuiSetBool( rui, "isToggle", false )
 			RuiSetBool( rui, "toggleOn", false )
 			RuiSetBool( rui, "isSubmenu", false )
@@ -973,23 +990,12 @@ void function Dev_RenderVisibleRows()
 	if ( !updatedDetails )
 	{
 		RuiSetString( file.frameRui, "cmdDesc", emptyMsg )
-		RuiSetString( file.frameRui, "cmdRaw", "" )
 	}
 }
 
 void function Dev_UpdateDetailsPanel( DevCommand cmd )
 {
 	RuiSetString( file.frameRui, "cmdDesc", Dev_InferDescription( cmd ) )
-	if ( cmd.isToggle )
-	{
-		bool isOn = Dev_GetToggleState( cmd )
-		string preview = isOn ? cmd.commandOff : cmd.commandOn
-		RuiSetString( file.frameRui, "cmdRaw", (isOn ? "[ON]  > " : "[OFF] > ") + preview )
-	}
-	else
-	{
-		RuiSetString( file.frameRui, "cmdRaw", cmd.isAMenuCommand ? "Opens submenu" : (cmd.command != "" ? "> " + cmd.command : "(Scripted UI action)") )
-	}
 }
 
 // =============================================================================

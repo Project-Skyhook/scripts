@@ -3,12 +3,18 @@ global function SkyhookPersistence_HydrateLoadout
 global function SkyhookPersistence_OnLoadoutSlotChanged
 global function SkyhookPersistence_OnPlayerLeaveMatch
 global function SkyhookPersistence_OnServerShutdown
+global function SkyhookPersistence_OnPlayerRespawnedTeammate
+global function SkyhookPersistence_GetIntPref
+global function SkyhookPersistence_SetIntPref
+global function SkyhookPersistence_MarkTrainingCompleted
 
 struct WeaponMatchTracker
 {
 	int kills = 0
 	int damage = 0
 	int headshots = 0
+	int shots = 0
+	int hits = 0
 }
 
 struct MatchPlayerTracker
@@ -17,6 +23,7 @@ struct MatchPlayerTracker
 	string personaName = ""
 	float  connectTime = 0.0
 	int    startXP = 0
+	int    startRP = 0
 	int    kills = 0
 	int    deaths = 0
 	int    assists = 0
@@ -25,11 +32,15 @@ struct MatchPlayerTracker
 	int    headshots = 0
 	int    revives = 0
 	int    respawns = 0
+	int    shots = 0
+	int    hits = 0
 	bool   flushed = false
 	string legendRef = "character_wraith"
 	string characterGuid = ""
 	table<string, WeaponMatchTracker> weapons
 }
+
+const float ASSIST_WINDOW_SECONDS = 10.0
 
 struct
 {
@@ -41,6 +52,7 @@ struct
 	int    initialSquadCount = 0
 	int    initialPlayerCount = 0
 	table<entity, MatchPlayerTracker> trackers
+	table<entity, table<entity, float> > recentDamagers
 	table<string, int> partyTeams
 } file
 
@@ -52,24 +64,76 @@ void function SkyhookPersistence_Init()
 	file.matchStartTime = Time()
 	file.matchId = SkyhookPersistence_GenerateMatchId()
 
+	// Universal account preference & UI sync client commands (work in lobby and match)
+	AddClientCommandCallback( "SetMatchPreferencesFlag", ClientCommand_SkyhookSetMatchPrefFlag )
+	AddClientCommandCallback( "ClearMatchPreferencesFlag", ClientCommand_SkyhookClearMatchPrefFlag )
+	AddClientCommandCallback( "SetPromoVersionSeen", ClientCommand_SkyhookSetPromoVersionSeen )
+	AddClientCommandCallback( "ViewedGameSummary", ClientCommand_SkyhookViewedGameSummary )
+
 	if ( IsLobby() )
 	{
+		AddCallback_OnClientConnected( SkyhookPersistence_OnLobbyClientConnected )
 		AddCallback_OnPersistentDataReady( SkyhookPersistence_OnLobbyPersistentDataReady )
-		AddClientCommandCallback( "ViewedGameSummary", ClientCommand_SkyhookViewedGameSummary )
+		AddClientCommandCallback( "Skyhook_RefreshLobbyPersistence", ClientCommand_SkyhookRefreshLobbyPersistence )
 		return
 	}
 
+	AddClientCommandCallback( "LeaveMatch", ClientCommand_SkyhookLeaveMatch )
 	AddCallback_OnClientConnected( SkyhookPersistence_OnClientConnected )
+	AddCallback_OnPreClientDisconnected( SkyhookPersistence_OnPreClientDisconnected )
 	AddCallback_OnClientDisconnected( SkyhookPersistence_OnClientDisconnected )
 	AddCallback_OnPlayerKilled( SkyhookPersistence_OnPlayerKilled )
 	AddDamageFinalCallback( "player", SkyhookPersistence_OnPlayerDamaged )
+	AddCallback_OnWeaponAttack( SkyhookPersistence_OnWeaponAttack )
 	Bleedout_AddCallback_OnPlayerStartBleedout( SkyhookPersistence_OnPlayerBleedout )
 	Bleedout_AddCallback_OnPlayerGotFirstAid( SkyhookPersistence_OnPlayerRevived )
 
+	// Start unlocked for every new match; Survival/BR playlists lock once character select / match begins.
+	SkyhookServer_SetMatchJoinLocked( false )
+
+	AddCallback_GameStateEnter( eGameState.WaitingForPlayers, SkyhookPersistence_OnWaitingForPlayers )
+	AddCallback_GameStateEnter( eGameState.PickLoadout, SkyhookPersistence_LockIfSurvivalMatch )
+	AddCallback_GameStateEnter( eGameState.Prematch, SkyhookPersistence_LockIfSurvivalMatch )
 	AddCallback_GameStateEnter( eGameState.Playing, SkyhookPersistence_OnPlayingStarted )
 	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SkyhookPersistence_OnMatchEnded )
 	AddCallback_GameStateEnter( eGameState.Postmatch, SkyhookPersistence_OnMatchEnded )
 	AddCallback_GameStateEnter( eGameState.MapVoting, SkyhookPersistence_OnMapVoting )
+}
+
+bool function SkyhookPersistence_ShouldLockOnMatchStart()
+{
+	if ( IsLobby() || GetMapName() == "mp_rr_canyonlands_staging" )
+		return false
+
+	string pl = GetCurrentPlaylistName().tolower()
+	if ( pl == "" )
+		return false
+
+	// Allow mid-match joins in respawn / mixtape / practice / custom arena modes
+	if ( pl.find( "tdm" ) >= 0 || pl.find( "gungame" ) >= 0 || pl.find( "_gg" ) >= 0 ||
+		pl.find( "ctf" ) >= 0 || pl.find( "control" ) >= 0 ||
+		pl.find( "holiday" ) >= 0 || pl.find( "winter_express" ) >= 0 ||
+		pl.find( "firing" ) >= 0 || pl.find( "training" ) >= 0 ||
+		pl.find( "staging" ) >= 0 || pl.find( "warmup" ) >= 0 ||
+		pl.find( "1v1" ) >= 0 || pl.find( "freedm" ) >= 0 ||
+		pl.find( "fs_" ) >= 0 || pl.find( "custom_" ) >= 0 )
+		return false
+
+	// Lock Survival / Battle Royale / Ranked / BR LTMs once match starts
+	return ( pl.find( "survival" ) >= 0 || pl.find( "ranked" ) >= 0 ||
+		pl.find( "duos" ) >= 0 || pl.find( "solos" ) >= 0 || pl.find( "trios" ) >= 0 ||
+		pl.find( "strikes" ) >= 0 || pl.find( "straight_shot" ) >= 0 || pl.find( "shadow" ) >= 0 )
+}
+
+void function SkyhookPersistence_OnWaitingForPlayers()
+{
+	SkyhookServer_SetMatchJoinLocked( false )
+}
+
+void function SkyhookPersistence_LockIfSurvivalMatch()
+{
+	if ( SkyhookPersistence_ShouldLockOnMatchStart() )
+		SkyhookServer_SetMatchJoinLocked( true )
 }
 
 string function SkyhookPersistence_GenerateMatchId()
@@ -166,21 +230,202 @@ string function SkyhookPersistence_EscapeJson( string s )
 	return out
 }
 
+int function SkyhookPersistence_ParseInt( string raw, int defaultVal = 0 )
+{
+	if ( raw == "" )
+		return defaultVal
+	try
+	{
+		return raw.tointeger()
+	}
+	catch ( parseErr ) {}
+	return defaultVal
+}
+
+int function SkyhookPersistence_GetIntPref( entity player, string prefKey, int defaultVal = 0 )
+{
+	if ( !IsValid( player ) || player.IsBot() || prefKey == "" )
+		return defaultVal
+	string raw = SkyhookStats_GetPlayerLoadoutSlot( player.GetEntIndex(), prefKey )
+	if ( raw == "" )
+		return defaultVal
+	return SkyhookPersistence_ParseInt( raw, defaultVal )
+}
+
+void function SkyhookPersistence_SetIntPref( entity player, string prefKey, int value )
+{
+	if ( !IsValid( player ) || player.IsBot() || prefKey == "" )
+		return
+	SkyhookStats_SetPlayerLoadoutSlot( player.GetEntIndex(), prefKey, string( value ) )
+}
+
+void function SkyhookPersistence_MarkTrainingCompleted( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return
+	try
+	{
+		player.SetPersistentVar( "trainingCompleted", 1 )
+	}
+	catch ( trainErr ) {}
+	SkyhookPersistence_SetIntPref( player, "pref.train", 1 )
+}
+
 // ============================================================================
-// LOBBY HYDRATION (Career Stats + Native Apex PostGameMenu)
+// SAFE STAT HYDRATION HELPERS (Updates BOTH pdef AND server statValues_Int/Float)
 // ============================================================================
+
+void function SkyhookPersistence_TryHydrateInt( entity player, StatEntry entry, int value )
+{
+	if ( value < 0 || entry.type != eStatType.INT )
+		return
+	try
+	{
+		StatsInternals_HydrateStat_Int( player, entry, value, true )
+	}
+	catch ( err1 ) {}
+}
+
+void function SkyhookPersistence_TryHydrateFloat( entity player, StatEntry entry, float value )
+{
+	if ( value < 0.0 || entry.type != eStatType.FLOAT )
+		return
+	try
+	{
+		StatsInternals_HydrateStat_Float( player, entry, value, true )
+	}
+	catch ( err2 ) {}
+}
 
 void function SkyhookPersistence_TrySetCareerInt( entity player, StatTemplate tpl, int value )
 {
 	if ( value < 0 || tpl.type != eStatType.INT )
 		return
-
 	try
 	{
 		StatEntry entry = ResolveStatEntry( tpl )
-		player.SetPersistentVar( entry.persistenceFullKey_Current, value )
+		StatsInternals_HydrateStat_Int( player, entry, value, true )
 	}
-	catch ( e ) {}
+	catch ( err3 ) {}
+}
+
+void function SkyhookPersistence_TrySetCareerFloat( entity player, StatTemplate tpl, float value )
+{
+	if ( value < 0.0 || tpl.type != eStatType.FLOAT )
+		return
+	try
+	{
+		StatEntry entry = ResolveStatEntry( tpl )
+		StatsInternals_HydrateStat_Float( player, entry, value, true )
+	}
+	catch ( err4 ) {}
+}
+
+// ============================================================================
+// ACCOUNT PREFS, PERSONAL RECORDS, SEASONAL, RANKED & ABILITY TRACKER HYDRATION
+// ============================================================================
+
+void function SkyhookPersistence_HydrateAccountPrefs( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return
+
+	int trainDone = SkyhookPersistence_GetIntPref( player, "pref.train", 0 )
+	if ( trainDone > 0 )
+	{
+		try { player.SetPersistentVar( "trainingCompleted", trainDone ) } catch ( eTrain ) {}
+	}
+
+	int matchPrefs = SkyhookPersistence_GetIntPref( player, "pref.mpref", 0 )
+	if ( matchPrefs != 0 )
+	{
+		try { player.SetPersistentVar( "matchPreferences", matchPrefs ) } catch ( eMPref ) {}
+	}
+
+	int promoSeen = SkyhookPersistence_GetIntPref( player, "pref.promo", 0 )
+	if ( promoSeen > 0 )
+	{
+		try { player.SetPersistentVar( "promoVersionSeen", promoSeen ) } catch ( ePromo ) {}
+	}
+
+	int eliteCur = SkyhookPersistence_GetIntPref( player, "rec.elite_cur", 0 )
+	int eliteMax = SkyhookPersistence_GetIntPref( player, "rec.elite_max", 0 )
+	int eliteAcc = SkyhookPersistence_GetIntPref( player, "rec.elite_acc", 0 )
+	try
+	{
+		if ( eliteCur > 0 )
+			player.SetPersistentVar( "currentEliteStreak", eliteCur )
+		if ( eliteMax > 0 )
+			player.SetPersistentVar( "maxEliteStreak", eliteMax )
+		if ( eliteAcc > 0 )
+			player.SetPersistentVar( "hasEliteAccess", true )
+	}
+	catch ( eElite ) {}
+}
+
+void function SkyhookPersistence_HydrateAbilityTrackers( entity player )
+{
+	int v = 0
+
+	// Bangalore
+	v = SkyhookPersistence_GetIntPref( player, "ab.bang_dist", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.bangalore_passive_distance, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.bang_smoke", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.bangalore_tactical_smoke_hits, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.bang_ult", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.bangalore_ultimate_damage_done, v )
+
+	// Bloodhound
+	v = SkyhookPersistence_GetIntPref( player, "ab.bh_scan", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.bloodhound_tactical_enemies_detected, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.bh_ult", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.bloodhound_ultimate_kills_while_active, v )
+
+	// Caustic
+	v = SkyhookPersistence_GetIntPref( player, "ab.cau_trap", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.caustic_tactical_barrels_traps_detonated, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.cau_dmg", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.caustic_gas_damage_dealt, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.cau_kill", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.caustic_passive_enemies_in_gas_killed, v )
+
+	// Gibraltar
+	v = SkyhookPersistence_GetIntPref( player, "ab.gib_dome", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.gibraltar_tactical_bubble_enemy_damage_absorbed, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.gib_ult", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.gibraltar_ultimate_bombardment_kills, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.gib_gun", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.gibraltar_passive_gunshield_enemy_damage_absorbed, v )
+
+	// Lifeline
+	v = SkyhookPersistence_GetIntPref( player, "ab.ll_heal", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.lifeline_tactical_drone_healing_given, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.ll_pod", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.lifeline_ultimate_droppod_items_grabbed_by_allies, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.ll_shld", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.lifeline_passive_enemy_damage_absorbed, v )
+
+	// Mirage
+	v = SkyhookPersistence_GetIntPref( player, "ab.mir_decoy", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.mirage_decoys_created, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.mir_bamb", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.mirage_successful_bamboozles, v )
+
+	// Pathfinder
+	v = SkyhookPersistence_GetIntPref( player, "ab.pf_grap", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerFloat( player, CAREER_STATS.pathfinder_tactical_meters_moved_by_grapple, float( v ) )
+	v = SkyhookPersistence_GetIntPref( player, "ab.pf_zip", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.pathfinder_ultimate_ziplines_used_by_allies, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.pf_beac", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.pathfinder_passive_beacons_scanned, v )
+
+	// Wraith
+	v = SkyhookPersistence_GetIntPref( player, "ab.wr_port", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.wraith_ultimate_phase_tunnel_ally_uses, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.wr_voic", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.wraith_passive_voices_heard, v )
+	v = SkyhookPersistence_GetIntPref( player, "ab.wr_phas", 0 )
+	if ( v > 0 ) SkyhookPersistence_TrySetCareerFloat( player, CAREER_STATS.wraith_tactical_time_spent_in_phase, float( v ) )
 }
 
 void function SkyhookPersistence_HydrateCareerStats( entity player )
@@ -196,20 +441,107 @@ void function SkyhookPersistence_HydrateCareerStats( entity player )
 		player.XPChanged()
 	}
 
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.kills, SkyhookStats_GetPlayerInt( entIdx, "kills" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.deaths, SkyhookStats_GetPlayerInt( entIdx, "deaths" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.assists, SkyhookStats_GetPlayerInt( entIdx, "assists" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.dooms, SkyhookStats_GetPlayerInt( entIdx, "knockdowns" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.damage_done, SkyhookStats_GetPlayerInt( entIdx, "damage" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.games_played, SkyhookStats_GetPlayerInt( entIdx, "matches" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_win, SkyhookStats_GetPlayerInt( entIdx, "wins" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_top_3, SkyhookStats_GetPlayerInt( entIdx, "top3" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_top_5, SkyhookStats_GetPlayerInt( entIdx, "top3" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.headshots, SkyhookStats_GetPlayerInt( entIdx, "headshots" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.revived_ally, SkyhookStats_GetPlayerInt( entIdx, "revives" ) )
-	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.times_respawned_ally, SkyhookStats_GetPlayerInt( entIdx, "respawns" ) )
+	int kills     = SkyhookStats_GetPlayerInt( entIdx, "kills" )
+	int deaths    = SkyhookStats_GetPlayerInt( entIdx, "deaths" )
+	int assists   = SkyhookStats_GetPlayerInt( entIdx, "assists" )
+	int dooms     = SkyhookStats_GetPlayerInt( entIdx, "knockdowns" )
+	int damage    = SkyhookStats_GetPlayerInt( entIdx, "damage" )
+	int matches   = SkyhookStats_GetPlayerInt( entIdx, "matches" )
+	int wins      = SkyhookStats_GetPlayerInt( entIdx, "wins" )
+	int top3      = SkyhookStats_GetPlayerInt( entIdx, "top3" )
+	int headshots = SkyhookStats_GetPlayerInt( entIdx, "headshots" )
+	int revives   = SkyhookStats_GetPlayerInt( entIdx, "revives" )
+	int respawns  = SkyhookStats_GetPlayerInt( entIdx, "respawns" )
 
-	// Hydrate per-legend stats into Apex's native CAREER_STATS character buckets
+	int top5      = maxint( top3, SkyhookPersistence_GetIntPref( player, "rec.top5", 0 ) )
+	int maxKills  = SkyhookPersistence_GetIntPref( player, "rec.maxk", 0 )
+	int maxDamage = SkyhookPersistence_GetIntPref( player, "rec.maxd", 0 )
+	int wsCur     = SkyhookPersistence_GetIntPref( player, "rec.wsc", 0 )
+	int wsBest    = maxint( wsCur, SkyhookPersistence_GetIntPref( player, "rec.wsl", 0 ) )
+	int execs     = SkyhookPersistence_GetIntPref( player, "rec.exec", 0 )
+	int winKills  = SkyhookPersistence_GetIntPref( player, "rec.wk", 0 )
+	int klKills   = SkyhookPersistence_GetIntPref( player, "rec.klk", 0 )
+	int shots     = SkyhookPersistence_GetIntPref( player, "rec.shots", 0 )
+	int hits      = SkyhookPersistence_GetIntPref( player, "rec.hits", 0 )
+
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.kills, kills )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.deaths, deaths )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.assists, assists )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.dooms, dooms )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.damage_done, damage )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.games_played, matches )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_win, wins )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_top_3, top3 )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.placements_top_5, top5 )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.headshots, headshots )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.revived_ally, revives )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.times_respawned_ally, respawns )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.kills_max_single_game, maxKills )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.win_streak_current, wsCur )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.win_streak_longest, wsBest )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.executions, execs )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.winning_kills, winKills )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.kills_while_killleader, klKills )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.shots, shots )
+	SkyhookPersistence_TrySetCareerInt( player, CAREER_STATS.hits, hits )
+
+	// Active Season 3 stats hydration (so InspectMenu Seasonal Stats panel displays real synced data)
+	string ornull seasonRefOrNull = GetCurrentStatSeasonRefOrNull()
+	string activeSeasonRef = (seasonRefOrNull != null) ? expect string( seasonRefOrNull ) : ""
+	if ( activeSeasonRef != "" )
+	{
+		try
+		{
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_games_played, activeSeasonRef ), matches )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_kills, activeSeasonRef ), kills )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_deaths, activeSeasonRef ), deaths )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_dooms, activeSeasonRef ), dooms )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_assists, activeSeasonRef ), assists )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_damage_done, activeSeasonRef ), damage )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_placements_win, activeSeasonRef ), wins )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_revived_ally, activeSeasonRef ), revives )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_times_respawned_ally, activeSeasonRef ), respawns )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_kills_max_single_game, activeSeasonRef ), maxKills )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_win_streak_current, activeSeasonRef ), wsCur )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_win_streak_longest, activeSeasonRef ), wsBest )
+		}
+		catch ( eSeason ) {}
+	}
+
+	// Active Ranked stats & RP hydration (prefers server-authoritative Cloudflare D1 ranked_rp!)
+	int d1RP    = SkyhookStats_GetPlayerInt( entIdx, "ranked_rp" )
+	int d1Peak  = SkyhookStats_GetPlayerInt( entIdx, "ranked_rp_peak" )
+	int rpScore = maxint( d1RP, SkyhookPersistence_GetIntPref( player, "rec.rp", 0 ) )
+	int rpMax   = maxint( rpScore, maxint( d1Peak, SkyhookPersistence_GetIntPref( player, "rec.rp_max", 0 ) ) )
+	player.SetPlayerNetInt( "currentRankedScore", rpScore )
+
+	string ornull rankedRefOrNull = GetCurrentStatRankedPeriodRefOrNull()
+	if ( rankedRefOrNull != null )
+	{
+		string rpRef = expect string( rankedRefOrNull )
+		try
+		{
+			player.SetPersistentVar( "allRankedData[" + rpRef + "].currentRankedScore", rpScore )
+			player.SetPersistentVar( "allRankedData[" + rpRef + "].highestRankedScore", rpMax )
+
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_current_rank_score, rpRef ), rpScore )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_games_played, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_matches" ), SkyhookPersistence_GetIntPref( player, "rec.rp_games", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_placements_win, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_wins" ), SkyhookPersistence_GetIntPref( player, "rec.rp_wins", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_placements_top_5, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_top5" ), SkyhookPersistence_GetIntPref( player, "rec.rp_top5", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_kills, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_kills" ), SkyhookPersistence_GetIntPref( player, "rec.rp_kills", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_deaths, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_deaths" ), SkyhookPersistence_GetIntPref( player, "rec.rp_deaths", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_assists, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_assists" ), SkyhookPersistence_GetIntPref( player, "rec.rp_assists", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_damage_done, rpRef ), maxint( SkyhookStats_GetPlayerInt( entIdx, "ranked_damage" ), SkyhookPersistence_GetIntPref( player, "rec.rp_dmg", 0 ) ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_kills_max_single_game, rpRef ), SkyhookPersistence_GetIntPref( player, "rec.rp_maxk", 0 ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_revived_ally, rpRef ), SkyhookPersistence_GetIntPref( player, "rec.rp_rev", 0 ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_times_respawned_ally, rpRef ), SkyhookPersistence_GetIntPref( player, "rec.rp_resp", 0 ) )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.rankedperiod_win_streak_longest, rpRef ), SkyhookPersistence_GetIntPref( player, "rec.rp_wsl", 0 ) )
+		}
+		catch ( eRanked ) {}
+	}
+
+	// Hydrate per-legend stats into Apex's native CAREER_STATS character & season buckets
+	bool seededMaxDmg = false
 	foreach ( ItemFlavor charFlav in GetAllCharacters() )
 	{
 		string ref = ItemFlavor_GetHumanReadableRef( charFlav )
@@ -217,22 +549,42 @@ void function SkyhookPersistence_HydrateCareerStats( entity player )
 		int cMatches = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "matches" )
 		int cKills = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "kills" )
 		int cDeaths = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "deaths" )
+		int cDooms = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "knockdowns" )
 		int cDamage = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "damage" )
 		int cWins = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "wins" )
 		int cRevives = SkyhookStats_GetPlayerLegendInt( entIdx, ref, "revives" )
-		if ( cMatches <= 0 && cKills <= 0 && cDamage <= 0 )
+		int cMaxDmg = SkyhookPersistence_GetIntPref( player, "rec.cmaxd." + ref, 0 )
+		if ( cMaxDmg == 0 && !seededMaxDmg && maxDamage > 0 && cDamage > 0 )
+		{
+			cMaxDmg = maxDamage
+			seededMaxDmg = true
+		}
+
+		if ( cMatches <= 0 && cKills <= 0 && cDamage <= 0 && cMaxDmg <= 0 )
 			continue
 
 		try
 		{
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_games_played, guidStr ).persistenceFullKey_Current, cMatches )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_kills, guidStr ).persistenceFullKey_Current, cKills )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_deaths, guidStr ).persistenceFullKey_Current, cDeaths )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_damage_done, guidStr ).persistenceFullKey_Current, cDamage )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_placements_win, guidStr ).persistenceFullKey_Current, cWins )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.character_revived_ally, guidStr ).persistenceFullKey_Current, cRevives )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_games_played, guidStr ), cMatches )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_kills, guidStr ), cKills )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_deaths, guidStr ), cDeaths )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_dooms, guidStr ), cDooms )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_damage_done, guidStr ), cDamage )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_placements_win, guidStr ), cWins )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_revived_ally, guidStr ), cRevives )
+			if ( cMaxDmg > 0 )
+				SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.character_damage_done_max_single_game, guidStr ), cMaxDmg )
+
+			if ( activeSeasonRef != "" )
+			{
+				SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_character_kills, activeSeasonRef, guidStr ), cKills )
+				SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_character_damage_done, activeSeasonRef, guidStr ), cDamage )
+				SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_character_placements_win, activeSeasonRef, guidStr ), cWins )
+				if ( cMaxDmg > 0 )
+					SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.season_character_damage_done_max_single_game, activeSeasonRef, guidStr ), cMaxDmg )
+			}
 		}
-		catch ( e ) {}
+		catch ( eChar ) {}
 	}
 
 	// Hydrate per-weapon stats into Apex's native CAREER_STATS weapon buckets
@@ -248,12 +600,25 @@ void function SkyhookPersistence_HydrateCareerStats( entity player )
 
 		try
 		{
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.weapon_kills, guidStr ).persistenceFullKey_Current, wKills )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.weapon_damage_done, guidStr ).persistenceFullKey_Current, wDamage )
-			player.SetPersistentVar( ResolveStatEntry( CAREER_STATS.weapon_headshots, guidStr ).persistenceFullKey_Current, wHeadshots )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.weapon_kills, guidStr ), wKills )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.weapon_damage_done, guidStr ), wDamage )
+			SkyhookPersistence_TryHydrateInt( player, ResolveStatEntry( CAREER_STATS.weapon_headshots, guidStr ), wHeadshots )
 		}
-		catch ( e ) {}
+		catch ( eWep ) {}
 	}
+
+	// Hydrate legend-specific ability trackers & account prefs
+	SkyhookPersistence_HydrateAbilityTrackers( player )
+	SkyhookPersistence_HydrateAccountPrefs( player )
+
+	// Refresh cached calculated stats & Gladiator Card badge tiers / stat tracker integer slots
+	try
+	{
+		UpdateCalculatedStatCachedValue( player, ResolveStatEntry( CAREER_STATS.well_rounded ), eStatGetWhen.CURRENT )
+		UpdateCalculatedStatCachedValue( player, ResolveStatEntry( CAREER_STATS.master_of_all ), eStatGetWhen.CURRENT )
+	}
+	catch ( eCalc ) {}
+	GladiatorCards_RefreshPlayerBadgesAndTrackers( player )
 }
 
 string function SkyhookPersistence_MakeSlotKey( LoadoutEntry entry )
@@ -317,8 +682,10 @@ void function SkyhookPersistence_HydrateLoadout( entity player )
 			if ( !LoadoutSlot_IsReady( playerEHI, entry ) || LoadoutSlot_GetItemFlavor( playerEHI, entry ) != flav )
 				SetItemFlavorLoadoutSlot( playerEHI, entry, flav )
 		}
-		catch ( e ) {}
+		catch ( eLoadout ) {}
 	}
+
+	GladiatorCards_RefreshPlayerBadgesAndTrackers( player )
 }
 
 void function SkyhookPersistence_HydratePostGameVars( entity player )
@@ -346,17 +713,25 @@ void function SkyhookPersistence_HydratePostGameVars( entity player )
 	if ( xpEarned > 0 && prevXP >= newXP )
 		prevXP = maxint( 0, newXP - xpEarned )
 
+	bool isRanked = SkyhookStats_GetLastMatchInt( entIdx, "isRanked" ) != 0
+	string lastPl = SkyhookStats_GetLastMatchString( entIdx, "playlist" )
+	string lastPlLower = lastPl.tolower()
+	int gameTypeFlags = eGameType.SQUADS
+	if ( isRanked || lastPlLower.find( "ranked" ) >= 0 )
+		gameTypeFlags = eGameType.RANKED
+	else if ( lastPlLower.find( "solo" ) >= 0 )
+		gameTypeFlags = eGameType.SOLO
+
 	player.SetPersistentVar( "lastGameTime", ts )
 	player.SetPersistentVar( "lastGameRank", placement )
 	player.SetPersistentVar( "lastGameSquads", totalSquads )
 	player.SetPersistentVar( "lastGamePlayers", totalPlayers )
-	player.SetPersistentVar( "lastGameTypeFlags", 0 )
+	player.SetPersistentVar( "lastGameTypeFlags", gameTypeFlags )
 	player.SetPersistentVar( "showRankedSummary", false )
 	player.SetPersistentVar( "previousXP", prevXP )
 	player.SetPersistentVar( "xp", newXP )
 	player.XPChanged()
 
-	string lastPl = SkyhookStats_GetLastMatchString( entIdx, "playlist" )
 	if ( lastPl != "" )
 		player.SetPersistentVar( "lastPlaylist", lastPl.len() > 31 ? lastPl.slice( 0, 31 ) : lastPl )
 
@@ -370,7 +745,7 @@ void function SkyhookPersistence_HydratePostGameVars( entity player )
 		{
 			player.SetPersistentVar( "characterForXP", validCharEnum )
 		}
-		catch ( e ) {}
+		catch ( eCharXP ) {}
 	}
 
 	for ( int i = 0; i < 20; i++ )
@@ -421,16 +796,25 @@ void function SkyhookPersistence_HydratePostGameVars( entity player )
 	player.SetPersistentVar( "showGameSummary", unseen )
 }
 
+void function SkyhookPersistence_OnLobbyClientConnected( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return
+	SkyhookStats_FetchPlayerProfile( player.GetEntIndex() )
+}
+
 void function SkyhookPersistence_OnLobbyPersistentDataReady( entity player )
 {
 	if ( !IsValid( player ) || player.IsBot() )
 		return
 
+	SkyhookStats_FetchPlayerProfile( player.GetEntIndex() )
+
 	// Synchronously hydrate from local/in-memory CStatsClient cache BEFORE UI _menus.nut opens LobbyMenu/PostGameMenu
 	SkyhookPersistence_HydrateCareerStats( player )
 	SkyhookPersistence_HydratePostGameVars( player )
 
-	// Re-sync career stats after background D1 profile fetch completes
+	// Re-sync career stats & loadouts after background D1 profile fetch completes
 	thread SkyhookPersistence_LobbyRefreshThread( player )
 }
 
@@ -444,6 +828,16 @@ void function SkyhookPersistence_LobbyRefreshThread( entity player )
 	SkyhookPersistence_HydrateLoadout( player )
 }
 
+bool function ClientCommand_SkyhookRefreshLobbyPersistence( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || player.IsBot() || !IsLobby() )
+		return true
+
+	SkyhookPersistence_HydrateCareerStats( player )
+	SkyhookPersistence_HydrateLoadout( player )
+	return true
+}
+
 bool function ClientCommand_SkyhookViewedGameSummary( entity player, array<string> args )
 {
 	if ( !IsValid( player ) || player.IsBot() )
@@ -454,8 +848,54 @@ bool function ClientCommand_SkyhookViewedGameSummary( entity player, array<strin
 	return true
 }
 
+bool function ClientCommand_SkyhookSetMatchPrefFlag( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || player.IsBot() || args.len() < 1 )
+		return true
+
+	int flag = SkyhookPersistence_ParseInt( args[0], 0 )
+	int cur = SkyhookPersistence_GetIntPref( player, "pref.mpref", 0 )
+	int updated = cur | flag
+	try { player.SetPersistentVar( "matchPreferences", updated ) } catch ( eSetMP ) {}
+	SkyhookPersistence_SetIntPref( player, "pref.mpref", updated )
+	return true
+}
+
+bool function ClientCommand_SkyhookClearMatchPrefFlag( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || player.IsBot() || args.len() < 1 )
+		return true
+
+	int flag = SkyhookPersistence_ParseInt( args[0], 0 )
+	int cur = SkyhookPersistence_GetIntPref( player, "pref.mpref", 0 )
+	int updated = cur & ~flag
+	try { player.SetPersistentVar( "matchPreferences", updated ) } catch ( eClrMP ) {}
+	SkyhookPersistence_SetIntPref( player, "pref.mpref", updated )
+	return true
+}
+
+bool function ClientCommand_SkyhookSetPromoVersionSeen( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || player.IsBot() || args.len() < 1 )
+		return true
+
+	int version = SkyhookPersistence_ParseInt( args[0], 0 )
+	try { player.SetPersistentVar( "promoVersionSeen", version ) } catch ( eSetPromo ) {}
+	SkyhookPersistence_SetIntPref( player, "pref.promo", version )
+	return true
+}
+
+bool function ClientCommand_SkyhookLeaveMatch( entity player, array<string> args )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return true
+
+	SkyhookPersistence_OnPlayerLeaveMatch( player )
+	return true
+}
+
 // ============================================================================
-// MATCH TRACKING & SAVING (Survival, TDM, Arenas, LTM — Full Match & Early Leave)
+// MATCH TRACKING & SAVING (Survival, Ranked, TDM, CTF, Arenas, LTM)
 // ============================================================================
 
 MatchPlayerTracker function SkyhookPersistence_GetOrCreateTracker( entity player )
@@ -468,6 +908,7 @@ MatchPlayerTracker function SkyhookPersistence_GetOrCreateTracker( entity player
 	tr.steamId = SkyhookPersistence_GetSteamId( player )
 	tr.personaName = player.GetPlayerName()
 	tr.startXP = maxint( 0, SkyhookStats_GetPlayerInt( player.GetEntIndex(), "xp" ) )
+	tr.startRP = maxint( 0, maxint( SkyhookStats_GetPlayerInt( player.GetEntIndex(), "ranked_rp" ), SkyhookPersistence_GetIntPref( player, "rec.rp", 0 ) ) )
 	tr.legendRef = SkyhookPersistence_GetPlayerLegendRef( player )
 	tr.characterGuid = SkyhookPersistence_GetPlayerCharacterGuid( player )
 	file.trackers[ player ] <- tr
@@ -479,10 +920,12 @@ void function SkyhookPersistence_OnClientConnected( entity player )
 	if ( !IsValid( player ) || player.IsBot() )
 		return
 
+	// Immediately fetch remote & local players' Cloudflare D1 profile, stats & cosmetics
+	SkyhookStats_FetchPlayerProfile( player.GetEntIndex() )
 	SkyhookPersistence_GetOrCreateTracker( player )
 
 	// Place players from the same Steam pre-game Party onto the same squad
-	string partyId = SkyhookParty_GetPlayerPartyID( player.GetEntIndex() )
+	string partyId = SteamParty_GetPlayerPartyID( player.GetEntIndex() )
 	if ( partyId != "" )
 	{
 		int maxSquad = GetCurrentPlaylistVarInt( "max_team_size", 3 )
@@ -509,7 +952,7 @@ void function SkyhookPersistence_HydrateMatchPlayerThread( entity player )
 	if ( !IsValid( player ) || player.IsBot() )
 		return
 
-	// Apply remote player's Cloudflare D1 cosmetics, banner, trackers, weapon skins, and career stats
+	// Apply player's Cloudflare D1 cosmetics, banner, trackers, weapon skins, and career stats
 	SkyhookPersistence_HydrateCareerStats( player )
 	SkyhookPersistence_HydrateLoadout( player )
 
@@ -519,11 +962,12 @@ void function SkyhookPersistence_HydrateMatchPlayerThread( entity player )
 	{
 		player.SetPersistentVar( "xp", cloudXP )
 		player.SetPersistentVar( "previousXP", cloudXP )
-		if ( player in file.trackers && file.trackers[ player ].startXP == 0 )
+		if ( player in file.trackers && cloudXP > file.trackers[ player ].startXP )
 			file.trackers[ player ].startXP = cloudXP
 	}
 	if ( player in file.trackers )
 	{
+		file.trackers[ player ].startRP = maxint( 0, maxint( SkyhookStats_GetPlayerInt( player.GetEntIndex(), "ranked_rp" ), SkyhookPersistence_GetIntPref( player, "rec.rp", 0 ) ) )
 		file.trackers[ player ].legendRef = SkyhookPersistence_GetPlayerLegendRef( player )
 		file.trackers[ player ].characterGuid = SkyhookPersistence_GetPlayerCharacterGuid( player )
 		if ( file.trackers[ player ].steamId == "" )
@@ -533,6 +977,7 @@ void function SkyhookPersistence_HydrateMatchPlayerThread( entity player )
 
 void function SkyhookPersistence_OnPlayingStarted()
 {
+	SkyhookPersistence_LockIfSurvivalMatch()
 	file.hasPlayedRound = true
 	file.playingStateStartTime = Time()
 	file.matchStartTime = Time()
@@ -593,13 +1038,32 @@ WeaponMatchTracker function SkyhookPersistence_GetOrCreateWeaponTracker( MatchPl
 	return wt
 }
 
+void function SkyhookPersistence_OnWeaponAttack( entity player, entity weapon, string weaponName, int ammoUsed, vector attackOrigin, vector attackDir )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() || player.IsBot() )
+		return
+
+	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( player )
+	tr.shots++
+
+	ItemFlavor ornull wepFlav = GetWeaponItemFlavorByClass( weaponName )
+	if ( wepFlav != null )
+	{
+		string wepRef = ItemFlavor_GetHumanReadableRef( expect ItemFlavor( wepFlav ) )
+		WeaponMatchTracker wt = SkyhookPersistence_GetOrCreateWeaponTracker( tr, wepRef )
+		wt.shots++
+	}
+}
+
 void function SkyhookPersistence_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 {
 	if ( IsValid( victim ) && victim.IsPlayer() && (victim in file.trackers) )
 		file.trackers[ victim ].deaths++
 
+	entity creditedKiller = null
 	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() )
 	{
+		creditedKiller = attacker
 		if ( !attacker.IsBot() )
 		{
 			MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( attacker )
@@ -618,29 +1082,69 @@ void function SkyhookPersistence_OnPlayerKilled( entity victim, entity attacker,
 			}
 		}
 	}
+
+	// Credit assists to teammates of the killer who damaged this victim within the assist window
+	if ( IsValid( victim ) && (victim in file.recentDamagers) )
+	{
+		float now = Time()
+		int killerTeam = IsValid( creditedKiller ) ? creditedKiller.GetTeam() : -1
+		foreach ( entity assister, float dmgTime in file.recentDamagers[ victim ] )
+		{
+			if ( !IsValid( assister ) || !assister.IsPlayer() || assister.IsBot() )
+				continue
+			if ( assister == victim || assister == creditedKiller )
+				continue
+			if ( now - dmgTime > ASSIST_WINDOW_SECONDS )
+				continue
+			if ( killerTeam >= 0 && assister.GetTeam() != killerTeam )
+				continue
+
+			MatchPlayerTracker atr = SkyhookPersistence_GetOrCreateTracker( assister )
+			atr.assists++
+			try
+			{
+				__IncrementStat_Int( assister, ResolveStatEntry( CAREER_STATS.assists ), 1 )
+			}
+			catch ( eAssist ) {}
+		}
+		delete file.recentDamagers[ victim ]
+	}
 }
 
 void function SkyhookPersistence_OnPlayerDamaged( entity victim, var damageInfo )
 {
 	entity attacker = DamageInfo_GetAttacker( damageInfo )
-	if ( !IsValid( attacker ) || !attacker.IsPlayer() || attacker == victim || attacker.IsBot() )
+	if ( !IsValid( attacker ) || !attacker.IsPlayer() || attacker == victim )
 		return
 
 	if ( attacker.GetTeam() == victim.GetTeam() )
 		return
 
 	int dmg = int( DamageInfo_GetDamage( damageInfo ) )
-	if ( dmg > 0 )
-	{
-		MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( attacker )
-		tr.damage += dmg
+	if ( dmg <= 0 )
+		return
 
-		string wepRef = SkyhookPersistence_GetWeaponRefFromDamageInfo( damageInfo )
-		if ( wepRef != "" )
-		{
-			WeaponMatchTracker wt = SkyhookPersistence_GetOrCreateWeaponTracker( tr, wepRef )
-			wt.damage += dmg
-		}
+	// Record damager timestamp for assist credit
+	if ( IsValid( victim ) && victim.IsPlayer() )
+	{
+		if ( !(victim in file.recentDamagers) )
+			file.recentDamagers[ victim ] <- {}
+		file.recentDamagers[ victim ][ attacker ] <- Time()
+	}
+
+	if ( attacker.IsBot() )
+		return
+
+	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( attacker )
+	tr.damage += dmg
+	tr.hits++
+
+	string wepRef = SkyhookPersistence_GetWeaponRefFromDamageInfo( damageInfo )
+	if ( wepRef != "" )
+	{
+		WeaponMatchTracker wt = SkyhookPersistence_GetOrCreateWeaponTracker( tr, wepRef )
+		wt.damage += dmg
+		wt.hits++
 	}
 }
 
@@ -663,10 +1167,18 @@ void function SkyhookPersistence_OnPlayerRevived( entity patient, entity medic )
 	tr.revives++
 }
 
+void function SkyhookPersistence_OnPlayerRespawnedTeammate( entity respawnCaller, entity respawningPlayer )
+{
+	if ( !IsValid( respawnCaller ) || !respawnCaller.IsPlayer() || respawnCaller.IsBot() )
+		return
+	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( respawnCaller )
+	tr.respawns++
+}
+
 bool function SkyhookPersistence_IsTDMPlaylist()
 {
 	string pl = GetCurrentPlaylistName().tolower()
-	return pl.find( "tdm" ) >= 0 || pl.find( "deathmatch" ) >= 0 || pl.find( "gungame" ) >= 0 || pl.find( "custom_ctf" ) >= 0
+	return pl.find( "tdm" ) >= 0 || pl.find( "deathmatch" ) >= 0 || pl.find( "gungame" ) >= 0 || pl.find( "custom_ctf" ) >= 0 || pl.find( "winter" ) >= 0 || pl.find( "express" ) >= 0
 }
 
 int function SkyhookPersistence_ComputePlacement( entity player, int winnerTeam, int totalSquads )
@@ -696,6 +1208,118 @@ int function SkyhookPersistence_ComputePlacement( entity player, int winnerTeam,
 	return SkyhookPersistence_ClampInt( place, 1, maxint( totalSquads, 1 ) )
 }
 
+int function SkyhookPersistence_ComputeNewRankedScore( int currentRP, int placement, int kills, int assists )
+{
+	int newRP = currentRP
+	try
+	{
+		RankedDivisionData curDiv = GetCurrentRankedDivisionFromScore( currentRP )
+		int entryCost = Ranked_GetCostForEntry( curDiv )
+		int placePts = Ranked_GetPointsForPlacement( placement )
+		int kaCap = Ranked_GetKillsAndAssistsPointCap( placement )
+		int kaPts = minint( kaCap, Ranked_GetPointsForKills( placement, kills ) + Ranked_GetPointsForAssists( placement, assists ) )
+		int delta = placePts + kaPts - entryCost
+		newRP = currentRP + delta
+
+		// Tier demotion protection: never drop below current tier floor
+		if ( newRP < curDiv.tier.scoreMin )
+			newRP = curDiv.tier.scoreMin
+		if ( newRP < 0 )
+			newRP = 0
+	}
+	catch ( eRP )
+	{
+		newRP = maxint( 0, currentRP )
+	}
+	return newRP
+}
+
+void function SkyhookPersistence_AppendBatchInt( table<string, string> batch, string key, int val )
+{
+	batch[ key ] <- string( val )
+}
+
+void function SkyhookPersistence_AccumulateIntStatDelta( entity player, table<string, string> batch, string pKey, StatTemplate tpl )
+{
+	try
+	{
+		StatEntry entry = ResolveStatEntry( tpl )
+		int delta = StatsInternals_GetMatchDelta_Int( player, entry )
+		if ( delta > 0 )
+		{
+			int prevVal = SkyhookPersistence_GetIntPref( player, pKey, 0 )
+			SkyhookPersistence_AppendBatchInt( batch, pKey, prevVal + delta )
+		}
+	}
+	catch ( eAbInt ) {}
+}
+
+void function SkyhookPersistence_AccumulateFloatStatDelta( entity player, table<string, string> batch, string fKey, StatTemplate fTpl )
+{
+	try
+	{
+		StatEntry fEntry = ResolveStatEntry( fTpl )
+		int iDelta = int( StatsInternals_GetMatchDelta_Float( player, fEntry ) )
+		if ( iDelta > 0 )
+		{
+			int prevF = SkyhookPersistence_GetIntPref( player, fKey, 0 )
+			SkyhookPersistence_AppendBatchInt( batch, fKey, prevF + iDelta )
+		}
+	}
+	catch ( eAbFlt ) {}
+}
+
+void function SkyhookPersistence_CollectAbilityDeltas( entity player, table<string, string> batch )
+{
+	// Collect any legend-specific ability & combat tracker stat deltas recorded during this match
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.bang_dist", CAREER_STATS.bangalore_passive_distance )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.bang_smoke", CAREER_STATS.bangalore_tactical_smoke_hits )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.bang_ult", CAREER_STATS.bangalore_ultimate_damage_done )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.bh_scan", CAREER_STATS.bloodhound_tactical_enemies_detected )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.bh_ult", CAREER_STATS.bloodhound_ultimate_kills_while_active )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.cau_trap", CAREER_STATS.caustic_tactical_barrels_traps_detonated )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.cau_dmg", CAREER_STATS.caustic_gas_damage_dealt )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.cau_kill", CAREER_STATS.caustic_passive_enemies_in_gas_killed )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.gib_dome", CAREER_STATS.gibraltar_tactical_bubble_enemy_damage_absorbed )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.gib_ult", CAREER_STATS.gibraltar_ultimate_bombardment_kills )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.gib_gun", CAREER_STATS.gibraltar_passive_gunshield_enemy_damage_absorbed )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.ll_heal", CAREER_STATS.lifeline_tactical_drone_healing_given )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.ll_pod", CAREER_STATS.lifeline_ultimate_droppod_items_grabbed_by_allies )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.ll_shld", CAREER_STATS.lifeline_passive_enemy_damage_absorbed )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.mir_decoy", CAREER_STATS.mirage_decoys_created )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.mir_bamb", CAREER_STATS.mirage_successful_bamboozles )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.pf_zip", CAREER_STATS.pathfinder_ultimate_ziplines_used_by_allies )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.pf_beac", CAREER_STATS.pathfinder_passive_beacons_scanned )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.wr_port", CAREER_STATS.wraith_ultimate_phase_tunnel_ally_uses )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "ab.wr_voic", CAREER_STATS.wraith_passive_voices_heard )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "rec.exec", CAREER_STATS.executions )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "rec.wk", CAREER_STATS.winning_kills )
+	SkyhookPersistence_AccumulateIntStatDelta( player, batch, "rec.klk", CAREER_STATS.kills_while_killleader )
+
+	// Float ability trackers (stored as rounded integer meters / seconds)
+	SkyhookPersistence_AccumulateFloatStatDelta( player, batch, "ab.pf_grap", CAREER_STATS.pathfinder_tactical_meters_moved_by_grapple )
+	SkyhookPersistence_AccumulateFloatStatDelta( player, batch, "ab.wr_phas", CAREER_STATS.wraith_tactical_time_spent_in_phase )
+}
+
+void function SkyhookPersistence_FlushBatchPrefs( entity player, table<string, string> batch )
+{
+	if ( batch.len() == 0 )
+		return
+
+	string patchJson = "{"
+	int count = 0
+	foreach ( string k, string v in batch )
+	{
+		if ( count > 0 )
+			patchJson += ","
+		patchJson += "\"" + SkyhookPersistence_EscapeJson( k ) + "\":\"" + SkyhookPersistence_EscapeJson( v ) + "\""
+		count++
+	}
+	patchJson += "}"
+
+	SkyhookStats_SetPlayerLoadoutBatch( player.GetEntIndex(), patchJson )
+}
+
 void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int winnerTeam, bool isEndOfMatch )
 {
 	if ( !SkyhookPersistence_IsTrackedMatchMap() )
@@ -708,6 +1332,8 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 	string playlist = GetCurrentPlaylistName()
 	int durationSec = maxint( 1, int( Time() - file.matchStartTime ) )
 	bool isTDM = SkyhookPersistence_IsTDMPlaylist()
+	bool isRanked = GetCurrentPlaylistVarBool( "is_ranked_game", false )
+	bool isElite = GetCurrentPlaylistVarBool( "elite_enabled", false )
 	int totalSquads = isTDM ? 2 : maxint( file.initialSquadCount, 2 )
 	int totalPlayers = maxint( file.initialPlayerCount, maxint( GetPlayerArray().len(), 2 ) )
 	int nowTs = GetUnixTimestamp()
@@ -790,6 +1416,117 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 
 		int prevXP = tr.startXP
 		int newXP = prevXP + xpEarned
+
+		// Collect personal records, ranked stats, elite streak, shots/hits, and ability tracker deltas into ONE batch PUT
+		table<string, string> prefBatch
+		int prevMaxK = SkyhookPersistence_GetIntPref( p, "rec.maxk", 0 )
+		if ( tr.kills > prevMaxK )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.maxk", tr.kills )
+
+		int prevMaxD = SkyhookPersistence_GetIntPref( p, "rec.maxd", 0 )
+		if ( tr.damage > prevMaxD )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.maxd", tr.damage )
+
+		if ( tr.legendRef != "" && tr.damage > 0 )
+		{
+			string cMaxDKey = "rec.cmaxd." + tr.legendRef
+			int prevCMaxD = SkyhookPersistence_GetIntPref( p, cMaxDKey, 0 )
+			if ( tr.damage > prevCMaxD )
+				SkyhookPersistence_AppendBatchInt( prefBatch, cMaxDKey, tr.damage )
+		}
+
+		if ( topFive )
+		{
+			int prevTop5 = SkyhookPersistence_GetIntPref( p, "rec.top5", 0 )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.top5", prevTop5 + 1 )
+		}
+
+		int prevWsc = SkyhookPersistence_GetIntPref( p, "rec.wsc", 0 )
+		int prevWsl = SkyhookPersistence_GetIntPref( p, "rec.wsl", 0 )
+		if ( won )
+		{
+			int nextWsc = prevWsc + 1
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.wsc", nextWsc )
+			if ( nextWsc > prevWsl )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.wsl", nextWsc )
+		}
+		else if ( prevWsc > 0 )
+		{
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.wsc", 0 )
+		}
+
+		if ( tr.shots > 0 )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.shots", SkyhookPersistence_GetIntPref( p, "rec.shots", 0 ) + tr.shots )
+		if ( tr.hits > 0 )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.hits", SkyhookPersistence_GetIntPref( p, "rec.hits", 0 ) + tr.hits )
+
+		// Ranked RP & Ranked Period stats
+		int prevRP = tr.startRP
+		int newRP = prevRP
+		if ( isRanked )
+		{
+			newRP = SkyhookPersistence_ComputeNewRankedScore( prevRP, placement, tr.kills, tr.assists )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp", newRP )
+			int prevRPMax = SkyhookPersistence_GetIntPref( p, "rec.rp_max", 0 )
+			if ( newRP > prevRPMax )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_max", newRP )
+			SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_games", SkyhookPersistence_GetIntPref( p, "rec.rp_games", 0 ) + 1 )
+			if ( won )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_wins", SkyhookPersistence_GetIntPref( p, "rec.rp_wins", 0 ) + 1 )
+			if ( topFive )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_top5", SkyhookPersistence_GetIntPref( p, "rec.rp_top5", 0 ) + 1 )
+			if ( tr.kills > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_kills", SkyhookPersistence_GetIntPref( p, "rec.rp_kills", 0 ) + tr.kills )
+			if ( tr.deaths > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_deaths", SkyhookPersistence_GetIntPref( p, "rec.rp_deaths", 0 ) + tr.deaths )
+			if ( tr.assists > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_assists", SkyhookPersistence_GetIntPref( p, "rec.rp_assists", 0 ) + tr.assists )
+			if ( tr.damage > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_dmg", SkyhookPersistence_GetIntPref( p, "rec.rp_dmg", 0 ) + tr.damage )
+			if ( tr.revives > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_rev", SkyhookPersistence_GetIntPref( p, "rec.rp_rev", 0 ) + tr.revives )
+			if ( tr.respawns > 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_resp", SkyhookPersistence_GetIntPref( p, "rec.rp_resp", 0 ) + tr.respawns )
+			int prevRPMaxK = SkyhookPersistence_GetIntPref( p, "rec.rp_maxk", 0 )
+			if ( tr.kills > prevRPMaxK )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_maxk", tr.kills )
+			int prevRPWsc = SkyhookPersistence_GetIntPref( p, "rec.rp_wsc", 0 )
+			int prevRPWsl = SkyhookPersistence_GetIntPref( p, "rec.rp_wsl", 0 )
+			if ( won )
+			{
+				int nextRPWsc = prevRPWsc + 1
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_wsc", nextRPWsc )
+				if ( nextRPWsc > prevRPWsl )
+					SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_wsl", nextRPWsc )
+			}
+			else if ( prevRPWsc > 0 )
+			{
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.rp_wsc", 0 )
+			}
+		}
+
+		// Elite streak persistence
+		if ( isElite )
+		{
+			int curElite = SkyhookPersistence_GetIntPref( p, "rec.elite_cur", 0 )
+			int maxElite = SkyhookPersistence_GetIntPref( p, "rec.elite_max", 0 )
+			if ( topFive || won )
+			{
+				int nextElite = curElite + 1
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.elite_cur", nextElite )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.elite_acc", 1 )
+				if ( nextElite > maxElite )
+					SkyhookPersistence_AppendBatchInt( prefBatch, "rec.elite_max", nextElite )
+			}
+			else if ( curElite > 0 )
+			{
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.elite_cur", 0 )
+				SkyhookPersistence_AppendBatchInt( prefBatch, "rec.elite_acc", 0 )
+			}
+		}
+
+		SkyhookPersistence_CollectAbilityDeltas( p, prefBatch )
+		SkyhookPersistence_FlushBatchPrefs( p, prefBatch )
 
 		// Build squad summary (self first, then up to 2 squadmates)
 		array<entity> teamMembers = [ p ]
@@ -878,6 +1615,9 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 		summaryJson += "\"xp_earned\":" + xpEarned + ","
 		summaryJson += "\"previous_xp\":" + prevXP + ","
 		summaryJson += "\"new_xp\":" + newXP + ","
+		summaryJson += "\"is_ranked\":" + (isRanked ? "true" : "false") + ","
+		summaryJson += "\"ranked_score_prev\":" + prevRP + ","
+		summaryJson += "\"ranked_score_new\":" + newRP + ","
 		summaryJson += "\"xp_match\":" + xpMatchJson + ","
 		summaryJson += "\"xp_count\":" + xpCountJson + ","
 		summaryJson += "\"squad\":" + squadJson
@@ -885,18 +1625,30 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 
 		SkyhookStats_RecordLastMatchJson( summaryJson )
 
-		// Notify remote clients so their own client CStatsClient also caches the summary for PostGameMenu
+		// Pack all post-game fields cleanly into 9 bounded int args for remote clients
+		int cPlace   = SkyhookPersistence_ClampInt( placement, 1, 64 )
+		int cSquads  = SkyhookPersistence_ClampInt( totalSquads, 1, 64 )
+		int cPlayers = SkyhookPersistence_ClampInt( totalPlayers, 1, 64 )
+		int cKills   = SkyhookPersistence_ClampInt( tr.kills, 0, 200 )
+		int cDooms   = SkyhookPersistence_ClampInt( tr.knockdowns, 0, 200 )
+		int cAssists = SkyhookPersistence_ClampInt( tr.assists, 0, 150 )
+		int cRev     = SkyhookPersistence_ClampInt( tr.revives, 0, 50 )
+		int cResp    = SkyhookPersistence_ClampInt( tr.respawns, 0, 20 )
+
+		int packedPlacement = cPlace | (cSquads << 8) | (cPlayers << 16)
+		int packedCombat    = cKills | (cDooms << 8) | (cAssists << 16)
+		int packedSupport   = cRev | (cResp << 8) | ((won ? 1 : 0) << 16) | ((isRanked ? 1 : 0) << 17)
+
 		Remote_CallFunction_NonReplay( p, "ServerCallback_Skyhook_CacheLastMatch",
-			SkyhookPersistence_ClampInt( placement, 1, 64 ),
-			SkyhookPersistence_ClampInt( totalSquads, 1, 64 ),
-			SkyhookPersistence_ClampInt( totalPlayers, 1, 64 ),
-			SkyhookPersistence_ClampInt( tr.kills, 0, 200 ),
+			packedPlacement,
+			packedCombat,
 			SkyhookPersistence_ClampInt( tr.damage, 0, 50000 ),
-			SkyhookPersistence_ClampInt( tr.revives, 0, 50 ),
-			SkyhookPersistence_ClampInt( tr.respawns, 0, 20 ),
+			packedSupport,
 			SkyhookPersistence_ClampInt( survSec, 0, 10000 ),
 			SkyhookPersistence_ClampInt( prevXP, 0, 10000000 ),
-			SkyhookPersistence_ClampInt( xpEarned, 0, 50000 )
+			SkyhookPersistence_ClampInt( xpEarned, 0, 50000 ),
+			SkyhookPersistence_ClampInt( prevRP, 0, 1000000 ),
+			SkyhookPersistence_ClampInt( newRP, 0, 1000000 )
 		)
 
 		// Append to D1 match report payload
@@ -979,7 +1731,7 @@ bool function SkyhookPersistence_HasAnyCombatActivity()
 
 void function SkyhookPersistence_OnMapVoting()
 {
-	// In TDM, startup briefly enters Playing before VotingPhase() switches to MapVoting.
+	// In TDM/CTF, startup briefly enters Playing before VotingPhase() switches to MapVoting.
 	// Only flush when a real round actually ran (>= 15s in Playing or any combat activity).
 	if ( !file.hasPlayedRound )
 		return
@@ -1001,16 +1753,18 @@ void function SkyhookPersistence_OnMapVoting()
 
 	SkyhookPersistence_FlushPlayers( GetPlayerArray(), winnerTeam, true )
 
-	// Reset trackers for next TDM round with a new match_id
+	// Reset trackers for next round with a new match_id
 	file.hasPlayedRound = false
 	file.matchStartTime = Time()
 	file.matchId = SkyhookPersistence_GenerateMatchId()
+	file.recentDamagers.clear()
 	foreach ( entity p, MatchPlayerTracker tr in file.trackers )
 	{
 		if ( !IsValid( p ) )
 			continue
 		tr.connectTime = Time()
 		tr.startXP = maxint( 0, SkyhookStats_GetPlayerInt( p.GetEntIndex(), "xp" ) )
+		tr.startRP = maxint( 0, SkyhookPersistence_GetIntPref( p, "rec.rp", 0 ) )
 		tr.kills = 0
 		tr.deaths = 0
 		tr.assists = 0
@@ -1019,6 +1773,8 @@ void function SkyhookPersistence_OnMapVoting()
 		tr.headshots = 0
 		tr.revives = 0
 		tr.respawns = 0
+		tr.shots = 0
+		tr.hits = 0
 		tr.flushed = false
 		tr.weapons.clear()
 	}
@@ -1039,6 +1795,12 @@ void function SkyhookPersistence_OnServerShutdown()
 	SkyhookPersistence_FlushPlayers( GetPlayerArray(), GetWinningTeam(), false )
 }
 
+void function SkyhookPersistence_OnPreClientDisconnected( entity player )
+{
+	if ( IsValid( player ) && !player.IsBot() )
+		SkyhookPersistence_FlushPlayers( [ player ], GetWinningTeam(), false )
+}
+
 void function SkyhookPersistence_OnClientDisconnected( entity player )
 {
 	if ( IsValid( player ) && !player.IsBot() )
@@ -1046,4 +1808,6 @@ void function SkyhookPersistence_OnClientDisconnected( entity player )
 
 	if ( player in file.trackers )
 		delete file.trackers[ player ]
+	if ( player in file.recentDamagers )
+		delete file.recentDamagers[ player ]
 }

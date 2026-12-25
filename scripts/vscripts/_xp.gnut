@@ -30,6 +30,7 @@ void function SvXP_Init()
 	AddCallback_OnPersistentDataReady( SvXP_OnPersistentDataReady )
 	AddCallback_OnPlayerKilled( SvXP_OnPlayerKilled )
 	AddDamageFinalCallback( "player", SvXP_OnPlayerDamaged )
+	Bleedout_AddCallback_OnPlayerStartBleedout( SvXP_OnPlayerBleedout )
 	Bleedout_AddCallback_OnPlayerGotFirstAid( SvXP_OnPlayerRevived )
 	AddCallback_GameStateEnter( eGameState.Playing, SvXP_OnPlayingStarted )
 	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SvXP_OnWinnerDetermined )
@@ -114,6 +115,12 @@ void function SvXP_OnPlayerKilled( entity victim, entity attacker, var damageInf
 	{
 		SvXP_AwardSurvivalDurationIfNeeded( victim )
 	}
+}
+
+void function SvXP_OnPlayerBleedout( entity victim, entity attacker, var damageInfo )
+{
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && IsEnemyTeam( attacker.GetTeam(), victim.GetTeam() ) )
+		AddXP( attacker, XP_TYPE.DOWN, 1 )
 }
 
 void function SvXP_OnPlayerRevived( entity patient, entity medic )

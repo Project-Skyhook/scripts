@@ -7,6 +7,7 @@ global function StatCard_ConstructAccountProgressBar
 global function StatCard_ConstructBattlePassLevelBadge
 global function StatCard_ConstructRankedBadge
 global function StatCard_UpdateAndDisplayStats
+global function StatCard_UpdateAndDisplayRemoteStats
 global function StatCard_ConstructTopLegendStatCard
 global function StatCard_ConstructTopWeaponStatCard
 global function StatCard_SetStatValueDisplay
@@ -282,6 +283,113 @@ void function StatCard_UpdateAndDisplayStats( var panel, entity player, string s
 
 	if ( seasonRef != "" )
 		StatCard_ConstructSeasonOrRankedPeriodStatsDisplay( panel, player, seasonRef )
+}
+
+float function Skyhook_GetRemoteCareerStatFloat( string statRef, string mathRef, int calcMethod, int kills, int deaths, int wins, int damage, int matches )
+{
+	if ( calcMethod == eStatCalcMethod.MATH_DIVIDE )
+	{
+		if ( statRef.find( "kills" ) >= 0 && mathRef.find( "deaths" ) >= 0 )
+			return deaths > 0 ? float( kills ) / float( deaths ) : float( kills )
+		if ( statRef.find( "damage" ) >= 0 && mathRef.find( "games_played" ) >= 0 )
+			return matches > 0 ? float( damage ) / float( matches ) : 0.0
+		return -1.0
+	}
+	if ( calcMethod == eStatCalcMethod.MATH_WINRATE )
+	{
+		return matches > 0 ? (float( wins ) / float( matches )) * 100.0 : 0.0
+	}
+
+	switch ( statRef )
+	{
+		case "CAREER_STATS.games_played":
+			return float( matches )
+		case "CAREER_STATS.placements_win":
+			return float( wins )
+		case "CAREER_STATS.kills":
+			return float( kills )
+		case "CAREER_STATS.deaths":
+			return float( deaths )
+		case "CAREER_STATS.damage_done":
+			return float( damage )
+	}
+
+	return -1.0
+}
+
+void function StatCard_UpdateAndDisplayRemoteStats( var panel, int level, int xp, int kills, int deaths, int wins, int damage, int matches )
+{
+	var rui = Hud_GetRui( panel )
+	file.statsRui = rui
+
+	int accountLevel = level > 0 ? level : 1
+	float accountFrac = float( xp % 18000 ) / 18000.0
+	StatCard_ConstructAccountProgressBar( panel, accountLevel, accountFrac )
+	StatCard_ClearToolTipStringTables()
+
+	// Populate Career Header stats from synced Steam Party D1 profile
+	for ( int i = 0; i < file.careerStatCard.headerStats.len(); i++ )
+	{
+		string idxStr = format( "%02d", i )
+		StatCardEntry entry = file.careerStatCard.headerStats[i]
+		float val = Skyhook_GetRemoteCareerStatFloat( entry.statRef, entry.mathRef, entry.calcMethod, kills, deaths, wins, damage, matches )
+
+		RuiSetString( rui, STATCARD_VAR_FORMAT_HEADER_LABEL + idxStr, entry.label )
+		if ( val >= 0.0 )
+		{
+			StatCard_SetStatValueDisplay( STATCARD_VAR_FORMAT_HEADER_DISPLAY + idxStr, val )
+			StatCard_AddStatToolTipString( STAT_TOOLTIP_HEADER_CAREER, entry.label, val, entry.calcMethod )
+		}
+		else
+		{
+			RuiSetString( rui, STATCARD_VAR_FORMAT_HEADER_DISPLAY + idxStr, "--" )
+		}
+	}
+	StatCard_SetStatToolTip( STAT_TOOLTIP_HEADER_CAREER )
+
+	// Populate Career Body stats from synced Steam Party D1 profile
+	for ( int i = 0; i < file.careerStatCard.bodyStats.len(); i++ )
+	{
+		string idxStr = format( "%02d", i )
+		StatCardEntry entry = file.careerStatCard.bodyStats[i]
+		float val = Skyhook_GetRemoteCareerStatFloat( entry.statRef, entry.mathRef, entry.calcMethod, kills, deaths, wins, damage, matches )
+		string toolTipField = StatCard_GetToolTipFieldFromIndex( i, eStatCardType.CAREER, eStatCardSection.BODY )
+
+		RuiSetString( rui, STATCARD_CAREER_STAT_LABEL + idxStr, entry.label )
+		if ( val >= 0.0 )
+		{
+			StatCard_SetStatValueDisplay( STATCARD_CAREER_STAT_DISPLAY + idxStr, val, 7, 2 )
+			StatCard_AddStatToolTipString( toolTipField, entry.label, val, entry.calcMethod )
+		}
+		else
+		{
+			RuiSetString( rui, STATCARD_CAREER_STAT_DISPLAY + idxStr, "--" )
+		}
+	}
+	StatCard_SetStatToolTip( STAT_TOOLTIP_LCIRCLE_CAREER )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_RCIRCLE_CAREER )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_COLUMNA_CAREER )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_COLUMNB_CAREER )
+
+	// Clear Season/Ranked right-hand panel so local player's seasonal stats never bleed through!
+	RuiDestroyNestedIfAlive( rui, "battlePassLevelBadge" )
+	for ( int i = 0; i < file.seasonStatCard.headerStats.len(); i++ )
+	{
+		string idxStr = format( "%02d", i )
+		RuiSetString( rui, STATCARD_VAR_FORMAT_HEADER_LABEL_SEASON + idxStr, file.seasonStatCard.headerStats[i].label )
+		RuiSetString( rui, STATCARD_VAR_FORMAT_HEADER_DISPLAY_SEASON + idxStr, "--" )
+	}
+	for ( int i = 0; i < file.seasonStatCard.bodyStats.len(); i++ )
+	{
+		string idxStr = format( "%02d", i )
+		RuiSetString( rui, STATCARD_SEASON_STAT_LABEL + idxStr, file.seasonStatCard.bodyStats[i].label )
+		RuiSetString( rui, STATCARD_SEASON_STAT_DISPLAY + idxStr, "--" )
+	}
+	StatCard_SetStatToolTip( STAT_TOOLTIP_HEADER_SEASON )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_LCIRCLE_SEASON )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_RCIRCLE_SEASON )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_COLUMNA_SEASON )
+	StatCard_SetStatToolTip( STAT_TOOLTIP_COLUMNB_SEASON )
 }
 #endif // UI
 
@@ -566,13 +674,11 @@ void function StatCard_ConstructRankedBadge( var panel, entity player, string ra
 	RuiDestroyNestedIfAlive( rui, "battlePassLevelBadge" )
 
 	var badgeRui            = CreateNestedRankedBadge( rui, "battlePassLevelBadge" )
-	int score               = Ranked_GetHistoricalRankScore( player, rankedPeriodRef )
-	RankedDivisionData data = Ranked_GetHistoricalRankedDivisionFromScore( score, rankedPeriodRef )
+	int score               = GetPlayerRankScore( player )
+	RankedDivisionData data = GetCurrentRankedDivisionFromScore( score )
+	int ladderPos           = SkyhookStats_IsLoaded() ? SkyhookStats_GetRankedLadderPos() : Ranked_GetDisplayNumberForRuiBadge( GetUIPlayer() )
 
-	if ( rankedPeriodRef == GetCurrentStatRankedPeriodRefOrNull() )
-		PopulateRuiWithRankedBadgeDetails( badgeRui, score, Ranked_GetDisplayNumberForRuiBadge( GetUIPlayer() ) )
-	else
-		PopulateRuiWithHistoricalRankedBadgeDetails( badgeRui, score, score, rankedPeriodRef  ) //
+	PopulateRuiWithRankedBadgeDetails( badgeRui, score, ladderPos )
 
 	RuiSetBool( badgeRui, "showScore", false )
 	RuiSetInt( badgeRui, "score", score )
@@ -927,8 +1033,7 @@ void function StatCard_ConstructTopLegendStatCard( var panel, entity player )
 
 void function ConstructLegendStatStructArray( entity player )
 {
-	if ( file.bestLegendStats.len() == 5 )
-		return
+	file.bestLegendStats.clear()
 
 	array< LegendStatStruct > legendsArray
 
@@ -995,8 +1100,7 @@ void function StatCard_ConstructTopWeaponStatCard( var panel, entity player )
 
 void function ConstructWeaponStatStructArray( entity player )
 {
-	if ( file.bestWeaponStats.len() == 5 )
-		return
+	file.bestWeaponStats.clear()
 
 	array< WeaponStatStruct  > weaponsArray
 

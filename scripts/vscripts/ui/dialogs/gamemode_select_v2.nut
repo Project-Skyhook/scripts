@@ -3,21 +3,57 @@ global function GamemodeSelectV2_IsEnabled
 global function GamemodeSelectV2_UpdateSelectButton
 global function GamemodeSelectV2_PlayVideo
 global function GamemodeSelectV2_PlaylistIsDefaultSlot
+global function Skyhook_GetRotatedMapForPlaylist
+global function Skyhook_FormatRotationTimer
 
-struct {
+const int GM_TAB_PUBLIC = 0
+const int GM_TAB_LTM    = 1
+const int GM_TAB_ARENAS = 2
+const int GM_TAB_CUSTOM = 3
+
+struct GmRotationState
+{
+	string mapKey
+	string mapDisplay
+	asset  mapAsset
+	int    remainingSec
+	bool   rotates
+}
+
+struct GmModeEntry
+{
+	string playlist
+	string title
+	string fullLabel
+	string mapName
+	string meta
+	string desc
+	asset  mapImage
+	int    accentType
+}
+
+struct
+{
 	var menu
 	var closeButton
-	var selectionPanel
+	var frameRui
+
+	array<var> tabButtons
+	array<var> modeCards
+	array<var> arenaCards
+	array<var> subTiles
+	array<var> practiceCards
+	array<var> customCards
+
+	int    activeTab = GM_TAB_PUBLIC
+	string activeBrSub = "survival"
+	string activeMixSub = "custom_tdm"
 
 	int   videoChannel = -1
 	asset currentVideoAsset = $""
 
-	array<var>         modeSelectButtonList
 	table<var, string> selectButtonPlaylistNameMap
 } file
-
-
-const int MAX_DISPLAYED_MODES = 5
 
 const table<string, asset> GAMEMODE_IMAGE_MAP = {
 	play_apex = $"rui/menu/gamemode/play_apex",
@@ -52,108 +88,393 @@ const table<string, asset> GAMEMODE_BINK_MAP = {
 	worlds_edge_after_dark = $"media/gamemodes/wead.bik",
 }
 
+// =============================================================================
+// GLOBALLY SYNCED STEAM UTC MAP ROTATIONS
+// Every SkyHook client reads Steam_GetServerTime() (SteamUtils()->GetServerRealTime())
+// so all players worldwide stay locked to the exact same map & countdown!
+// =============================================================================
+string function Skyhook_FormatRotationTimer( int sec )
+{
+	if ( sec < 0 ) sec = 0
+	int hrs  = sec / 3600
+	int mins = (sec % 3600) / 60
+	int secs = sec % 60
+	if ( hrs > 0 )
+		return format( "%dh %02dm", hrs, mins )
+	return format( "%dm %02ds", mins, secs )
+}
+
+string function Gm_GetDisplayNameForMapKey( string mapKey )
+{
+	if ( mapKey == "mp_rr_desertlands_64k_x_64k" )    return "World's Edge S3"
+	if ( mapKey == "mp_rr_desertlands_64k_x_64k_tt" ) return "World's Edge MV"
+	if ( mapKey == "mp_rr_desertlands_mu1" )          return "World's Edge S4"
+	if ( mapKey == "mp_rr_desertlands_mu2" )          return "World's Edge S6"
+	if ( mapKey == "mp_rr_desertlands_holiday" )      return "World's Edge Holiday"
+	if ( mapKey == "mp_rr_desertlands_64k_x_64k_nx" ) return "World's Edge Night"
+	if ( mapKey == "mp_rr_canyonlands_64k_x_64k" )    return "Kings Canyon S1"
+	if ( mapKey == "mp_rr_canyonlands_mu1" )          return "Kings Canyon S2"
+	if ( mapKey == "mp_rr_canyonlands_mu2" )          return "Kings Canyon S5"
+	if ( mapKey == "mp_rr_canyonlands_mu1_night" )    return "Kings Canyon Night"
+	if ( mapKey == "mp_rr_olympus" )                  return "Olympus"
+	if ( mapKey == "mp_rr_olympus_tt" )               return "Olympus Fight Night"
+	if ( mapKey == "mp_rr_aqueduct" )                 return "Overflow"
+	if ( mapKey == "mp_rr_party_crasher" )            return "Party Crasher"
+	if ( mapKey == "mp_rr_arena_phase_runner" )       return "Phase Runner"
+	if ( mapKey == "mp_rr_arena_composite" )          return "Drop Off"
+	if ( mapKey == "mp_rr_canyonlands_staging" )      return "Firing Range"
+	return GetUIMapName( mapKey )
+}
+
+GmRotationState function Gm_GetRotationState( string playlistName )
+{
+	GmRotationState st
+	st.rotates = false
+	st.remainingSec = 0
+
+	int nowUtc = Steam_GetServerTime()
+	if ( nowUtc <= 0 )
+		nowUtc = GetUnixTimestamp()
+
+	string p = playlistName.tolower()
+	array<string> pool = []
+	int durationSec = 3600
+	int slotOffset = 0
+
+	if ( p == "survival" || p == "duos" || p == "survival_solos" )
+	{
+		// Public BR: 60-minute globally synced rotation across 5 classic & modern BR maps
+		pool = [
+			"mp_rr_desertlands_64k_x_64k",
+			"mp_rr_canyonlands_mu1",
+			"mp_rr_olympus",
+			"mp_rr_desertlands_mu1",
+			"mp_rr_canyonlands_mu2"
+		]
+		durationSec = 3600
+	}
+	else if ( p == "ranked" )
+	{
+		// Ranked Leagues: 24-hour daily globally synced rotation
+		pool = [
+			"mp_rr_desertlands_64k_x_64k",
+			"mp_rr_canyonlands_mu1",
+			"mp_rr_olympus"
+		]
+		durationSec = 86400
+	}
+	else if ( p == "custom_tdm" || p == "tdm_gg" || p == "tdm_gg_double" || p == "custom_ctf" )
+	{
+		// Mixtape: fast 15-minute globally synced Arena rotation (each mode offset so all 3 show distinct live maps!)
+		pool = [
+			"mp_rr_aqueduct",
+			"mp_rr_party_crasher",
+			"mp_rr_arena_phase_runner",
+			"mp_rr_arena_composite"
+		]
+		durationSec = 900
+		if ( p == "tdm_gg" || p == "tdm_gg_double" ) slotOffset = 1
+		else if ( p == "custom_ctf" )                slotOffset = 2
+	}
+	else if ( p == "survival_three_strikes" )
+	{
+		pool = [ "mp_rr_olympus", "mp_rr_desertlands_64k_x_64k", "mp_rr_canyonlands_mu1" ]
+		durationSec = 3600
+	}
+	else if ( p == "survival_straight_shot" )
+	{
+		pool = [ "mp_rr_canyonlands_mu1", "mp_rr_olympus", "mp_rr_desertlands_64k_x_64k" ]
+		durationSec = 3600
+	}
+	else if ( p == "shadow_royale" || p == "fallltm" || p.find( "shadow" ) >= 0 )
+	{
+		pool = [ "mp_rr_canyonlands_mu1_night", "mp_rr_desertlands_64k_x_64k_nx" ]
+		durationSec = 3600
+	}
+	else if ( p == "winter_express" )
+	{
+		st.mapKey = "mp_rr_desertlands_holiday"
+		st.mapDisplay = "World's Edge Holiday"
+		st.mapAsset = $"rui/menu/skyhook_maps/mp_rr_desertlands_holiday"
+		return st
+	}
+	else if ( p == "survival_training" )
+	{
+		st.mapKey = "mp_rr_canyonlands_staging"
+		st.mapDisplay = "Training Grounds"
+		st.mapAsset = $"rui/menu/gamemode/training"
+		return st
+	}
+	else if ( p == "survival_firingrange" )
+	{
+		st.mapKey = "mp_rr_canyonlands_staging"
+		st.mapDisplay = "Firing Range"
+		st.mapAsset = $"rui/menu/gamemode/firing_range"
+		return st
+	}
+	else
+	{
+		st.mapKey = "mp_rr_desertlands_64k_x_64k"
+		st.mapDisplay = "World's Edge S3"
+		st.mapAsset = $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k"
+		return st
+	}
+
+	int slotIdx = ((nowUtc / durationSec) + slotOffset) % pool.len()
+	st.mapKey = pool[slotIdx]
+	st.mapDisplay = Gm_GetDisplayNameForMapKey( st.mapKey )
+	st.mapAsset = GetUIMapAsset( st.mapKey )
+	st.remainingSec = durationSec - (nowUtc % durationSec)
+	st.rotates = true
+	return st
+}
+
+string function Skyhook_GetRotatedMapForPlaylist( string playlistName )
+{
+	return Gm_GetRotationState( playlistName ).mapKey
+}
+
+// Curated authentic artwork per playlist (uses live rotated map art for rotating playlists!)
+asset function Gm_GetMapArtForPlaylist( string playlistName )
+{
+	return Gm_GetRotationState( playlistName ).mapAsset
+}
+
+asset function Gm_GetLobbyButtonArt( string playlistName )
+{
+	string p = playlistName.tolower()
+	if ( p == "survival_training" )    return $"rui/menu/gamemode/training"
+	if ( p == "survival_firingrange" ) return $"rui/menu/gamemode/firing_range"
+	return Gm_GetRotationState( playlistName ).mapAsset
+}
+
+asset function Gm_GetLiveRankEmblem()
+{
+	int rp = 0
+	if ( IsConnected() && GetUIPlayer() != null )
+		rp = GetPlayerRankScore( GetUIPlayer() )
+	if ( rp >= 10000 ) return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_apex"
+	if ( rp >= 7200 )  return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_diamond"
+	if ( rp >= 4800 )  return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_plat"
+	if ( rp >= 2800 )  return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_gold"
+	if ( rp >= 1200 )  return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_silver"
+	return $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_bronze"
+}
+
+asset function Gm_GetEmblemForPlaylist( string playlistName )
+{
+	if ( playlistName == "ranked" )
+		return Gm_GetLiveRankEmblem()
+	if ( playlistName == "shadow_royale" )
+		return $"rui/menu/gamemode_emblem/shadowfall"
+	return $""
+}
+
+GmModeEntry function Gm_GetModeInfo( string playlistName )
+{
+	GmModeEntry e
+	e.playlist = playlistName
+	e.mapImage = Gm_GetMapArtForPlaylist( playlistName )
+	e.accentType = 0
+
+	if ( playlistName == "survival" )
+	{
+		e.title = "PLAY APEX"
+		e.fullLabel = "PLAY APEX - TRIOS"
+		e.mapName = "World's Edge S3"
+		e.meta = "60 PLAYERS  ·  TRIOS"
+		e.desc = "Classic Season 3 Battle Royale Trios on World's Edge."
+		e.accentType = 0
+	}
+	else if ( playlistName == "duos" )
+	{
+		e.title = "PLAY APEX"
+		e.fullLabel = "PLAY APEX - DUOS"
+		e.mapName = "Kings Canyon S2"
+		e.meta = "60 PLAYERS  ·  DUOS"
+		e.desc = "Partner up in 2-player squads across 30 teams."
+		e.accentType = 0
+	}
+	else if ( playlistName == "survival_solos" )
+	{
+		e.title = "PLAY APEX"
+		e.fullLabel = "PLAY APEX - SOLOS"
+		e.mapName = "Kings Canyon S2"
+		e.meta = "SOLO  ·  1 RESPAWN TOKEN"
+		e.desc = "Every Legend for themselves with 1 automatic Respawn Token before Ring 4."
+		e.accentType = 0
+	}
+	else if ( playlistName == "ranked" )
+	{
+		e.title = "RANKED LEAGUES"
+		e.fullLabel = "RANKED LEAGUES"
+		e.mapName = "World's Edge S3"
+		e.meta = "SEASON 3 COMPETITIVE  ·  TRIOS"
+		e.desc = "Earn RP through placements and kills to climb to Apex Predator."
+		e.accentType = 1
+	}
+	else if ( playlistName == "custom_tdm" )
+	{
+		e.title = "TEAM DEATHMATCH"
+		e.fullLabel = "TEAM DEATHMATCH"
+		e.mapName = "Overflow / Aqueduct"
+		e.meta = "6V6  ·  FIRST TO 50 KILLS"
+		e.desc = "Non-stop respawning 6v6 arena combat. First squad to 50 kills wins."
+		e.accentType = 2
+	}
+	else if ( playlistName == "tdm_gg" )
+	{
+		e.title = "GUN GAME"
+		e.fullLabel = "GUN GAME"
+		e.mapName = "Party Crasher"
+		e.meta = "25 WEAPONS  ·  MIXTAPE"
+		e.desc = "Every elimination upgrades your weapon. Score the final kill to win."
+		e.accentType = 2
+	}
+	else if ( playlistName == "custom_ctf" )
+	{
+		e.title = "CAPTURE THE FLAG"
+		e.fullLabel = "CAPTURE THE FLAG"
+		e.mapName = "Phase Runner"
+		e.meta = "9V9  ·  CAPTURE 3 FLAGS"
+		e.desc = "Steal the enemy flag and return it to your base while defending yours."
+		e.accentType = 2
+	}
+	else if ( playlistName == "survival_three_strikes" )
+	{
+		e.title = "THREE STRIKES"
+		e.fullLabel = "THREE STRIKES"
+		e.mapName = "Olympus"
+		e.meta = "3 SQUAD STRIKES  ·  FAST REVIVES"
+		e.desc = "Downed Legends are invulnerable; wiped squads redeploy with their gear."
+		e.accentType = 3
+	}
+	else if ( playlistName == "survival_straight_shot" )
+	{
+		e.title = "STRAIGHT SHOT"
+		e.fullLabel = "STRAIGHT SHOT"
+		e.mapName = "Kings Canyon S2"
+		e.meta = "30 PLAYERS  ·  RAPID RINGS"
+		e.desc = "Fast-paced Battle Royale with starter weapons and instant drops."
+		e.accentType = 3
+	}
+	else if ( playlistName == "winter_express" )
+	{
+		e.title = "WINTER EXPRESS"
+		e.fullLabel = "WINTER EXPRESS"
+		e.mapName = "World's Edge Holiday"
+		e.meta = "3 SQUADS  ·  TRAIN CAPTURE"
+		e.desc = "Battle for control of the Holiday Train. First squad to 3 captures wins!"
+		e.accentType = 0
+	}
+	else if ( playlistName == "shadow_royale" )
+	{
+		e.title = "SHADOW ROYALE"
+		e.fullLabel = "SHADOW ROYALE"
+		e.mapName = "Kings Canyon Night"
+		e.meta = "TRIOS  ·  SHADOW RESPAWNS"
+		e.desc = "Fallen squadmates return as wall-running Shadows while a Legend lives."
+		e.accentType = 2
+	}
+	else if ( playlistName == "survival_firingrange" )
+	{
+		e.title = "FIRING RANGE"
+		e.fullLabel = "FIRING RANGE"
+		e.mapName = "Firing Range"
+		e.meta = "SOLO OR FULL PARTY"
+		e.desc = "Solo sandbox or brings your entire Steam party with you."
+		e.accentType = 5
+	}
+	else if ( playlistName == "survival_training" )
+	{
+		e.title = "TRAINING"
+		e.fullLabel = "APEX TRAINING"
+		e.mapName = "Training Grounds"
+		e.meta = "TUTORIAL"
+		e.desc = "Classic Apex fundamentals tutorial with Bloodhound & Pathfinder."
+		e.accentType = 5
+	}
+	else
+	{
+		string rawName = GetPlaylistVarString( playlistName, "name", playlistName )
+		e.title = Localize( rawName ).toupper()
+		e.fullLabel = e.title
+		e.mapName = "World's Edge S3"
+		e.meta = "SKYHOOK MODE"
+		e.desc = Localize( GetPlaylistVarString( playlistName, "description", "" ) )
+		e.accentType = 0
+	}
+
+	if ( playlistName == "survival_training" || playlistName == "survival_firingrange" || playlistName == "winter_express" )
+	{
+		// Fixed non-rotating modes keep their explicit map names
+	}
+	else
+	{
+		GmRotationState rot = Gm_GetRotationState( playlistName )
+		e.mapImage = rot.mapAsset
+		e.mapName = rot.rotates ? (rot.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( rot.remainingSec )) : rot.mapDisplay
+	}
+
+	return e
+}
 
 bool function GamemodeSelectV2_IsEnabled()
 {
 	return GetCurrentPlaylistVarBool( "gamemode_select_v2_enable", true )
 }
 
-
-//
 const int DRAW_NONE = 0
 const int DRAW_IMAGE = 1
 const int DRAW_RANK = 2
 
+// Drives the new authentic Apex gm_lobby_button (367x168) on PlayPanel
 void function GamemodeSelectV2_UpdateSelectButton( var button, string playlistName )
 {
 	var rui = Hud_GetRui( button )
+	GmModeEntry info = Gm_GetModeInfo( playlistName )
 
-	string nameText = GetPlaylistVarString( playlistName, "name", "#PLAYLIST_UNAVAILABLE" )
-	RuiSetString( rui, "modeNameText", nameText )
+	RuiSetImage( rui, "modeImage", Gm_GetLobbyButtonArt( playlistName ) )
+	RuiSetString( rui, "modeNameText", info.fullLabel )
 
-	string descText = GetPlaylistVarString( playlistName, "description", "#HUD_UNKNOWN" )
-	RuiSetString( rui, "modeDescText", descText )
-
-	RuiSetString( rui, "modeLockedReason", "" )
-
-	RuiSetBool( rui, "alwaysShowDesc", false )
-
-	RuiSetBool( rui, "isPartyLeader", false )
-	RuiSetBool( rui, "showLockedIcon", true )
-
-	RuiSetBool( rui, "isLimitedTime", GetPlaylistVarBool( playlistName, "is_limited_time", false ) )
-
-	string imageKey  = GetPlaylistVarString( playlistName, "image", "" )
-	asset imageAsset = $"white"
-	if ( imageKey != "" )
+	bool isMatchmaking = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" )
+	string subLine = info.mapName
+	if ( isMatchmaking )
+		subLine = QuickMatch_IsActive() ? QuickMatch_GetStatus() : "MATCHMAKING..."
+	else if ( playlistName == "survival_firingrange" )
 	{
-		if ( imageKey in GAMEMODE_IMAGE_MAP )
-			imageAsset = GAMEMODE_IMAGE_MAP[imageKey]
-		else
-			Warning( "Playlist '%s' has invalid value for 'image': %s", playlistName, imageKey )
+		int pc = SteamParty_GetMemberCount()
+		subLine = pc > 1 ? format( "Firing Range · Party (%d)", pc ) : "Solo or Full Party"
 	}
-	RuiSetImage( Hud_GetRui( button ), "modeImage", imageAsset )
+	RuiSetString( rui, "modeDescText", subLine )
 
+	bool isLtm = (playlistName == "survival_three_strikes" || playlistName == "survival_straight_shot" ||
+	              playlistName == "winter_express" || playlistName == "shadow_royale" ||
+	              GetPlaylistVarBool( playlistName, "is_limited_time", false ))
+	RuiSetBool( rui, "isLimitedTime", isLtm )
+	RuiSetBool( rui, "isReady", isMatchmaking )
 
-	bool isPlaylistAvailable = Lobby_IsPlaylistAvailable( playlistName )
-	Hud_SetLocked( button, !isPlaylistAvailable )
-	RuiSetString( rui, "modeLockedReason", Lobby_GetPlaylistStateString( Lobby_GetPlaylistState( playlistName ) ) )
-
-	int emblemMode = DRAW_NONE
-	if ( IsRankedPlaylist( playlistName ) )
+	asset emblem = Gm_GetEmblemForPlaylist( playlistName )
+	if ( emblem != $"" )
 	{
-		emblemMode = DRAW_RANK
-		int rankScore = GetPlayerRankScore( GetUIPlayer() )
-		PopulateRuiWithRankedBadgeDetails( rui, rankScore, Ranked_GetDisplayNumberForRuiBadge( GetUIPlayer() ) )
+		RuiSetImage( rui, "emblemImage", emblem )
+		RuiSetBool( rui, "hasEmblem", true )
 	}
 	else
 	{
-		asset emblemImage = GetModeEmblemImage( playlistName )
-		if ( emblemImage != $"" )
-		{
-			emblemMode = DRAW_IMAGE
-			RuiSetImage( rui, "emblemImage", emblemImage )
-		}
+		RuiSetBool( rui, "hasEmblem", false )
 	}
-	RuiSetInt( rui, "emblemMode", emblemMode )
+
+	bool isPlaylistAvailable = Lobby_IsPlaylistAvailable( playlistName )
+	Hud_SetLocked( button, !isPlaylistAvailable )
 
 	file.selectButtonPlaylistNameMap[button] <- playlistName
 }
 
-
 void function GamemodeSelectV2_PlayVideo( var button, string playlistName )
 {
-	string videoKey         = GetPlaylistVarString( playlistName, "video", "" )
-	asset desiredVideoAsset = $""
-	if ( videoKey != "" )
-	{
-		if ( videoKey in GAMEMODE_BINK_MAP )
-			desiredVideoAsset = GAMEMODE_BINK_MAP[videoKey]
-		else
-			Warning( "Playlist '%s' has invalid value for 'video': %s", playlistName, videoKey )
-	}
-
-	if ( desiredVideoAsset != $"" )
-		file.currentVideoAsset = $"" //
-	Signal( uiGlobal.signalDummy, "GamemodeSelectV2_EndVideoStopThread" )
-	Assert( file.currentVideoAsset == $"" )
-
-	if ( desiredVideoAsset != $"" )
-	{
-		if ( file.videoChannel == -1 )
-			file.videoChannel = ReserveVideoChannel()
-
-		StartVideoOnChannel( file.videoChannel, desiredVideoAsset, true, 0.0 )
-		file.currentVideoAsset = desiredVideoAsset
-	}
-
-	var rui = Hud_GetRui( button )
-	RuiSetBool( rui, "hasVideo", videoKey != "" )
-	RuiSetInt( rui, "channel", file.videoChannel )
-	if ( file.currentVideoAsset != $"" )
-		thread VideoStopThread( button )
+	// gm_lobby_button uses crisp static mode/map key art without Bink channels
 }
-
 
 void function VideoStopThread( var button )
 {
@@ -178,13 +499,22 @@ void function VideoStopThread( var button )
 	wait 0.3
 }
 
+const string DEFAULT_PLAYLIST_UI_SLOT_NAME = "regular_1"
+bool function GamemodeSelectV2_PlaylistIsDefaultSlot( string playlist )
+{
+	string uiSlot = GetPlaylistVarString( playlist, "ui_slot", "" )
+	return (uiSlot == DEFAULT_PLAYLIST_UI_SLOT_NAME)
+}
 
-void function InitGamemodeSelectV2Dialog( var newMenuArg ) //
+// =============================================================================
+// INIT & DIALOG LIFECYCLE
+// =============================================================================
+void function InitGamemodeSelectV2Dialog( var newMenuArg )
 {
 	var menu = GetMenu( "GamemodeSelectV2Dialog" )
 	file.menu = menu
-
-	file.selectionPanel = Hud_GetChild( menu, "GamemodeSelectPanel" )
+	file.frameRui = Hud_GetRui( Hud_GetChild( menu, "GmSelectFrame" ) )
+	RuiSetImage( Hud_GetRui( Hud_GetChild( menu, "Logo" ) ), "basicImage", $"rui/menu/lobby/logo" )
 
 	SetDialog( menu, true )
 	SetClearBlur( menu, false )
@@ -195,143 +525,521 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg ) //
 	file.closeButton = Hud_GetChild( menu, "CloseButton" )
 	Hud_AddEventHandler( file.closeButton, UIE_CLICK, OnCloseButton_Activate )
 
-	for ( int buttonIdx = 0; buttonIdx < MAX_DISPLAYED_MODES; buttonIdx++ )
+	file.tabButtons = [
+		Hud_GetChild( menu, "GmTab0" ),
+		Hud_GetChild( menu, "GmTab1" ),
+		Hud_GetChild( menu, "GmTab2" ),
+		Hud_GetChild( menu, "GmTab3" )
+	]
+	array<string> tabLabels = [ "PUBLIC MATCH", "LTM & EVENTS", "ARENAS", "PRIVATE" ]
+	foreach ( idx, btn in file.tabButtons )
 	{
-		var button = Hud_GetChild( file.menu, format( "GamemodeButton%d", buttonIdx ) )
-		Hud_AddEventHandler( button, UIE_CLICK, GamemodeButton_Activate )
-		Hud_AddEventHandler( button, UIE_GET_FOCUS, GamemodeButton_OnGetFocus )
-		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, GamemodeButton_OnLoseFocus )
-		file.modeSelectButtonList.append( button )
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmTopTab_Click )
+		RuiSetString( Hud_GetRui( btn ), "buttonText", tabLabels[idx] )
+		RuiSetBool( Hud_GetRui( btn ), "isInactive", false )
+	}
+
+	file.modeCards = [
+		Hud_GetChild( menu, "GmCard0" ),
+		Hud_GetChild( menu, "GmCard1" ),
+		Hud_GetChild( menu, "GmCard2" ),
+		Hud_GetChild( menu, "GmCard3" )
+	]
+	foreach ( btn in file.modeCards )
+	{
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmModeCard_Click )
+		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
+		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
+	}
+
+	file.arenaCards = [
+		Hud_GetChild( menu, "GmArena0" ),
+		Hud_GetChild( menu, "GmArena1" ),
+		Hud_GetChild( menu, "GmArena2" )
+	]
+	foreach ( btn in file.arenaCards )
+	{
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmArenaCard_Click )
+		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
+		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
+	}
+
+	file.subTiles = [
+		Hud_GetChild( menu, "GmBrSub0" ),
+		Hud_GetChild( menu, "GmBrSub1" ),
+		Hud_GetChild( menu, "GmBrSub2" ),
+		Hud_GetChild( menu, "GmMixSub0" ),
+		Hud_GetChild( menu, "GmMixSub1" ),
+		Hud_GetChild( menu, "GmMixSub2" )
+	]
+	foreach ( btn in file.subTiles )
+	{
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmSubTile_Click )
+		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
+		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
+	}
+
+	file.practiceCards = [
+		Hud_GetChild( menu, "GmPractice0" ),
+		Hud_GetChild( menu, "GmPractice1" )
+	]
+	foreach ( btn in file.practiceCards )
+	{
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmPracticeCard_Click )
+		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
+		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
+	}
+
+	file.customCards = [
+		Hud_GetChild( menu, "GmCustom0" ),
+		Hud_GetChild( menu, "GmCustom1" )
+	]
+	foreach ( btn in file.customCards )
+	{
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmCustomCard_Click )
+		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
+		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
 	}
 
 	RegisterSignal( "GamemodeSelectV2_EndVideoStopThread" )
+	RegisterSignal( "Gm_StopRotationTicker" )
 
 	AddMenuFooterOption( menu, LEFT, BUTTON_B, true, "#B_BUTTON_CLOSE", "#CLOSE" )
 	AddMenuFooterOption( menu, LEFT, BUTTON_A, true, "#A_BUTTON_SELECT" )
 }
 
-const string DEFAULT_PLAYLIST_UI_SLOT_NAME = "regular_1"
-bool function GamemodeSelectV2_PlaylistIsDefaultSlot( string playlist )
+void function OnGmFocus_Enter( var button )
 {
-	string uiSlot = GetPlaylistVarString( playlist, "ui_slot", "" )
-	return (uiSlot == DEFAULT_PLAYLIST_UI_SLOT_NAME)
+	RuiSetBool( Hud_GetRui( button ), "isFocused", true )
+}
+
+void function OnGmFocus_Leave( var button )
+{
+	RuiSetBool( Hud_GetRui( button ), "isFocused", false )
 }
 
 void function OnOpenModeSelectDialog()
 {
 	Hud_SetAboveBlur( GetMenu( "LobbyMenu" ), false )
 
-	file.selectButtonPlaylistNameMap.clear()
-
-	table<string, string> slotToPlaylistNameMap = {
-		training = "",
-		firing_range = "",
-		regular_1 = "",
-		regular_2 = "",
-		ltm = "",
-	}
-
-	foreach ( string candidatePlaylistName in GetVisiblePlaylistNames() )
+	string curPl = Lobby_GetSelectedPlaylist()
+	if ( curPl == "survival" || curPl == "duos" || curPl == "survival_solos" )
 	{
-		string uiSlot = GetPlaylistVarString( candidatePlaylistName, "ui_slot", "" )
-		if ( uiSlot != "" )
-		{
-			if ( uiSlot in slotToPlaylistNameMap )
-			{
-				if ( slotToPlaylistNameMap[uiSlot] == "" )
-					slotToPlaylistNameMap[uiSlot] = candidatePlaylistName
-				else
-					Warning( "Playlist '%s' and '%s' specify the same 'ui_slot': %s", candidatePlaylistName, slotToPlaylistNameMap[uiSlot], uiSlot )
-			}
-			else
-				Warning( "Playlist '%s' has invalid value for 'ui_slot': %s", candidatePlaylistName, uiSlot )
-		}
+		file.activeBrSub = curPl
+		file.activeTab = GM_TAB_PUBLIC
 	}
-
-	table<string, var > slotToButtonMap = {
-		training =		Hud_GetChild( file.menu, "GamemodeButton0" ),
-		firing_range =	Hud_GetChild( file.menu, "GamemodeButton1" ),
-		regular_1 =		Hud_GetChild( file.menu, "GamemodeButton2" ),
-		regular_2 =		Hud_GetChild( file.menu, "GamemodeButton3" ),
-		ltm =			Hud_GetChild( file.menu, "GamemodeButton4" ),
-	}
-
-	int drawWidth = 0
-	foreach ( string slot, var button in slotToButtonMap )
+	else if ( curPl == "custom_tdm" || curPl == "tdm_gg" || curPl == "custom_ctf" )
 	{
-		string playlistName = slotToPlaylistNameMap[slot]
-		if ( playlistName == "" )
-		{
-			Hud_Hide( button )
-			Hud_SetWidth( button, 0 )
-			Hud_SetX( button, 0 )
-			continue
-		}
-
-		Hud_SetX( button, REPLACEHud_GetBasePos( button ).x )
-		Hud_SetWidth( button, Hud_GetBaseWidth( button ) )
-		Hud_Show( button )
-		drawWidth += (REPLACEHud_GetPos( button ).x + Hud_GetWidth( button ))
-
-		GamemodeSelectV2_UpdateSelectButton( button, playlistName )
+		file.activeMixSub = curPl
+		file.activeTab = GM_TAB_PUBLIC
+	}
+	else if ( curPl == "survival_three_strikes" || curPl == "survival_straight_shot" || curPl == "winter_express" || curPl == "shadow_royale" )
+	{
+		file.activeTab = GM_TAB_LTM
+	}
+	else
+	{
+		file.activeTab = GM_TAB_PUBLIC
 	}
 
-	//
-	float scale = float( GetScreenSize().width ) / 1920.0
-	drawWidth += int( 48 * scale )
-
-	bool hasLimitedMode = (slotToPlaylistNameMap["ltm"] != "")
-	RuiSetBool( Hud_GetRui( file.selectionPanel ), "hasLimitedMode", hasLimitedMode )
-	RuiSetFloat( Hud_GetRui( file.selectionPanel ), "drawWidth", (drawWidth / scale) )
-	Hud_SetWidth( file.selectionPanel, drawWidth )
+	Gm_RenderTab()
+	thread Gm_RotationTickerThread()
 }
 
+void function Gm_RotationTickerThread()
+{
+	Signal( uiGlobal.signalDummy, "Gm_StopRotationTicker" )
+	EndSignal( uiGlobal.signalDummy, "Gm_StopRotationTicker" )
+	EndSignal( uiGlobal.signalDummy, "CleanupInGameMenus" )
+
+	while ( GetActiveMenu() == file.menu )
+	{
+		wait 1.0
+		if ( GetActiveMenu() != file.menu )
+			break
+		Gm_UpdateLiveRotationVisuals()
+	}
+}
+
+void function Gm_UpdateLiveRotationVisuals()
+{
+	if ( file.activeTab == GM_TAB_PUBLIC )
+	{
+		GmRotationState brRot  = Gm_GetRotationState( file.activeBrSub )
+		GmRotationState rkRot  = Gm_GetRotationState( "ranked" )
+		GmRotationState mixRot = Gm_GetRotationState( file.activeMixSub )
+
+		var r0 = Hud_GetRui( file.modeCards[0] )
+		RuiSetImage( r0, "mapImage", brRot.mapAsset )
+		RuiSetString( r0, "mapText", brRot.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( brRot.remainingSec ) )
+
+		var r1 = Hud_GetRui( file.modeCards[1] )
+		RuiSetImage( r1, "mapImage", rkRot.mapAsset )
+		RuiSetString( r1, "mapText", rkRot.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( rkRot.remainingSec ) )
+
+		var r2 = Hud_GetRui( file.modeCards[2] )
+		RuiSetImage( r2, "mapImage", mixRot.mapAsset )
+		RuiSetString( r2, "mapText", mixRot.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( mixRot.remainingSec ) )
+
+		// Keep Mixtape sub-tiles synced to their live rotated maps too!
+		array<string> mixPls = [ "custom_tdm", "tdm_gg", "custom_ctf" ]
+		array<string> mixPfx = [ "6v6 · ", "25 Weapons · ", "9v9 · " ]
+		for ( int i = 0; i < 3; i++ )
+		{
+			GmRotationState mr = Gm_GetRotationState( mixPls[i] )
+			var rt = Hud_GetRui( file.subTiles[3 + i] )
+			RuiSetImage( rt, "tileImage", mr.mapAsset )
+			RuiSetString( rt, "subText", mixPfx[i] + mr.mapDisplay )
+		}
+	}
+	else if ( file.activeTab == GM_TAB_LTM )
+	{
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
+		for ( int i = 0; i < 4; i++ )
+		{
+			GmRotationState lr = Gm_GetRotationState( ltms[i] )
+			var rc = Hud_GetRui( file.modeCards[i] )
+			RuiSetImage( rc, "mapImage", lr.mapAsset )
+			RuiSetString( rc, "mapText", lr.rotates ? (lr.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( lr.remainingSec )) : lr.mapDisplay )
+		}
+	}
+}
 
 void function OnCloseModeSelectDialog()
 {
+	Signal( uiGlobal.signalDummy, "Gm_StopRotationTicker" )
 	Hud_SetAboveBlur( GetMenu( "LobbyMenu" ), true )
 
 	var modeSelectButton = GetModeSelectButton()
-	Hud_SetSelected( modeSelectButton, false )
-	Hud_SetFocused( modeSelectButton )
+	if ( modeSelectButton != null )
+	{
+		Hud_SetSelected( modeSelectButton, false )
+		Hud_SetFocused( modeSelectButton )
+	}
 
 	Lobby_OnGamemodeSelectV2Close()
 }
 
-
-void function GamemodeButton_Activate( var button )
+void function Gm_SetCardData( var cardBtn, GmModeEntry info, bool isSelected, bool isComingSoon, bool showEmblem, asset emblemAsset = $"", string crestSub = "" )
 {
-	if ( Hud_IsLocked( button ) )
+	var rui = Hud_GetRui( cardBtn )
+	RuiSetImage( rui, "mapImage", info.mapImage )
+	RuiSetString( rui, "titleText", info.title )
+	RuiSetString( rui, "subtitleText", info.desc )
+	RuiSetString( rui, "mapText", info.mapName )
+	RuiSetString( rui, "metaText", info.meta )
+	RuiSetInt( rui, "accentType", info.accentType )
+	RuiSetBool( rui, "isSelected", isSelected )
+	RuiSetBool( rui, "isFocused", false )
+	RuiSetBool( rui, "isComingSoon", isComingSoon )
+	RuiSetBool( rui, "isVisible", true )
+	RuiSetBool( rui, "showRankCrest", showEmblem && emblemAsset != $"" )
+	if ( emblemAsset != $"" )
+		RuiSetImage( rui, "emblemImage", emblemAsset )
+	RuiSetString( rui, "crestText", crestSub )
+	Hud_SetVisible( cardBtn, true )
+	Hud_SetEnabled( cardBtn, true )
+}
+
+void function Gm_HideBtn( var btn )
+{
+	var rui = Hud_GetRui( btn )
+	RuiSetBool( rui, "isVisible", false )
+	RuiSetBool( rui, "isFocused", false )
+	Hud_SetVisible( btn, false )
+	Hud_SetEnabled( btn, false )
+}
+
+void function Gm_RenderTab()
+{
+	string selPl = Lobby_GetSelectedPlaylist()
+	GmModeEntry selInfo = Gm_GetModeInfo( selPl )
+
+	RuiSetString( file.frameRui, "activeModeLabel", selInfo.fullLabel )
+	RuiSetString( file.frameRui, "activeMapLabel", selInfo.mapName )
+
+	// Update native Apex slanted top tabs
+	foreach ( tabBtn in file.tabButtons )
 	{
-		EmitUISound( "menu_deny" )
-		return
+		int tid = int( Hud_GetScriptID( tabBtn ) )
+		Hud_SetSelected( tabBtn, tid == file.activeTab )
+		RuiSetBool( Hud_GetRui( tabBtn ), "isInactive", false )
 	}
 
-	string playlistName = file.selectButtonPlaylistNameMap[button]
-	Lobby_SetSelectedPlaylist( playlistName )
+	// Hide everything first
+	foreach ( b in file.modeCards )     Gm_HideBtn( b )
+	foreach ( b in file.arenaCards )    Gm_HideBtn( b )
+	foreach ( b in file.subTiles )      Gm_HideBtn( b )
+	foreach ( b in file.practiceCards ) Gm_HideBtn( b )
+	foreach ( b in file.customCards )   Gm_HideBtn( b )
 
+	if ( file.activeTab == GM_TAB_PUBLIC )
+	{
+		RuiSetString( file.frameRui, "titleText", "SELECT A GAME MODE" )
+		RuiSetInt( file.frameRui, "layoutMode", 0 )
+		RuiSetString( file.frameRui, "col0Hdr", "APEX GAMES - BATTLE ROYALE" )
+		RuiSetString( file.frameRui, "col1Hdr", "COMPETITIVE" )
+		RuiSetString( file.frameRui, "col2Hdr", "MIXTAPE" )
+		RuiSetString( file.frameRui, "col3Hdr", "PRACTICE" )
+
+		// Col 0: Play Apex (Trios / Duos / Solos)
+		GmModeEntry brInfo = Gm_GetModeInfo( file.activeBrSub )
+		bool brSelected = (selPl == "survival" || selPl == "duos" || selPl == "survival_solos")
+		Gm_SetCardData( file.modeCards[0], brInfo, brSelected, false, false )
+
+		// Col 1: Ranked Leagues (with player's live Respawn Ranked Emblem!)
+		GmModeEntry rkInfo = Gm_GetModeInfo( "ranked" )
+		Gm_SetCardData( file.modeCards[1], rkInfo, selPl == "ranked", false, true, Gm_GetLiveRankEmblem(), "SERIES 2" )
+
+		// Col 2: Mixtape (TDM / Gun Game / CTF)
+		GmModeEntry mixInfo = Gm_GetModeInfo( file.activeMixSub )
+		bool mixSelected = (selPl == "custom_tdm" || selPl == "tdm_gg" || selPl == "custom_ctf")
+		Gm_SetCardData( file.modeCards[2], mixInfo, mixSelected, false, false )
+
+		// Inline Image-Backed Sub-Mode Tiles (BR 0..2, Mixtape 3..5 — Mixtape uses live rotated maps!)
+		array<string> subPlaylists = [ "survival", "duos", "survival_solos", "custom_tdm", "tdm_gg", "custom_ctf" ]
+		GmRotationState tdmRot = Gm_GetRotationState( "custom_tdm" )
+		GmRotationState ggRot  = Gm_GetRotationState( "tdm_gg" )
+		GmRotationState ctfRot = Gm_GetRotationState( "custom_ctf" )
+		array<asset> subImages = [
+			$"rui/menu/gamemode/play_apex",
+			$"rui/menu/gamemode/duos",
+			$"rui/menu/gamemode/solo_iron_crown",
+			tdmRot.mapAsset,
+			ggRot.mapAsset,
+			ctfRot.mapAsset
+		]
+		array<string> subDescs = [
+			"3-Player Squads",
+			"2-Player Squads",
+			"Solo · 1 Respawn Token",
+			"6v6 · " + tdmRot.mapDisplay,
+			"25 Weapons · " + ggRot.mapDisplay,
+			"9v9 · " + ctfRot.mapDisplay
+		]
+		foreach ( tile in file.subTiles )
+		{
+			int sid = int( Hud_GetScriptID( tile ) )
+			if ( sid >= 0 && sid < subPlaylists.len() )
+			{
+				string sp = subPlaylists[sid]
+				bool isSubSel = (sid < 3) ? (file.activeBrSub == sp) : (file.activeMixSub == sp)
+				var rui = Hud_GetRui( tile )
+				RuiSetImage( rui, "tileImage", subImages[sid] )
+				RuiSetString( rui, "subText", subDescs[sid] )
+				RuiSetBool( rui, "isSelected", isSubSel )
+				RuiSetBool( rui, "isFocused", false )
+				RuiSetBool( rui, "isVisible", true )
+				Hud_SetVisible( tile, true )
+				Hud_SetEnabled( tile, true )
+			}
+		}
+
+		// Col 3: Practice Stack — Top = Training, Bottom = Firing Range (direct launch, brings full Steam party!)
+		var pracTrain = file.practiceCards[0]
+		var rTrain = Hud_GetRui( pracTrain )
+		RuiSetImage( rTrain, "mapImage", $"rui/menu/gamemode/training" )
+		RuiSetString( rTrain, "titleText", "TRAINING" )
+		RuiSetString( rTrain, "subText", "Training Grounds" )
+		RuiSetString( rTrain, "badgeText", "" )
+		RuiSetBool( rTrain, "isSelected", selPl == "survival_training" )
+		RuiSetBool( rTrain, "isFocused", false )
+		RuiSetBool( rTrain, "isVisible", true )
+		Hud_SetVisible( pracTrain, true )
+		Hud_SetEnabled( pracTrain, true )
+
+		var pracRange = file.practiceCards[1]
+		var rRange = Hud_GetRui( pracRange )
+		RuiSetImage( rRange, "mapImage", $"rui/menu/gamemode/firing_range" )
+		RuiSetString( rRange, "titleText", "FIRING RANGE" )
+		int partyCount = SteamParty_GetMemberCount()
+		RuiSetString( rRange, "subText", partyCount > 1 ? format( "Firing Range · Party (%d)", partyCount ) : "Solo or Full Party" )
+		RuiSetString( rRange, "badgeText", "" )
+		RuiSetBool( rRange, "isSelected", selPl == "survival_firingrange" )
+		RuiSetBool( rRange, "isFocused", false )
+		RuiSetBool( rRange, "isVisible", true )
+		Hud_SetVisible( pracRange, true )
+		Hud_SetEnabled( pracRange, true )
+	}
+	else if ( file.activeTab == GM_TAB_LTM )
+	{
+		RuiSetString( file.frameRui, "titleText", "LIMITED TIME MODES" )
+		RuiSetInt( file.frameRui, "layoutMode", 0 )
+		RuiSetString( file.frameRui, "col0Hdr", "LIMITED TIME" )
+		RuiSetString( file.frameRui, "col1Hdr", "LIMITED TIME" )
+		RuiSetString( file.frameRui, "col2Hdr", "HOLIDAY EVENT" )
+		RuiSetString( file.frameRui, "col3Hdr", "LIMITED TIME" )
+
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
+		for ( int i = 0; i < 4; i++ )
+		{
+			GmModeEntry info = Gm_GetModeInfo( ltms[i] )
+			asset emb = Gm_GetEmblemForPlaylist( ltms[i] )
+			Gm_SetCardData( file.modeCards[i], info, selPl == ltms[i], false, emb != $"", emb, "" )
+		}
+	}
+	else if ( file.activeTab == GM_TAB_ARENAS )
+	{
+		RuiSetString( file.frameRui, "titleText", "ARENAS  -  COMING SOON" )
+		RuiSetInt( file.frameRui, "layoutMode", 1 )
+		RuiSetString( file.frameRui, "col0Hdr", "3V3 ARENAS" )
+		RuiSetString( file.frameRui, "col1Hdr", "COMPETITIVE ARENAS" )
+		RuiSetString( file.frameRui, "col2Hdr", "ARENAS EVENT" )
+		RuiSetString( file.frameRui, "col3Hdr", "" )
+
+		array<asset> arenaMaps = [
+			$"rui/menu/skyhook_maps/mp_rr_arena_phase_runner",
+			$"rui/menu/skyhook_maps/mp_rr_party_crasher",
+			$"rui/menu/skyhook_maps/mp_rr_arena_composite"
+		]
+		array<string> arenaTitles = [ "ARENAS (3V3)", "RANKED ARENAS", "ARENAS FLASH EVENT" ]
+		array<string> arenaMapNames = [ "Phase Runner", "Party Crasher", "Overflow" ]
+		array<string> arenaMeta = [ "3V3  ·  BUY PHASE", "COMPETITIVE  ·  3V3", "ROTATING MAPS" ]
+		array<string> arenaDescs = [
+			"Round-based 3v3 tactical combat with weapon economy and buy phases.",
+			"Climb the Arenas competitive ladder in high-stakes 3v3 rounds.",
+			"Rotating Arena maps with special loadouts and sudden-death overtime."
+		]
+		array<int> arenaAccents = [ 5, 1, 4 ]
+
+		for ( int i = 0; i < 3; i++ )
+		{
+			GmModeEntry a
+			a.playlist = ""
+			a.title = arenaTitles[i]
+			a.mapName = arenaMapNames[i]
+			a.meta = arenaMeta[i]
+			a.desc = arenaDescs[i]
+			a.mapImage = arenaMaps[i]
+			a.accentType = arenaAccents[i]
+			Gm_SetCardData( file.arenaCards[i], a, false, true, false )
+		}
+	}
+	else // GM_TAB_CUSTOM
+	{
+		RuiSetString( file.frameRui, "titleText", "PRIVATE & COMMUNITY MATCHES" )
+		RuiSetInt( file.frameRui, "layoutMode", 2 )
+		RuiSetString( file.frameRui, "col0Hdr", "COMMUNITY SERVERS" )
+		RuiSetString( file.frameRui, "col1Hdr", "PRIVATE MATCH" )
+		RuiSetString( file.frameRui, "col2Hdr", "" )
+		RuiSetString( file.frameRui, "col3Hdr", "" )
+
+		var c0 = file.customCards[0]
+		var r0 = Hud_GetRui( c0 )
+		RuiSetImage( r0, "mapImage", $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k" )
+		RuiSetBool( r0, "isFocused", false )
+		RuiSetBool( r0, "isVisible", true )
+		Hud_SetVisible( c0, true )
+		Hud_SetEnabled( c0, true )
+
+		var c1 = file.customCards[1]
+		var r1 = Hud_GetRui( c1 )
+		RuiSetImage( r1, "mapImage", $"rui/menu/skyhook_maps/mp_rr_canyonlands_mu1" )
+		RuiSetBool( r1, "isFocused", false )
+		RuiSetBool( r1, "isVisible", true )
+		Hud_SetVisible( c1, true )
+		Hud_SetEnabled( c1, true )
+	}
+}
+
+// =============================================================================
+// CLICK HANDLERS
+// =============================================================================
+void function OnGmTopTab_Click( var button )
+{
+	int newTab = int( Hud_GetScriptID( button ) )
+	if ( newTab == file.activeTab )
+		return
+	file.activeTab = newTab
+	Gm_RenderTab()
+}
+
+void function Gm_CommitPlaylist( string playlistName )
+{
+	if ( playlistName == "" )
+		return
+	Lobby_SetSelectedPlaylist( playlistName )
 	CloseAllDialogs()
 }
 
-
-void function GamemodeButton_OnGetFocus( var button )
+void function OnGmModeCard_Click( var button )
 {
-	//
+	int idx = int( Hud_GetScriptID( button ) )
 
-	string playlistName = file.selectButtonPlaylistNameMap[button]
-	GamemodeSelectV2_PlayVideo( button, playlistName )
+	if ( file.activeTab == GM_TAB_PUBLIC )
+	{
+		if ( idx == 0 )
+			Gm_CommitPlaylist( file.activeBrSub )
+		else if ( idx == 1 )
+			Gm_CommitPlaylist( "ranked" )
+		else if ( idx == 2 )
+			Gm_CommitPlaylist( file.activeMixSub )
+	}
+	else if ( file.activeTab == GM_TAB_LTM )
+	{
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
+		if ( idx >= 0 && idx < ltms.len() )
+			Gm_CommitPlaylist( ltms[idx] )
+	}
 }
 
-
-void function GamemodeButton_OnLoseFocus( var button )
+void function OnGmSubTile_Click( var button )
 {
-	//
+	int sid = int( Hud_GetScriptID( button ) )
+	array<string> subPlaylists = [ "survival", "duos", "survival_solos", "custom_tdm", "tdm_gg", "custom_ctf" ]
+	if ( sid < 0 || sid >= subPlaylists.len() )
+		return
+
+	string chosen = subPlaylists[sid]
+	if ( sid < 3 )
+		file.activeBrSub = chosen
+	else
+		file.activeMixSub = chosen
+
+	Gm_CommitPlaylist( chosen )
 }
 
+void function OnGmPracticeCard_Click( var button )
+{
+	int idx = int( Hud_GetScriptID( button ) )
+	if ( idx == 0 )
+		Gm_CommitPlaylist( "survival_training" )
+	else
+		Gm_CommitPlaylist( "survival_firingrange" )
+}
+
+void function OnGmArenaCard_Click( var button )
+{
+	// Coming soon! Play subtle locked feedback sound
+	EmitUISound( "menu_deny" )
+}
+
+void function OnGmCustomCard_Click( var button )
+{
+	int idx = int( Hud_GetScriptID( button ) )
+	CloseAllDialogs()
+
+	if ( idx == 0 )
+	{
+		// Switch LobbyMenu straight to Community Server Browser tab
+		var lobbyMenu = GetMenu( "LobbyMenu" )
+		if ( lobbyMenu != null )
+		{
+			TabData tabData = GetTabDataForPanel( lobbyMenu )
+			int tabIdx = Tab_GetTabIndexByBodyName( tabData, "R5RServerBrowserPanel" )
+			if ( tabIdx >= 0 )
+				ActivateTab( tabData, tabIdx )
+		}
+	}
+	else
+	{
+		// Open Create Private Match menu
+		AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+		R5RLobby_OpenCreateTab()
+	}
+}
 
 void function OnCloseButton_Activate( var button )
 {
 	CloseAllDialogs()
 }
-
-

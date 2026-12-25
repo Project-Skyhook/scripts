@@ -54,8 +54,10 @@ global struct SmokescreenStruct
 
 vector function GetFXCenterFromSmokescreen( SmokescreenStruct smokescreen )
 {
-	vector origin = <0, 0, 0>
-	return origin
+	if ( IsValid( smokescreen.smokeSource ) )
+		smokescreen.origin = smokescreen.smokeSource.GetOrigin()
+	SmokescreenFXStruct fxInfo = Smokescreen_CalculateFXStruct( smokescreen )
+	return fxInfo.center
 }
 
 struct SmokescreenFXStruct

@@ -674,7 +674,7 @@ void function CreateGasExposureRadius( SmokescreenStruct smokescreen )
 		{
 			vector offsetVector = offsetVectors[i]
 			vector offsetCenter = center + offsetVector
-			vector radiusOrigin = smokescreen.origin + offsetCenter
+			vector radiusOrigin = offsetCenter
 
 			if ( !fxDestroyed )
 			{

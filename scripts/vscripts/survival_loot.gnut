@@ -1431,16 +1431,27 @@ void function EquipAttachments_Internal( entity player, entity weapon, string it
 		// only used for logging pickups to obituary, which is always disabled, so we can turn this off to save on the pain that is changing remote funcs.
 		//Remote_CallFunction_NonReplay( player, "ServerCallback_AttachedMod", weaponData.index, modData.index )
 
-		mods.append( item )
-
-		VerifyToggleMods( item, mods )
-
-		weapon.AddMod( item )
-
-		PlayPickupSound( player, item )
+		try
+		{
+			weapon.AddMod( item )
+			mods.append( item )
+			VerifyToggleMods( item, mods )
+			PlayPickupSound( player, item )
+		}
+		catch ( e )
+		{
+			Warning( "EquipAttachments_Internal: skipping unsupported mod '%s' for weapon '%s'\n", item, GetWeaponClassName( weapon ) )
+		}
 	}
 
-	weapon.SetMods( mods )
+	try
+	{
+		weapon.SetMods( mods )
+	}
+	catch ( e )
+	{
+		Warning( "EquipAttachments_Internal: failed SetMods on '%s'\n", GetWeaponClassName( weapon ) )
+	}
 
 	int slot = -1
 	if ( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) == weapon )

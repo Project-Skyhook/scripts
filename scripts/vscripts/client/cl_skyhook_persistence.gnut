@@ -40,7 +40,7 @@ string function SkyhookClient_GetLegendRef( entity player )
 	return "character_wraith"
 }
 
-void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSquads, int totalPlayers, int kills, int damage, int revives, int respawns, int survivalSec, int prevXP, int xpEarned )
+void function ServerCallback_Skyhook_CacheLastMatch( int packedPlacement, int packedCombat, int damage, int packedSupport, int survivalSec, int prevXP, int xpEarned, int prevRP, int newRP )
 {
 	entity player = GetLocalClientPlayer()
 	if ( !IsValid( player ) )
@@ -50,10 +50,20 @@ void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSqu
 	if ( sid.len() != 17 )
 		return
 
+	int placement    = maxint( 1, packedPlacement & 255 )
+	int totalSquads  = maxint( 1, (packedPlacement >> 8) & 255 )
+	int totalPlayers = maxint( 1, (packedPlacement >> 16) & 255 )
+	int kills        = packedCombat & 255
+	int knockdowns   = (packedCombat >> 8) & 255
+	int assists      = (packedCombat >> 16) & 255
+	int revives      = packedSupport & 255
+	int respawns     = (packedSupport >> 8) & 255
+	bool won         = ((packedSupport >> 16) & 1) != 0
+	bool isRanked    = ((packedSupport >> 17) & 1) != 0
+
 	string charGuid = SkyhookClient_GetCharacterGuid( player )
 	string legendRef = SkyhookClient_GetLegendRef( player )
 	int newXP = prevXP + xpEarned
-	bool won = (placement == 1)
 	bool topFive = (placement <= 5 && totalSquads >= 6)
 
 	int[20] xpMatch
@@ -69,6 +79,8 @@ void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSqu
 	xpMatch[ XP_TYPE.KILL ] = kills * 50
 	xpCount[ XP_TYPE.DAMAGE_DEALT ] = damage
 	xpMatch[ XP_TYPE.DAMAGE_DEALT ] = damage / 4
+	xpCount[ XP_TYPE.DOWN ] = knockdowns
+	xpMatch[ XP_TYPE.DOWN ] = knockdowns * 15
 	xpCount[ XP_TYPE.REVIVE_ALLY ] = revives
 	xpMatch[ XP_TYPE.REVIVE_ALLY ] = revives * 25
 	xpCount[ XP_TYPE.RESPAWN_ALLY ] = respawns
@@ -144,6 +156,8 @@ void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSqu
 	summaryJson += "\"total_players\":" + totalPlayers + ","
 	summaryJson += "\"won\":" + (won ? "true" : "false") + ","
 	summaryJson += "\"kills\":" + kills + ","
+	summaryJson += "\"assists\":" + assists + ","
+	summaryJson += "\"knockdowns\":" + knockdowns + ","
 	summaryJson += "\"damage\":" + damage + ","
 	summaryJson += "\"revives\":" + revives + ","
 	summaryJson += "\"respawns\":" + respawns + ","
@@ -151,6 +165,9 @@ void function ServerCallback_Skyhook_CacheLastMatch( int placement, int totalSqu
 	summaryJson += "\"xp_earned\":" + xpEarned + ","
 	summaryJson += "\"previous_xp\":" + prevXP + ","
 	summaryJson += "\"new_xp\":" + newXP + ","
+	summaryJson += "\"is_ranked\":" + (isRanked ? "true" : "false") + ","
+	summaryJson += "\"ranked_score_prev\":" + prevRP + ","
+	summaryJson += "\"ranked_score_new\":" + newRP + ","
 	summaryJson += "\"xp_match\":" + xpMatchJson + ","
 	summaryJson += "\"xp_count\":" + xpCountJson + ","
 	summaryJson += "\"squad\":" + squadJson

@@ -217,15 +217,15 @@ void function PrelaunchValidation( bool autoContinue = false )
 				return
 			#endif // DEVELOPER
 
-			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, Localize( "#ORIGIN_IS_OFFLINE" ), Localize( "#MAINMENU_RETRY" ) )
+			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, "Steam is offline. Please start Steam and try again.", Localize( "#MAINMENU_RETRY" ) )
 			return
 		}
 
-		bool isOriginConnected = true//isOriginEnabled ? Origin_IsOnline() : true
+		bool isOriginConnected = IsSteamReady()
 		PrintLaunchDebugVal( "isOriginConnected", isOriginConnected )
 		if ( !isOriginConnected )
 		{
-			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, Localize( "#ORIGIN_IS_OFFLINE" ), Localize( "#MAINMENU_RETRY" ) )
+			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, "Steam is offline. Please start Steam and try again.", Localize( "#MAINMENU_RETRY" ) )
 			return
 		}
 
@@ -257,19 +257,19 @@ void function PrelaunchValidation( bool autoContinue = false )
 	}
 
 	#if PC_PROG
-		bool isOriginAccountAvailable = true // ???
+		bool isOriginAccountAvailable = true
 		PrintLaunchDebugVal( "isOriginAccountAvailable", isOriginAccountAvailable )
 		if ( !isOriginAccountAvailable )
 		{
-			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, Localize( "#ORIGIN_ACCOUNT_IN_USE" ), Localize( "#MAINMENU_RETRY" ) )
+			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, "Steam account is already in use.", Localize( "#MAINMENU_RETRY" ) )
 			return
 		}
 
-		bool isOriginLoggedIn = true // ???
+		bool isOriginLoggedIn = IsSteamReady()
 		PrintLaunchDebugVal( "isOriginLoggedIn", isOriginLoggedIn )
 		if ( !isOriginLoggedIn )
 		{
-			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, Localize( "#ORIGIN_NOT_LOGGED_IN" ), Localize( "#MAINMENU_RETRY" ) )
+			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, "Not signed in to Steam.", Localize( "#MAINMENU_RETRY" ) )
 			return
 		}
 
@@ -466,7 +466,7 @@ void function PrelaunchValidation( bool autoContinue = false )
 			break
 		if ( Time() - startTime > 10.0 )
 		{
-			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, Localize( "#ORIGIN_IS_OFFLINE" ), Localize( "#MAINMENU_RETRY" ) )
+			SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, "Steam connection timed out.", Localize( "#MAINMENU_RETRY" ) )
 			return
 		}
 
@@ -662,7 +662,8 @@ void function StopSearchForPartyServer( string details, string prompt )
 	Signal( uiGlobal.signalDummy, "EndSearchForPartyServerTimeout" )
 
 	MatchmakingCancel()
-	ClientCommand( "party_leave" )
+	QuickMatch_Cancel()
+	SteamParty_Leave()
 	SetLaunchState( eLaunchState.WAIT_TO_CONTINUE, details, prompt )
 	file.searching = false
 

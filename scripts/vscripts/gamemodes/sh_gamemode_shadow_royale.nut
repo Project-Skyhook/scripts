@@ -39,10 +39,32 @@ void function Sh_ShadowRoyale_Init()
 		AddCallback_GameStateEnter( eGameState.Playing, ShadowMode_OnPlaying )
 		AddDamageCallback( "player", ShadowMode_OnPlayerDamaged )
 		Survival_SetPlayerKilledIntercept( ShadowMode_OnPlayerKilledIntercept )
+		SkyhookBots_RegisterObjectiveProvider( ShadowRoyale_GetBotObjective )
 	#endif
 }
 
 #if SERVER
+BotModeObjective function ShadowRoyale_GetBotObjective( entity bot )
+{
+	BotModeObjective obj
+	if ( !IsValid( bot ) || !IsAlive( bot ) )
+		return obj
+
+	if ( ShadowMode_IsPlayerShadow( bot ) )
+	{
+		entity nearest = SkyhookBots_FindNearestEnemy( bot )
+		if ( IsValid( nearest ) )
+		{
+			obj.valid = true
+			obj.goalType = 9 // BOT_GOAL_OBJECTIVE
+			obj.duration = 1.6
+			obj.meleeOnly = true
+			obj.targetPos = nearest.GetOrigin()
+			obj.label = "Shadow: Hunt Legend"
+		}
+	}
+	return obj
+}
 void function ShadowMode_OnPlaying()
 {
 	foreach ( entity player in GetPlayerArray() )

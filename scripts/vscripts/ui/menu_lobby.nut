@@ -269,7 +269,7 @@ void function UpdateCornerButtons()
 
 	Hud_SetEnabled( file.gameMenuButton, !IsDialog( GetActiveMenu() ) )
 
-	int count = GetSkyhookFriendCount()
+	int count = GetFriendCount()
 	if ( count > 0 )
 	{
 		HudElem_SetRuiArg( file.socialButton, "buttonText", "" + count )
@@ -359,19 +359,6 @@ void function SocialButton_OnActivate( var button )
 	if ( !IsTabPanelActive( GetPanel( "PlayPanel" ) ) )
 		return
 
-	#if PC_PROG
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText = "#UNAVAILABLE"
-			dialogData.messageText = "#ORIGIN_UNDERAGE_ONLINE"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
-
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-	#endif
-
 	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
 
@@ -426,7 +413,7 @@ void function OnLobbyMenu_PostGameOrChat( var button )
 		{
 			if ( Time() - startTime > HOLD_FOR_CHAT_DELAY )
 			{
-				if ( GetPartySize() > 1 )
+				if ( SteamParty_GetMemberCount() > 1 )
 				{
 					printt( "starting message mode", Hud_IsEnabled( GetLobbyChatBox() ) )
 					Hud_StartMessageMode( GetLobbyChatBox() )
@@ -482,7 +469,7 @@ void function OnLobbyMenu_FocusChat( var panel )
 		if ( !IsTabPanelActive( GetPanel( "PlayPanel" ) ) )
 			return
 
-		if ( GetPartySize() > 1 )
+		if ( SteamParty_GetMemberCount() > 1 )
 		{
 			var playPanel = Hud_GetChild( file.menu, "PlayPanel" )
 			var textChat  = Hud_GetChild( playPanel, "ChatRoomTextChat" )

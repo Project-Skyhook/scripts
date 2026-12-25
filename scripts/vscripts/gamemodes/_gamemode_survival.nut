@@ -39,6 +39,7 @@ struct
 	bool announcedThreeSquads = false
 	bool announcedTwoSquads = false
 	bool announcedOneVsOne = false
+	table<entity, array<DeathRecapDamageData> > playerDeathRecapBlocks
 } file
 
 void function GamemodeSurvival_Init()
@@ -138,6 +139,23 @@ void function Sequence_Playing()
 			DecideRespawnPlayer( player )
 		}
 
+		return
+	}
+
+	if ( SkyhookMigration_IsRestoringMatch() )
+	{
+		foreach ( player in GetPlayerArray() )
+		{
+			if ( !IsValid( player ) )
+				continue
+			if ( !IsAlive( player ) )
+				DecideRespawnPlayer( player, false )
+			PlayerMatchState_Set( player, ePlayerMatchState.NORMAL )
+			SkyhookMigration_RestorePlayerIfPending( player )
+		}
+
+		FlagSet( "DeathCircleActive" )
+		UpdatePlayerCounts()
 		return
 	}
 
@@ -359,11 +377,20 @@ void function UpdateMatchSummaryPersistentVars( int team )
 	foreach ( teamMember in squadMembers )
 	{
 		teamMember.SetPersistentVar( "lastGameRank", Survival_GetCurrentRank( teamMember ) )
+		teamMember.SetPersistentVar( "lastGameSquads", maxint( file.initialSquadCount, maxint( Survival_GetCurrentRank( teamMember ), 1 ) ) )
 
-		for ( int i = 0; i < squadMembers.len(); i++ )
+		for ( int i = 0; i < maxTrackedSquadMembers; i++ )
 		{
-			if ( i >= maxTrackedSquadMembers )
+			if ( i >= squadMembers.len() )
+			{
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].eHandle", 0 )
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].kills", 0 )
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].damageDealt", 0 )
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].survivalTime", 0 )
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].revivesGiven", 0 )
+				teamMember.SetPersistentVar( "lastGameSquadStats[" + i + "].respawnsGiven", 0 )
 				continue
+			}
 
 			entity statMember = squadMembers[i]
 			GameSummarySquadData statSummaryData = GameSummary_GetPlayerData( statMember )
@@ -447,25 +474,186 @@ void function PlayerFullyDoomed( entity player )
 	StatsHook_RecordPlacementStats( player )
 }
 
+const float DEATH_RECAP_WINDOW_SECONDS = 35.0
+const float DEATH_RECAP_MERGE_WINDOW   = 6.0
+const int   DEATH_RECAP_MAX_BLOCKS     = 10
+
+void function DeathRecap_RecordEventForPlayer( entity owner, int attackerEHandle, int victimEHandle, int damageSourceID, int damageType, int dmgInt, bool isHeadshot, float healthFrac, float shieldFrac )
+{
+	if ( !IsValid( owner ) || !owner.IsPlayer() || owner.IsBot() )
+		return
+
+	if ( dmgInt <= 0 )
+		return
+
+	float now = Time()
+	if ( !(owner in file.playerDeathRecapBlocks) )
+		file.playerDeathRecapBlocks[ owner ] <- []
+
+	array<DeathRecapDamageData> blocks = file.playerDeathRecapBlocks[ owner ]
+
+	// Prune stale exchanges outside the combat recap window
+	for ( int i = blocks.len() - 1; i >= 0; i-- )
+	{
+		if ( now - blocks[ i ].blockTime > DEATH_RECAP_WINDOW_SECONDS )
+			blocks.remove( i )
+	}
+
+	// Merge consecutive hits from the same (attacker, victim, weapon) within merge window
+	if ( blocks.len() > 0 )
+	{
+		DeathRecapDamageData top = blocks[ 0 ]
+		if ( top.attackerEHandle == attackerEHandle &&
+			top.victimEHandle == victimEHandle &&
+			top.damageSourceID == damageSourceID &&
+			(now - top.blockTime) <= DEATH_RECAP_MERGE_WINDOW )
+		{
+			top.totalDamage += dmgInt
+			int hitIdx = top.hitCount
+			top.hitCount += 1
+			if ( isHeadshot && hitIdx < 30 )
+				top.headShotBits = top.headShotBits | (1 << hitIdx)
+			top.damageType = top.damageType | (damageType & ~DF_KNOCKDOWN)
+			top.healthFrac = healthFrac
+			top.shieldFrac = shieldFrac
+			top.blockTime = now
+			return
+		}
+	}
+
+	DeathRecapDamageData block
+	block.attackerEHandle = attackerEHandle
+	block.victimEHandle = victimEHandle
+	block.damageSourceID = damageSourceID
+	block.damageType = damageType & ~DF_KNOCKDOWN
+	block.totalDamage = dmgInt
+	block.hitCount = 1
+	block.headShotBits = isHeadshot ? 1 : 0
+	block.healthFrac = healthFrac
+	block.shieldFrac = shieldFrac
+	block.blockTime = now
+
+	blocks.insert( 0, block )
+	if ( blocks.len() > DEATH_RECAP_MAX_BLOCKS )
+		blocks.resize( DEATH_RECAP_MAX_BLOCKS )
+}
+
+void function DeathRecap_SendToPlayer( entity victim, entity killer, int fallbackSourceId, int fallbackDamageType, int fallbackDamage, bool gotKnockedDown )
+{
+	if ( !IsValid( victim ) || !victim.IsPlayer() || victim.IsBot() )
+		return
+
+	array<DeathRecapDamageData> blocks
+	if ( victim in file.playerDeathRecapBlocks )
+		blocks = file.playerDeathRecapBlocks[ victim ]
+
+	int victimEHandle = victim.GetEncodedEHandle()
+	int killerEHandle = (IsValid( killer ) && killer.IsPlayer()) ? killer.GetEncodedEHandle() : -1
+
+	// Ensure block [0] (MainDamageBlock) is always incoming damage that knocked/killed the victim
+	if ( blocks.len() == 0 || blocks[ 0 ].victimEHandle != victimEHandle )
+	{
+		int incomingIdx = -1
+		for ( int i = 0; i < blocks.len(); i++ )
+		{
+			if ( blocks[ i ].victimEHandle == victimEHandle )
+			{
+				incomingIdx = i
+				break
+			}
+		}
+
+		if ( incomingIdx > 0 )
+		{
+			DeathRecapDamageData lethalBlock = blocks[ incomingIdx ]
+			blocks.remove( incomingIdx )
+			blocks.insert( 0, lethalBlock )
+		}
+		else if ( incomingIdx == -1 )
+		{
+			DeathRecapDamageData fallbackBlock
+			fallbackBlock.attackerEHandle = killerEHandle
+			fallbackBlock.victimEHandle = victimEHandle
+			fallbackBlock.damageSourceID = fallbackSourceId
+			fallbackBlock.damageType = fallbackDamageType & ~DF_KNOCKDOWN
+			fallbackBlock.totalDamage = maxint( 1, fallbackDamage )
+			fallbackBlock.hitCount = 1
+			fallbackBlock.headShotBits = 0
+			fallbackBlock.healthFrac = 0.0
+			fallbackBlock.shieldFrac = 0.0
+			fallbackBlock.blockTime = Time()
+			blocks.insert( 0, fallbackBlock )
+		}
+	}
+
+	int sendCount = minint( blocks.len(), DEATH_RECAP_MAX_BLOCKS )
+	for ( int i = 0; i < sendCount; i++ )
+	{
+		DeathRecapDamageData b = blocks[ i ]
+		int dmgType = b.damageType
+		if ( i == 0 )
+		{
+			if ( gotKnockedDown )
+				dmgType = dmgType | DF_KNOCKDOWN
+			else
+				dmgType = dmgType & ~DF_KNOCKDOWN
+		}
+
+		Remote_CallFunction_NonReplay(
+			victim,
+			"ServerCallback_SendDeathRecapData",
+			maxint( -1, b.attackerEHandle ),
+			maxint( -1, b.victimEHandle ),
+			maxint( -1, b.damageSourceID ),
+			dmgType,
+			maxint( 1, b.totalDamage ),
+			maxint( 1, b.hitCount ),
+			maxint( 0, b.headShotBits ),
+			clamp( b.healthFrac, 0.0, 1.0 ),
+			clamp( b.shieldFrac, 0.0, 1.0 ),
+			clamp( b.blockTime, 0.0, 86400.0 )
+		)
+	}
+
+	Remote_CallFunction_NonReplay( victim, "ServerCallback_DeathRecapDataUpdated", gotKnockedDown, maxint( -1, killerEHandle ) )
+}
+
 void function OnPlayerDamaged( entity victim, var damageInfo )
 {
-	if ( !IsValid( victim ) || !victim.IsPlayer() || Bleedout_IsBleedingOut( victim ) )
+	if ( !IsValid( victim ) || !victim.IsPlayer() )
 		return
 
 	int sourceId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+	float damage = DamageInfo_GetDamage( damageInfo )
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	int damageType = DamageInfo_GetCustomDamageType( damageInfo )
+	bool isHeadshot = ((damageType & DF_HEADSHOT) != 0) || (DamageInfo_GetHitGroup( damageInfo ) == HITGROUP_HEAD)
+
+	// Record Death Recap blocks for both victim (damage taken) and attacker (damage dealt)
+	int dmgInt = int( damage + 0.5 )
+	if ( dmgInt > 0 && sourceId != eDamageSourceId.bleedout )
+	{
+		int attackerEHandle = (IsValid( attacker ) && attacker.IsPlayer()) ? attacker.GetEncodedEHandle() : -1
+		int victimEHandle = victim.GetEncodedEHandle()
+		float hpFrac = clamp( float( maxint( 0, victim.GetHealth() ) ) / max( 1.0, float( victim.GetMaxHealth() ) ), 0.0, 1.0 )
+		float shFrac = victim.GetShieldHealthMax() > 0 ? clamp( float( maxint( 0, victim.GetShieldHealth() ) ) / float( victim.GetShieldHealthMax() ), 0.0, 1.0 ) : 0.0
+
+		DeathRecap_RecordEventForPlayer( victim, attackerEHandle, victimEHandle, sourceId, damageType, dmgInt, isHeadshot, hpFrac, shFrac )
+		if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim )
+			DeathRecap_RecordEventForPlayer( attacker, attackerEHandle, victimEHandle, sourceId, damageType, dmgInt, isHeadshot, hpFrac, shFrac )
+	}
+
+	if ( Bleedout_IsBleedingOut( victim ) )
+		return
+
 	if ( sourceId == eDamageSourceId.bleedout || sourceId == eDamageSourceId.human_execution )
 		return
 
-	float damage = DamageInfo_GetDamage( damageInfo )
-
 	int currentHealth = victim.GetHealth()
-	if ( !( DamageInfo_GetCustomDamageType( damageInfo ) & DF_BYPASS_SHIELD ) )
+	if ( !( damageType & DF_BYPASS_SHIELD ) )
 		currentHealth += victim.GetShieldHealth()
 
-	entity attacker = DamageInfo_GetAttacker( damageInfo )
-
 	vector damagePosition = DamageInfo_GetDamagePosition( damageInfo )
-	int damageType = DamageInfo_GetCustomDamageType( damageInfo )
 
 	StoreDamageHistoryAndUpdate( victim, Time() + 30, damage, damagePosition, damageType, sourceId, attacker )
 
@@ -473,6 +661,7 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 	{
 		// Supposed to be bleeding
 		Bleedout_StartPlayerBleedout( victim, attacker, damageInfo )
+		DeathRecap_SendToPlayer( victim, attacker, sourceId, damageType, maxint( 1, dmgInt ), true )
 
 		// Add the cool splashy blood and big red crosshair hitmarker
 		DamageInfo_AddCustomDamageType( damageInfo, DF_KILLSHOT )
@@ -639,8 +828,16 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 		}
 	}
 
+	// Send final Death Recap before opening the Death Screen so the Recap tab is immediately enabled & populated
+	entity recapKiller = IsValid( creditedKiller ) ? creditedKiller : attacker
+	int killDamageType = damageInfo != null ? DamageInfo_GetCustomDamageType( damageInfo ) : 0
+	int killDamageAmt = damageInfo != null ? maxint( 1, int( DamageInfo_GetDamage( damageInfo ) + 0.5 ) ) : 100
+	DeathRecap_SendToPlayer( victim, recapKiller, sourceId, killDamageType, killDamageAmt, false )
+	if ( victim in file.playerDeathRecapBlocks )
+		delete file.playerDeathRecapBlocks[ victim ]
+
 	SetPlayerEliminated( victim )
-	PlayerStartSpectating( victim, IsValid( creditedKiller ) ? creditedKiller : attacker )
+	PlayerStartSpectating( victim, recapKiller )
 
 	int victimTeamNumber = victim.GetTeam()
 	array<entity> victimTeam = GetPlayerArrayOfTeam_Alive( victimTeamNumber )
@@ -672,6 +869,9 @@ void function OnClientDisconnected( entity player )
 {
 	if ( !IsValid( player ) )
 		return
+
+	if ( player in file.playerDeathRecapBlocks )
+		delete file.playerDeathRecapBlocks[ player ]
 
 	Survival_CleanupPlayerPermanents( player )
 	UpdatePlayerCounts()

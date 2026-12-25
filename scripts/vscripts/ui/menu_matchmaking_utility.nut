@@ -20,6 +20,7 @@ void function LeaveMatch()
 #endif // #if DURANGO_PROG
 
 	CancelMatchmaking()
+	SkyhookMigration_NotifyUserLeaveMatch()
 	ClientCommand( "LeaveMatch" )
 
 	//load new lobbyvm
@@ -65,7 +66,9 @@ void function LoadLobbyAfterLeave()
 
 void function LeaveParty()
 {
-	ClientCommand( "party_leave" )
+	QuickMatch_Cancel()
+	SetConVarBool( "party_readyToSearch", false )
+	SteamParty_Leave()
 	Signal( uiGlobal.signalDummy, "LeaveParty" )
 }
 

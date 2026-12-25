@@ -339,14 +339,108 @@ void function OnRankedPeriodRegistered( ItemFlavor rp )
 
 }
 
+void function Ranked_EnsureDefaultTiers()
+{
+	if ( file.rankedTiers.len() > 0 && file.rankedDivisions.len() > 0 )
+		return
+
+	array<string> tierNames = [ "BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "APEX PREDATOR" ]
+	array<int> tierCosts    = [ 0, 12, 24, 36, 48, 60 ]
+	array<asset> tierIcons  = [
+		$"rui/menu/ranked/rank_emblem_bronze",
+		$"rui/menu/ranked/rank_emblem_silver",
+		$"rui/menu/ranked/rank_emblem_gold",
+		$"rui/menu/ranked/rank_emblem_platinum",
+		$"rui/menu/ranked/rank_emblem_diamond",
+		$"rui/menu/ranked/rank_emblem_apex"
+	]
+	array<asset> tierIconRuis = [
+		$"ui/ranked_badge_basic.rpak",
+		$"ui/ranked_badge_basic.rpak",
+		$"ui/ranked_badge_basic.rpak",
+		$"ui/ranked_badge_basic.rpak",
+		$"ui/rank_emblem_diamond_anim.rpak",
+		$"ui/rank_emblem_apex_anim.rpak"
+	]
+	array< array<int> > tierScores = [
+		[ 0, 300, 600, 900 ],
+		[ 1200, 1600, 2000, 2400 ],
+		[ 2800, 3300, 3800, 4300 ],
+		[ 4800, 5400, 6000, 6600 ],
+		[ 7200, 7900, 8600, 9300 ],
+		[ 10000 ]
+	]
+	array<string> numerals = [ "IV", "III", "II", "I" ]
+
+	file.rankedTiers.clear()
+	file.rankedDivisions.clear()
+
+	for ( int t = 0; t < tierNames.len(); t++ )
+	{
+		RankedTierData tier
+		tier.name = tierNames[t]
+		tier.entryCost = tierCosts[t]
+		tier.icon = tierIcons[t]
+		tier.iconRuiAsset = tierIconRuis[t]
+		tier.bgImage = $"rui/menu/ranked/ranked_illo_bg_1"
+		tier.index = t
+		tier.scoreMin = tierScores[t][0]
+
+		array<int> scores = tierScores[t]
+		for ( int d = 0; d < scores.len(); d++ )
+		{
+			RankedDivisionData div
+			div.tier = tier
+			div.scoreMin = scores[d]
+			if ( scores.len() == 1 )
+			{
+				div.divisionName = tierNames[t]
+				div.iconString = ""
+				div.showLadderPosition = true
+			}
+			else
+			{
+				div.divisionName = tierNames[t] + " " + numerals[d]
+				div.iconString = numerals[d]
+				div.showLadderPosition = false
+			}
+			div.index = file.rankedDivisions.len()
+			file.rankedDivisions.append( div )
+		}
+
+		file.rankedTiers.append( tier )
+	}
+
+	if ( file.rankedDivisions.len() > 0 )
+		file.topRankedDivisionData = file.rankedDivisions.top()
+}
+
 void function Ranked_AllItemFlavorsRegistered()
 {
-	//string latestRankedPeriodGUID = ItemFlavor_GetGUIDString ( GetLatestRankedPeriod( GetUnixTimestamp() ) )
-	//file.rankedTiers = 	file.historicalRankedTiers[ latestRankedPeriodGUID ]
-	//file.rankedDivisions = file.historicalRankedDivisions[ latestRankedPeriodGUID ]
-	//file.topRankedDivisionData = file.rankedDivisions.top()
+	string targetGUID = ""
+	string ornull curRef = GetCurrentStatRankedPeriodRefOrNull()
+	if ( curRef != null && (expect string( curRef ) in file.historicalRankedTiers) )
+	{
+		targetGUID = expect string( curRef )
+	}
+	else
+	{
+		foreach ( string rpGUID, array<RankedTierData> tiers in file.historicalRankedTiers )
+		{
+			if ( tiers.len() > 0 && (rpGUID in file.historicalRankedDivisions) && file.historicalRankedDivisions[ rpGUID ].len() > 0 )
+				targetGUID = rpGUID
+		}
+	}
 
-	//
+	if ( targetGUID != "" )
+	{
+		file.rankedTiers = file.historicalRankedTiers[ targetGUID ]
+		file.rankedDivisions = file.historicalRankedDivisions[ targetGUID ]
+		if ( file.rankedDivisions.len() > 0 )
+			file.topRankedDivisionData = file.rankedDivisions.top()
+	}
+
+	Ranked_EnsureDefaultTiers()
 }
 
 #if CLIENT
@@ -373,6 +467,8 @@ int function CompareRankedDivision( RankedDivisionData a, RankedDivisionData b )
 
 RankedDivisionData function GetCurrentRankedDivisionFromScore( int score )
 {
+	Ranked_EnsureDefaultTiers()
+
 	if ( score == 0  )
 	{
 		//Assert( file.rankedDivisions.len() > 0 )
@@ -399,6 +495,8 @@ RankedDivisionData function GetCurrentRankedDivisionFromScore( int score )
 
 RankedDivisionData ornull function GetNextRankedDivisionFromScore( int score )
 {
+	Ranked_EnsureDefaultTiers()
+
 	bool foundRank = false
 	RankedDivisionData data
 
@@ -456,12 +554,36 @@ int function Ranked_GetCostForEntry( RankedDivisionData currentRank )
 	return currentRank.tier.entryCost
 }
 
+void function Ranked_EnsurePlacementScoring()
+{
+	if ( file.placementScoringData.len() > 0 )
+		return
+
+	// Official Season 3 Series 2 placement & kill/assist scoring table (indices 0..20)
+	array<int> pPts  = [ 0, 100, 60, 40, 40, 30, 30, 20, 20, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+	array<int> kaMul = [ 10, 25, 20, 20, 15, 15, 12, 12, 12, 12, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 ]
+	for ( int i = 0; i < pPts.len(); i++ )
+	{
+		RankedPlacementScoreStruct s
+		s.placementPosition = i
+		s.placementPoints = pPts[i]
+		s.pointsPerKill = kaMul[i]
+		s.pointsPerAssist = kaMul[i]
+		s.sumOfKillsAndAssistsPointCap = kaMul[i] * 5
+		file.placementScoringData.append( s )
+	}
+}
+
 int function Ranked_GetPointsPerKillForPlacement( int placement  )
 {
-	int lookupPlacement = minint( file.placementScoringData.len() - 1, placement)
-	int csvValue =  file.placementScoringData[ lookupPlacement ].pointsPerKill
+	Ranked_EnsurePlacementScoring()
+	int lookupPlacement = maxint( 0, minint( file.placementScoringData.len() - 1, placement ) )
+	int csvValue = file.placementScoringData[ lookupPlacement ].pointsPerKill
+	#if UI
+		if ( !IsConnected() )
+			return csvValue
+	#endif
 	string playlistVarName = "rankedPointsPerKillForPlacement_" + lookupPlacement
-
 	return GetCurrentPlaylistVarInt( playlistVarName, csvValue )
 }
 
@@ -472,28 +594,42 @@ int function Ranked_GetPointsForKills( int placement, int kills )
 
 int function Ranked_GetPointsForAssists( int placement, int assists )
 {
-	int lookupPlacement = minint( file.placementScoringData.len() - 1, placement)
-	int csvValue =  file.placementScoringData[ lookupPlacement ].pointsPerAssist
+	Ranked_EnsurePlacementScoring()
+	int lookupPlacement = maxint( 0, minint( file.placementScoringData.len() - 1, placement ) )
+	int csvValue = file.placementScoringData[ lookupPlacement ].pointsPerAssist
+	#if UI
+		if ( !IsConnected() )
+			return csvValue * assists
+	#endif
 	string playlistVarName = "rankedPointsPerAssistForPlacement_" + lookupPlacement
-	int pointsPerAssit = GetCurrentPlaylistVarInt( playlistVarName, csvValue  )
+	int pointsPerAssit = GetCurrentPlaylistVarInt( playlistVarName, csvValue )
 	return pointsPerAssit * assists
 }
 
 int function Ranked_GetKillsAndAssistsPointCap( int placement )
 {
-	int lookupPlacement = minint( file.placementScoringData.len() - 1, placement )
-	int csvValue =  file.placementScoringData[ lookupPlacement ].sumOfKillsAndAssistsPointCap
+	Ranked_EnsurePlacementScoring()
+	int lookupPlacement = maxint( 0, minint( file.placementScoringData.len() - 1, placement ) )
+	int csvValue = file.placementScoringData[ lookupPlacement ].sumOfKillsAndAssistsPointCap
+	#if UI
+		if ( !IsConnected() )
+			return csvValue
+	#endif
 	string playlistVarName = "rankedKillsAndAssistsPointCapForPlacement_" + lookupPlacement
-	return GetCurrentPlaylistVarInt( playlistVarName, csvValue  )
+	return GetCurrentPlaylistVarInt( playlistVarName, csvValue )
 }
 
 int function Ranked_GetPointsForPlacement( int placement )
 {
-	int lookupPlacement = minint( file.placementScoringData.len() - 1, placement )
-	int csvValue =  file.placementScoringData[ lookupPlacement ].placementPoints
+	Ranked_EnsurePlacementScoring()
+	int lookupPlacement = maxint( 0, minint( file.placementScoringData.len() - 1, placement ) )
+	int csvValue = file.placementScoringData[ lookupPlacement ].placementPoints
+	#if UI
+		if ( !IsConnected() )
+			return csvValue
+	#endif
 	string playlistVarName = "rankedPointsForPlacement_" + lookupPlacement
-
-	return GetCurrentPlaylistVarInt( playlistVarName, csvValue  )
+	return GetCurrentPlaylistVarInt( playlistVarName, csvValue )
 }
 
 int function Ranked_GetPenaltyPointsForAbandon( RankedDivisionData currentRank )
@@ -534,29 +670,18 @@ RankedDivisionData function Ranked_GetHistoricalRankedDivisionFromScore( int ran
 {
 	Assert( rankedSeriesGUID in file.historicalRankedDivisions )
 
-	//array< RankedDivisionData > historicalRankedDivisionData = file.historicalRankedDivisions[ rankedSeriesGUID  ]
+	array< RankedDivisionData > historicalRankedDivisionData = file.historicalRankedDivisions[ rankedSeriesGUID ]
+	Assert( historicalRankedDivisionData.len() > 0 )
 
-	if ( rankScore == 0  )
+	RankedDivisionData data = historicalRankedDivisionData[ 0 ]
+	for ( int i = 0; i < historicalRankedDivisionData.len(); i++ )
 	{
-		//Assert( historicalRankedDivisionData.len() > 0 )
-		//Assert( historicalRankedDivisionData[ 0 ].scoreMin == 0 )
-		//return historicalRankedDivisionData[ 0 ]
+		if ( historicalRankedDivisionData[i].scoreMin > rankScore )
+			break
+
+		data = historicalRankedDivisionData[ i ]
 	}
 
-	bool foundRank = false
-	RankedDivisionData data
-
-	//for ( int i = 0; i < historicalRankedDivisionData.len(); i++ )
-	//{
-	//	if ( historicalRankedDivisionData[i].scoreMin > rankScore )
-		//	break
-
-		//foundRank = true
-
-	//	data = historicalRankedDivisionData[ i ]
-//	}
-
-	Assert( foundRank )
 	return data
 }
 
@@ -605,6 +730,9 @@ RankedDivisionData function Ranked_GetNewDivisionForPlayerRankReset( entity play
 int function GetPlayerRankScore( entity player )
 {
 #if UI
+	if ( SkyhookStats_IsLoaded() )
+		return maxint( 0, SkyhookStats_GetRankedRP() )
+
 	if ( !IsFullyConnected() )
 		return 0
 #endif
@@ -804,11 +932,7 @@ bool function IsRankedPersistenceValid()
 
 bool function IsRankedInSeason()
 {
-	string ornull currentSeasonRefOrNull = GetCurrentStatRankedPeriodRefOrNull()
-
-	if ( currentSeasonRefOrNull == null )
-		return false
-
+	// Project Skyhook keeps Ranked Leagues continuously active without expired EA calendar windows
 	return true
 }
 
@@ -848,6 +972,7 @@ asset function Ranked_GetIconForRank( RankedDivisionData data )
 
 array<RankedTierData> function Ranked_GetTiers()
 {
+	Ranked_EnsureDefaultTiers()
 	return file.rankedTiers
 }
 
@@ -869,6 +994,7 @@ RankedTierData ornull function Ranked_GetNextTierData( RankedTierData data )
 
 array< RankedDivisionData > function Ranked_GetRankedDivisionDataForTier( RankedTierData tier )
 {
+	Ranked_EnsureDefaultTiers()
 	array< RankedDivisionData > data
 
 	for ( int i = 0; i < file.rankedDivisions.len(); i++ )
@@ -1059,7 +1185,15 @@ void function PopulateRuiWithRankedBadgeDetails( var rui, int rankScore, int lad
 	RuiSetInt( rui, "rankedIconState", currentTier.index )
 	RuiSetString( rui, "rankedIconString", currentRank.iconString )
 
-	if ( GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true ) )
+	bool showLadder = true
+	#if UI
+		if ( IsConnected() )
+			showLadder = GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true )
+	#else
+		showLadder = GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true )
+	#endif
+
+	if ( showLadder )
 		RuiFillInRankedLadderPos( rui, ladderPosition )
 	else
 		RuiFillInRankedLadderPos( rui, rankScore )
@@ -1099,25 +1233,43 @@ void function PopulateRuiWithHistoricalRankedBadgeDetails( var rui, int rankScor
 
 var function CreateNestedRankedRui( var pRui, RankedTierData tier, string varName = "rankedBadgeHandle" )
 {
-	//var rui = RuiCreateNested( pRui, varName, tier.iconRuiAsset )
+	asset ruiAsset = tier.iconRuiAsset
+	if ( ruiAsset == $"" )
+	{
+		if ( tier.index >= 5 )      ruiAsset = $"ui/rank_emblem_apex_anim.rpak"
+		else if ( tier.index == 4 ) ruiAsset = $"ui/rank_emblem_diamond_anim.rpak"
+		else                        ruiAsset = $"ui/ranked_badge_basic.rpak"
+	}
 
-	//PopulateRuiWithRankedBadgeDetails( rui, tier.scoreMin, 0, true )
-
-	//return rui
+	var rui = RuiCreateNested( pRui, varName, ruiAsset )
+	PopulateRuiWithRankedBadgeDetails( rui, tier.scoreMin, 0, true )
+	return rui
 }
 
 var function CreateNestedHistoricalRankedRui( var pRui, RankedTierData tier, string rankedSeriesGUID, string varName = "rankedBadgeHandle" )
 {
-	//var rui = RuiCreateNested( pRui, varName, tier.iconRuiAsset )
+	asset ruiAsset = tier.iconRuiAsset
+	if ( ruiAsset == $"" )
+	{
+		if ( tier.index >= 5 )      ruiAsset = $"ui/rank_emblem_apex_anim.rpak"
+		else if ( tier.index == 4 ) ruiAsset = $"ui/rank_emblem_diamond_anim.rpak"
+		else                        ruiAsset = $"ui/ranked_badge_basic.rpak"
+	}
 
-	//PopulateRuiWithHistoricalRankedBadgeDetails( rui, tier.scoreMin, 0, rankedSeriesGUID,  true )
-
-	//return rui
+	var rui = RuiCreateNested( pRui, varName, ruiAsset )
+	PopulateRuiWithHistoricalRankedBadgeDetails( rui, tier.scoreMin, 0, rankedSeriesGUID, true )
+	return rui
 }
 
 void function RuiFillInRankedLadderPos( var rui, int ladderPosition )
 {
-	bool playlistShowLadderPos = GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true )
+	bool playlistShowLadderPos = true
+	#if UI
+		if ( IsConnected() )
+			playlistShowLadderPos = GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true )
+	#else
+		playlistShowLadderPos = GetCurrentPlaylistVarBool( "ranked_show_ladder_position", true )
+	#endif
 	string rs                  = ShortenNumber( string( ladderPosition ) )
 	string rankedString        = playlistShowLadderPos ? "#RANKED_LADDER_POSITION_DISPLAY" : "#RANKED_POINTS_GENERIC"
 

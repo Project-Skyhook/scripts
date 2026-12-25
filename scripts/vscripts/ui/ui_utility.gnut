@@ -181,7 +181,7 @@ bool function IsPlayerAlone()
 
 bool function PartyHasMembers()
 {
-	if ( GetPartySize() > 1 )
+	if ( SteamParty_GetMemberCount() > 1 )
 		return true
 
 	return false
@@ -190,7 +190,7 @@ bool function PartyHasMembers()
 
 bool function AmIPartyMember()
 {
-	return (PartyHasMembers() && !AmIPartyLeader())
+	return (SteamParty_IsInParty() && !SteamParty_IsLeader())
 }
 
 
@@ -262,9 +262,9 @@ int function GetLobbyTypeScript()
 	}
 	else
 	{
-		if ( AmIPartyLeader() )
+		if ( SteamParty_IsLeader() )
 		{
-			if ( IsPlayerAlone() ) // TODO: This function was changed to only check your team size, not the true player count, so you'll probably now have access to some menus you shouldn't be able to.
+			if ( SteamParty_GetMemberCount() <= 1 )
 				return eLobbyType.SOLO
 			else
 				return eLobbyType.PARTY_LEADER
@@ -537,35 +537,16 @@ void function ScriptCallback_UnlockAchievement( int achievementID )
 
 void function PrintPartyData()
 {
-	Party partyData = GetParty()
+	int count = SteamParty_GetMemberCount()
+	printt( "STEAM PARTY DATA:" )
+	printt( "    inParty:        ", SteamParty_IsInParty() )
+	printt( "    isLeader:       ", SteamParty_IsLeader() )
+	printt( "    playlist:       ", SteamParty_GetPlaylist() )
+	printt( "    memberCount:    ", count )
 
-	printt( "PARTY DATA:" )
-
-	if ( partyData.numSlots == 0 )
+	for ( int i = 0; i < count; i++ )
 	{
-		printt( "    INVALID, numSlots: 0" )
-		return
-	}
-
-	printt( "    partyType:      ", partyData.partyType )
-	printt( "    playlistName:   ", partyData.playlistName )
-	printt( "    originatorName: ", partyData.originatorName )
-	printt( "    originatorUID:  ", partyData.originatorUID )
-	printt( "    numSlots:       ", partyData.numSlots )
-	printt( "    numClaimedSlots:", partyData.numClaimedSlots )
-	printt( "    numFreeSlots:   ", partyData.numFreeSlots )
-	printt( "    timeLeft:       ", partyData.timeLeft )
-	printt( "    amIInThis:      ", partyData.amIInThis )
-	printt( "    amILeader:      ", partyData.amILeader )
-	printt( "    searching:      ", partyData.searching )
-	print( "    members:         " )
-
-	foreach ( index, member in partyData.members )
-	{
-		if ( index != 0 )
-			print( "                     " )
-
-		printt( member.name, "uid:", member.uid, "ready:", member.ready );
+		printt( "    member:", SteamParty_GetMemberName( i ), "steamId:", SteamParty_GetMemberSteamID( i ), "ready:", SteamParty_GetMemberReady( i ), "level:", SteamParty_GetMemberLevel( i ) )
 	}
 }
 

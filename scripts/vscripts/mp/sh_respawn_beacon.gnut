@@ -895,8 +895,7 @@ void function RespawnBeacons_OnSquadEliminated( int team )
 		if ( IsValid( player.p.respawnBeacon ) )
 			player.p.respawnBeacon.Destroy()
 
-		if ( GetRespawnStyle() == eRespawnStyle.RESPAWN_CHAMBERS )
-			player.SetPlayerNetInt( "respawnStatus", eRespawnStatus.SQUAD_ELIMINATED )
+		player.SetPlayerNetInt( "respawnStatus", eRespawnStatus.SQUAD_ELIMINATED )
 	}
 }
 

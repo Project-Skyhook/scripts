@@ -60,10 +60,44 @@ void function Sh_WinterExpress_Init()
 		Survival_SetPlayerKilledIntercept( WinterExpress_OnPlayerKilledIntercept )
 		Survival_SetMatchLoopOverride( WinterExpress_MatchLoop )
 		DesertlandsTrain_AddCallback_TrainArrivedAtStation( WinterExpress_OnTrainArrivedAtStation )
+		SkyhookBots_RegisterObjectiveProvider( WinterExpress_GetBotObjective )
 	#endif
 }
 
 #if SERVER
+BotModeObjective function WinterExpress_GetBotObjective( entity bot )
+{
+	BotModeObjective obj
+	if ( !IsValid( bot ) || !IsAlive( bot ) || !file.roundActive )
+		return obj
+
+	entity train = DesertlandsTrain_GetTrain()
+	if ( !IsValid( train ) )
+		return obj
+
+	obj.valid = true
+	obj.goalType = 9 // BOT_GOAL_OBJECTIVE
+	obj.duration = 1.6
+
+	// Spread squadmates across front, center, and rear train cars so they contest the whole Express!
+	vector trainPos = train.GetOrigin()
+	vector trainFwd = train.GetForwardVector()
+	int carSlot = bot.GetEntIndex() % 3
+	float carOffset = ( carSlot == 0 ) ? 0.0 : ( ( carSlot == 1 ) ? 240.0 : -240.0 )
+	vector targetCarPos = trainPos + trainFwd * carOffset + <0, 0, 56.0>
+
+	if ( DesertlandsTrain_IsTeamOnTrain( bot.GetTeam() ) && Distance2D( bot.GetOrigin(), trainPos ) < 480.0 )
+	{
+		obj.targetPos = targetCarPos
+		obj.label = file.wasContested ? "WE: Contest Train!" : "WE: Hold Train"
+	}
+	else
+	{
+		obj.targetPos = targetCarPos
+		obj.label = file.objectiveUnlocked ? "WE: Capture Train" : "WE: Board Train"
+	}
+	return obj
+}
 void function WinterExpress_InitClasses()
 {
 	WinterExpressClassDef c0
