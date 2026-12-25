@@ -278,7 +278,7 @@ entity function GetPlayerMeleeAttackWeapon( entity player )
 #if SERVER || CLIENT
 bool function IsValidMeleeAttackTarget( entity attacker, entity inputWeaponOrNull, entity attackWeapon, entity target )
 {
-	if ( attacker == target )
+	if ( attacker == target || ( IsForgedShadowsShield( target ) && target.GetOwner() == attacker ) )
 		return false
 
 	if ( target.IsBreakableGlass() )
