@@ -642,7 +642,7 @@ void function TempshieldRegen_Thread( entity player, entity target , float multi
 		duration = min( duration + StatusEffect_GetTimeRemaining( target, eStatusEffect.shields_repairing ), ARC_FLASH_REGEN_DURATION )
 	}
 
-	player.EndSignal( "FiringRange_CharacterChanged" )
+	player.EndSignal( "OnChangedPlayerClass" )
 
 	Signal( target, "RefreshTempshield" )
 	EndSignal( target, "RefreshTempshield" )

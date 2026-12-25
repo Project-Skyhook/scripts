@@ -97,6 +97,7 @@ void function ClPlayer_Init()
 	RegisterSignal( "HealthChanged" )
 	RegisterSignal( "ShieldChanged" )
 	RegisterSignal( "TargetChanged" )
+	RegisterSignal( "OnModelChanged" )
 
 	FlagInit( "DamageDistancePrint" )
 	FlagInit( "EnableTitanModeChange", true )
@@ -1208,6 +1209,7 @@ void function ServerCallback_SetAssistInformation( int damageSourceId, int attac
 
 void function ClientCodeCallback_OnModelChanged( entity ent )
 {
+	ent.Signal( "OnModelChanged" )
 /*
 	// OnModelChanged gets called for each model change, but gets processed after the model has done all switches
 
