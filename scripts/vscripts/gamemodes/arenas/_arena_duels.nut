@@ -517,7 +517,7 @@ void function ArenaDuels_EnforceBoundary( ArenaDuelFight fight )
 				|| HasDeathFieldImmunity( player ) || Distance2D( player.GetOrigin(), center ) <= radius )
 				continue
 			int damage = maxint( 1, int( player.GetMaxHealth() * 0.05 ) )
-			Remote_CallFunction_Replay( player, "ServerCallback_PlayerTookDamage", 0, <0,0,0>, DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, eDamageSourceId.deathField, 0 )
+			Remote_CallFunction_Replay( player, "ServerCallback_PlayerTookDamage", 0, 0, 0, 0, DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, eDamageSourceId.deathField, 0 )
 			player.TakeDamage( damage, null, null, { scriptType = DF_BYPASS_SHIELD | DF_DOOMED_HEALTH_LOSS, damageSourceId = eDamageSourceId.deathField } )
 		}
 		wait 0.5
