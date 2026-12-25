@@ -282,6 +282,7 @@ void function WeaponUtility_Init()
 	level.trapChainReactClasses[ "mp_weapon_laser_mine" ]            <- true
 
 	RegisterSignal( "Planted" )
+	RegisterSignal( "OnFirstCollision" )
 	RegisterSignal( "OnKnifeStick" )
 	RegisterSignal( "EMP_FX" )
 	RegisterSignal( "ArcStunned" )

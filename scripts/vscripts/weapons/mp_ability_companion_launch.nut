@@ -768,7 +768,7 @@ void function JetDrive_Thread( entity player, entity companion )
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "OnDeath" )
 
-	player.Signal( "JumpPad_GiveDoubleJump" ) //Temp fix to disable double jump if I have one Maybe should call RemoveDoubleJump
+	JumpPad_RemoveDoubleJump( player )
 
 	VantageCompanion_SetPlayerLaunchState( player, ePlayerLaunchState.LAUNCHING )
 

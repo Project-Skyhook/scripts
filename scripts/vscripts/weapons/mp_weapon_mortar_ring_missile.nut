@@ -132,6 +132,7 @@ bool function PositionHasLOSToObject( vector startPoint, entity target, array<en
 
 void function MpWeapon_Mortar_Ring_Missile_Init()
 {
+	Remote_RegisterClientFunction( "ServerCallback_MortarRingFireSegmentCreated", "entity", "entity", "entity" )
 #if CLIENT
 	StatusEffect_RegisterEnabledCallback( eStatusEffect.mortar_ring_burn, MortarRingBurn_StartVisualEffect )
 	StatusEffect_RegisterDisabledCallback( eStatusEffect.mortar_ring_burn, MortarRingBurn_StopVisualEffect )

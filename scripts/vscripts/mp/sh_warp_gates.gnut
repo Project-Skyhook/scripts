@@ -596,7 +596,7 @@ void function OnEnterWarpTrigger( entity trigger, entity ent )
 		return
 
 	if ( StatusEffect_GetSeverity( ent, eStatusEffect.placing_phase_tunnel ) > 0.0 )
-		ent.Signal( "ForceEndPhaseTunnel" )
+		ent.Signal( "PhaseTunnel_EndPlacement" )
 
 	if ( ent.IsPhaseShifted() || ent.ContextAction_IsActive() || ent.IsTitan() )
 		return

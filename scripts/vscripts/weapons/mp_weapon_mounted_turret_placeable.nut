@@ -173,6 +173,8 @@ void function MpWeaponMountedTurretPlaceable_Init()
 	#endif
 	Remote_RegisterClientFunction( "ServerCallback_SetMountedTurretView", "entity" )
 	Remote_RegisterClientFunction( "ServerCallback_ClearMountedTurretView" )
+	Remote_RegisterClientFunction( "ServerCallback_PlayTurretDestroyFX", "vector", -MAX_WORLD_COORD, MAX_WORLD_COORD, 32,
+		"vector", -360.0, 360.0, 32, "vector", -MAX_WORLD_COORD, MAX_WORLD_COORD, 32, "vector", -360.0, 360.0, 32 )
 
 	#if SERVER
 		AddClientCommandCallback( "ClientCallback_TryPickupMountedTurret", ClientCommand_TryPickupMountedTurret )

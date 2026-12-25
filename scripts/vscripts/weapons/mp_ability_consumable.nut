@@ -1084,7 +1084,7 @@ void function DoHealScreenFX( entity player )
 
 void function PlayConsumableUseChroma( entity weapon, ConsumableInfo info )
 {
-	EndSignal( weapon.GetOwner(), "EndChroma" )
+	EndSignal( weapon.GetOwner(), "ConsumableDestroyRui" )
 
 	float raiseTime = weapon.GetWeaponSettingFloat( eWeaponVar.raise_time )
 	float chargeTime = weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )

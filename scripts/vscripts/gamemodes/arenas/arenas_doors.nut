@@ -116,6 +116,7 @@ void function Arenas_ResetDoors()
 
 	foreach ( ArenasDoor data in file.doors )
 	{
+		data.door.Signal( "OnDoorReset" )
 		data.door.SetHealth( data.door.GetMaxHealth() )
 		if ( IsCodeDoor( data.door ) )
 			data.door.CloseDoor( null )

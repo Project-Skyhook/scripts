@@ -18,6 +18,7 @@ global function WeaponStatusSetWeaponInspect
 global function UltimateWeaponStateSet
 global function UpdateHudDataForMainWeapons
 global function ServerCallback_UpdateHudWeaponData
+global function ServerCallback_UpdateOffhandRuis
 
 global function NotifyReloadAttemptButNoReserveAmmo
 
@@ -117,6 +118,11 @@ void function ClWeaponStatus_RefreshWeaponStatus( entity player )
 	InitWeaponStatusRuis( GetLocalViewPlayer() )
 }
 
+
+void function ServerCallback_UpdateOffhandRuis()
+{
+	ClWeaponStatus_RefreshWeaponStatus( GetLocalViewPlayer() )
+}
 
 var function ClWeaponStatus_GetWeaponHudRui( entity player, entity weapon = null )
 {

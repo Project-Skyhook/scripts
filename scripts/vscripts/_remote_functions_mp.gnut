@@ -37,6 +37,7 @@ void function RemoteFunctions_Init_Begin()
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_EventNotification" )
 
 	Remote_RegisterClientFunction( "ServerCallback_UpdateHudWeaponData", "entity" )
+	Remote_RegisterClientFunction( "ServerCallback_UpdateOffhandRuis" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_ShowWoundedMarker" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_HideWoundedMarker" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_StartFirstAidProgressBar" )

@@ -275,6 +275,7 @@ global function Waypoint_DestroyAfterDuration_THREAD
 #if CLIENT
 global function RuiSetWallTimeBad
 global function RuiSetWallTimeWithOffset
+global function ServerCallback_ShowUltTimeIncreasedHint
 #endif
 
 #if SERVER
@@ -597,9 +598,14 @@ struct
 void function LegendSupport_Init()
 {
 	LegendsLate_Init()
+	Remote_RegisterClientFunction( "ServerCallback_ShowUltTimeIncreasedHint", "entity", "float", 0.0, 1000000.0, 32 )
 	#if SERVER
 		RegisterSignal( "StopForcedMove" )
 		RegisterSignal( "HeatStop" )
+		RegisterSignal( "PhaseTunnel_DestroyTunnel" )
+		RegisterSignal( "PhaseTunnel_DestroyPlacement" )
+		RegisterSignal( "PhaseTunnel_PhaseTunnelEntered" )
+		RegisterSignal( "PhaseTunnel_ReturnWeaponsToPlayerAfterDelay" )
 		AddClientCommandCallback( "LegendServerCall", ClientCommand_LegendServerCall )
 	#endif
 }
@@ -1494,6 +1500,12 @@ void function Waypoint_DestroyAfterDuration_THREAD( entity wp, float duration )
 #endif
 
 #if CLIENT
+void function ServerCallback_ShowUltTimeIncreasedHint( entity player, float seconds )
+{
+	if ( player == GetLocalViewPlayer() )
+		AddPlayerHint( 3.0, 0.25, $"", "#ULTIMATE_TIME_INCREASED_HINT", format( "%g", seconds ) )
+}
+
 void function RuiSetWallTimeBad( var rui, string name )
 {
 	RuiSetGameTime( rui, name, RUI_BADGAMETIME )

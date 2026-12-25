@@ -93,6 +93,7 @@ void function MpWeaponAshDataknife_Init()
 	PrecacheWeapon( ASH_DATAKNIFE_WEAPON_NAME )
 	PrecacheParticleSystem( DEATHBOX_USED_FX )
 	PrecacheParticleSystem( DEATHBOX_KNIFE_FX )
+	Remote_RegisterClientFunction( FUNCNAME_DevForceUsable )
 
 	if ( UseAlternatePassiveActivation() )
 	{
@@ -113,8 +114,6 @@ void function MpWeaponAshDataknife_Init()
 #if SERVER
 		LegendServerCall_Register_Entity( "DeathboxNetwork_ClientToServer_PingDeathboxFromMap", DeathboxNetwork_ClientToServer_PingDeathboxFromMap )
 #endif
-		Remote_RegisterClientFunction( FUNCNAME_DevForceUsable )
-
 		Remote_RegisterClientFunction( "DeathboxNetwork_ServerToClient_TrackTargetOverTime", "entity", "int", 0, ABSOLUTE_MAX_TEAMS )
 
 		#if SERVER
