@@ -385,7 +385,10 @@ void function HandleSquadElimination( int team )
 	foreach ( entity squadPlayer in squadPlayers )
 	{
 		if ( IsValid( squadPlayer ) )
+		{
+			squadPlayer.Signal( "SquadEliminated" )
 			Survival_CleanupPlayerPermanents( squadPlayer )
+		}
 	}
 
 	UpdateMatchSummaryPersistentVars( team )
