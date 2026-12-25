@@ -328,6 +328,7 @@ void function Server_Init()
 	PilotsPassage_Init()
 	SneakPeek_Init()
 	JumpPad_Init()
+	SkyhookBots_Init()
 	#if DEVELOPER
 		SmokeTest_Init()
 	#endif // DEVELOPER

@@ -10,2256 +10,1644 @@ resource/ui/menus/panels/serverbrowser.res
 		"labelText"				""
 		"bgcolor_override"		"0 0 0 0"
 		"visible"				"1"
-		"paintbackground"		"1"
+		"paintbackground"		"0"
 	}
 
-	"ServerBrowserBG"
+	"ScreenBlur"
 	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"-245"
-		"ypos"					"-70"
-		"tall"					"50"
-		"wide" 					"1395"
-		fillColor		"50 50 50 255"
-        drawColor		"50 50 50 255"
-		"wrap"					"1"
+		"ControlName"			"RuiPanel"
+		"wide"					"%100"
+		"tall"					"%100"
+		"xpos"					"0"
+		"ypos"					"0"
+		"zpos"					"0"
 		"visible"				"1"
-		"zpos"					"3"
+		"rui"					"ui/screen_blur.rpak"
+	}
+
+	"BrowserFrame"
+	{
+		"ControlName"			"RuiPanel"
+		"wide"					"1920"
+		"tall"					"997"
+		"xpos"					"0"
+		"ypos"					"0"
+		"zpos"					"1"
+		"visible"				"1"
+		"rui"					"ui/sb_browser_frame.rpak"
+
+		ruiArgs
+		{
+			statusSummary		"0 SERVERS  ·  0 PLAYERS"
+			selectedServerName	""
+			currentPage			0
+			totalPages			0
+			noServers			0
+			emptyTitle			"NO SERVERS FOUND"
+			emptySubtitle		"Clear your search or filters, or click Refresh to check again."
+		}
 
 		"pin_to_sibling"		"DarkenBackground"
 		"pin_corner_to_sibling"	"TOP"
 		"pin_to_sibling_corner"	"TOP"
 	}
 
-	"ServersBG"
+	// =========================================================================
+	// Top Category Sub-Tabs (Uniform 128x34 matching sb_tab_button 136x36 ratio)
+	// =========================================================================
+	"TabAll"
 	{
-		ControlName				RuiPanel
-		rui                     "ui/basic_image.rpak"
-		"xpos"					"0"
-		"ypos"					"-20"
-		"tall"					"622"
-		"wide" 					"1395"
-		"fillColor"				"30 30 30 120"
-        "drawColor"				"30 30 30 120"
-		"wrap"					"1"
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"0"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-140"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"ALL SERVERS"
+			isSelected				1
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabBR"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"1"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-274"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"BATTLE ROYALE"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabTDM"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"2"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-408"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"TDM / ARENAS"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabRanked"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"3"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-542"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"RANKED"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabLTM"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"4"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-676"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"LTM"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabFav"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"5"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-810"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"FAVORITES (0)"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"TabFriends"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBTabs"
+		"scriptID"					"6"
+		"wide"						"128"
+		"tall"						"34"
+		"xpos"						"-944"
+		"ypos"						"-29"
+		"visible"					"1"
+		"enabled"					"1"
+		"zpos"						"12"
+		"rui"						"ui/sb_tab_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"FRIENDS (0)"
+			isSelected				0
+			isFocused				0
+			hasIndicator			0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// =========================================================================
+	// Top-Right Search + Refresh + Collapsible Filters Toggle
+	// =========================================================================
+	"BtnFilterServers"
+	{
+		"ControlName"			"TextEntry"
+		"wide"					"310"
+		"tall"					"28"
+		"xpos"					"-1172"
+		"ypos"					"-32"
+		"zpos"					"70"
+		"allowRightClickMenu"	"0"
+		"allowSpecialCharacters" "0"
+		"unicode"				"0"
 		"visible"				"1"
-		"zpos"					"0"
-		scaleImage              1
+		"enabled"				"1"
+		"textHidden"			"0"
+		"editable"				"1"
+		"maxchars"				"100"
+		"textAlignment"			"west"
+		"ruiFont"				"TitleRegularFont"
+		"ruiFontHeight"			"18"
+		"ruiMinFontHeight"		"14"
+		"bgcolor_override"		"0 0 0 0"
+		"fgcolor_override"		"240 242 245 255"
 
-        ruiArgs
-        {
-            basicImage "rui/menu/character_skills/background"
-        }
-
-		"pin_to_sibling"		"ServerBrowserBG"
+		"pin_to_sibling"		"BrowserFrame"
 		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"ServerBrowserBGBottom"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"0"
-		"ypos"					"10"
-		"tall"					"240"
-		"wide" 					"1395"
-		fillColor		"50 50 50 255"
-        drawColor		"50 50 50 255"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"0"
-
-		"pin_to_sibling"		"ServersBG"
-		"pin_corner_to_sibling"	"TOP"
-		"pin_to_sibling_corner"	"BOTTOM"
-	}
-
-	"BtnSearchLabel"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Search"
-		"xpos"					"-23"
-		"ypos"					"-16"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"10"
-		"fontHeight"			"30"
-
-		ruiArgs
-		{
-			buttonText "Search:"
-		}
-
-		pin_to_sibling 			ServerBrowserBGBottom
-		pin_corner_to_sibling	TOP_LEFT
-		pin_to_sibling_corner	TOP_LEFT
-	}
-
-	BtnServerSearch
-	{
-		ControlName				TextEntry
-		zpos 100 // This works around input weirdness when the control is constructed by code instead of VGUI blackbox.
-		xpos 10
-		ypos 0
-		wide 1275
-		tall 40
-		zpos					70
-		allowRightClickMenu		0
-		allowSpecialCharacters	0
-		unicode					1
-
-		visible					1
-		enabled					1
-		textHidden				0
-		editable				1
-		maxchars				100
-		textAlignment			"center"
-		ruiFont                 TitleRegularFont
-		ruiFontHeight           22
-		ruiMinFontHeight        16
-		bgcolor_override		"30 30 30 200"
-
-		pin_to_sibling 			BtnSearchLabel
-		pin_corner_to_sibling LEFT
-		pin_to_sibling_corner RIGHT
-	}
-
-	SwtBtnSelectGamemode
-	{
-		ControlName RuiButton
-		InheritProperties SwitchButton
-		style                   DialogListButton
-		ConVar "serverbrowser_gameModeFilter"
-		wide 670
-		ypos 15
-
-		ruiArgs
-		{
-			buttonText "Playlist Filter"
-		}
-
-		pin_to_sibling BtnSearchLabel
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner BOTTOM_LEFT
-
-		childGroupAlways        MultiChoiceButtonAlways
-	}
-
-	SwtBtnSelectMap
-	{
-		ControlName RuiButton
-		InheritProperties SwitchButton
-		style                   DialogListButton
-		ConVar "serverbrowser_mapFilter"
-		wide 670
-		ypos 0
-		xpos 10
-
-		ruiArgs
-		{
-			buttonText "Map Filter"
-		}
-
-		pin_to_sibling SwtBtnSelectGamemode
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_RIGHT
-
-		childGroupAlways        MultiChoiceButtonAlways
-	}
-
-	SwtBtnHideEmpty
-	{
-		ControlName RuiButton
-		InheritProperties SwitchButton
-		style                   DialogListButton
-		ConVar "serverbrowser_hideEmptyServers"
-		classname FilterPanelChild
-		wide 1349
-		ypos 10
-
-		ruiArgs
-		{
-			buttonText "Hide Empty Servers"
-		}
-
-		list
-		{
-			"No" 0
-			"Yes" 1
-		}
-
-		pin_to_sibling SwtBtnSelectGamemode
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner BOTTOM_LEFT
-
-		childGroupAlways        ChoiceButtonAlways
-	}
-
-	"NoServersLbl"
-	{
-		"ControlName"			"Label"
-		"labelText"				"No servers found"
-		"xpos"					"0"
-		"ypos"					"-15"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"10"
-		"fontHeight"			"40"
-
-		"pin_to_sibling"		"ServersBG"
-		"pin_corner_to_sibling"	"CENTER"
-		"pin_to_sibling_corner"	"CENTER"
+		"pin_to_sibling_corner"	"TOP_LEFT"
 	}
 
 	"RefreshServers"
 	{
 		"ControlName"				"RuiButton"
 		"style"						"RuiButton"
-		"wide"						"200"
-		"tall"						"35"
-		"xpos"						"-5"
-		"ypos"						"-5"
+		"wide"						"136"
+		"tall"						"34"
+		"xpos"						"-1498"
+		"ypos"						"-29"
 		"visible"					"1"
 		"enabled"					"1"
-		"zpos" 						"10"
-        "rui"						"ui/tab_button.rpak"
-		"cursorVelocityModifier"  	"0.7"
+		"zpos"						"12"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
 
 		ruiArgs
 		{
-			buttonText ""
+			buttonText				"REFRESH"
+			isAccent				0
+			isFocused				0
 		}
 
-		"pin_to_sibling"			"ServerBrowserBGBottom"
-		"pin_corner_to_sibling"		"BOTTOM_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"RefreshServersText"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Refresh"
-		"font"					"DefaultBold_41"
-		"allcaps"				"1"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"0"
-		"fontHeight"			"25"
-		"xpos"					"0"
-		"ypos"					"0"
-		"zpos" 					"9"
-		"fgcolor_override"		"255 255 255 255"
-
-		"pin_to_sibling"		"RefreshServers"
-		"pin_corner_to_sibling"	"CENTER"
-		"pin_to_sibling_corner"	"CENTER"
-	}
-
-	"ClearFliters"
+	"BtnToggleFilters"
 	{
 		"ControlName"				"RuiButton"
 		"style"						"RuiButton"
-		"wide"						"200"
-		"tall"						"35"
-		"xpos"						"5"
-		"ypos"						"0"
+		"wide"						"136"
+		"tall"						"34"
+		"xpos"						"-1644"
+		"ypos"						"-29"
 		"visible"					"1"
 		"enabled"					"1"
-		"zpos" 						"10"
-        "rui"						"ui/tab_button.rpak"
-		"cursorVelocityModifier"  	"0.7"
+		"zpos"						"12"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
 
 		ruiArgs
 		{
-			buttonText ""
+			buttonText				"FILTERS  v"
+			isAccent				0
+			isFocused				0
 		}
 
-		"pin_to_sibling"			"RefreshServers"
-		"pin_corner_to_sibling"		"BOTTOM_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_RIGHT"
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ClearFlitersText"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Clear Filters"
-		"font"					"DefaultBold_41"
-		"allcaps"				"1"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"0"
-		"fontHeight"			"25"
-		"xpos"					"0"
-		"ypos"					"0"
-		"zpos" 					"9"
-		"fgcolor_override"		"255 255 255 255"
-
-		"pin_to_sibling"		"ClearFliters"
-		"pin_corner_to_sibling"	"CENTER"
-		"pin_to_sibling_corner"	"CENTER"
-	}
-
-	"ListSliderBG"
-	{
-		"ControlName"			"ImagePanel"
-		wide 32
-		tall 649
-		xpos 2
-		ypos 30
-		zpos 0
-        "fillColor"				"195 29 38 255"
-		scaleImage				1
-		"visible"				"0"
-
-		pin_to_sibling ServersBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_RIGHT
-	}
-
-	BtnServerListSlider
-	{
-		ControlName RuiButton
-		InheritProperties RuiSmallButton
-		//labelText "V"
-		wide 30
-		tall 550
-		xpos 2
-		ypos 0
-		zpos 0
-
-		image "vgui/hud/white"
-		drawColor "255 255 255 255"
-
-		pin_to_sibling ServersBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_RIGHT
-	}
-
-	BtnServerListSliderPanel
-	{
-		ControlName RuiPanel
-		wide 30
-		tall 550
-		xpos 2
-		ypos 0
-		zpos 100
-
-		rui "ui/control_options_description.rpak"
-
-		visible 1
-		zpos -1
-
-		pin_to_sibling ServersBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_RIGHT
-	}
-
-	// sh_menu_models.gnut has a global function which gets called when
-	// left mouse button gets called while hovering and has mouse
-	// deltaX; deltaY which we can yoink for ourselfes
-	MouseMovementCapture
-	{
-		ControlName CMouseMovementCapturePanel
-		wide 30
-		tall 550
-		xpos 2
-		ypos 1
-		zpos 100
-
-		pin_to_sibling ServersBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_RIGHT
-	}
-
-	BtnServerListUpArrow
-	{
-		ControlName RuiButton
-		InheritProperties RuiSmallButton
-		//labelText "A"
-		wide 30
-		tall 45
-		xpos 0
-		ypos 0
-		zpos 5
-
-		image "vgui/hud/white"
-		drawColor "255 255 255 128"
-
-		pin_to_sibling ListSliderBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_LEFT
-	}
-
-	BtnServerListUpArrowPanel
-	{
-		ControlName RuiPanel
-		wide 30
-		tall 45
-		xpos 0
-		ypos 0
-
-		rui "ui/control_options_description.rpak"
-
-		visible 1
-		zpos 4
-
-		pin_to_sibling ListSliderBG
-		pin_corner_to_sibling TOP_LEFT
-		pin_to_sibling_corner TOP_LEFT
-	}
-
-	BtnServerListDownArrow
-	{
-		ControlName RuiButton
-		InheritProperties RuiSmallButton
-		//labelText "A"
-		wide 30
-		tall 45
-		xpos 0
-		ypos 0
-		zpos 5
-
-		image "vgui/hud/white"
-		drawColor "255 255 255 128"
-
-		pin_to_sibling ListSliderBG
-		pin_corner_to_sibling BOTTOM_LEFT
-		pin_to_sibling_corner BOTTOM_LEFT
-	}
-
-	BtnServerListDownArrowPanel
-	{
-		ControlName RuiPanel
-		wide 30
-		tall 45
-		xpos 0
-		ypos 0
-
-		rui "ui/control_options_description.rpak"
-
-		visible 1
-		zpos 4
-
-		pin_to_sibling ListSliderBG
-		pin_corner_to_sibling BOTTOM_LEFT
-		pin_to_sibling_corner BOTTOM_LEFT
-	}
-
-	"ServersCount"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Servers: 0"
-		"font"					"DefaultBold_41"
-		"allcaps"				"1"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"7"
-		"fontHeight"			"25"
-		"xpos"					"-25"
-		"ypos"					"-10"
-		"fgcolor_override"		"255 255 255 255"
-
-		"pin_to_sibling"		"ServerBrowserBGBottom"
-		"pin_corner_to_sibling"	"BOTTOM_RIGHT"
-		"pin_to_sibling_corner"	"BOTTOM_RIGHT"
-	}
-	
-	"PlayersCount"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Players: 0"
-		"font"					"DefaultBold_41"
-		"allcaps"				"1"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"7"
-		"visible"				"1"
-		"fontHeight"			"25"
-		"xpos"					"30"
-		"ypos"					"0"
-		"fgcolor_override"		"255 255 255 255"
-
-		"pin_to_sibling"		"ServersCount"
-		"pin_corner_to_sibling"	"RIGHT"
-		"pin_to_sibling_corner"	"LEFT"
-	}
-
-	"ServerNameLbl"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Server Name"
-		"xpos"					"-15"
-		"ypos"					"0"
-		"zpos"					"6"
-		"textalignment"			"center"
-		"wide"					"150"
-		"zpos" 					"4"
-		"fontHeight"			"35"
-		"tall"					"35"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"LEFT"
-		"pin_to_sibling_corner"	"LEFT"
-	}
-
-	"PlayerCountLbl"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Players"
-		"xpos"					"-670"
-		"ypos"					"0"
-		"zpos"					"6"
-		"textalignment"			"center"
-		"wide"					"110"
-		"zpos" 					"4"
-		"fontHeight"			"35"
-		"tall"					"35"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"LEFT"
-		"pin_to_sibling_corner"	"LEFT"
-	}
-
-	"PlaylistLbl"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Playlist"
-		"xpos"					"-800"
-		"ypos"					"0"
-		"zpos"					"6"
-		"textalignment"			"center"
-		"wide"					"230"
-		"fontHeight"			"35"
-		"tall"					"35"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"LEFT"
-		"pin_to_sibling_corner"	"LEFT"
-	}
-
-	"MapLbl"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Map"
-		"xpos"					"-1050"
-		"ypos"					"0"
-		"zpos"					"6"
-		"textalignment"			"center"
-		"wide"					"330"
-		"fontHeight"			"35"
-		"tall"					"35"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"LEFT"
-		"pin_to_sibling_corner"	"LEFT"
-	}
-
-	"ServerNameLine"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"0"
-		"ypos"					"0"
-		"tall"					"600"
-		"wide" 					"2"
-		"fillColor"				"155 155 155 200"
-        "drawColor"				"155 155 155 200"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"3"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"PlayerCountLine"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"-660"
-		"ypos"					"0"
-		"tall"					"600"
-		"wide" 					"2"
-		"fillColor"				"155 155 155 200"
-        "drawColor"				"155 155 155 200"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"3"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"PlaylistLine"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"-790"
-		"ypos"					"0"
-		"tall"					"600"
-		"wide" 					"2"
-		"fillColor"				"155 155 155 200"
-        "drawColor"				"155 155 155 200"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"3"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"MapLine"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"-1040"
-		"ypos"					"0"
-		"tall"					"600"
-		"wide" 					"2"
-		"fillColor"				"155 155 155 200"
-        "drawColor"				"155 155 155 200"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"3"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"RightLine"
-	{
-		"ControlName"			"ImagePanel"
-		"xpos"					"0"
-		"ypos"					"0"
-		"tall"					"600"
-		"wide" 					"2"
-		"fillColor"				"155 155 155 200"
-        "drawColor"				"155 155 155 200"
-		"wrap"					"1"
-		"visible"				"1"
-		"zpos"					"3"
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_RIGHT"
-		"pin_to_sibling_corner"	"BOTTOM_RIGHT"
-	}
-
-	"ServerMapImg"
+	// =========================================================================
+	// Collapsible Browse Filter Strip (y=84..130, uniform 144x36 4:1 buttons)
+	// =========================================================================
+	"FilterBarPanel"
 	{
 		"ControlName"			"RuiPanel"
-		"wide"					"450"
-		"tall"            		"250"
-		"visible"				"1"
-		rui                     "ui/gamemode_select_button.rpak"
-		"xpos"					"40"
-		"zpos" 					"4"
-		polyShape               "5.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0"
-
-        ruiArgs
-        {
-            lockIconEnabled 0
-            modeNameText ""
-            modeDescText ""
-            alwaysShowDesc 0
-        }
-
-		"pin_to_sibling"		"ServerBrowserBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"TOP_RIGHT"
-		
-	}
-
-	"ServerInfoBG"
-	{
-		ControlName				RuiPanel
-		rui                     "ui/basic_image.rpak"
-		ypos					15
-        "tall"					"508"
-		"wide" 					"450"
-		visible					1
-		scaleImage              1
-
-        ruiArgs
-        {
-            basicImage "rui/menu/lobby/tabs_background"
-        }
-
-        "pin_to_sibling"		"ServerMapImg"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"ServerNameInfoEdit"
-	{
-		"ControlName"			"Label"
-		"labelText"				""
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"420"
-		"zpos" 					"7"
-		"fontHeight"			"25"
-		"xpos"					"0"
-		"ypos"					"-15"
-		"textAlignment"			"center"
-		fgcolor_override		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP"
-		"pin_to_sibling_corner"	"TOP"
-	}
-
-	"ServerCurrentMap"
-	{
-		"ControlName"			"Label"
-		"labelText"				""
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"100"
-		"zpos" 					"7"
-		"fontHeight"			"20"
-		"xpos"					"-15"
-		"ypos"					"-45"
-		"textAlignment"			"left"
-		fgcolor_override		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"TOP_LEFT"
-	}
-
-	"ServerCurrentMapEdit"
-	{
-		"ControlName"			"Label"
-		"textAlignment"			"east"
-		"labelText"				""
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"270"
-		"zpos" 					"7"
-		"fontHeight"			"20"
-		"xpos"					"-15"
-		"ypos"					"-45"
-		fgcolor_override		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP_RIGHT"
-		"pin_to_sibling_corner"	"TOP_RIGHT"
-	}
-
-	"ServerCurrentPlaylist"
-	{
-		"ControlName"			"Label"
-		"labelText"				""
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"130"
-		"zpos" 					"7"
-		"fontHeight"			"20"
-		"xpos"					"-15"
-		"ypos"					"-75"
-		"textAlignment"			"left"
-		fgcolor_override		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"TOP_LEFT"
-	}
-
-	"PlaylistInfoEdit"
-	{
-		"ControlName"			"Label"
-		"labelText"				""
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"270"
-		"zpos" 					"7"
-		"fontHeight"			"20"
-		"xpos"					"-15"
-		"ypos"					"-75"
-		"textAlignment"			"east"
-		"fgcolor_override"		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP_RIGHT"
-		"pin_to_sibling_corner"	"TOP_RIGHT"
-	}
-
-	"ServerDesc"
-	{
-		"ControlName"			"Label"
-		"labelText"				""
-		"wide"					"390"
-		"tall"					"130"
-		"wrap"					"1"
-		"zpos" 					"7"
-		"fontHeight"			"25"
-		"xpos"					"-15"
-		"ypos"					"-115"
-		"textAlignment"			"north-west"
-		"fgcolor_override"		"255 255 255 255"
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"TOP_LEFT"
-	}
-
-	"ConnectButton"
-	{
-		ControlName				RuiButton
-		wide					450
-        tall					112
-        rui                     "ui/generic_ready_button.rpak"
-		xpos 0
-		ypos 15
-		zpos 6
+		"wide"					"1640"
+		"tall"					"46"
+		"xpos"					"-140"
+		"ypos"					"-84"
+		"zpos"					"8"
+		"visible"				"0"
+		"rui"					"ui/sb_filter_bar.rpak"
 
 		ruiArgs
 		{
-			buttonText "CONNECT"
+			matchingText		"0 MATCHING"
 		}
 
-
-		"pin_to_sibling"		"ServerInfoBG"
-		"pin_corner_to_sibling"	"TOP"
-		"pin_to_sibling_corner"	"BOTTOM"
+		"pin_to_sibling"		"BrowserFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
 	}
 
+	"BtnFilterMap"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-16"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"MAP: ALL MAPS"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFilterPing"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-170"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"PING: ANY"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFilterNotFull"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-324"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"[ ] NOT FULL"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFilterHasPlayers"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-478"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"[ ] HAS PLAYERS"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFilterWithFriends"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-632"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"[ ] WITH FRIENDS"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFilterClear"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBBrowseFilterCtrl"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-1480"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"CLEAR FILTERS"
+			isAccent				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// =========================================================================
+	// Friends Tab Sub-Filter Strip (y=84..130, uniform 144x36 4:1 buttons)
+	// =========================================================================
+	"FriendsFilterBarPanel"
+	{
+		"ControlName"			"RuiPanel"
+		"wide"					"1640"
+		"tall"					"46"
+		"xpos"					"-140"
+		"ypos"					"-84"
+		"zpos"					"8"
+		"visible"				"0"
+		"rui"					"ui/sb_filter_bar.rpak"
+
+		ruiArgs
+		{
+			matchingText		"0 FRIENDS ONLINE"
+		}
+
+		"pin_to_sibling"		"BrowserFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
+	}
+
+	"BtnFriendFilterAll"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBFriendFilterCtrl"
+		"scriptID"					"0"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-16"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"ALL (0)"
+			isAccent				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FriendsFilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFriendFilterMatch"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBFriendFilterCtrl"
+		"scriptID"					"1"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-170"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"IN MATCH (0)"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FriendsFilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnFriendFilterLobby"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"SBFriendFilterCtrl"
+		"scriptID"					"2"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-324"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"IN LOBBY (0)"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FriendsFilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnInviteFriends"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-1480"
+		"ypos"						"-5"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"14"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"+ INVITE LOBBY"
+			isAccent				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"FriendsFilterBarPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// =========================================================================
+	// Floating Column Header (dynamically shifted by Squirrel)
+	// =========================================================================
+	"ColHeaderPanel"
+	{
+		"ControlName"			"RuiPanel"
+		"wide"					"1640"
+		"tall"					"30"
+		"xpos"					"-140"
+		"ypos"					"-84"
+		"zpos"					"6"
+		"visible"				"1"
+		"rui"					"ui/sb_col_header.rpak"
+
+		ruiArgs
+		{
+			isFriendsMode		0
+		}
+
+		"pin_to_sibling"		"BrowserFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
+	}
+
+	// =========================================================================
+	// Inline Accordion Expanded Drawer + Favorite Button
+	// =========================================================================
+	"ServerExpandedPanel"
+	{
+		"ControlName"			"RuiPanel"
+		"wide"					"1640"
+		"tall"					"176"
+		"xpos"					"-140"
+		"ypos"					"-164"
+		"zpos"					"9"
+		"visible"				"0"
+		"rui"					"ui/sb_server_expanded.rpak"
+
+		ruiArgs
+		{
+			description			""
+			telemetryText		""
+			playlist			""
+			mapName				""
+			currentPlayers		0
+			maxPlayers			60
+			friendCount			0
+			friendNames			""
+		}
+
+		"pin_to_sibling"		"BrowserFrame"
+		"pin_corner_to_sibling"	"TOP_LEFT"
+		"pin_to_sibling_corner"	"TOP_LEFT"
+	}
+
+	"BtnExpandedFav"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-716"
+		"ypos"						"-122"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"16"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"+ FAVORITE"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"ServerExpandedPanel"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	// =========================================================================
+	// 10 Full-Width Accordion Server Rows (1640 x 46)
+	// =========================================================================
 	"ServerButton0"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"0"
-		
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-118"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerBrowserBG"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton1"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"1"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-168"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton0"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton2"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"2"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-218"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton1"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton3"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"3"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-268"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton2"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton4"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"4"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-318"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton3"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton5"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"5"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-368"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton4"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton6"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"6"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-418"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton5"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton7"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"7"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-468"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton6"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton8"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"8"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-518"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton7"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
 	"ServerButton9"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"ServBtn"
 		"scriptID"					"9"
+		"wide"						"1640"
+		"tall"						"46"
+		"xpos"						"-140"
+		"ypos"						"-568"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_server_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton8"
+		ruiArgs
+		{
+			serverName				""
+			playlist				""
+			modeColorType			0
+			descSnippet				""
+			mapName					""
+			regionTag				""
+			pingMs					-1
+			pingText				"--"
+			currentPlayers			0
+			maxPlayers				60
+			friendCount				0
+			isExpanded				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ServerButton10"
+	// =========================================================================
+	// 12 Full-Width Steam Friends Rows (1640 x 50, visible on FRIENDS tab)
+	// =========================================================================
+	"FriendButton0"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"FriendBtn"
+		"scriptID"					"0"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-174"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton1"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"1"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-228"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton2"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"2"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-282"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton3"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"3"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-336"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton4"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"4"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-390"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton5"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"5"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-444"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton6"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"6"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-498"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton7"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"7"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-552"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton8"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"8"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-606"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton9"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
+		"scriptID"					"9"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-660"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"FriendButton10"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"classname"					"FriendBtn"
 		"scriptID"					"10"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-714"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton9"
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ServerButton11"
+	"FriendButton11"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
-		"visible"					"1"
-		"enabled"					"1"
 		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
+		"classname"					"FriendBtn"
 		"scriptID"					"11"
+		"wide"						"1640"
+		"tall"						"50"
+		"xpos"						"-140"
+		"ypos"						"-768"
+		"visible"					"0"
+		"enabled"					"1"
+		"zpos"						"10"
+		"rui"						"ui/sb_friend_row.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton10"
+		ruiArgs
+		{
+			friendName				""
+			statusText				""
+			serverName				""
+			playlist				""
+			mapName					""
+			actionText				""
+			inServer				0
+			canJoin					0
+			isSelected				0
+			isEvenRow				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ServerButton12"
+	// =========================================================================
+	// Full-Width Bottom Action Bar Controls (y=921..997)
+	// =========================================================================
+	"BtnServerListLeftArrow"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
+		"style"						"RuiButton"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-444"
+		"ypos"						"-941"
 		"visible"					"1"
 		"enabled"					"1"
-		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
-		"scriptID"					"12"
+		"zpos"						"12"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton11"
+		ruiArgs
+		{
+			buttonText				"<  PREV"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ServerButton13"
+	"BtnServerListRightArrow"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
+		"style"						"RuiButton"
+		"wide"						"144"
+		"tall"						"36"
+		"xpos"						"-714"
+		"ypos"						"-941"
 		"visible"					"1"
 		"enabled"					"1"
-		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
-		"scriptID"					"13"
+		"zpos"						"12"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton12"
+		ruiArgs
+		{
+			buttonText				"NEXT  >"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 
-	"ServerButton14"
+	"ConnectButton"
 	{
 		"ControlName"				"RuiButton"
-		"classname"					"ServBtn"
-		"wide"						"1395"
-		"tall"						"40"
-		"doubleClickEvents"       	"1"
+		"style"						"RuiButton"
+		"wide"						"256"
+		"tall"						"50"
+		"xpos"						"-1524"
+		"ypos"						"-934"
 		"visible"					"1"
 		"enabled"					"1"
-		"style"						"RuiButton"
-        "rui"						"ui/tab_button.rpak"
-		"labelText"					""
-		"cursorVelocityModifier"  	"0.7"
-		"zpos"						"1"
-		"scriptID"					"14"
+		"zpos"						"12"
+		"rui"						"ui/sb_connect_button.rpak"
+		"cursorVelocityModifier"	"0.7"
 
-		"pin_to_sibling"			"ServerButton13"
+		ruiArgs
+		{
+			buttonText				"SELECT SERVER"
+			hasSelection			0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"BrowserFrame"
 		"pin_corner_to_sibling"		"TOP_LEFT"
-		"pin_to_sibling_corner"		"BOTTOM_LEFT"
-	}
-
-	"ServerName0"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton0"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName1"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton1"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName2"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton2"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName3"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton3"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName4"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton4"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName5"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton5"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName6"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton6"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName7"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton7"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName8"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton8"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName9"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton9"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName10"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton10"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName11"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton11"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName12"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton12"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName13"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton13"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"ServerName14"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-15"
-		"ypos"						"0"
-		"zpos"						"0"
-		"wide"						"630"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton14"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist0"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textAlignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton0"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist1"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton1"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist2"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton2"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist3"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton3"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist4"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton4"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist5"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton5"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist6"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton6"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist7"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton7"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist8"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton8"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist9"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton9"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist10"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton10"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist11"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton11"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist12"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton12"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist13"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton13"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Playlist14"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-800"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"230"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton14"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount0"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textAlignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton0"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount1"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton1"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount2"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton2"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount3"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton3"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount4"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton4"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount5"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton5"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount6"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton6"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount7"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton7"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount8"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton8"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount9"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton9"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount10"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton10"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount11"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton11"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount12"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton12"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount13"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton13"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"PlayerCount14"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-670"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"110"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton14"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map0"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton0"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map1"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton1"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map2"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton2"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map3"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton3"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map4"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton4"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map5"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton5"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map6"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton6"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map7"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton7"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map8"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton8"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map9"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton9"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map10"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton10"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map11"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton11"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map12"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton12"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map13"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton13"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
-	}
-
-	"Map14"
-	{
-		"ControlName"				"Label"
-		"labelText"					""
-		"xpos"						"-1050"
-		"ypos"						"0"
-		"zpos"						"0"
-		"textalignment"				"center"
-		"wide"						"330"
-		"zpos" 						"4"
-		"fontHeight"				"30"
-		"tall"						"30"
-		"classname"					"ServerLabels"
-
-		"pin_to_sibling"			"ServerButton14"
-		"pin_corner_to_sibling"		"LEFT"
-		"pin_to_sibling_corner"		"LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 }

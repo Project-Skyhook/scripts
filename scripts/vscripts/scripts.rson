@@ -995,6 +995,8 @@ Scripts:
 
 	gamemodes/custom_ctf/_gamemode_custom_ctf.nut
 
+
+	bots/_sv_skyhook_bots.gnut
 ]
 
 When: "CLIENT"

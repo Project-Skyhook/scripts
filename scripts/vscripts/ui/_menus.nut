@@ -486,12 +486,6 @@ void function UICodeCallback_LevelLoadingFinished( bool error )
 void function UICodeCallback_LevelInit( string levelname )
 {
 	printt( "UICodeCallback_LevelInit: " + levelname + ", IsConnected(): ", IsConnected() )
-	
-	if ( GetCurrentPlaylistVarBool( "random_loadscreen", true ) )
-	{	
-		if ( RandomFloat( 1.0 ) >= 0.90 ) // 10% chance to load a custom loadscreen
-			SetCustomLoadScreen( $"loadscreens/custom/loadscreen_r5r_community_01" )
-	}
 }
 
 
@@ -1553,6 +1547,7 @@ void function InitMenus()
 	AddPanel( lobbyMenu, "CharactersPanel", InitCharactersPanel )
 	AddPanel( lobbyMenu, "ArmoryPanel", InitArmoryPanel )
 	AddPanel( lobbyMenu, "ServerBrowserPanel", InitServerBrowserPanel )
+	AddPanel( lobbyMenu, "ConnectingPanel", InitConnectingPanel )
 	var createPanel = AddPanel( lobbyMenu, "CreatePanel", InitCreatePanel )
 	AddPanel( createPanel, "R5RPlaylistPanel", InitR5RPlaylistPanel )
 	AddPanel( createPanel, "R5RMapPanel", InitR5RMapPanel )

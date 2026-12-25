@@ -89,13 +89,20 @@ global enum JoinType
 
 global struct ServerListing
 {
-	int	svServerID
+	int svServerID
+	string svListKey
 	string svServerName
 	string svMapName
 	string svPlaylist
 	string svDescription
 	int svMaxPlayers
 	int svCurrentPlayers
+	int svPing
+	string svRegion
+	int svTickRate
+	string svTransport
+	int svFriendCount
+	string svFriendNames
 }
 
 struct

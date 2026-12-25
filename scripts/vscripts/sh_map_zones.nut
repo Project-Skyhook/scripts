@@ -24,6 +24,7 @@ global function MapZones_RefreshZoneCalloutsForAll
 global function MapZones_WaitForAnyPlayerEntersZone
 //
 global function MapZones_GetPopEnumForZone
+global function MapZones_GetAllPOICenters
 //
 global function MapZones_PushPlayerNoTouch
 global function MapZones_PopPlayerNoTouch
@@ -615,6 +616,26 @@ int function MapZones_GetPopEnumForZone( int zoneId )
 	if ( zd.playersNearby > 0 )
 		return eZonePop.PLAYERS_NEARBY
 	return eZonePop.NO_PLAYERS_AROUND
+}
+
+array<vector> function MapZones_GetAllPOICenters()
+{
+	array<vector> centers
+	for ( int zoneId = 1; zoneId < MapZones_GetCount(); ++zoneId )
+	{
+		if ( !(zoneId in s_zoneDatas) )
+			continue
+
+		ZoneData zd = s_zoneDatas[zoneId]
+		if ( !IsValid( zd.zoneTrigger ) || zd.zoneName.len() == 0 )
+			continue
+
+		vector mins = zd.zoneTrigger.GetBoundingMins()
+		vector maxs = zd.zoneTrigger.GetBoundingMaxs()
+		vector center = zd.zoneTrigger.GetOrigin() + (mins + maxs) * 0.5
+		centers.append( center )
+	}
+	return centers
 }
 #endif // #if SERVER
 
