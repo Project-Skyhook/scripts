@@ -1,4 +1,5 @@
 global function SkyhookBots_Init
+global function SkyhookBots_SetDropshipPath
 
 const int BOT_GOAL_NONE          = 0
 const int BOT_GOAL_ROAM          = 1
@@ -16,13 +17,19 @@ const float BOT_PICKUP_INTERACT_DIST  = 115.0
 const float BOT_LOOTBIN_OPEN_DIST     = 125.0
 const float BOT_REVIVE_SEARCH_RADIUS  = 2400.0
 
+struct BotSquadDropPlan
+{
+	vector poiOrigin = <0, 0, 0>
+	float jumpProgressT = 0.5
+	bool assigned = false
+}
+
 struct BotScriptState
 {
 	float nextHealTime = 0.0
 	float nextLootScanTime = 0.0
 	float nextAbilityTime = 0.0
 	float nextUltTime = 0.0
-	float planeDropTime = -1.0
 	vector skydiveTarget = <0, 0, 0>
 	bool hasSkydiveTarget = false
 	entity lootTarget = null
@@ -34,6 +41,10 @@ struct
 	bool initialized = false
 	table<entity, BotScriptState> botStates
 	table<entity, float> visitedBins
+	table<int, BotSquadDropPlan> squadDropPlans
+	bool hasDropshipPath = false
+	vector dropshipStart = <0, 0, 0>
+	vector dropshipEnd = <0, 0, 0>
 } file
 
 void function SkyhookBots_Init()
@@ -51,7 +62,151 @@ void function SkyhookBots_Init()
 
 void function SkyhookBots_OnEntitiesDidLoad()
 {
+	file.squadDropPlans.clear()
+	file.hasDropshipPath = false
 	thread SkyhookBots_ThinkThread()
+}
+
+void function SkyhookBots_SetDropshipPath( vector startPos, vector endPos )
+{
+	file.dropshipStart = startPos
+	file.dropshipEnd = endPos
+	file.hasDropshipPath = true
+	file.squadDropPlans.clear()
+}
+
+float function SkyhookBots_ProjectOntoDropshipPath( vector pos )
+{
+	vector seg = file.dropshipEnd - file.dropshipStart
+	seg.z = 0.0
+	float lenSq = seg.x * seg.x + seg.y * seg.y
+	if ( lenSq < 1.0 )
+		return 0.5
+
+	vector rel = pos - file.dropshipStart
+	float t = (rel.x * seg.x + rel.y * seg.y) / lenSq
+	return clamp( t, 0.0, 1.0 )
+}
+
+float function SkyhookBots_DistToDropshipPath2D( vector pos )
+{
+	float t = SkyhookBots_ProjectOntoDropshipPath( pos )
+	vector closest = file.dropshipStart + (file.dropshipEnd - file.dropshipStart) * t
+	return Distance2D( pos, closest )
+}
+
+BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
+{
+	if ( team in file.squadDropPlans && file.squadDropPlans[ team ].assigned )
+		return file.squadDropPlans[ team ]
+
+	BotSquadDropPlan plan
+	plan.assigned = true
+
+	array<vector> candidates = MapZones_GetAllPOICenters()
+
+	// Fallback to sampled loot bin clusters on maps without MapZones triggers
+	if ( candidates.len() == 0 )
+	{
+		array<entity> bins = GetAllLootBins()
+		int step = maxint( 1, bins.len() / 24 )
+		for ( int i = 0; i < bins.len(); i += step )
+		{
+			if ( IsValid( bins[ i ] ) )
+				candidates.append( bins[ i ].GetOrigin() )
+		}
+	}
+
+	// Score candidate POIs along the dropship flight corridor so squads spread out naturally
+	// across early, mid, and late drops instead of all hot-dropping at the start.
+	array<vector> reachablePOIs
+	array<float> reachableT
+	if ( file.hasDropshipPath && candidates.len() > 0 )
+	{
+		foreach ( vector poi in candidates )
+		{
+			float t = SkyhookBots_ProjectOntoDropshipPath( poi )
+			float perpDist = SkyhookBots_DistToDropshipPath2D( poi )
+			if ( t >= 0.08 && t <= 0.92 && perpDist <= 22000.0 )
+			{
+				reachablePOIs.append( poi )
+				reachableT.append( t )
+			}
+		}
+	}
+
+	if ( reachablePOIs.len() > 0 )
+	{
+		// Prefer POIs with fewer bot squads already assigned (still allows 2-3 squads to contest popular POIs)
+		int bestIdx = RandomInt( reachablePOIs.len() )
+		float bestScore = -999999.0
+		int sampleCount = minint( reachablePOIs.len(), 10 )
+
+		for ( int s = 0; s < sampleCount; ++s )
+		{
+			int idx = RandomInt( reachablePOIs.len() )
+			vector cand = reachablePOIs[ idx ]
+			float candT = reachableT[ idx ]
+
+			int squadsHere = 0
+			foreach ( int otherTeam, BotSquadDropPlan otherPlan in file.squadDropPlans )
+			{
+				if ( otherPlan.assigned && Distance2D( cand, otherPlan.poiOrigin ) < 4000.0 )
+					squadsHere++
+			}
+
+			// Spread squads across the flight path: mild penalty for overcrowded POIs + slight preference for mid-map
+			float score = RandomFloatRange( 0.0, 40.0 ) - squadsHere * 22.0
+			if ( candT < 0.16 )
+				score -= 10.0 // Don't let everyone insta-drop at the very start
+			if ( score > bestScore )
+			{
+				bestScore = score
+				bestIdx = idx
+			}
+		}
+
+		plan.poiOrigin = reachablePOIs[ bestIdx ]
+		// Jump slightly ahead of perpendicular closest approach so the squad glides smoothly into the POI
+		float leadT = clamp( SkyhookBots_DistToDropshipPath2D( plan.poiOrigin ) / 180000.0, 0.02, 0.09 )
+		plan.jumpProgressT = clamp( reachableT[ bestIdx ] - leadT, 0.08, 0.90 )
+	}
+	else if ( candidates.len() > 0 )
+	{
+		plan.poiOrigin = candidates[ RandomInt( candidates.len() ) ]
+		plan.jumpProgressT = RandomFloatRange( 0.15, 0.85 )
+	}
+	else if ( file.hasDropshipPath )
+	{
+		plan.jumpProgressT = RandomFloatRange( 0.15, 0.85 )
+		plan.poiOrigin = file.dropshipStart + (file.dropshipEnd - file.dropshipStart) * plan.jumpProgressT
+	}
+	else
+	{
+		plan.poiOrigin = <0, 0, 0>
+		plan.jumpProgressT = RandomFloatRange( 0.20, 0.80 )
+	}
+
+	// Snap POI landing target to a real loot bin near that POI if one exists
+	array<entity> bins = GetAllLootBins()
+	entity nearestBin = null
+	float nearestDist = 4500.0
+	foreach ( entity bin in bins )
+	{
+		if ( !IsValid( bin ) )
+			continue
+		float d = Distance2D( plan.poiOrigin, bin.GetOrigin() )
+		if ( d < nearestDist )
+		{
+			nearestDist = d
+			nearestBin = bin
+		}
+	}
+	if ( IsValid( nearestBin ) )
+		plan.poiOrigin = nearestBin.GetOrigin()
+
+	file.squadDropPlans[ team ] <- plan
+	return plan
 }
 
 BotScriptState function GetOrCreateBotState( entity player )
@@ -211,27 +366,47 @@ void function SkyhookBots_UpdateSingleBot( entity bot, float now )
 	{
 		if ( bot.GetPlayerNetBool( "playerInPlane" ) )
 		{
-			if ( st.planeDropTime < 0.0 )
-				st.planeDropTime = now + RandomFloatRange( 2.0, 14.0 )
+			// Never jump before the match officially opens dropship launch
+			if ( !Flag( "PlaneDrop_Respawn_SetUseCallback" ) )
+				return
 
-			if ( now >= st.planeDropTime )
+			// Only a bot Jumpmaster (or solo bot) initiates the squad's jump;
+			// if a human teammate is Jumpmaster, ride with them!
+			array<entity> mates = GetPlayerArrayOfTeam_Alive( bot.GetTeam() )
+			bool isJumpmaster = bot.GetPlayerNetBool( "isJumpmaster" ) || mates.len() <= 1
+			if ( !isJumpmaster )
+				return
+
+			BotSquadDropPlan plan = SkyhookBots_GetOrAssignSquadDropPlan( bot.GetTeam() )
+			float curT = file.hasDropshipPath ? SkyhookBots_ProjectOntoDropshipPath( bot.GetOrigin() ) : 0.5
+
+			if ( curT >= plan.jumpProgressT )
 			{
-				if ( bot.GetPlayerNetBool( "isJumpmaster" ) || GetPlayerArrayOfTeam( bot.GetTeam() ).len() <= 1 )
-					Survival_DropPlayerFromPlane( bot )
-				st.planeDropTime = now + 3.0
+				// Face the chosen POI before launching so initial skydive impulse heads straight there
+				vector toPoi = plan.poiOrigin - bot.GetOrigin()
+				bot.SetAngles( VectorToAngles( toPoi ) )
+
+				// Pre-assign landing spots for the entire squad (slight split per squadmate)
+				foreach ( int idx, entity mate in mates )
+				{
+					if ( !IsValid( mate ) || !mate.IsBot() )
+						continue
+					BotScriptState mateSt = GetOrCreateBotState( mate )
+					vector offset = (idx == 0) ? <0, 0, 0> : <RandomFloatRange( -550.0, 550.0 ), RandomFloatRange( -550.0, 550.0 ), 0.0>
+					mateSt.skydiveTarget = plan.poiOrigin + offset
+					mateSt.hasSkydiveTarget = true
+				}
+				Survival_DropPlayerFromPlane_UseCallback( bot )
 			}
 			return
-		}
-		else
-		{
-			st.planeDropTime = -1.0
 		}
 
 		if ( SkyhookBot_GetGoal( entIdx ) == BOT_GOAL_SKYDIVE )
 		{
 			if ( !st.hasSkydiveTarget )
 			{
-				st.skydiveTarget = SkyhookBots_PickSkydiveLandingSpot( bot )
+				BotSquadDropPlan plan = SkyhookBots_GetOrAssignSquadDropPlan( bot.GetTeam() )
+				st.skydiveTarget = plan.poiOrigin + <RandomFloatRange( -450.0, 450.0 ), RandomFloatRange( -450.0, 450.0 ), 0.0>
 				st.hasSkydiveTarget = true
 			}
 			SkyhookBot_SetOrder( entIdx, BOT_GOAL_SKYDIVE, st.skydiveTarget, 1.0, 0 )

@@ -174,6 +174,8 @@ void function Sequence_Playing()
 		vector shipAngles = foundFlightPath[2]
 		vector shipPathCenter = foundFlightPath[3]
 
+		SkyhookBots_SetDropshipPath( shipStart, shipEnd )
+
 		entity centerEnt = CreatePropScript_NoDispatchSpawn( $"mdl/dev/empty_model.rmdl", shipPathCenter, shipAngles )
 		centerEnt.Minimap_AlwaysShow( 0, null )
 		SetTargetName( centerEnt, "pathCenterEnt" )
