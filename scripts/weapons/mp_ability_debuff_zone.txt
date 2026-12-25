@@ -176,8 +176,8 @@
 			"Args"
 			{
 				"isFiring" "weapon_is_firing"
-				"charge" "weapon_script_float_0"
-				"playerFov" "player_fov"
+				"charge" "player_chargeFrac"
+				"playerFov" "weapon_zoom_fov"
 
 			}
 		}
@@ -191,7 +191,7 @@
 			{
 				"isFiring" "weapon_is_firing"
 				"charge" "player_chargeFrac"
-				"playerFov" "player_fov"
+				"playerFov" "weapon_zoom_fov"
 
 			}
 		}

@@ -405,7 +405,7 @@
 			"ammo" "weapon_ammo"
 			"ammoFrac" "weapon_ammofrac"
 			"clipCount" "eWeaponVar.ammo_clip_size"
-			"sniperZeroDistance" "weapon_sniper_range_dot_distance"
+			"sniperZeroDistance" "distance_to_crosshair_target"
 			"boltZeroDistance" "eWeaponVar.bolt_zero_distance"
 
 		}
@@ -435,7 +435,6 @@
 			"Args"
 			{
 				"isFiring" "weapon_is_firing"
-				"playerFov" "player_fov"
 
 			}
 		}
