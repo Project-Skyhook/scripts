@@ -568,8 +568,7 @@ void function DEV_RespawnAllPlayersAndPutThemInALineAndGiveRandomSurvivalStuff( 
 		svGlobal.levelEnt.Signal( "SlowMo" )
 		if ( circle )
 		{
-			float r = float(i) / float(GetPlayerArray().len()) * 2 * PI
-			ply.SetOrigin( pos + 500.0 * <sin( r ), cos( r ), 0.0> )
+			ply.SetOrigin( FindOpenSpotAround( ply, pos, i, GetPlayerArray().len() ) )
 		}
 		else
 		{

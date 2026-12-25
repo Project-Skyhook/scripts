@@ -1475,6 +1475,7 @@ void function Arenas_TeleportToSpawn( entity player )
 	vector mins = <-16, -16, 0>
 	vector maxs = <16, 16, 72>
 	bool isAqueduct = GetMapName() == "mp_rr_aqueduct"
+	bool isPhaseRunner = GetMapName() == "mp_rr_arena_phase_runner"
 	vector floorSearchDepth = isAqueduct ? <0, 0, 96> : <0, 0, 40>
 
 	foreach ( entity spawn in spawns )
@@ -1490,6 +1491,10 @@ void function Arenas_TeleportToSpawn( entity player )
 		// Use the stock start's offset in each team's local spawn orientation.
 		if ( isAqueduct )
 			origin += forward * 136.2 - right * 18.3 + <0, 0, 72>
+		// Phase Runner's second marker is inside a prop. Use the first team's
+		// spot mirrored across the map.
+		else if ( isPhaseRunner && origin.x > 26112.0 )
+			origin = <32264, 17528, -816>
 
 		for ( int i = 0; i < ARENAS_SPAWN_OFFSETS.len(); ++i )
 		{

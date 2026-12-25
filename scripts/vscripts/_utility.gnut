@@ -4853,6 +4853,43 @@ entity function CreatePropDoor( asset model, vector pos, vector ang )
 	return CreatePropDynamic_NoDispatchSpawn( model, pos, ang )
 }
 
+// Places player "index" of "count" on a circle around center, pulling the spot
+// inwards or around until it has floor, room to stand and no wall in between.
+vector function FindOpenSpotAround( entity player, vector center, int index, int count, float radius = 500.0 )
+{
+	float baseAngle = float( index ) / float( maxint( 1, count ) ) * 2 * PI
+	vector eye = center + <0, 0, 40>
+	foreach ( float scale in [ 1.0, 0.7, 0.45, 0.25, 0.12 ] )
+	{
+		for ( int i = 0; i < 8; ++i )
+		{
+			float r = baseAngle + float( i ) * PI / 4
+			vector spot = center + radius * scale * <sin( r ), cos( r ), 0.0>
+			vector spotEye = spot + <0, 0, 40>
+
+			// Collision meshes are hollow and one sided, so look both ways.
+			TraceResults there = TraceLine( eye, spotEye, GetPlayerArray(), TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+			TraceResults back = TraceLine( spotEye, eye, GetPlayerArray(), TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+			if ( there.startSolid || back.startSolid || there.fraction < 1.0 || back.fraction < 1.0 )
+				continue
+
+			TraceResults floor = TraceHull( spot + <0, 0, 8>, spot - <0, 0, 320>, player.GetPlayerMins(), player.GetPlayerMaxs(), GetPlayerArray(), TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+			if ( floor.startSolid || floor.fraction >= 1.0 || floor.surfaceNormal.z < 0.7 )
+				continue
+
+			vector position = floor.endPos + <0, 0, 1>
+			bool taken = false
+			foreach ( entity other in GetPlayerArray() )
+				if ( other != player && Distance( other.GetOrigin(), position ) < 48.0 )
+					taken = true
+
+			if ( !taken && PlayerCanTeleportHere( player, position ) )
+				return position
+		}
+	}
+	return center
+}
+
 void function summonplayers()
 {
 	entity player0 = GetPlayerArray()[0]
@@ -4866,9 +4903,7 @@ void function summonplayers()
 		if ( player == player0 )
 			continue
 
-		// circle
-		float r = float(i) / float(GetPlayerArray().len()) * 2 * PI
-		player.SetOrigin( pos + 500.0 * <sin( r ), cos( r ), 0.0> )
+		player.SetOrigin( FindOpenSpotAround( player, pos, i, GetPlayerArray().len() ) )
 
 		DecideRespawnPlayer( player )
 
