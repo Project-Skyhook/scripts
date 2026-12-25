@@ -117,6 +117,9 @@ void function OnWeaponActivate_ability_sniper_ult( entity weapon )
 	if ( serverOrPredicted )
 	{
 		Weapon_SetTargetingLaserEnabled( weapon, false )
+
+		if ( !weapon.w.initialized )
+			thread SniperUlt_FirstDraw_Thread( weapon )
 	}
 
 	entity weaponOwner = weapon.GetOwner()
@@ -127,6 +130,16 @@ void function OnWeaponActivate_ability_sniper_ult( entity weapon )
 	}
 	#endif
 
+}
+
+void function SniperUlt_FirstDraw_Thread( entity weapon )
+{
+	weapon.EndSignal( "OnDestroy" )
+
+	// The offhand switch starts its raise after the activation callback.
+	WaitFrame()
+	if ( weapon.GetWeaponActivity() == ACT_VM_RAISE )
+		weapon.w.initialized = weapon.StartCustomActivity( "ACT_VM_DRAWFIRST", WCAF_NONE )
 }
 
 void function OnWeaponDeactivate_ability_sniper_ult( entity weapon )
