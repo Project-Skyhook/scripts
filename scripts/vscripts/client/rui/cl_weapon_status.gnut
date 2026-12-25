@@ -458,7 +458,6 @@ void function UpdateRUIWeaponData( entity player, var rui, entity weapon, int ta
 			{
 				RuiSetFloat3( rui, "ammoColor", ammoColor )
 				RuiSetImage( rui, "ammoIcon", ammoIcon )
-				RuiSetBool( rui, "isLegendary", isLegendary )
 			}
 		}
 	}

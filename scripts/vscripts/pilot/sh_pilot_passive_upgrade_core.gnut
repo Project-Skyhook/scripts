@@ -1464,7 +1464,7 @@ void function UpgradeCore_MeterThink( entity player )
 		else if ( Time() >= reminderTime )
 		{
 			reminderTime = Time() + UNSPENT_UPGRADE_REMINDER_DELAY
-			RuiSetGameTime( rui, "startTime", Time() )
+			RuiSetFloat( rui, "startTime", Time() )
 		}
 
 		wait 0.1

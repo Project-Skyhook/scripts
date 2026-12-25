@@ -301,7 +301,6 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSec( "Base Weapons",    "BASE WEAPONS & GRENADES", SetupWeapons ) )
 			secs.append( MakeSecParm( "Ground Weapons", "SURVIVAL GROUND WEAPONS", SetupSurvivalLootSafe, "main_weapon", true ) )
 			secs.append( MakeSecParm( "Attachments",    "SURVIVAL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
-			secs.append( MakeSecParm( "Custom Weapons", "CUSTOM SURVIVAL WEAPONS", SetupSurvivalLootSafe, "weapon_custom", true ) )
 			secs.append( MakeSecParm( "Custom Optics",  "CUSTOM ATTACHMENTS", SetupSurvivalLootSafe, "attachment_custom", true ) )
 			break
 
