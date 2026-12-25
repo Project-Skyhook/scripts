@@ -310,6 +310,7 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSecParm( "Backpacks",   "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
 			secs.append( MakeSecParm( "Knockdown",   "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
 			secs.append( MakeSecParm( "Meds & Ammo", "MEDS, AMMO & ORDNANCE", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife", true ) )
+			secs.append( MakeSecParm( "Survival Items", "SURVIVAL ITEMS & COPYCAT KITS", SetupSurvivalLootSafe, "gadget", true ) )
 			secs.append( MakeSecParm( "Attachments", "ALL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
 			break
 

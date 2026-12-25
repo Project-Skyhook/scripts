@@ -111,7 +111,7 @@
 	"ammo_clip_random_loss_on_npc_drop" "0.600000"
 	"ammo_min_to_fire" "173"
 	"ammo_per_shot" "1"
-	"regen_ammo_refill_rate" "0"
+	"regen_ammo_refill_rate" "1.440000"
 	"regen_ammo_refill_start_delay" "0.000000"
 	"offhand_hybrid_switch_on_attack" "0"
 	"cycle_to_next_when_out_of_ammo" "0"

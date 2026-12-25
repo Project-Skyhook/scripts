@@ -25,6 +25,7 @@ global function CopycatKit_UpdateHud
 global const string COPYCAT_KIT_REFS = "mp_ability_copycat_kit_bloodhound_sonar mp_ability_copycat_kit_horizon_elevator mp_ability_copycat_kit_mirage_holopilot mp_ability_copycat_kit_wraith_phase_walk mp_ability_copycat_kit_catalyst_wall mp_ability_copycat_kit_octane_pad mp_ability_copycat_kit_ash_phase_blade mp_ability_copycat_kit_caustic_grenade_gas"
 
 const string COPYCAT_KIT_PREFIX = "mp_ability_copycat_kit"
+const string COPYCAT_KIT_ULTIMATES = "mp_weapon_ferro_wall mp_weapon_jump_pad mp_weapon_phase_breach mp_weapon_grenade_gas"
 const string COPYCAT_KIT_HUD_SIGNAL = "CopycatKitHudUpdated"
 const float COPYCAT_KIT_MAX_KEPT_CHARGE = 0.8
 const float COPYCAT_KIT_LEND_TIME = 25.0
@@ -182,7 +183,7 @@ void function CopycatKit_TakeAbility( entity player, float maxKeptCharge )
 
 bool function CopycatKit_IsUltimate( string ability )
 {
-	return GetWeaponInfoFileKeyField_GlobalString( ability, "weapon_type_flags" ) == "WPT_ULTIMATE"
+	return split( COPYCAT_KIT_ULTIMATES, " " ).contains( ability )
 }
 
 
