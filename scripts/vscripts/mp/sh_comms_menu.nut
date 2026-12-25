@@ -309,7 +309,7 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 	}
 
 	asset menuAsset = $"ui/comms_menu.rpak"
-	file.menuOptionRuiAsset = $""
+	file.menuOptionRuiAsset = $"ui/comms_menu_icon_default.rpak"
 	if ( commsMenuStyle in file.menuRuiOverrides )
 	{
 		CommsMenuRuiOverride layout = file.menuRuiOverrides[commsMenuStyle]
