@@ -22,6 +22,9 @@ void function InitSurveys()
 float lastSurveyDisplayTime = 0.0
 bool function TryOpenSurvey( int surveyType )
 {
+	if ( !IsConnected() )
+		return false
+
 	if ( !GetConVarBool( "pin_opt_in" ) || !MeetsAgeRequirements() )
 		return false
 
