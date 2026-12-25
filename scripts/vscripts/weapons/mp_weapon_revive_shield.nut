@@ -291,7 +291,7 @@ string function Axiom_EditKnockdownLootDesc( string lootRef, entity player, stri
 /// Loot Management ///
 ///////////////////////
 #if SERVER
-void function PassiveAxiom_OnPlayerLootPickUp( entity player, entity lootPickup, string ref, int unitsPickedUp, bool willDestroy, entity deathBox, int pickupFlags )
+void function PassiveAxiom_OnPlayerLootPickUp( entity player, entity lootPickup, string ref, bool willDestroy )
 {
 	if ( !(PlayerHasPassive( player, ePassives.PAS_AXIOM )) )
 		return

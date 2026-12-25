@@ -1106,7 +1106,7 @@ string function ValkUlt_UseOverrideText( entity proxy )
 		return "#SKYWARD_ALLY_CANCEL_PROMPT"
 	}
 
-	if ( user == valk || !ValkUlt_CanUseAlly( user, proxy, 0 ) )
+	if ( user == valk || !ValkUlt_CanUseAlly( user, proxy ) )
 		return ""
 
 	return "#SKYWARD_ALLY_USE_PROMPT"
@@ -1115,7 +1115,7 @@ string function ValkUlt_UseOverrideText( entity proxy )
 #endif
 
 // Can use function for use proxy
-bool function ValkUlt_CanUseAlly( entity ally, entity proxy, int useFlags )
+bool function ValkUlt_CanUseAlly( entity ally, entity proxy )
 {
 	entity valk = proxy.GetParent()
 
@@ -1176,7 +1176,7 @@ void function ValkUlt_AllyUse( entity proxy, entity ally, int useInputFlags )
 	if ( ally.p.nextAllowUseValkUltTime > Time() )
 		return
 
-	if ( !ValkUlt_CanUseAlly( ally, proxy, useInputFlags ) )
+	if ( !ValkUlt_CanUseAlly( ally, proxy ) )
 		return
 
 	entity valk = proxy.GetParent()

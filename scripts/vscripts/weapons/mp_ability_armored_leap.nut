@@ -7755,7 +7755,7 @@ bool function CastleWall_HasLOSToTarget( entity trophy, entity target, entity ca
 //////////////////////////////////
 ///// Manual Wall Destroy ///////
 /////////////////////////////////
-bool function CastleWall_CanUse( entity player, entity ent, int useFlags )
+bool function CastleWall_CanUse( entity player, entity ent )
 {
 	if ( ! IsValid( player ) )
 		return false
@@ -8013,7 +8013,7 @@ string function CastleWall_UseTextOverride( entity ent )
 	entity player = GetLocalViewPlayer()
 	int playerTeam = player.GetTeam()
 
-	if ( !CastleWall_CanUse( player, ent, USE_FLAG_NONE ) )
+	if ( !CastleWall_CanUse( player, ent ) )
 	{
 		CustomUsePrompt_Hide()
 
