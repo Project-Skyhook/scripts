@@ -9,6 +9,10 @@ global function OnWeaponPrimaryAttack_weapon_tesla_trap
 global function CodeCallback_TeslaTrapCrossed
 
 #if SERVER
+global function AddTeslaTrapTriggeredCallback
+global function TeslaTrap_MakeEntityRealTimeObstructor
+global function TeslaTrap_CancelPlacement
+global function TeslaTrap_AreTrapsLinked
 #endif // SERVER
 
 #if CLIENT
@@ -21,6 +25,7 @@ global function TeslaTrap_OnPlayerTeamChanged
 
 global const string TESLA_TRAP_NAME = "tesla_trap"
 global const string TESLA_TRAP_PROXY_NAME = "tesla_trap_proxy"
+const string TESLA_TRAP_WEAPON_NAME = "mp_weapon_tesla_trap"
 const int TESLA_TRAP_MAX_TRAPS = 12
 
 const asset TESLA_TRAP_FX = $"P_wpn_arcTrap"
@@ -92,6 +97,8 @@ const float TESLA_TRAP_DROP_DURATION = 0.5
 const float TESLA_TRAP_DURATION = 0.6
 const float TESLA_TRAP_COOLDOWN = 6.0
 const float TESLA_TRAP_ACTIVATE_DELAY = 1.0
+const float TESLA_TRAP_REACTIVATE_DELAY = 1.1
+const float TESLA_TRAP_EMP_DURATION = 3.0
 const float TESLA_TRAP_CONE_HEIGHT_OFFSET = 24.0
 
 const float TESLA_TRAP_LINK_HEIGHT = 24.0
@@ -186,7 +193,37 @@ struct FramePlacementInfo
 }
 
 #if SERVER
-#endif //
+struct TeslaTrapLinkTriggerData
+{
+	int mainTrapID
+	int otherTrapID
+}
+
+struct TeslaTrapLinkFXData
+{
+	int              numFXLinks
+	array<entity>    damageFXs
+	entity           linkTrigger
+	array<entity>    controlPoints
+}
+
+struct TeslaTrapData
+{
+	int                               id
+	entity                            trap
+	array< int >                      linkedTrapIDs
+	table< int, TeslaTrapLinkFXData > linkFXData
+	bool                              pickedUp = false
+	int                               maxBeamCount
+}
+
+struct TeslaTrapTimes
+{
+	float nextDamageTime 	= 0.0
+	float nextPingTime		= 0.0
+	float nextVOTime		= 0.0
+}
+#endif // SERVER
 
 #if CLIENT
 struct TrapMinimapData
@@ -199,7 +236,21 @@ struct TrapMinimapData
 struct
 {
 	#if SERVER
-	#endif //
+		int                                        nextTrapId = 0
+		array < void functionref( entity, var ) >  teslaTrapTriggerCallbacks = []
+		table < int, TeslaTrapData >               trapData
+		table < entity, int >                      activeTrapIds
+		table < entity, array< entity > >          activePlayerTraps
+		table < entity, TeslaTrapLinkTriggerData > linkTriggerData
+		table < entity, float >                    weaponConfigured
+		table < entity, bool >                     hasPlacedLinkedTrap
+		table < entity, float >                    lastTacticalVOTime
+		table < entity, float >                    lastTacticalStowedVOTime
+		int                                        realTimeObstructorArrayIndex
+		int                                        scriptManagedTrapArrayID
+		table < entity, TeslaTrapTimes >           trapTimes
+		table < entity, bool >                     playerPickupLocked
+	#endif // SERVER
 
 	table< entity, TeslaTrapSortingData > trapSortingData    //
 	table< entity, entity >               focalTrap
@@ -246,7 +297,24 @@ function MpWeaponTeslaTrap_Init()
 	PrecacheModel( TESLA_TRAP_TRIGGER_RADIUS_MODEL )
 
 	#if SERVER
-	#endif //
+		file.scriptManagedTrapArrayID = CreateScriptManagedEntArray()
+		file.realTimeObstructorArrayIndex = CreateScriptManagedEntArray()
+
+		AddDamageCallbackSourceID( eDamageSourceId.mp_weapon_tesla_trap, TeslaTrap_DamagedTarget )
+		AddCallback_OnClientConnected( TeslaTrap_OnPlayerConnected )
+		AddCallback_OnClientDisconnected( TeslaTrap_OnPlayerDisconnected )
+
+		RegisterSignal( "TeslaTrap_Activate" )
+		RegisterSignal( "TeslaTrap_Deploy" )
+		RegisterSignal( "TeslaTrap_Linked" )
+		RegisterSignal( "TeslaTrap_Unlinked" )
+		RegisterSignal( "TeslaTrap_PickedUp" )
+		RegisterSignal( "TeslaTrap_LinkObstructed" )
+		RegisterSignal( "TeslaTrap_DamageFXStop" )
+
+		AddSpawnCallback( "prop_script", TeslaTrap_OnPropScriptSpawned )
+		AddCallback_GameStateEnter( eGameState.WinnerDetermined, TeslaTrap_OnWinnerDetermined )
+	#endif // SERVER
 
 	#if CLIENT
 		PrecacheParticleSystem( TESLA_TRAP_PLACE_RANGE_FX )
@@ -263,7 +331,7 @@ function MpWeaponTeslaTrap_Init()
 		RegisterSignal( "TeslaTrap_StopPlacementProxy" )
 		RegisterSignal( "TeslaTrap_StopHudIconUpdate" )
 
-		// RegisterNetworkedVariableChangeCallback_ent( "focalTrap", OnFocusTrapChanged )
+		RegisterNetworkedVariableChangeCallback_ent( "focalTrap", OnFocusTrapChanged )
 
 		AddCallback_PlayerClassActuallyChanged( TeslaTrap_OnPlayerClassChanged )
 		AddCallback_OnPlayerChangedTeam( TeslaTrap_OnPlayerTeamChanged )
@@ -271,6 +339,34 @@ function MpWeaponTeslaTrap_Init()
 }
 
 #if SERVER
+void function TeslaTrap_MakeEntityRealTimeObstructor( entity ent )
+{
+	AddToScriptManagedEntArray( file.realTimeObstructorArrayIndex, ent )
+}
+
+void function TeslaTrap_OnPlayerConnected( entity player )
+{
+	file.hasPlacedLinkedTrap[ player ] <- false
+	file.lastTacticalVOTime[ player ] <- -100.0
+	file.lastTacticalStowedVOTime[ player ] <- -100.0
+	file.activePlayerTraps[ player ] <- []
+}
+
+void function TeslaTrap_OnPlayerDisconnected( entity player )
+{
+	if ( player in file.trapTimes )
+		delete file.trapTimes[ player ]
+	if ( player in file.hasPlacedLinkedTrap )
+		delete file.hasPlacedLinkedTrap[ player ]
+	if ( player in file.lastTacticalVOTime )
+		delete file.lastTacticalVOTime[ player ]
+	if ( player in file.lastTacticalStowedVOTime )
+		delete file.lastTacticalStowedVOTime[ player ]
+	if ( player in file.activePlayerTraps )
+		delete file.activePlayerTraps[ player ]
+	if ( player in file.playerPickupLocked )
+		delete file.playerPickupLocked[ player ]
+}
 #endif // SERVER
 
 #if CLIENT
@@ -306,6 +402,16 @@ void function OnWeaponActivate_weapon_tesla_trap( entity weapon )
 	StatusEffect_AddEndless( ownerPlayer, statusEffect, 1.0 )
 
 	#if SERVER
+		if ( ownerPlayer in file.hasPlacedLinkedTrap )
+			file.hasPlacedLinkedTrap[ ownerPlayer ] = false
+
+		TeslaTrap_SetPlacementMaxLinksToDefault( weapon )
+		file.weaponConfigured[ weapon ] <- Time() + TESLA_TRAP_CANCEL_DELAY
+
+		AddButtonPressedPlayerInputCallback( ownerPlayer, IN_ZOOM, TeslaTrap_AttemptRemotePickup )
+		AddButtonPressedPlayerInputCallback( ownerPlayer, IN_ZOOM_TOGGLE, TeslaTrap_AttemptRemotePickup )
+		AddButtonReleasedPlayerInputCallback( ownerPlayer, IN_ZOOM, TeslaTrap_ReleasePickup )
+		AddButtonReleasedPlayerInputCallback( ownerPlayer, IN_ZOOM_TOGGLE, TeslaTrap_ReleasePickup )
 	#endif
 }
 
@@ -324,6 +430,30 @@ void function OnWeaponDeactivate_weapon_tesla_trap( entity weapon )
 	StatusEffect_StopAllOfType( ownerPlayer, eStatusEffect.placing_tesla_trap )
 
 	#if SERVER
+		if ( ownerPlayer in file.hasPlacedLinkedTrap )
+		{
+			if ( file.hasPlacedLinkedTrap[ ownerPlayer ] && IsAlive( ownerPlayer ) )
+			{
+				float lastStowVO = (ownerPlayer in file.lastTacticalStowedVOTime) ? file.lastTacticalStowedVOTime[ ownerPlayer ] : -100.0
+				if ( lastStowVO + TESLA_TRAP_PLACEMENT_END_VO_DBOUNCE <= Time() )
+				{
+					file.lastTacticalStowedVOTime[ ownerPlayer ] <- Time()
+					PlayBattleChatterLineToSpeakerAndTeam( ownerPlayer, "bc_tactical" )
+				}
+			}
+
+			file.hasPlacedLinkedTrap[ ownerPlayer ] = false
+		}
+
+		TeslaTrap_ReleasePickup( ownerPlayer )
+
+		TeslaTrap_SetPlacementMaxLinksToDefault( weapon )
+		TeslaTrap_RemoveDoubleLinkMode( weapon )
+		TeslaTrap_ClearFocalTrapForPlayer( ownerPlayer )
+		RemoveButtonPressedPlayerInputCallback( ownerPlayer, IN_ZOOM, TeslaTrap_AttemptRemotePickup )
+		RemoveButtonPressedPlayerInputCallback( ownerPlayer, IN_ZOOM_TOGGLE, TeslaTrap_AttemptRemotePickup )
+		RemoveButtonReleasedPlayerInputCallback( ownerPlayer, IN_ZOOM, TeslaTrap_ReleasePickup )
+		RemoveButtonReleasedPlayerInputCallback( ownerPlayer, IN_ZOOM_TOGGLE, TeslaTrap_ReleasePickup )
 	#endif // SERVER
 }
 
@@ -383,6 +513,18 @@ bool function OnWeaponAttemptOffhandSwitch_weapon_tesla_trap( entity weapon )
 	}
 
 #if SERVER
+	if ( weapon in file.weaponConfigured )
+	{
+		if ( file.weaponConfigured[ weapon ] > Time() )
+		{
+			file.weaponConfigured[ weapon ] = Time() + TESLA_TRAP_CANCEL_DELAY
+			return false
+		}
+		else
+		{
+			file.weaponConfigured[ weapon ] = Time() + TESLA_TRAP_CANCEL_DELAY
+		}
+	}
 #endif // SERVER
 
 	#if CLIENT
@@ -418,6 +560,37 @@ var function OnWeaponPrimaryAttack_weapon_tesla_trap( entity weapon, WeaponPrima
 		return 0
 	}
 
+	#if SERVER
+		if ( ownerPlayer in file.playerPickupLocked )
+			return 0
+
+		if ( IsValid( placementInfo.snapTo ) && TeslaTrap_PlayerHasFocalTrap( ownerPlayer ) )
+		{
+			entity focalTrap = TeslaTrap_GetFocalTrapForPlayer( ownerPlayer )
+			if ( (focalTrap in file.activeTrapIds) && (placementInfo.snapTo in file.activeTrapIds) )
+			{
+				int id                  = file.activeTrapIds[ focalTrap ]
+				int otherID             = file.activeTrapIds[ placementInfo.snapTo ]
+				TeslaTrapData trapData  = file.trapData[ id ]
+				TeslaTrapData otherData = file.trapData[ otherID ]
+
+				if ( trapData.trap.GetTeam() == ownerPlayer.GetTeam() )
+					TeslaTrap_AttemptTrapLink( trapData, otherData, placementInfo )
+				else
+					TeslaTrap_AttemptTrapLink( otherData, trapData, placementInfo )
+
+				weapon.StartCustomActivity( "ACT_VM_SECONDARYATTACK", 0 )
+			}
+		}
+		else
+		{
+			thread TeslaTrap_Deploy( ownerPlayer, placementInfo )
+		}
+
+		TeslaTrap_SetPlacementMaxLinksToExtend( weapon )
+		TeslaTrap_RemoveDoubleLinkMode( weapon )
+	#endif
+
 	PlayerUsedOffhand( ownerPlayer, weapon, true, null, {pos = placementInfo.origin} )
 
 	if ( IsValid( placementInfo.snapTo ) )
@@ -433,13 +606,9 @@ var function OnWeaponPrimaryAttack_weapon_tesla_trap( entity weapon, WeaponPrima
 		return 0
 	}
 	else
-		printf("aaaaaaa")
-		#if SERVER
-			thread WeaponMakesTeslaTrap(weapon, TESLA_TRAP_MODEL, placementInfo)
-			// TODO: only play this line the first time place places her fence per tac use
-			PlayBattleChatterLineToSpeakerAndTeam( ownerPlayer, "bc_tactical" )
-		#endif
-		return  weapon.GetAmmoPerShot()
+	{
+		return weapon.GetAmmoPerShot()
+	}
 }
 
 TeslaTrapPlacementInfo function TeslaTrap_GetPlacementInfo( entity player, entity proxy, bool ignorePlacedTraps = false, int maxFallbacks = 3 )
@@ -812,6 +981,40 @@ entity function TeslaTrap_CreateTrapPlacementProxy( asset modelName )
 }
 
 #if SERVER
+void function TeslaTrap_CancelPlacement( entity player )
+{
+	if ( player.IsUsingOffhandWeapon( eActiveInventorySlot.mainHand ) )
+	{
+		entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+		if ( !IsValid( activeWeapon ) )
+			return
+
+		if ( activeWeapon.GetWeaponClassName() != TESLA_TRAP_WEAPON_NAME )
+			return
+
+		if ( (activeWeapon in file.weaponConfigured) && file.weaponConfigured[ activeWeapon ] > Time() )
+			return
+
+		file.weaponConfigured[ activeWeapon ] <- Time() + TESLA_TRAP_CANCEL_DELAY
+		SwapToLastEquippedPrimary( player )
+	}
+}
+
+void function TeslaTrap_SetPlacementMaxLinksToDefault( entity weapon )
+{
+	weapon.SetScriptFlags0( 0 )
+}
+
+void function TeslaTrap_SetPlacementMaxLinksToExtend( entity weapon )
+{
+	weapon.SetScriptFlags0( 1 )
+}
+
+void function TeslaTrap_RemoveDoubleLinkMode( entity weapon )
+{
+	if ( weapon.HasMod( "double_link_mod" ) )
+		weapon.RemoveMod( "double_link_mod" )
+}
 #endif // SERVER
 
 int function TeslaTrap_GetPlacementMaxLinks( entity player )
@@ -1025,7 +1228,873 @@ void function TeslaTrap_PlacementProxy( entity player, asset model )
 */
 
 #if SERVER
-#endif //
+void function TeslaTrap_AddLimitedPlayerTrap( entity owner, entity trap )
+{
+	if ( !IsValid( owner ) )
+		return
+
+	if ( !(owner in file.activePlayerTraps) )
+		file.activePlayerTraps[ owner ] <- []
+
+	array<entity> traps = file.activePlayerTraps[ owner ]
+	for ( int i = traps.len() - 1; i >= 0; i-- )
+	{
+		if ( !IsValid( traps[ i ] ) || traps[ i ].GetScriptName() != TESLA_TRAP_NAME )
+			traps.remove( i )
+	}
+
+	traps.append( trap )
+
+	while ( traps.len() > TESLA_TRAP_MAX_TRAPS )
+	{
+		entity oldest = traps[ 0 ]
+		traps.remove( 0 )
+		if ( IsValid( oldest ) && oldest != trap )
+			oldest.Signal( "TeslaTrap_PickedUp" )
+	}
+}
+
+void function TeslaTrap_RemoveLimitedPlayerTrap( entity owner, entity trap )
+{
+	if ( !IsValid( owner ) || !(owner in file.activePlayerTraps) )
+		return
+
+	file.activePlayerTraps[ owner ].removebyvalue( trap )
+}
+
+void function TeslaTrap_Deploy( entity owner, TeslaTrapPlacementInfo placementInfo )
+{
+	vector origin = placementInfo.origin
+	vector angles = placementInfo.angles
+
+	bool ownedTrap = IsValid( owner )
+	int team       = ownedTrap ? owner.GetTeam() : TEAM_UNASSIGNED
+
+	entity trap = CreatePropScript_NoDispatchSpawn( TESLA_TRAP_PROXY_MODEL, origin, angles, SOLID_VPHYSICS )
+	trap.kv.collisionGroup = TRACE_COLLISION_GROUP_BLOCK_WEAPONS
+	SetTeam( trap, team )
+	trap.DisableHibernation()
+	trap.SetMaxHealth( TESLA_TRAP_HEALTH )
+	trap.SetHealth( TESLA_TRAP_HEALTH )
+	trap.SetTakeDamageType( DAMAGE_YES )
+	trap.SetDamageNotifications( false )
+	trap.SetDeathNotifications( false )
+	trap.SetScriptName( TESLA_TRAP_NAME )
+	trap.SetIgnorePredictedTriggerTypes( TT_JUMP_PAD )
+	SetTargetName( trap, TESLA_TRAP_NAME )
+	trap.SetBlocksRadiusDamage( false )
+	DispatchSpawn( trap )
+
+	trap.SetOrigin( origin )
+	trap.SetAngles( angles )
+
+	if ( ownedTrap )
+	{
+		trap.SetOwner( owner )
+		trap.SetBossPlayer( owner )
+		trap.RemoveFromAllRealms()
+		trap.AddToOtherEntitysRealms( owner )
+	}
+
+	trap.Minimap_SetCustomState( eMinimapObject_prop_script.ARC_TRAP )
+	trap.Minimap_AlwaysShow( trap.GetTeam(), null )
+	trap.Minimap_SetObjectScale( 0.02 )
+
+	if ( IsValid( placementInfo.parentTo ) )
+		trap.SetParent( placementInfo.parentTo )
+
+	trap.SetCanBeMeleed( false )
+	SetVisibleEntitiesInConeQueriableEnabled( trap, false )
+
+	AddSonarDetectionForPropScript( trap )
+
+	if ( ownedTrap )
+		thread TrapDestroyOnRoundEnd( owner, trap )
+
+	EndSignal( trap, "OnDestroy", "TeslaTrap_PickedUp" )
+
+	thread TeslaTrap_WaitForPickup( trap )
+
+	if ( ownedTrap )
+		EmitSoundOnEntity( trap, TESLA_TRAP_PLACEMENT_SOUND )
+
+	trap.SetBoundingBox( TESLA_TRAP_BOUND_MINS, TESLA_TRAP_BOUND_MAXS )
+	trap.SetTouchTriggers( true )
+	trap.EnableAttackableByAI( AI_PRIORITY_NO_THREAT, 0, 0 )
+
+	trap.SetCanBeMeleed( true )
+	SetVisibleEntitiesInConeQueriableEnabled( trap, false )
+
+	AddEntityCallback_OnDamaged( trap, TeslaTrap_OnTrapDamaged )
+	AddEntityCallback_OnPostDamaged( trap, TeslaTrap_OnTrapPostDamaged )
+
+	trap.Anim_PlayOnly( "prop_fence_idle" )
+	trap.Anim_DisableUpdatePosition()
+	int proxyHeightIndex = trap.LookupPoseParameterIndex( "Height" )
+	trap.SetPoseParameter( proxyHeightIndex, 0 )
+
+	float height = TESLA_TRAP_LINK_HEIGHT * TESLA_TRAP_LINK_FX_COUNT
+	int id       = file.nextTrapId
+
+	TeslaTrapData data
+	data.id = id
+	data.trap = trap
+	data.linkedTrapIDs = []
+	data.maxBeamCount = int( height / TESLA_TRAP_LINK_HEIGHT )
+
+	file.trapData[ file.nextTrapId ] <- data
+	file.activeTrapIds[ trap ] <- file.nextTrapId
+	file.nextTrapId++
+
+	if ( ownedTrap && TeslaTrap_PlayerHasFocalTrap( owner ) )
+	{
+		entity otherTrap = TeslaTrap_GetFocalTrapForPlayer( owner )
+		if ( IsValid( otherTrap ) && (otherTrap in file.activeTrapIds) )
+		{
+			int otherID             = file.activeTrapIds[ otherTrap ]
+			TeslaTrapData otherData = file.trapData[ otherID ]
+			TeslaTrap_AttemptTrapLink( data, otherData, placementInfo )
+		}
+	}
+	else if ( IsValid( placementInfo.forceLinkTo ) && (placementInfo.forceLinkTo in file.activeTrapIds) )
+	{
+		entity otherTrap        = placementInfo.forceLinkTo
+		int otherID             = file.activeTrapIds[ otherTrap ]
+		TeslaTrapData otherData = file.trapData[ otherID ]
+		TeslaTrap_AttemptTrapLink( data, otherData, placementInfo )
+	}
+
+	if ( ownedTrap )
+	{
+		TeslaTrap_SetFocalTrapForPlayer( owner, data.trap )
+		TeslaTrap_AddLimitedPlayerTrap( owner, trap )
+	}
+
+	thread TeslaTrap_CheckForPostIntersection( data )
+
+	OnThreadEnd(
+		function() : ( owner, trap, id )
+		{
+			TeslaTrap_RemoveLimitedPlayerTrap( owner, trap )
+
+			if ( IsValid( trap ) )
+			{
+				trap.NotSolid()
+				if ( IsValid( owner ) && IsAlive( owner ) )
+				{
+					if ( trap in file.activeTrapIds )
+					{
+						int curId              = file.activeTrapIds[ trap ]
+						TeslaTrapData trapData = file.trapData[ curId ]
+
+						if ( trapData.pickedUp && trapData.linkedTrapIDs.len() == 1 )
+						{
+							int otherID = trapData.linkedTrapIDs[ 0 ]
+							if ( otherID in file.trapData )
+							{
+								TeslaTrapData otherData = file.trapData[ otherID ]
+								if ( IsValid( otherData.trap ) )
+									TeslaTrap_SetFocalTrapForPlayer( owner, otherData.trap )
+							}
+						}
+					}
+				}
+
+				trap.SetScriptName( "tesla_trap_dead" )
+				trap.Dissolve( ENTITY_DISSOLVE_CORE, <0, 0, 0>, 500 )
+
+				int mainHeightIndex = trap.LookupPoseParameterIndex( "Height" )
+				trap.Anim_PlayOnly( "prop_fence_idle" )
+				trap.Anim_DisableUpdatePosition()
+				trap.SetPoseParameterOverTime( mainHeightIndex, 0, 1.0 )
+
+				RemoveSonarDetectionForPropScript( trap )
+			}
+
+			TeslaTrap_UnlinkAllFromTraps( owner, id )
+			if ( id in file.trapData )
+				delete file.trapData[ id ]
+			if ( trap in file.activeTrapIds )
+				delete file.activeTrapIds[ trap ]
+		}
+	)
+
+	WaitFrame()
+
+	TeslaTrap_PlayTrapPlaceFX( trap )
+
+	wait TESLA_TRAP_DEPLOY_DELAY
+
+	while ( true )
+	{
+		trap.WaitSignal( "TeslaTrap_Unlinked" )
+	}
+}
+
+void function AddTeslaTrapTriggeredCallback( void functionref( entity, var ) callback )
+{
+	file.teslaTrapTriggerCallbacks.append( callback )
+}
+
+entity function AutoPingForTrapDetection( entity playerOwner, entity targetEnt, entity trap, vector position )
+{
+	if ( playerOwner.IsPlayer() )
+		EmitSoundOnEntityOnlyToPlayer( playerOwner, playerOwner, TESLA_TRAP_DAMAGE_SPARK_SOUND )
+
+	entity wp = CreateWaypoint_BasicPos( position, "", TESLA_TRAP_ACTIVATED_ICON )
+	wp.SetOwner( trap )
+	wp.SetOnlyTransmitToSingleTeam( playerOwner.GetTeam() )
+
+	thread DelayedDestroyWP( wp )
+	return wp
+}
+
+void function DelayedDestroyWP( entity wp )
+{
+	wp.EndSignal( "OnDestroy" )
+
+	wait 4.0
+
+	wp.Destroy()
+}
+
+void function TeslaTrap_DamagedTarget( entity victim, var damageInfo )
+{
+	foreach ( callback in file.teslaTrapTriggerCallbacks )
+	{
+		callback( victim, damageInfo )
+	}
+
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( IsValid( attacker ) )
+	{
+		if ( IsFriendlyTeam( attacker.GetTeam(), victim.GetTeam() ) && attacker != victim )
+			DamageInfo_ScaleDamage( damageInfo, 0 )
+	}
+
+	if ( IsValid( victim ) && victim.IsPlayer() )
+	{
+		StatusEffect_AddTimed( victim, eStatusEffect.emp, 1.0, TESLA_TRAP_EMP_DURATION, 1.0 )
+		StatusEffect_AddTimed( victim, eStatusEffect.move_slow, 0.5, TESLA_TRAP_EMP_DURATION, 1.0 )
+		StatusEffect_AddTimed( victim, eStatusEffect.turn_slow, 0.5, TESLA_TRAP_EMP_DURATION, 1.0 )
+	}
+}
+
+void function TeslaTrap_OnTrapDamaged( entity trapProxy, var damageInfo )
+{
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) )
+		return
+
+	int trapTeam       = trapProxy.GetTeam()
+	int attackerTeam   = attacker.GetTeam()
+	int damageSourceID = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+
+	if ( IsFriendlyTeam( attackerTeam, trapTeam ) )
+	{
+		DamageInfo_ScaleDamage( damageInfo, 0.0 )
+		return
+	}
+
+	entity inflictor = DamageInfo_GetInflictor( damageInfo )
+	if ( !IsValid( inflictor ) )
+		return
+
+	int inflictorTeam = inflictor.GetTeam()
+	if ( IsFriendlyTeam( inflictorTeam, trapTeam ) )
+	{
+		DamageInfo_ScaleDamage( damageInfo, 0.0 )
+		return
+	}
+
+	if ( damageSourceID == eDamageSourceId.mp_weapon_tesla_trap )
+	{
+		DamageInfo_ScaleDamage( damageInfo, 0.0 )
+		return
+	}
+}
+
+void function TeslaTrap_OnTrapPostDamaged( entity trapProxy, var damageInfo )
+{
+	entity attacker = DamageInfo_GetAttacker( damageInfo )
+	if ( !IsValid( attacker ) )
+		return
+
+	entity inflictor = DamageInfo_GetInflictor( damageInfo )
+	if ( !IsValid( inflictor ) )
+		return
+
+	if ( !IsValid( trapProxy ) )
+		return
+
+	float damage = DamageInfo_GetDamage( damageInfo )
+	if ( damage <= 0 )
+		return
+
+	DamageInfo_ScaleDamage( damageInfo, 0 )
+
+	int maxHealth   = trapProxy.GetMaxHealth()
+	int health      = trapProxy.GetHealth()
+	float newHealth = max( health - damage, 0.0 )
+
+	if ( newHealth <= 0 )
+	{
+		DamageInfo_AddCustomDamageType( damageInfo, DF_CRITICAL )
+
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_TESLA_TRAP, trapProxy, trapProxy.GetOrigin(), attacker.GetTeam(), attacker )
+
+		TeslaTrap_PlayTrapDestroyFX( trapProxy )
+		EmitSoundAtPosition( TEAM_UNASSIGNED, trapProxy.GetOrigin(), TESLA_TRAP_DESTROY_SOUND, trapProxy )
+	}
+	else
+	{
+		float healthFrac = newHealth / maxHealth
+		if ( healthFrac <= 0.99 )
+			TeslaTrap_PlayTrapDamagedFX( trapProxy )
+	}
+
+	if ( attacker.IsPlayer() )
+	{
+		attacker.NotifyDidDamage( trapProxy, DamageInfo_GetHitBox( damageInfo ), DamageInfo_GetDamagePosition( damageInfo ),
+									DamageInfo_GetCustomDamageType( damageInfo ), damage, DamageInfo_GetDamageFlags( damageInfo ),
+									DamageInfo_GetHitGroup( damageInfo ), DamageInfo_GetWeapon( damageInfo ), DamageInfo_GetDistFromAttackOrigin( damageInfo ) )
+	}
+
+	trapProxy.SetHealth( newHealth )
+}
+
+void function TeslaTrap_PlayTrapPlaceFX( entity trapProxy )
+{
+	int placeFXID       = GetParticleSystemIndex( TESLA_TRAP_PLACE_FX )
+	int placeFXAttachID = trapProxy.LookupAttachment( "REF" )
+	StartParticleEffectOnEntity_ReturnEntity( trapProxy, placeFXID, FX_PATTACH_POINT_FOLLOW, placeFXAttachID )
+}
+
+void function TeslaTrap_PlayTrapDestroyFX( entity trapProxy )
+{
+	if ( trapProxy.GetModelName() != TESLA_TRAP_PROXY_MODEL )
+		return
+
+	int poseIndex        = trapProxy.LookupPoseParameterIndex( "height" )
+	float heightPose     = trapProxy.GetPoseParameter( poseIndex )
+	int damageFXID       = heightPose > 0 ? GetParticleSystemIndex( TESLA_TRAP_DESTROY_FX ) : GetParticleSystemIndex( TESLA_TRAP_DESTROY_CLOSED_FX )
+	int damageFXAttachID = trapProxy.LookupAttachment( "REF" )
+	entity fx            = StartParticleEffectInWorld_ReturnEntity( damageFXID, trapProxy.GetAttachmentOrigin( damageFXAttachID ), trapProxy.GetUpVector() )
+	fx.RemoveFromAllRealms()
+	fx.AddToOtherEntitysRealms( trapProxy )
+}
+
+void function TeslaTrap_PlayTrapDamagedFX( entity trapProxy )
+{
+	int damageFXID = GetParticleSystemIndex( TESLA_TRAP_DAMAGE_SPARK_FX )
+
+	if ( trapProxy.IsMarkedForDeletion() )
+		return
+
+	entity fx = StartParticleEffectOnEntityWithPos_ReturnEntity( trapProxy, damageFXID, FX_PATTACH_ABSORIGIN_FOLLOW, -1, trapProxy.GetUpVector() * 4, VectorToAngles( trapProxy.GetUpVector() ) )
+	fx.RemoveFromAllRealms()
+	fx.AddToOtherEntitysRealms( trapProxy )
+
+	EmitSoundOnEntity( trapProxy, TESLA_TRAP_DAMAGE_SPARK_SOUND )
+}
+
+void function TeslaTrap_LinkTraps( int mainTrapID, int linkTrapID )
+{
+	Assert( mainTrapID != linkTrapID, "Tesla Trap is trying to link to itself." )
+
+	TeslaTrapData mainData  = file.trapData[ mainTrapID ]
+	TeslaTrapData otherData = file.trapData[ linkTrapID ]
+
+	entity owner = mainData.trap.GetOwner()
+	if ( IsValid( owner ) && IsAlive( owner ) )
+	{
+		if ( owner in file.hasPlacedLinkedTrap )
+		{
+			file.hasPlacedLinkedTrap[ owner ] = true
+			float lastVO = (owner in file.lastTacticalVOTime) ? file.lastTacticalVOTime[ owner ] : -100.0
+			if ( lastVO + TESLA_TRAP_LINK_VO_DBOUNCE <= Time() )
+			{
+				file.lastTacticalVOTime[ owner ] <- Time()
+				PlayBattleChatterLineToSpeakerAndTeam( owner, "bc_tactical" )
+			}
+		}
+	}
+
+	TeslaTrap_CreateTrapLinkData( mainData, otherData )
+	mainData.linkedTrapIDs.append( linkTrapID )
+	mainData.trap.LinkToEnt( otherData.trap )
+
+	otherData.linkedTrapIDs.append( mainTrapID )
+	otherData.trap.LinkToEnt( mainData.trap )
+
+	mainData.trap.Signal( "TeslaTrap_Linked" )
+	otherData.trap.Signal( "TeslaTrap_Linked" )
+}
+
+void function TeslaTrap_UnlinkTraps( int mainTrapID, int unlinkTrapID )
+{
+	Assert( mainTrapID != unlinkTrapID, "Tesla Trap is trying to unlink from itself." )
+
+	if ( !(mainTrapID in file.trapData) || !(unlinkTrapID in file.trapData) )
+		return
+
+	TeslaTrapData mainData  = file.trapData[ mainTrapID ]
+	TeslaTrapData otherData = file.trapData[ unlinkTrapID ]
+
+	TeslaTrap_DestroyTrapLinkBeamFX( mainData, otherData )
+
+	int otherIndex = mainData.linkedTrapIDs.find( unlinkTrapID )
+	if ( otherIndex >= 0 )
+		mainData.linkedTrapIDs.fastremove( otherIndex )
+	if ( IsValid( mainData.trap ) && IsValid( otherData.trap ) )
+		mainData.trap.UnlinkFromEnt( otherData.trap )
+
+	int mainIndex = otherData.linkedTrapIDs.find( mainTrapID )
+	if ( mainIndex >= 0 )
+		otherData.linkedTrapIDs.fastremove( mainIndex )
+	if ( IsValid( otherData.trap ) && IsValid( mainData.trap ) )
+		otherData.trap.UnlinkFromEnt( mainData.trap )
+
+	if ( mainData.linkedTrapIDs.len() == 0 && IsValid( mainData.trap ) )
+	{
+		mainData.trap.Anim_PlayOnly( "prop_fence_idle" )
+		mainData.trap.Anim_DisableUpdatePosition()
+		int trapHeightIndex = mainData.trap.LookupPoseParameterIndex( "Height" )
+		mainData.trap.SetPoseParameterOverTime( trapHeightIndex, 0, 1.0 )
+		mainData.trap.Signal( "TeslaTrap_Unlinked" )
+		EmitSoundAtPosition( TEAM_UNASSIGNED, mainData.trap.GetOrigin(), TESLA_TRAP_POST_COLLAPSE_SOUND, mainData.trap )
+	}
+
+	if ( otherData.linkedTrapIDs.len() == 0 && IsValid( otherData.trap ) )
+	{
+		otherData.trap.Anim_PlayOnly( "prop_fence_idle" )
+		otherData.trap.Anim_DisableUpdatePosition()
+		int trapHeightIndex = otherData.trap.LookupPoseParameterIndex( "Height" )
+		otherData.trap.SetPoseParameterOverTime( trapHeightIndex, 0, 1.0 )
+		otherData.trap.Signal( "TeslaTrap_Unlinked" )
+		EmitSoundAtPosition( TEAM_UNASSIGNED, otherData.trap.GetOrigin(), TESLA_TRAP_POST_COLLAPSE_SOUND, otherData.trap )
+	}
+}
+
+bool function TeslaTrap_AttemptTrapLink( TeslaTrapData trapData, TeslaTrapData otherData, TeslaTrapPlacementInfo placementInfo )
+{
+	if ( TeslaTrap_CanLink( trapData.trap, trapData.trap.GetOrigin(), trapData.trap.GetUpVector(), otherData.trap, placementInfo ) )
+	{
+		if ( IsValid( placementInfo.snapTo ) )
+		{
+			TeslaTrap_PlayTrapPlaceFX( otherData.trap )
+			if ( IsValid( placementInfo.connectionOwner ) )
+				EmitSoundOnEntityOnlyToPlayer( placementInfo.connectionOwner, placementInfo.connectionOwner, TESLA_TRAP_PLACEMENT_SOUND )
+		}
+
+		int linkID = otherData.id
+		TeslaTrap_LinkTraps( trapData.id, linkID )
+
+		if ( IsValid( placementInfo.connectionOwner ) )
+		{
+			switch ( otherData.linkFXData.len() )
+			{
+				case 1:
+					TeslaTrap_SetFocalTrapForPlayer( placementInfo.connectionOwner, otherData.trap )
+					break
+
+				case TESLA_TRAP_LINK_COUNT_MAX:
+					TeslaTrap_ClearFocalTrapForPlayer( placementInfo.connectionOwner )
+					break
+			}
+		}
+
+		return true
+	}
+
+	return false
+}
+
+void function TeslaTrap_UnlinkAllFromTraps( entity owner, int trapID )
+{
+	if ( !(trapID in file.trapData) )
+		return
+
+	TeslaTrapData trapData = file.trapData[ trapID ]
+	array<int> unlinkIDs   = clone trapData.linkedTrapIDs
+
+	foreach ( int unlinkID in unlinkIDs )
+	{
+		TeslaTrap_UnlinkTraps( trapID, unlinkID )
+	}
+}
+
+void function TeslaTrap_CreateTrapLinkData( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData )
+{
+	int beamCount      = TeslaTrap_GetLinkLOSBeamCount( mainTrapData.trap.GetOrigin(), mainTrapData.trap.GetUpVector(), otherTrapData.trap.GetOrigin(), otherTrapData.trap.GetUpVector() )
+	int trapBeamCount  = minint( mainTrapData.maxBeamCount, otherTrapData.maxBeamCount )
+	int finalBeamCount = minint( beamCount, trapBeamCount )
+
+	array<entity> damageFXs
+	array<entity> controlPoints
+	for ( int i = 1; i <= finalBeamCount; i++ )
+	{
+		float heightOffset  = TESLA_TRAP_LINK_HEIGHT * i
+		vector otherUp      = otherTrapData.trap.GetUpVector()
+		entity controlPoint = CreateEntity( "info_placement_helper" )
+		SetTargetName( controlPoint, UniqueString( "tesla_beam_cpEnd" ) )
+		int attachID  = otherTrapData.trap.LookupAttachment( "BASE_POINT" )
+		vector origin = otherTrapData.trap.GetAttachmentOrigin( attachID )
+		controlPoint.SetOrigin( origin + (otherUp * heightOffset) )
+		controlPoint.SetParent( otherTrapData.trap, "", true, 0.0 )
+		DispatchSpawn( controlPoint )
+
+		entity damageFX = TeslaTrap_CreateServerDamageBeamWithControlPoint( mainTrapData.trap, TESLA_TRAP_ZAP_FX, controlPoint, heightOffset )
+
+		if ( IsValid( mainTrapData.trap ) )
+		{
+			damageFX.RemoveFromAllRealms()
+			damageFX.AddToOtherEntitysRealms( mainTrapData.trap )
+		}
+
+		controlPoints.append( controlPoint )
+		damageFXs.append( damageFX )
+	}
+
+	mainTrapData.trap.Anim_PlayOnly( "prop_fence_idle" )
+	mainTrapData.trap.Anim_DisableUpdatePosition()
+	otherTrapData.trap.Anim_PlayOnly( "prop_fence_idle" )
+	otherTrapData.trap.Anim_DisableUpdatePosition()
+
+	int mainHeightIndex  = mainTrapData.trap.LookupPoseParameterIndex( "Height" )
+	int otherHeightIndex = otherTrapData.trap.LookupPoseParameterIndex( "Height" )
+
+	if ( mainTrapData.trap.GetPoseParameter( mainHeightIndex ) < finalBeamCount / TESLA_TRAP_POSE_PARAMETER_HEIGHT_MAX )
+	{
+		mainTrapData.trap.SetPoseParameterOverTime( mainHeightIndex, finalBeamCount / TESLA_TRAP_POSE_PARAMETER_HEIGHT_MAX, 1.0 )
+		EmitSoundOnEntity( mainTrapData.trap, TESLA_TRAP_POLE_RISE_SOUND )
+		thread TeslaTrap_PlayPollRiseFXDefered( mainTrapData.trap )
+	}
+
+	if ( otherTrapData.trap.GetPoseParameter( otherHeightIndex ) < finalBeamCount / TESLA_TRAP_POSE_PARAMETER_HEIGHT_MAX )
+	{
+		otherTrapData.trap.SetPoseParameterOverTime( otherHeightIndex, finalBeamCount / TESLA_TRAP_POSE_PARAMETER_HEIGHT_MAX, 1.0 )
+		EmitSoundOnEntity( otherTrapData.trap, TESLA_TRAP_POLE_RISE_SOUND )
+		thread TeslaTrap_PlayPollRiseFXDefered( otherTrapData.trap )
+	}
+
+	TeslaTrap_CreateLinkTriggerCylinder( mainTrapData, otherTrapData, finalBeamCount, damageFXs, controlPoints )
+}
+
+void function TeslaTrap_PlayPollRiseFXDefered( entity trapProxy )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	trapProxy.EndSignal( "OnDestroy" )
+
+	WaitFrame()
+
+	int startAttachID = trapProxy.LookupAttachment( "BASE_POINT" )
+	int startFxId     = GetParticleSystemIndex( TESLA_TRAP_START_FX )
+	StartParticleEffectOnEntity( trapProxy, startFxId, FX_PATTACH_POINT_FOLLOW, startAttachID )
+}
+
+entity function TeslaTrap_CreateServerDamageBeamWithControlPoint( entity trapProxy, asset effect, entity controlPoint, float heightOffset )
+{
+	int attachID      = trapProxy.LookupAttachment( "BASE_POINT" )
+	entity beamSystem = StartParticleEffectOnEntityWithPos_ReturnEntity( trapProxy, GetParticleSystemIndex( effect ), FX_PATTACH_POINT_FOLLOW_NOROTATE, attachID, <0, 0, heightOffset>, <0, 0, 0> )
+
+	beamSystem.kv.VisibilityFlags = ENTITY_VISIBLE_TO_NOBODY
+	beamSystem.kv.cpoint1 = controlPoint.GetTargetName()
+	beamSystem.SetValueForEffectNameKey( effect )
+
+	return beamSystem
+}
+
+vector function TeslaTrap_GetFenceMidpoint( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData )
+{
+	TeslaTrapLinkFXData linkFXData = mainTrapData.linkFXData[ otherTrapData.id ]
+	int beamCount                  = linkFXData.numFXLinks
+	float halfCount                = float( beamCount / 2 ) + 1
+
+	vector mainOffset  = (mainTrapData.trap.GetUpVector() * (halfCount * TESLA_TRAP_LINK_HEIGHT))
+	vector otherOffset = (otherTrapData.trap.GetUpVector() * (halfCount * TESLA_TRAP_LINK_HEIGHT))
+	vector midpoint    = ((mainTrapData.trap.GetOrigin() + mainOffset) + (otherTrapData.trap.GetOrigin() + otherOffset)) / 2
+
+	return midpoint
+}
+
+void function TeslaTrap_HideTrapLinkBeamFX( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData, bool wasObstructed )
+{
+	if ( wasObstructed )
+		return
+
+	if ( !(otherTrapData.id in mainTrapData.linkFXData) )
+		return
+
+	vector origin = TeslaTrap_GetFenceMidpoint( mainTrapData, otherTrapData )
+	EmitSoundAtPosition( TEAM_UNASSIGNED, origin, TESLA_TRAP_LINK_OBSTRUCT_SOUND, mainTrapData.trap )
+}
+
+void function TeslaTrap_DestroyTrapLinkBeamFX( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData )
+{
+	if ( !(otherTrapData.id in mainTrapData.linkFXData) )
+		return
+
+	if ( IsValid( mainTrapData.trap ) && IsValid( otherTrapData.trap ) )
+	{
+		vector origin = TeslaTrap_GetFenceMidpoint( mainTrapData, otherTrapData )
+		EmitSoundAtPosition( TEAM_UNASSIGNED, origin, TESLA_TRAP_LINK_OBSTRUCT_SOUND, mainTrapData.trap )
+	}
+
+	TeslaTrapLinkFXData linkFXData = mainTrapData.linkFXData[ otherTrapData.id ]
+
+	foreach ( entity fx in linkFXData.damageFXs )
+	{
+		if ( IsValid( fx ) )
+			fx.Destroy()
+	}
+
+	if ( IsValid( linkFXData.linkTrigger ) )
+	{
+		if ( linkFXData.linkTrigger in file.linkTriggerData )
+			delete file.linkTriggerData[ linkFXData.linkTrigger ]
+		linkFXData.linkTrigger.Destroy()
+	}
+
+	foreach ( entity controlPoint in linkFXData.controlPoints )
+	{
+		if ( IsValid( controlPoint ) )
+			controlPoint.Destroy()
+	}
+
+	delete mainTrapData.linkFXData[ otherTrapData.id ]
+	if ( mainTrapData.id in otherTrapData.linkFXData )
+		delete otherTrapData.linkFXData[ mainTrapData.id ]
+}
+
+entity function TeslaTrap_CreateLinkTriggerCylinder( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData, int fxCount, array<entity> damageFXs, array<entity> controlPoints )
+{
+	vector mainOrigin  = mainTrapData.trap.GetOrigin() + (mainTrapData.trap.GetUpVector() * ((TESLA_TRAP_LINK_HEIGHT * TESLA_TRAP_LINK_FX_COUNT) * 0.5))
+	vector otherOrigin = otherTrapData.trap.GetOrigin() + (otherTrapData.trap.GetUpVector() * ((TESLA_TRAP_LINK_HEIGHT * TESLA_TRAP_LINK_FX_COUNT) * 0.5))
+
+	vector offset     = (otherOrigin - mainOrigin)
+	vector halfOffset = offset / 2
+
+	vector offsetDir  = Normalize( offset )
+	vector trigOrigin = mainOrigin + halfOffset
+	float trigLength  = Length( offset ) / 2
+	trigLength += 32
+
+	int attachID      = mainTrapData.trap.LookupAttachment( "BASE_POINT" )
+	vector basePos    = mainTrapData.trap.GetAttachmentOrigin( attachID )
+	vector toBasePos  = basePos - mainTrapData.trap.GetOrigin()
+	float proxyOffset = DotProduct( mainTrapData.trap.GetUpVector(), toBasePos )
+
+	entity trigger = CreateEntity( "trigger_cylinder_heavy" )
+	SetTeam( trigger, mainTrapData.trap.GetTeam() )
+	trigger.SetOrigin( trigOrigin )
+	trigger.SetForwardVectorWithUp( CrossProduct( offsetDir, < 0, 0, 1 > ), offsetDir )
+	trigger.SetRadius( TESLA_TRAP_LINK_TRIGGER_RADIUS )
+	trigger.SetAboveHeight( trigLength )
+	trigger.SetBelowHeight( trigLength )
+	trigger.SetTriggerType( TT_TESLA_TRAP )
+	trigger.SetTeslaLink( mainTrapData.trap, otherTrapData.trap, mainTrapData.trap.GetUpVector(), proxyOffset + TESLA_TRAP_LINK_HEIGHT )
+	trigger.SetVertOverride( proxyOffset + (fxCount * TESLA_TRAP_LINK_HEIGHT) )
+	trigger.kv.triggerFilterNpc = "all"
+	trigger.kv.triggerFilterPlayer = "all"
+	trigger.kv.triggerFilterNonCharacter = 0
+
+	if ( IsValid( mainTrapData.trap ) )
+	{
+		trigger.RemoveFromAllRealms()
+		trigger.AddToOtherEntitysRealms( mainTrapData.trap )
+	}
+
+	DispatchSpawn( trigger )
+
+	TeslaTrapLinkTriggerData triggerData
+	triggerData.mainTrapID = mainTrapData.id
+	triggerData.otherTrapID = otherTrapData.id
+	file.linkTriggerData[ trigger ] <- triggerData
+
+	TeslaTrapLinkFXData linkFXData
+	linkFXData.numFXLinks = fxCount
+	linkFXData.damageFXs = damageFXs
+	linkFXData.linkTrigger = trigger
+	linkFXData.controlPoints = controlPoints
+
+	mainTrapData.linkFXData[ otherTrapData.id ] <- linkFXData
+	otherTrapData.linkFXData[ mainTrapData.id ]    <- linkFXData
+
+	trigger.SetOrigin( trigOrigin )
+	trigger.SetForwardVectorWithUp( CrossProduct( offsetDir, < 0, 0, 1 > ), offsetDir )
+	trigger.SetParent( mainTrapData.trap )
+
+	entity owner = mainTrapData.trap.GetOwner()
+	if ( IsValid( owner ) && !(owner in file.trapTimes) )
+	{
+		TeslaTrapTimes initTimes
+		initTimes.nextDamageTime = 0.0
+		initTimes.nextPingTime = 0.0
+		initTimes.nextVOTime = 0.0
+		file.trapTimes[ owner ] <- initTimes
+	}
+
+	trigger.SetObstructedEndTime( Time() + TESLA_TRAP_DEPLOY_DELAY )
+
+	thread TeslaTrap_CheckForRealTimeGeoObstructions( mainTrapData, otherTrapData, trigger )
+
+	return trigger
+}
+
+void function TeslaTrap_CheckForRealTimeGeoObstructions( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData, entity trigger )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	mainTrapData.trap.EndSignal( "OnDestroy" )
+	otherTrapData.trap.EndSignal( "OnDestroy" )
+	trigger.EndSignal( "OnDestroy" )
+
+	float waittime = TESLA_TRAP_REACTIVATE_DELAY - 0.1
+
+	while ( true )
+	{
+		if ( !(otherTrapData.id in mainTrapData.linkFXData) )
+			return
+
+		array<entity> ignoreEnts = GetPlayerArray_Alive()
+		int count                = mainTrapData.linkFXData[ otherTrapData.id ].numFXLinks
+
+		vector mins = TESLA_TRAP_BOUND_MINS
+		vector maxs = TESLA_TRAP_BOUND_MAXS
+		maxs.z = count * TESLA_TRAP_LINK_HEIGHT
+
+		TraceResults hullResults = TraceHull( mainTrapData.trap.GetOrigin() + (mainTrapData.trap.GetUpVector() * TESLA_TRAP_LINK_HEIGHT * 0.5), otherTrapData.trap.GetOrigin() + (otherTrapData.trap.GetUpVector() * TESLA_TRAP_LINK_HEIGHT * 0.5), mins, maxs, ignoreEnts, TRACE_MASK_SOLID | CONTENTS_PLAYERCLIP, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
+		if ( hullResults.fraction < 1.0 && IsValid( hullResults.hitEnt ) )
+		{
+			var hitClass = hullResults.hitEnt.GetNetworkedClassName()
+			if ( hitClass == "func_brush" || hitClass == "script_mover" || hitClass == "func_brush_lightweight" || hullResults.hitEnt.GetScriptName() == "survival_door_plain" )
+			{
+				if ( file.parentToRoot.contains( hullResults.hitEnt.GetScriptName() ) )
+				{
+					float delay = TESLA_TRAP_REACTIVATE_DELAY
+					thread TeslaTrap_SetLinkedTrapsObstructedForDuration( mainTrapData, otherTrapData, delay )
+					wait( delay - 0.2 )
+					continue
+				}
+				else if ( hullResults.hitEnt.GetScriptName() == "survival_door_plain" )
+				{
+					float doorObstructionTime = 0.5
+					thread TeslaTrap_SetLinkedTrapsObstructedForDuration( mainTrapData, otherTrapData, doorObstructionTime )
+					wait( doorObstructionTime )
+					continue
+				}
+			}
+		}
+
+		for ( int i = 1; i <= count; i++ )
+		{
+			vector startOffset
+			vector endOffset
+			if ( (i % 2) == 0 )
+			{
+				startOffset = mainTrapData.trap.GetOrigin() + (mainTrapData.trap.GetUpVector() * (TESLA_TRAP_LINK_HEIGHT * i))
+				endOffset   = otherTrapData.trap.GetOrigin() + (otherTrapData.trap.GetUpVector() * (TESLA_TRAP_LINK_HEIGHT * i))
+			}
+			else
+			{
+				startOffset = otherTrapData.trap.GetOrigin() + (otherTrapData.trap.GetUpVector() * (TESLA_TRAP_LINK_HEIGHT * i))
+				endOffset   = mainTrapData.trap.GetOrigin() + (mainTrapData.trap.GetUpVector() * (TESLA_TRAP_LINK_HEIGHT * i))
+			}
+
+			TraceResults results = TraceLineHighDetail( startOffset, endOffset, ignoreEnts, TESLA_TRAP_TRACE_MASK, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
+
+			if ( results.fraction < 1.0 && IsValid( results.hitEnt ) )
+			{
+				entity hitEnt       = results.hitEnt
+				float disruptionTime = 0.0
+
+				if ( hitEnt.IsWorld() )
+					disruptionTime = 1.1
+				else if ( hitEnt.GetClassName() == "func_brush" )
+					disruptionTime = 1.1
+				else if ( (hitEnt.GetClassName() == "prop_door") && (trigger.GetObstructedEndTime() < Time()) )
+					hitEnt.TakeDamage( hitEnt.GetMaxHealth(), mainTrapData.trap.GetOwner(), mainTrapData.trap, { origin = hitEnt.GetOrigin(), scriptType = DF_EXPLOSION } )
+				else if ( hitEnt.GetClassName() == "phys_bone_follower" )
+					disruptionTime = 1.1
+				else if ( TeslaTrap_EntIsRealTimeObstruction( hitEnt ) )
+					disruptionTime = 1.1
+
+				if ( disruptionTime > 0.0001 )
+					thread TeslaTrap_SetLinkedTrapsObstructedForDuration( mainTrapData, otherTrapData, disruptionTime )
+			}
+		}
+
+		wait waittime
+	}
+}
+
+void function TeslaTrap_CheckForPostIntersection( TeslaTrapData trapData )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	trapData.trap.EndSignal( "OnDestroy" )
+
+	while ( true )
+	{
+		array<entity> ignoreEnts = GetPlayerArray_Alive()
+		ignoreEnts.append( trapData.trap )
+		int count = trapData.maxBeamCount
+
+		int poseIndex    = trapData.trap.LookupPoseParameterIndex( "height" )
+		float heightPose = trapData.trap.GetPoseParameter( poseIndex )
+
+		if ( heightPose > 0 )
+		{
+			int attachID      = trapData.trap.LookupAttachment( "BASE_POINT" )
+			vector basePos    = trapData.trap.GetAttachmentOrigin( attachID )
+			vector startPos   = basePos
+			vector endPos     = trapData.trap.GetOrigin() + (trapData.trap.GetUpVector() * (count * TESLA_TRAP_LINK_HEIGHT))
+			TraceResults results = TraceLineHighDetail( startPos, endPos, ignoreEnts, TESLA_TRAP_TRACE_MASK, TRACE_COLLISION_GROUP_NONE )
+
+			if ( results.fraction < 1.0 && IsValid( results.hitEnt ) )
+			{
+				string hitEntClassname = results.hitEnt.GetClassName()
+				if ( hitEntClassname == "phys_bone_follower" || hitEntClassname == "func_brush" || hitEntClassname == "script_mover" || hitEntClassname == "func_brush_lightweight" )
+				{
+					TeslaTrap_PlayTrapDestroyFX( trapData.trap )
+					trapData.trap.Destroy()
+					return
+				}
+			}
+		}
+
+		wait 0.25
+	}
+}
+
+bool function TeslaTrap_EntIsRealTimeObstruction( entity ent )
+{
+	array<entity> realTimeObstructors = GetScriptManagedEntArray( file.realTimeObstructorArrayIndex )
+	return realTimeObstructors.contains( ent )
+}
+
+void function TeslaTrap_SetLinkedTrapsObstructedForDuration( TeslaTrapData mainTrapData, TeslaTrapData otherTrapData, float duration )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+	if ( !(otherTrapData.id in mainTrapData.linkFXData) )
+		return
+
+	TeslaTrapLinkFXData linkFXData = mainTrapData.linkFXData[ otherTrapData.id ]
+	if ( !IsValid( linkFXData.linkTrigger ) )
+		return
+
+	linkFXData.linkTrigger.Signal( "TeslaTrap_LinkObstructed" )
+	linkFXData.linkTrigger.EndSignal( "TeslaTrap_LinkObstructed" )
+	linkFXData.linkTrigger.EndSignal( "OnDestroy" )
+	mainTrapData.trap.EndSignal( "OnDestroy" )
+	otherTrapData.trap.EndSignal( "OnDestroy" )
+
+	bool wasObstructed = linkFXData.linkTrigger.GetObstructedEndTime() > Time()
+	linkFXData.linkTrigger.SetObstructedEndTime( Time() + duration )
+
+	TeslaTrap_HideTrapLinkBeamFX( mainTrapData, otherTrapData, wasObstructed )
+	wait duration
+}
+#endif // SERVER
 
 entity function TeslaTrap_CalculateFocalTrap( entity player, entity trap )
 {
@@ -1162,8 +2231,8 @@ void function TeslaTrap_SetFocalTrapForPlayer( entity player, entity focalTrap )
 		file.focalTrap[ player ] <- focalTrap
 
 	#if SERVER
-
-	#endif //
+		player.SetPlayerNetEnt( "focalTrap", focalTrap )
+	#endif // SERVER
 }
 
 void function TeslaTrap_ClearFocalTrapForPlayer( entity player )
@@ -1172,8 +2241,8 @@ void function TeslaTrap_ClearFocalTrapForPlayer( entity player )
 		delete file.focalTrap[ player ]
 
 	#if SERVER
-
-	#endif //
+		player.SetPlayerNetEnt( "focalTrap", null )
+	#endif // SERVER
 }
 
 bool function TeslaTrap_PlayerHasFocalTrap( entity player )
@@ -1222,7 +2291,166 @@ void function OnFocusTrapChanged( entity player, entity oldEnt, entity newEnt, b
 
 
 #if SERVER
-#endif //
+bool function TeslaTrap_ShouldPingTarget( entity playerOwner, entity playerTarget )
+{
+	if ( !IsAlive( playerOwner ) )
+		return false
+
+	if ( IsFriendlyTeam( playerOwner.GetTeam(), playerTarget.GetTeam() ) )
+		return false
+
+	return true
+}
+
+void function TeslaTrap_WaitForPickup( entity trap )
+{
+	Assert( IsNewThread(), "Must be threaded off." )
+
+	EndSignal( trap, "OnDestroy", "TeslaTrap_PickedUp" )
+
+	trap.SetUsable()
+	trap.AddUsableValue( USABLE_CUSTOM_HINTS | USABLE_BY_OWNER | USABLE_BY_PILOTS )
+	trap.SetUsablePriority( USABLE_PRIORITY_LOW )
+	trap.SetUsePrompts( "#WPN_TESLA_TRAP_PICKUP", "#WPN_TESLA_TRAP_PICKUP_PC" )
+	SetCallback_CanUseEntityCallback( trap, TeslaTrap_CanUse )
+
+	OnThreadEnd(
+		function() : ( trap )
+		{
+			if ( IsValid( trap ) )
+				trap.UnsetUsable()
+		}
+	)
+
+	while ( true )
+	{
+		entity player = expect entity( trap.WaitSignal( "OnPlayerUse" ).player )
+
+		if ( !(trap in file.activeTrapIds) )
+			continue
+
+		if ( !IsValid( player ) || player.IsTitan() )
+			continue
+
+		entity owner = trap.GetOwner()
+		if ( player == owner )
+		{
+			TeslaTrap_TryPickup( owner, trap )
+		}
+	}
+}
+
+void function TeslaTrap_TryPickup( entity owner, entity trap )
+{
+	if ( TeslaTrap_PickUp( owner ) )
+	{
+		int id                 = file.activeTrapIds[ trap ]
+		TeslaTrapData trapData = file.trapData[ id ]
+		trapData.pickedUp = true
+		EmitSoundAtPosition( TEAM_UNASSIGNED, trap.GetOrigin(), TESLA_TRAP_DISSOLVE_SOUND, trap )
+		trap.Signal( "TeslaTrap_PickedUp" )
+	}
+}
+
+bool function TeslaTrap_PickUp( entity player )
+{
+	entity weapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( !IsValid( weapon ) )
+		return false
+
+	string className = weapon.GetWeaponClassName()
+	if ( className != TESLA_TRAP_WEAPON_NAME )
+		return false
+
+	int maxAmmo = weapon.GetWeaponPrimaryClipCountMax()
+	int newAmmo = minint( weapon.GetWeaponPrimaryClipCount() + weapon.GetAmmoPerShot(), maxAmmo )
+	weapon.SetWeaponPrimaryClipCount( newAmmo )
+	weapon.StartCustomActivity( "ACT_VM_PICKUP", 1 )
+
+	return true
+}
+
+void function TeslaTrap_ReleasePickup( entity player )
+{
+	if ( player in file.playerPickupLocked )
+		delete file.playerPickupLocked[ player ]
+}
+
+void function TeslaTrap_AttemptRemotePickup( entity player )
+{
+	if ( !TeslaTrap_PlayerHasFocalTrap( player ) )
+		return
+
+	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( weapon ) )
+		return
+
+	if ( weapon.GetWeaponClassName() != TESLA_TRAP_WEAPON_NAME )
+		return
+
+	entity focalTrap = TeslaTrap_GetFocalTrapForPlayer( player )
+	if ( !IsValid( focalTrap ) )
+		return
+
+	if ( !(focalTrap in file.activeTrapIds) )
+		return
+
+	entity owner = focalTrap.GetOwner()
+	if ( player == owner )
+	{
+		if ( player in file.playerPickupLocked )
+			return
+
+		entity proxy                         = TeslaTrap_CreateTrapPlacementProxy( TESLA_TRAP_PROXY_MODEL )
+		TeslaTrapPlacementInfo placementInfo = TeslaTrap_GetPlacementInfo( player, proxy )
+
+		float distSqr = DistanceSqr( placementInfo.origin, focalTrap.GetOrigin() )
+		if ( distSqr > (TESLA_TRAP_PLACEMENT_RANGE_MAX * TESLA_TRAP_PLACEMENT_RANGE_MAX) )
+			return
+
+		if ( TeslaTrap_PickUp( player ) )
+		{
+			int id                 = file.activeTrapIds[ focalTrap ]
+			TeslaTrapData trapData = file.trapData[ id ]
+			trapData.pickedUp = true
+			EmitSoundAtPosition( TEAM_UNASSIGNED, focalTrap.GetOrigin(), TESLA_TRAP_DISSOLVE_SOUND, focalTrap )
+			focalTrap.Signal( "TeslaTrap_PickedUp" )
+
+			file.playerPickupLocked[ player ] <- true
+		}
+	}
+}
+
+void function TeslaTrap_OnPropScriptSpawned( entity ent )
+{
+	switch ( ent.GetScriptName() )
+	{
+		case "tesla_trap":
+			TeslaTrapSortingData sortingData
+			file.trapSortingData[ ent ] <- sortingData
+
+			AddEntityCallback_OnKilled( ent, TeslaTrap_OnKilled )
+			AddToScriptManagedEntArray( file.scriptManagedTrapArrayID, ent )
+			break
+	}
+}
+
+void function TeslaTrap_OnKilled( entity ent, var damageInfo )
+{
+	if ( ent in file.trapSortingData )
+		delete file.trapSortingData[ ent ]
+}
+
+void function TeslaTrap_OnWinnerDetermined()
+{
+	foreach ( entity trap, int i in clone file.activeTrapIds )
+	{
+		if ( !IsValid( trap ) )
+			continue
+		Signal( trap, "TeslaTrap_PickedUp" )
+	}
+}
+#endif // SERVER
 
 int function TeslaTrap_LinkTrapSort( entity trapA, entity trapB )
 {
@@ -1286,8 +2514,8 @@ bool function TeslaTrap_CanUse( entity player, entity ent )
 array<entity> function TeslaTrap_GetAll()
 {
 	#if SERVER
-		array<entity> temp
-		return temp
+		array<entity> allTraps = GetScriptManagedEntArray( file.scriptManagedTrapArrayID )
+		return allTraps
 	#elseif CLIENT
 		array<entity> allTraps = file.allTraps
 		return allTraps
@@ -1297,8 +2525,17 @@ array<entity> function TeslaTrap_GetAll()
 array<entity> function TeslaTrap_GetAllLinkable()
 {
 	#if SERVER
-		array<entity> temp
-		return temp
+		array<entity> allTraps = GetScriptManagedEntArray( file.scriptManagedTrapArrayID )
+		array<entity> linkableTraps
+		foreach ( entity trap in allTraps )
+		{
+			if ( trap.GetScriptName() == "tesla_trap_dead" )
+				continue
+
+			if ( trap.GetLinkEntArray().len() < TESLA_TRAP_LINK_COUNT_MAX )
+				linkableTraps.append( trap )
+		}
+		return linkableTraps
 	#elseif CLIENT
 		array<entity> allTraps = file.allTraps
 		array<entity> linkableTraps
@@ -1314,8 +2551,14 @@ array<entity> function TeslaTrap_GetAllLinkable()
 array<entity> function TeslaTrap_GetAllDead()
 {
 	#if SERVER
-		array<entity> temp
-		return temp
+		array<entity> allTraps = GetScriptManagedEntArray( file.scriptManagedTrapArrayID )
+		array<entity> deadTraps
+		foreach ( entity trap in allTraps )
+		{
+			if ( trap.GetScriptName() == "tesla_trap_dead" )
+				deadTraps.append( trap )
+		}
+		return deadTraps
 	#elseif CLIENT
 		array<entity> allTraps = file.allTraps
 		array<entity> deadTraps
@@ -1852,6 +3095,87 @@ void function ClientCodeCallback_TeslaTrapVisibilityChanged( entity trigger, ent
 void function CodeCallback_TeslaTrapCrossed( entity trigger, entity start, entity end, entity crossingEnt )
 {
 	#if SERVER
+		if ( !IsValid( trigger ) || !IsValid( start ) || !IsValid( end ) || !IsValid( crossingEnt ) )
+			return
+
+		entity owner = start.GetOwner()
+		if ( IsFriendlyTeam( crossingEnt.GetTeam(), start.GetTeam() ) || crossingEnt == owner )
+		{
+			if ( trigger.GetObstructedEndTime() < Time() )
+			{
+				if ( crossingEnt.IsPlayer() )
+					EmitSoundAtPositionExceptToPlayer( TEAM_UNASSIGNED, trigger.GetOrigin(), crossingEnt, TESLA_TRAP_LINK_OBSTRUCT_SOUND )
+				else if ( crossingEnt.IsPlayerDecoy() )
+					EmitSoundAtPosition( TEAM_UNASSIGNED, trigger.GetOrigin(), TESLA_TRAP_LINK_OBSTRUCT_SOUND, trigger )
+			}
+
+			if ( crossingEnt.IsPlayer() || crossingEnt.IsPlayerDecoy() )
+			{
+				trigger.SetObstructedEndTime( Time() + TESLA_TRAP_REACTIVATE_DELAY )
+			}
+			return
+		}
+
+		if ( trigger.GetObstructedEndTime() > Time() )
+			return
+
+		if ( !(crossingEnt in file.trapTimes) )
+		{
+			TeslaTrapTimes initTimes
+			initTimes.nextDamageTime = 0.0
+			initTimes.nextPingTime = 0.0
+			initTimes.nextVOTime = 0.0
+			file.trapTimes[ crossingEnt ] <- initTimes
+		}
+
+		if ( IsValid( owner ) && !(owner in file.trapTimes) )
+		{
+			TeslaTrapTimes ownerTimes
+			ownerTimes.nextDamageTime = 0.0
+			ownerTimes.nextPingTime = 0.0
+			ownerTimes.nextVOTime = 0.0
+			file.trapTimes[ owner ] <- ownerTimes
+		}
+
+		if ( IsValid( owner ) && file.trapTimes[ owner ].nextVOTime < Time() && (crossingEnt.IsPlayer() || crossingEnt.IsPlayerDecoy()) )
+		{
+			file.trapTimes[ owner ].nextVOTime = Time() + TESLA_TRAP_PING_VO_DBOUNCE
+			PlayBattleChatterLineToSpeakerAndTeam( owner, "bc_tactical" )
+		}
+
+		if ( file.trapTimes[ crossingEnt ].nextDamageTime > Time() )
+			return
+
+		file.trapTimes[ crossingEnt ].nextDamageTime = Time() + TESLA_TRAP_LINK_DAMAGE_INTERVAL
+
+		entity damageOwner    = IsValid( owner ) ? owner : svGlobal.worldspawn
+		vector crossingEntPos = crossingEnt.GetWorldSpaceCenter()
+		crossingEnt.TakeDamage( TESLA_TRAP_LINK_DAMAGE_AMOUNT, damageOwner, start, { origin = crossingEntPos, damageType = DF_ELECTRICAL, damageSourceId = eDamageSourceId.mp_weapon_tesla_trap } )
+
+		if ( crossingEnt.IsPlayer() )
+		{
+			EmitSoundAtPositionOnlyToPlayer( TEAM_UNASSIGNED, crossingEntPos, crossingEnt, TESLA_TRAP_LINK_DAMAGE_1P_SOUND )
+			EmitSoundAtPositionExceptToPlayer( TEAM_UNASSIGNED, crossingEntPos, crossingEnt, TESLA_TRAP_LINK_DAMAGE_3P_SOUND )
+		}
+		else
+		{
+			EmitSoundAtPosition( TEAM_UNASSIGNED, crossingEntPos, TESLA_TRAP_LINK_DAMAGE_3P_SOUND, crossingEnt )
+		}
+
+		if ( file.trapTimes[ crossingEnt ].nextPingTime > Time() )
+			return
+
+		file.trapTimes[ crossingEnt ].nextPingTime = Time() + TESLA_TRAP_LINK_PING_INTERVAL
+
+		entity mainOwner     = start.GetOwner()
+		entity mainTrapOwner = IsValid( mainOwner ) ? mainOwner : svGlobal.worldspawn
+
+		if ( TeslaTrap_ShouldPingTarget( mainTrapOwner, crossingEnt ) )
+		{
+			ThreatDetection_CreateThreatZoneForPing( mainTrapOwner, crossingEntPos, mainTrapOwner.GetTeam() )
+			AutoPingForTrapDetection( mainTrapOwner, crossingEnt, start, crossingEntPos )
+			Minimap_RingPulseForTeam( mainTrapOwner.GetTeam(), crossingEntPos, TESLA_TRAP_RADIUS / 10, 2.0, 8, TEAM_COLOR_FRIENDLY / 255.0 )
+		}
 	#endif
 
 	#if CLIENT
@@ -2000,14 +3324,3 @@ bool function TeslaTrap_IsLinkAngleTooSteep( vector proxyTestPos, entity otherTr
 
 	return false
 }
-
-#if SERVER
-// This is the serverside function to actually place the fence node.
-// Written by mostlyfireproof
-void function WeaponMakesTeslaTrap( entity weapon, asset model, TeslaTrapPlacementInfo placementInfo ) {
-	printf("Placing a node")
-	entity trap = CreatePropDynamic(model, placementInfo.origin, placementInfo.angles, 0)
-	trap.SetScriptName("fence_node")
-
-}
-#endif

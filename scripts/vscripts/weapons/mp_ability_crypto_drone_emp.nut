@@ -237,7 +237,7 @@ void function DroneFireEMP_Thread( entity weapon, entity camera, array<entity> t
 		if ( target.GetScriptName() == "jump_pad" )
 			target.Signal( "OnDestroy" )
 
-		if ( target.GetScriptName() == "pylon" || target.GetScriptName() == "fence_node" )
+		if ( target.GetScriptName() == TROPHY_SYSTEM_NAME || target.GetScriptName() == TESLA_TRAP_NAME )
 			target.TakeDamage( target.GetMaxHealth() + 1, owner, weapon, { damageSourceId = eDamageSourceId.mp_ability_crypto_drone_emp } )
 	}
 
@@ -332,7 +332,7 @@ array<entity> function GetTargets(vector origin, float radius){
 		if( target.IsPlayer() || target.IsNPC() || target.IsPlayerDecoy() || target.GetScriptName() == "crypto_camera")
 			continue
 
-		if (target.GetScriptName() == "pylon" || target.GetScriptName() == "fence_node" || target.GetScriptName() == "gas_trap")
+		if (target.GetScriptName() == TROPHY_SYSTEM_NAME || target.GetScriptName() == TESLA_TRAP_NAME || target.GetScriptName() == "gas_trap")
 			validTargets.append( target )
 
 		if ( target.GetScriptName() == "jump_pad")
