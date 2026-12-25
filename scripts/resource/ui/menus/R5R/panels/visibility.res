@@ -1,105 +1,55 @@
 "scripts/resource/ui/menus/R5R/panels/visibility.res"
 {
-	"DarkenBackground"
+	"PickerFrame"
 	{
-		"ControlName"			"Label"
+		"ControlName"			"RuiPanel"
 		"xpos"					"0"
 		"ypos"					"0"
-		"zpos"					"0"
-		"wide"					"500"
-		"tall"					"220"
-		"labelText"				""
-		"bgcolor_override"		"0 0 0 200"
-		"visible"				"0"
-		"paintbackground"		"1"
-	}
-
-	"PanelTopBG"
-	{
-		"ControlName"			"Label"
-		"xpos"					"0"
-		"ypos"					"0"
-		"zpos"					"0"
-		"wide"					"470"
-		"tall"					"40"
-		"labelText"				""
-		"bgcolor_override"		"195 29 38 220"
+		"zpos"					"1"
+		"wide"					"440"
+		"tall"					"248"
 		"visible"				"1"
-		"paintbackground"		"1"
+		"rui"					"ui/cm_vis_picker_frame.rpak"
 
-		"pin_to_sibling"		"DarkenBackground"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"TOP_LEFT"
+		ruiArgs
+		{
+			titleText			"SELECT VISIBILITY"
+			subtitleText		"WHO CAN DISCOVER AND JOIN YOUR SERVER"
+		}
 	}
 
-	"PanelBG"
+	"VisList"
 	{
-		"ControlName"			"Label"
-		"xpos"					"0"
-		"ypos"					"0"
-		"zpos"					"0"
-		"wide"					"470"
-		"tall"					"155"
-		"labelText"				""
-		"bgcolor_override"		"50 50 50 200"
-		"visible"				"1"
-		"paintbackground"		"1"
-
-		"pin_to_sibling"		"PanelTopBG"
-		"pin_corner_to_sibling"	"TOP"
-		"pin_to_sibling_corner"	"BOTTOM"
-	}
-
-	"PanelTopText"
-	{
-		"ControlName"			"Label"
-		"labelText"				"Visibility"
-		"font"					"DefaultBold_41"
-		"allcaps"				"1"
-		"auto_wide_tocontents"	"1"
-		"zpos" 					"3"
-		"fontHeight"			"25"
-		"xpos"					"0"
-		"ypos"					"0"
-		"fgcolor_override"		"255 255 255 255"
-		"visible" 				"1"
-
-		"pin_to_sibling" 		"PanelTopBG"
-		"pin_corner_to_sibling" "CENTER"
-		"pin_to_sibling_corner" "CENTER"
-	}
-
-	VisList
-	{
-		ControlName				GridButtonListPanel
-		xpos                    0
-		ypos                    -2
-		columns                 1
-		rows                    3
-		buttonSpacing           2
-		scrollbarSpacing        6
-		scrollbarOnLeft         0
-		setUnusedScrollbarInvisible 0
-		visible					1
-		tabPosition             1
-		selectOnDpadNav         1
+		"ControlName"				"GridButtonListPanel"
+		"xpos"						"-14"
+		"ypos"						"-66"
+		"zpos"						"5"
+		"columns"					"1"
+		"rows"						"3"
+		"buttonSpacing"				"8"
+		"scrollbarSpacing"			"0"
+		"scrollbarOnLeft"			"0"
+		"setUnusedScrollbarInvisible" "1"
+		"visible"					"1"
+		"tabPosition"				"1"
+		"selectOnDpadNav"			"1"
 
 		ButtonSettings
 		{
-			rui                     "ui/generic_item_button.rpak"
-			clipRui                 1
-			wide					470
-			tall					50
-			cursorVelocityModifier  0.7
-			rightClickEvents		1
-			doubleClickEvents       1
-			sound_focus             "UI_Menu_Focus_Small"
-			sound_accept            ""
-			sound_deny              ""
+			rui						"ui/cm_picker_item.rpak"
+			clipRui					1
+			wide					412
+			tall					46
+			cursorVelocityModifier	0.7
+			rightClickEvents		0
+			doubleClickEvents		0
+			sound_focus				"UI_Menu_Focus_Small"
+			sound_accept			""
+			sound_deny				""
 		}
 
-		pin_to_sibling				PanelBG
-		pin_corner_to_sibling		TOP_LEFT
-		pin_to_sibling_corner		TOP_LEFT
+		"pin_to_sibling"			"PickerFrame"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
 	}
 }

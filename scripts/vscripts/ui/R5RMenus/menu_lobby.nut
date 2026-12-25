@@ -4,6 +4,8 @@ global function GetUIMapName
 global function GetUIMapAsset
 global function GetUIVisibilityName
 global function InPlayersLobby
+global function R5RLobby_OpenCreateTab
+global function R5RLobby_OpenBrowseTab
 
 struct
 {
@@ -26,22 +28,34 @@ global enum eServerVisibility
 
 global int CurrentPresentationType = ePresentationType.PLAY
 
-//Map to asset
+//Map to asset (all 23 real map loadscreens extracted from *_loadscreen.rpak into ui_skyhook.rpak!)
 global table<string, asset> MapAssets = {
-	[ "mp_rr_canyonlands_staging" ] = $"rui/menu/maps/mp_rr_canyonlands_staging",
-	[ "mp_rr_aqueduct" ] = $"rui/menu/maps/mp_rr_aqueduct",
-	[ "mp_rr_aqueduct_night" ] = $"rui/menu/maps/mp_rr_aqueduct_night",
-	[ "mp_rr_ashs_redemption" ] = $"rui/menu/maps/mp_rr_ashs_redemption",
-	[ "mp_rr_canyonlands_64k_x_64k" ] = $"rui/menu/maps/mp_rr_canyonlands_64k_x_64k",
-	[ "mp_rr_canyonlands_mu1" ] = $"rui/menu/maps/mp_rr_canyonlands_mu1",
-	[ "mp_rr_canyonlands_mu1_night" ] = $"rui/menu/maps/mp_rr_canyonlands_mu1_night",
-	[ "mp_rr_desertlands_64k_x_64k" ] = $"rui/menu/maps/mp_rr_desertlands_64k_x_64k",
-	[ "mp_rr_desertlands_64k_x_64k_nx" ] = $"rui/menu/maps/mp_rr_desertlands_64k_x_64k_nx",
-	[ "mp_rr_desertlands_64k_x_64k_tt" ] = $"rui/menu/maps/mp_rr_desertlands_64k_x_64k_tt",
-	[ "mp_rr_arena_composite" ] = $"rui/menu/maps/mp_rr_arena_composite",
-	[ "mp_rr_arena_skygarden" ] = $"rui/menu/maps/mp_rr_arena_skygarden",
-	[ "mp_rr_party_crasher" ] = $"rui/menu/maps/mp_rr_party_crasher",
-	[ "mp_lobby" ] = $"rui/menu/maps/mp_lobby"
+	[ "mp_rr_canyonlands_staging" ]       = $"rui/menu/skyhook_maps/mp_rr_canyonlands_staging",
+	[ "mp_rr_aqueduct" ]                  = $"rui/menu/skyhook_maps/mp_rr_aqueduct",
+	[ "mp_rr_aqueduct_night" ]            = $"rui/menu/skyhook_maps/mp_rr_aqueduct",
+	[ "mp_rr_ashs_redemption" ]           = $"rui/menu/skyhook_maps/mp_rr_arena_phase_runner",
+	[ "mp_rr_canyonlands_64k_x_64k" ]     = $"rui/menu/skyhook_maps/mp_rr_canyonlands_64k_x_64k",
+	[ "mp_rr_canyonlands_mu1" ]           = $"rui/menu/skyhook_maps/mp_rr_canyonlands_mu1",
+	[ "mp_rr_canyonlands_mu1_night" ]     = $"rui/menu/skyhook_maps/mp_rr_canyonlands_mu1_night",
+	[ "mp_rr_canyonlands_mu2" ]           = $"rui/menu/skyhook_maps/mp_rr_canyonlands_mu2",
+	[ "mp_rr_canyonlands_mu2_tt" ]        = $"rui/menu/skyhook_maps/mp_rr_canyonlands_mu2_tt",
+	[ "mp_rr_desertlands_64k_x_64k" ]     = $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k",
+	[ "mp_rr_desertlands_64k_x_64k_mv" ]  = $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k_mv",
+	[ "mp_rr_desertlands_64k_x_64k_nx" ]  = $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k_nx",
+	[ "mp_rr_desertlands_64k_x_64k_tt" ]  = $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k_tt",
+	[ "mp_rr_desertlands_holiday" ]       = $"rui/menu/skyhook_maps/mp_rr_desertlands_holiday",
+	[ "mp_rr_desertlands_mu1" ]           = $"rui/menu/skyhook_maps/mp_rr_desertlands_mu1",
+	[ "mp_rr_desertlands_mu1_tt" ]        = $"rui/menu/skyhook_maps/mp_rr_desertlands_mu1_tt",
+	[ "mp_rr_desertlands_mu2" ]           = $"rui/menu/skyhook_maps/mp_rr_desertlands_mu2",
+	[ "mp_rr_desertlands_night" ]         = $"rui/menu/skyhook_maps/mp_rr_desertlands_night",
+	[ "mp_rr_arena_composite" ]           = $"rui/menu/skyhook_maps/mp_rr_arena_composite",
+	[ "mp_rr_arena_empty" ]               = $"rui/menu/skyhook_maps/mp_rr_arena_empty",
+	[ "mp_rr_arena_phase_runner" ]        = $"rui/menu/skyhook_maps/mp_rr_arena_phase_runner",
+	[ "mp_rr_arena_skygarden" ]           = $"rui/menu/skyhook_maps/mp_rr_arena_composite",
+	[ "mp_rr_olympus" ]                   = $"rui/menu/skyhook_maps/mp_rr_olympus",
+	[ "mp_rr_olympus_tt" ]                = $"rui/menu/skyhook_maps/mp_rr_olympus_tt",
+	[ "mp_rr_party_crasher" ]             = $"rui/menu/skyhook_maps/mp_rr_party_crasher",
+	[ "mp_lobby" ]                        = $"rui/menu/skyhook_maps/mp_lobby"
 }
 
 //Map to readable name
@@ -215,7 +229,7 @@ asset function GetUIMapAsset(string map)
 	if(map in MapAssets)
 		return MapAssets[map]
 
-	return $"rui/menu/maps/map_not_found"
+	return $"rui/menu/skyhook_maps/mp_rr_desertlands_64k_x_64k"
 }
 
 void function OnR5RLobby_Back()
@@ -239,9 +253,25 @@ void function OnR5RLobby_Back()
     }
 }
 
+void function R5RLobby_OpenCreateTab()
+{
+	ShowSelectedPanel( file.panels[1], file.buttons[1] )
+	PrivateMatchMenuOpened()
+	UI_SetPresentationType( ePresentationType.CHARACTER_SELECT )
+	CurrentPresentationType = ePresentationType.CHARACTER_SELECT
+}
+
+void function R5RLobby_OpenBrowseTab()
+{
+	ShowSelectedPanel( file.panels[2], file.buttons[2] )
+	UI_SetPresentationType( ePresentationType.COLLECTION_EVENT )
+	CurrentPresentationType = ePresentationType.COLLECTION_EVENT
+}
+
 void function InPlayersLobby(bool show, string host)
 {
-	Hud_SetVisible( Hud_GetChild(GetPanel( "R5RHomePanel" ), "InPlayersLobby"), show )
-    Hud_SetVisible( Hud_GetChild(GetPanel( "R5RHomePanel" ), "InPlayersLobbyText"), show )
-	Hud_SetText( Hud_GetChild(GetPanel( "R5RHomePanel" ), "InPlayersLobbyText"), "You are in " + host + "'s lobby" )
+	var badge = Hud_GetChild( GetPanel( "R5RHomePanel" ), "InPlayersLobby" )
+	Hud_SetVisible( badge, show )
+	if ( show )
+		RuiSetString( Hud_GetRui( badge ), "lobbyText", ("IN " + host + "'S LOBBY").toupper() )
 }

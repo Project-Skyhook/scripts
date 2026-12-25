@@ -11,154 +11,149 @@
 		"labelText"				""
 		"bgcolor_override"		"0 0 0 0"
 		"visible"				"1"
-		"paintbackground"		"1"
+		"paintbackground"		"0"
 	}
-	
+
 	"HomeBackground"
 	{
-        "ControlName"			"ImagePanel"
+		"ControlName"			"RuiPanel"
 		"wide"					"500"
-		"tall"					"870"
+		"tall"					"860"
+		"xpos"					"-48"
+		"ypos"					"-24"
+		"zpos"					"1"
 		"visible"				"1"
-        "scaleImage"			"1"
-		"xpos"					"-30"
-		"ypos"					"-40"
-		"zpos"					"0"
-        "fillColor"				"30 30 30 200"
-        "drawColor"				"30 30 30 200"
+		"rui"					"ui/home_panel.rpak"
+
+		ruiArgs
+		{
+			titleText			"SKYHOOK"
+			subtitleText		"APEX LEGENDS SEASON 3 MODDED CLIENT"
+			welcomeHeader		"WELCOME TO SKYHOOK"
+			infoBody			"Host custom matches, browse community servers, and run custom mods, scripts, maps, weapons, and gamemodes on Season 3 Apex Legends."
+			playerName			"Operator"
+			versionText			"SKYHOOK"
+		}
 
 		"pin_to_sibling"		"DarkenBackground"
 		"pin_corner_to_sibling"	"TOP_LEFT"
 		"pin_to_sibling_corner"	"TOP_LEFT"
 	}
 
+	"BtnHomeBrowse"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"452"
+		"tall"						"70"
+		"xpos"						"-24"
+		"ypos"						"-540"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/cm_start_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"BROWSE SERVERS"
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"HomeBackground"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnHomeCreate"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"452"
+		"tall"						"48"
+		"xpos"						"-24"
+		"ypos"						"-624"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"CREATE MATCH"
+			isAccent				1
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"HomeBackground"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
+	"BtnHomeSettings"
+	{
+		"ControlName"				"RuiButton"
+		"style"						"RuiButton"
+		"wide"						"452"
+		"tall"						"48"
+		"xpos"						"-24"
+		"ypos"						"-684"
+		"zpos"						"10"
+		"visible"					"1"
+		"enabled"					"1"
+		"rui"						"ui/sb_nav_button.rpak"
+		"cursorVelocityModifier"	"0.7"
+
+		ruiArgs
+		{
+			buttonText				"SETTINGS"
+			isAccent				0
+			isFocused				0
+		}
+
+		"pin_to_sibling"			"HomeBackground"
+		"pin_corner_to_sibling"		"TOP_LEFT"
+		"pin_to_sibling_corner"		"TOP_LEFT"
+	}
+
 	"InPlayersLobby"
 	{
-        "ControlName"			"ImagePanel"
-		"wide"					"350"
-		"tall"					"75"
-		"visible"				"1"
-        "scaleImage"			"1"
-		"xpos"					"0"
-		"ypos"					"-40"
-		"zpos"					"0"
-        "fillColor"				"30 30 30 200"
-        "drawColor"				"30 30 30 200"
+		"ControlName"			"RuiPanel"
+		"wide"					"360"
+		"tall"					"56"
+		"xpos"					"-48"
+		"ypos"					"-24"
+		"zpos"					"5"
+		"visible"				"0"
+		"rui"					"ui/home_lobby_badge.rpak"
+
+		ruiArgs
+		{
+			lobbyText			"IN HOST'S LOBBY"
+		}
 
 		"pin_to_sibling"		"DarkenBackground"
 		"pin_corner_to_sibling"	"TOP_RIGHT"
 		"pin_to_sibling_corner"	"TOP_RIGHT"
 	}
 
-	"InPlayersLobbyText"
-	{
-        "ControlName"			"Label"
-		"xpos"                  "0"
-		"ypos"					"0"
-		"auto_wide_tocontents"	"1"
-		"tall"					"40"
-		"visible"				"1"
-		"fontHeight"			"30"
-		"labelText"				"You are in <players> lobby"
-		"font"					"DefaultBold_41"
-		"allcaps"				"0"
-		"fgcolor_override"		"255 100 100 255"
-
-		"pin_to_sibling"		"InPlayersLobby"
-		"pin_corner_to_sibling"	"CENTER"
-		"pin_to_sibling_corner"	"CENTER"
-	}
-
-	"R5RPicBox"
-	{
-		"ControlName"			"RuiPanel"
-		"wide"					"501"
-		"tall"					"275"
-		"rui"                   "ui/basic_image.rpak"
-		"visible"				"1"
-		"scaleImage"			"1"
-
-		"pin_to_sibling"		"HomeBackground"
-		"pin_corner_to_sibling"	"TOP"
-		"pin_to_sibling_corner"	"TOP"
-	}
-
-	"Welcome"
-	{
-        "ControlName"			"Label"
-		"xpos"                  "-25"
-		"ypos"					"20"
-		"auto_wide_tocontents"	"1"
-		"tall"					"40"
-		"visible"				"1"
-		"fontHeight"			"30"
-		"labelText"				"Welcome to R5Reloaded!"
-		"font"					"DefaultBold_41"
-		"allcaps"				"0"
-		"fgcolor_override"		"255 100 100 255"
-
-		"pin_to_sibling"		"R5RPicBox"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"Info"
-	{
-        "ControlName"			"Label"
-		"xpos"                  "0"
-		"ypos"					"20"
-		"wide"					"450"
-		"tall"					"400"
-		"visible"				"1"
-		"wrap"					"1"
-		"fontHeight"			"25"
-		"textAlignment"			"north-west"
-		"labelText"				"This project allows you to run APEX Legends with mods, by running the embedded server and loading custom scripts/global compile lists into the scripting VM. This allows you to create custom gamemodes, levels, weapons and more."
-		"font"					"DefaultBold_41"
-		"allcaps"				"0"
-		"fgcolor_override"		"200 200 200 255"
-
-		"pin_to_sibling"		"Welcome"
-		"pin_corner_to_sibling"	"TOP_LEFT"
-		"pin_to_sibling_corner"	"BOTTOM_LEFT"
-	}
-
-	"VersionNumber"
-	{
-		"ControlName"			"Label"
-		"labelText"				"custom_tdm"
-		"font"					"Default_27_Outline"
-		"allcaps"				"1"
-		"wide"					"225"
-		"zpos" 					"7"
-		"fontHeight"			"25"
-		"xpos"					"-15"
-		"ypos"					"-15"
-		"textAlignment"			"east"
-		"fgcolor_override"		"240 240 240 255"
-		"bgcolor_override"		"0 0 0 255"
-
-		"pin_to_sibling"		"HomeBackground"
-		"pin_corner_to_sibling"	"BOTTOM_RIGHT"
-		"pin_to_sibling_corner"	"BOTTOM_RIGHT"
-	}
-
 	SelfButton
-    {
-        ControlName				RuiButton
-        wide					340
-        tall					88
-        xpos                    0
-        ypos                    -70
-        rui                     "ui/lobby_friend_button.rpak"
-        labelText               ""
-        visible					1
-        cursorVelocityModifier  0.7
-        scriptID                -1
-        rightClickEvents		0
-        tabPosition             1
+	{
+		ControlName				RuiButton
+		wide					340
+		tall					88
+		xpos					0
+		ypos					-70
+		rui						"ui/lobby_friend_button.rpak"
+		labelText				""
+		visible					1
+		cursorVelocityModifier	0.7
+		scriptID				-1
+		rightClickEvents		0
+		tabPosition				1
 
-        proportionalToParent    1
+		proportionalToParent	1
 
 		ruiArgs
 		{
@@ -166,9 +161,12 @@
 			isLeader 1
 		}
 
-        pin_to_sibling			DarkenBackground
-        pin_corner_to_sibling	TOP
-        pin_to_sibling_corner	TOP
-    }
-}
+		pin_to_sibling			DarkenBackground
+		pin_corner_to_sibling	TOP
+		pin_to_sibling_corner	TOP
+	}
 
+	// Hidden compatibility stubs
+	"VersionNumber"      { "ControlName" "Label" "visible" "0" "wide" "1" "tall" "1" "labelText" "" }
+	"InPlayersLobbyText" { "ControlName" "Label" "visible" "0" "wide" "1" "tall" "1" "labelText" "" }
+}
