@@ -351,7 +351,6 @@ void function SetupSec_QuickCamera()
 	SetupDevToggle( "Hide HUD", "ToggleHUD", "ToggleHUD", "hide_hud", "CAMERA", "Hides or restores all HUD elements for clean screenshots and cinematics." )
 	SetupDevToggle( "Skybox View", "script thread ToggleSkyboxView()", "script thread ToggleSkyboxView()", "skybox_view", "CAMERA", "Moves the camera into the 3D skybox." )
 	SetupDevToggle( "Show Position & Velocity", "cl_showpos 1", "cl_showpos 0", "cl_showpos", "DEBUG", "Displays live world coordinates, angles, and movement speed.", "cl_showpos", false )
-	SetupDevToggle( "Wireframe Overlay", "mat_wireframe 1", "mat_wireframe 0", "mat_wireframe", "DEBUG", "Renders world geometry wireframe overlay.", "mat_wireframe", false )
 	SetupDevCommandEx( "Start Skydive", "script thread SkydiveTest()", "PLAYER", "Launches your legend immediately into skydive mode." )
 }
 
