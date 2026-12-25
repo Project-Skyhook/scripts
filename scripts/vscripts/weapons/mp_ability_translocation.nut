@@ -61,7 +61,6 @@ enum eLobaCrosshairStage
 
 struct
 {
-	int lifecycleAuditCount = 0
 	table<entity, bool> plantedStateByWeapon
 	table<entity, bool> redirectedStateByWeapon
 }file
@@ -117,43 +116,6 @@ void function LobaTacticalTranslocation_LevelInit()
 
 
 #if SERVER || CLIENT
-// Temporary bounded transition trace. No per-frame logging or gameplay changes.
-void function LobaLifecycleAudit( string event, entity owner, entity weapon )
-{
-#if DEVELOPER
-	if ( GetDeveloperLevel() <= 0 )
-		return
-
-	#if CLIENT
-		// Cleanup can run after the weapon loses its owner. Native activity
-		// getters then throw and would abort the actual OnThreadEnd cleanup.
-		if ( !IsValid( owner ) || owner != GetLocalClientPlayer() || !IsValid( weapon ) || weapon.GetWeaponOwner() != owner )
-			return
-	#endif
-	if ( file.lifecycleAuditCount >= 128 )
-		return
-	file.lifecycleAuditCount++
-	string activeName = "NULL"
-	if ( IsValid( owner ) )
-	{
-		entity active = owner.GetActiveWeapon( eActiveInventorySlot.mainHand )
-		if ( IsValid( active ) )
-			activeName = active.GetWeaponClassName()
-	}
-	int clip = IsValid( weapon ) ? weapon.GetWeaponPrimaryClipCount() : -1
-	int activity = IsValid( weapon ) ? weapon.GetWeaponActivity() : -1
-	#if SERVER
-		int locks = IsValid( owner ) ? owner.GetWeaponDisableFlags() : -1
-		printt( "[LobaLife] SERVER", event, Time(), activeName, "clip", clip, "activity", activity, "locks", locks )
-	#elseif CLIENT
-		printt( "[LobaLife] CLIENT", event, Time(), activeName, "clip", clip, "activity", activity, "prediction", InPrediction() )
-	#endif
-#endif
-}
-#endif
-
-
-#if SERVER || CLIENT
 bool function OnWeaponAttemptOffhandSwitch_ability_translocation( entity weapon )
 {
 	entity owner = weapon.GetWeaponOwner()
@@ -177,7 +139,6 @@ void function OnWeaponActivate_ability_translocation( entity weapon )
 	// start a second lifetime (and a second weapon lock).
 	if ( IsValid( GetCurrentTranslocationProjectile( owner, weapon ) ) )
 	{
-		LobaLifecycleAudit( "activate-existing-flight", owner, weapon )
 		return
 	}
 
@@ -201,7 +162,6 @@ void function OnWeaponActivate_ability_translocation( entity weapon )
 			file.plantedStateByWeapon[weapon] <- false
 	#endif
 
-	LobaLifecycleAudit( "activate-thread", owner, weapon )
 	thread TranslocationLifetimeThread( owner, weapon )
 }
 #endif
@@ -210,8 +170,6 @@ void function OnWeaponActivate_ability_translocation( entity weapon )
 #if SERVER || CLIENT
 void function OnWeaponDeactivate_ability_translocation( entity weapon )
 {
-	LobaLifecycleAudit( "deactivate-entry", weapon.GetWeaponOwner(), weapon )
-
 	#if TRANSLOCATION_ADDITIONAL_DEBUG
 		entity weaponOwner = weapon.GetOwner()
 		string ownerName = IsValid( weaponOwner ) ? weaponOwner.GetPlayerName() : "NULL"
@@ -236,7 +194,6 @@ void function OnWeaponDeactivate_ability_translocation( entity weapon )
 	entity owner = weapon.GetWeaponOwner()
 	if ( IsValid( owner ) && IsValid( GetCurrentTranslocationProjectile( owner, weapon ) ) )
 	{
-		LobaLifecycleAudit( "deactivate-flight-retained", owner, weapon )
 		return
 	}
 	Signal( weapon, "Translocation_Deactivate" )
@@ -276,7 +233,6 @@ void function Translocation_RestoreMainWeaponAfterLowering( entity owner, entity
 		return
 
 	owner.SetActiveWeaponByName( eActiveInventorySlot.mainHand, latestWeapon.GetWeaponClassName() )
-	LobaLifecycleAudit( "main-hand-restored", owner, weapon )
 }
 #endif
 
@@ -309,7 +265,6 @@ void function TranslocationLifetimeThread( entity owner, entity weapon )
 	int lastRecoveryActivity = -1
 
 	OnThreadEnd( void function() : ( owner, weapon, rui, haveLockedForToss, havePlayedPickup, ownerName ) {
-		LobaLifecycleAudit( "lifetime-end", owner, weapon )
 		#if TRANSLOCATION_ADDITIONAL_DEBUG
 			printt( "TRANSLOCATION:(" + ownerName + ") Translocation lifetime thread end" )
 		#endif
@@ -340,7 +295,6 @@ void function TranslocationLifetimeThread( entity owner, entity weapon )
 					// The target-native lock helper safely restores weapon
 					// switching and melee when the bracelet lifecycle ends.
 					UnlockWeaponsAndMelee( owner )
-					LobaLifecycleAudit( "unlocked", owner, weapon )
 					thread Translocation_RestoreMainWeaponAfterLowering( owner, weapon, havePlayedPickup[0] )
 				#endif
 			}
@@ -376,7 +330,6 @@ void function TranslocationLifetimeThread( entity owner, entity weapon )
 			lastRecoveryActivity = recoveryActivity
 			havePlayedPickup[0] = true
 			pickupDeadline = Time() + clamp( weapon.GetCustomActivityDuration(), 0.0, 3.0 )
-			LobaLifecycleAudit( recoveryActivity == ACT_VM_MISSCENTER ? "failure-recovery-begin" : "pickup-recovery-begin", owner, weapon )
 		}
 		bool finishPickup = pickupActive && Time() < pickupDeadline
 
@@ -384,12 +337,10 @@ void function TranslocationLifetimeThread( entity owner, entity weapon )
 		// hard deadline so a stuck native custom activity cannot strand it.
 		if ( haveLockedForToss[0] && !IsValid( currentProjectile ) && !finishPickup )
 		{
-			LobaLifecycleAudit( "flight-complete", owner, weapon )
 			break
 		}
 		if ( currentActiveOffhandWeapon != weapon && !IsValid( currentProjectile ) && !finishPickup )
 		{
-			LobaLifecycleAudit( "active-mismatch", owner, weapon )
 			#if TRANSLOCATION_ADDITIONAL_DEBUG
 				string offhandWeaponName = IsValid( currentActiveOffhandWeapon ) ? currentActiveOffhandWeapon.GetWeaponClassName() : "NULL"
 				printt( "TRANSLOCATION:(" + ownerName + ") Current active weapon in the offhand slot " + offhandWeaponName + " does not match this weapon " + weapon.GetWeaponClassName() )
@@ -431,7 +382,6 @@ void function TranslocationLifetimeThread( entity owner, entity weapon )
 					// a debug-source string and toggle weapon-type masks here,
 					// neither of which is available to this static compiler.
 					LockWeaponsAndMelee( owner )
-					LobaLifecycleAudit( "locked-projectile", owner, weapon )
 
 				#endif
 
@@ -598,7 +548,6 @@ var function OnWeaponTossReleaseAnimEvent_ability_translocation( entity weapon, 
 			printf( "TRANSLOCATION:(" + owner.GetPlayerName() + ") Toss from setpos %f %f %f; setang %f %f %f", ownerPos.x, ownerPos.y, ownerPos.z, ownerAng.x, ownerAng.y, ownerAng.z )
 		#endif
 
-		LobaLifecycleAudit( "projectile-valid", owner, weapon )
 		thread TranslocationTossedThread( owner, weapon )
 		#if SERVER
 			thread Translocation_FlightAnimationThread( owner, weapon )
@@ -667,8 +616,6 @@ void function Translocation_FlightAnimationThread( entity owner, entity weapon )
 		{
 			if ( weapon.StartCustomActivity( "ACT_VM_IDLE", WCAF_NONE ) )
 			{
-				if ( !started )
-					LobaLifecycleAudit( "flight-loop-started", owner, weapon )
 				started = true
 			}
 		}
@@ -728,7 +675,6 @@ void function TranslocationTossedThread( entity owner, entity weapon )
 	#endif
 
 	OnThreadEnd( void function() : ( owner, weapon, fxIds, ownerName, requestDrop ) {
-		LobaLifecycleAudit( "tossed-end", owner, weapon )
 		#if SERVER
 			if ( IsValid( owner ) && requestDrop != null )
 			{
@@ -773,7 +719,6 @@ void function TranslocationTossedThread( entity owner, entity weapon )
 					#endif
 					weapon.SetWeaponPrimaryClipCount( newAmmo )
 					weapon.OverrideNextAttackTime( Time() )
-					LobaLifecycleAudit( "charge-refunded", owner, weapon )
 
 					// Play miss animation.
 					if ( IsValid( owner ) )
@@ -881,7 +826,6 @@ void function TranslocationTossedThread( entity owner, entity weapon )
 			float extendedWait = (weapon.w.translocate_hasProjectilePlanted ? 2.0 : 0.0)
 			if ( Time() > tossTime + timeoutDelay + extendedWait )
 			{
-				LobaLifecycleAudit( "toss-timeout", owner, weapon )
 				break
 			}
 
@@ -905,7 +849,6 @@ void function TranslocationTossedThread( entity owner, entity weapon )
 				if ( weapon.Anim_HasActivity( "ACT_VM_HITCENTER" ) )
 					weapon.StartCustomActivity( "ACT_VM_HITCENTER", WCAF_NONE )
 				Remote_CallFunction_Replay( owner, "ServerToClient_Translocation_ProjectileRedirected", weapon )
-				LobaLifecycleAudit( "projectile-redirected", owner, weapon )
 			}
 		#endif
 
@@ -993,7 +936,6 @@ void function OnProjectilePlanted( entity projectile, DeployableCollisionParams 
 			printt( "TRANSLOCATION:(" + owner.GetPlayerName() + ") Projectile planted" )
 		#endif
 
-		LobaLifecycleAudit( "projectile-planted", owner, weapon )
 		thread TranslocatePlayerThread( owner, weapon, projectile, collisionParams, projectile.GetOrigin() )
 
 		Remote_CallFunction_Replay( owner, "ServerToClient_Translocation_ClientProjectilePlantedHandler", weapon, projectile )
@@ -1169,14 +1111,12 @@ void function TranslocatePlayerThread( entity owner, entity weapon, entity proje
 		if ( ownsPickupSwapMod && IsValid( weapon ) && weapon.HasMod( "loba_pickup_instant_swap" ) )
 			weapon.RemoveMod( "loba_pickup_instant_swap" )
 	} )
-	LobaLifecycleAudit( "pickup-instant-swap-enabled", owner, weapon )
 
 	// The viewmodel still attaches during the engine update. Keep the existing
 	// defensive bound for cancellation/invalid states; no weapon timer is reset.
 	if ( owner.GetActiveWeapon( eActiveInventorySlot.mainHand ) != weapon )
 	{
 		Translocation_SelectBracelet( owner, weapon )
-		LobaLifecycleAudit( "pickup-offhand-selected", owner, weapon )
 	}
 	// Native selection bypasses the primary raise timer above; retain a bounded
 	// wait for the viewmodel rather than extending the deadline again.
@@ -1193,7 +1133,6 @@ void function TranslocatePlayerThread( entity owner, entity weapon, entity proje
 			Translocation_SelectBracelet( owner, weapon )
 		pickupStarted = weapon.StartCustomActivity( "ACT_VM_PICKUP", WCAF_PLAYRAISEONCOMPLETE )
 	}
-	LobaLifecycleAudit( pickupStarted ? "pickup-started" : "pickup-start-failed", owner, weapon )
 
 	float customActDuration = weapon.IsInCustomActivity() ? weapon.GetCustomActivityDuration() : 1.2 // defensive fix for R5DEV-149708
 	thread RestoreWallclimbAndDoubleJumpAfterAnim( owner, weapon, customActDuration )
@@ -1291,7 +1230,6 @@ void function TranslocatePlayerThread( entity owner, entity weapon, entity proje
 	{
 		owner.SetOrigin( ownerOrigPos )
 		success = false
-		LobaLifecycleAudit( "landing-rejected-after-move", owner, weapon )
 	}
 	if ( !success )
 	{
@@ -1307,7 +1245,6 @@ void function TranslocatePlayerThread( entity owner, entity weapon, entity proje
 		printt( "TRANSLOCATION:(" + ownerName + ") Teleport player function was successful" )
 	#endif
 	weapon.w.translocate_wasTeleportSuccessState = true
-	LobaLifecycleAudit( "teleport-complete", owner, weapon )
 	// (dw): Cannot call SetAbsAngles here otherwise it triggers any pending trigger enter callbacks IMMEDIATELY! (see R5DEV-136092)
 	//owner.SetAbsAngles( VectorToAngles( owner.GetOrigin() - ownerOrigPos ) )
 	//owner.SetVelocity( <0, 0, 0> )
