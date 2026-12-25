@@ -569,7 +569,6 @@ void function SpikeTotemThread( entity totem, entity owner  )
 	traceBlocker.RemoveFromAllRealms()
 	traceBlocker.AddToOtherEntitysRealms( totem )
 	traceBlocker.SetParent( totem )
-	SetTargetName( traceBlocker, SPIKE_STRIP_CORE_SPIKE_NAME )
 
 	if( IsValid( owner ) && owner.IsPlayer() )
 	{
