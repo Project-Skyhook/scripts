@@ -1,5 +1,6 @@
 global function SkyhookBots_Init
 global function SkyhookBots_SetDropshipPath
+global function SkyhookBots_GetSkydiveTarget
 
 const int BOT_GOAL_NONE          = 0
 const int BOT_GOAL_ROAM          = 1
@@ -230,8 +231,37 @@ void function SkyhookBots_OnClientConnected( entity player )
 
 void function SkyhookBots_OnClientDisconnected( entity player )
 {
+	if ( IsValid( player ) )
+	{
+		// Detach self and any attached squadmates (e.g. skydive formation) so removing
+		// this player entity never triggers an engine "attached player" fatal error.
+		if ( IsValid( player.GetParent() ) )
+			player.ClearParent()
+
+		foreach ( entity other in GetPlayerArray() )
+		{
+			if ( IsValid( other ) && other != player && other.GetParent() == player )
+				other.ClearParent()
+		}
+	}
+
 	if ( player in file.botStates )
 		delete file.botStates[ player ]
+}
+
+vector function SkyhookBots_GetSkydiveTarget( entity player )
+{
+	if ( !IsValid( player ) )
+		return <0, 0, 0>
+
+	BotScriptState st = GetOrCreateBotState( player )
+	if ( !st.hasSkydiveTarget )
+	{
+		BotSquadDropPlan plan = SkyhookBots_GetOrAssignSquadDropPlan( player.GetTeam() )
+		st.skydiveTarget = plan.poiOrigin
+		st.hasSkydiveTarget = true
+	}
+	return st.skydiveTarget
 }
 
 void function SkyhookBots_OnPickLoadout()
