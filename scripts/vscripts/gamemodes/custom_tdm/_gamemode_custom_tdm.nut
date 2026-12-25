@@ -289,17 +289,36 @@ LocPair function _GetVotingLocation()
         case "mp_rr_canyonlands_mu1":
         case "mp_rr_canyonlands_mu1_night":
             return NewLocPair(<-6252, -16500, 3296>, <0, 0, 0>)
+        case "mp_rr_canyonlands_mu2":
+        case "mp_rr_canyonlands_mu2_tt":
+            return NewLocPair(<-110, -9977, 2987>, <0, 0, 0>)
         case "mp_rr_desertlands_64k_x_64k":
+        case "mp_rr_desertlands_64k_x_64k_mv":
         case "mp_rr_desertlands_64k_x_64k_nx":
-                return NewLocPair(<1763, 5463, -3145>, <5, -95, 0>)
-		case "mp_rr_desertlands_64k_x_64k_tt":
-                return NewLocPair(<-25197, -4278, -2138>, <0, -34, 0>)
+        case "mp_rr_desertlands_holiday":
+        case "mp_rr_desertlands_mu1":
+        case "mp_rr_desertlands_mu1_tt":
+        case "mp_rr_desertlands_mu2":
+            return NewLocPair(<1763, 5463, -3145>, <5, -95, 0>)
+        case "mp_rr_desertlands_64k_x_64k_tt":
+            return NewLocPair(<-25197, -4278, -2138>, <0, -34, 0>)
         case "mp_rr_arena_composite":
-                return NewLocPair(<0, 4780, 220>, <0, -90, 0>)
+            return NewLocPair(<0, 4780, 220>, <0, -90, 0>)
+        case "mp_rr_party_crasher":
+            return NewLocPair(<575, 1280, 760>, <0, 0, 0>)
+        case "mp_rr_arena_phase_runner":
+            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
+        case "mp_rr_arena_empty":
+            return NewLocPair(<0, 0, 128>, <0, 0, 0>)
+        case "mp_rr_olympus":
+        case "mp_rr_olympus_tt":
+            return NewLocPair(<-5512, -34676, -2300>, <0, 90, 0>)
         default:
-            Assert(false, "No voting location for the map!")
+            if ( file.locationSettings.len() > 0 && file.locationSettings[0].spawns.len() > 0 )
+                return file.locationSettings[0].spawns[0]
+            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
     }
-    unreachable
+    return NewLocPair(<0, 0, 512>, <0, 0, 0>)
 }
 
 void function _OnPropDynamicSpawned(entity prop)

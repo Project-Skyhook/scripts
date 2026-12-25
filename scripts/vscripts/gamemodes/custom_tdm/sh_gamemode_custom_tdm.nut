@@ -338,6 +338,91 @@ void function Sh_CustomTDM_Init()
 
         break
 
+    case "mp_rr_canyonlands_mu2":
+    case "mp_rr_canyonlands_mu2_tt":
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Market",
+                [
+                    NewLocPair(<-110, -9977, 2987>, <0, 0, 0>),
+                    NewLocPair(<-1605, -10300, 3053>, <0, -100, 0>),
+                    NewLocPair(<4600, -11450, 2950>, <0, 180, 0>),
+                    NewLocPair(<3150, -11153, 3053>, <0, 100, 0>)
+                ],
+                <0, 0, 3000>
+            )
+        )
+
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Slum Lakes",
+                [
+                    NewLocPair(<-20060, 23800, 2655>, <0, 110, 0>),
+                    NewLocPair(<-20245, 24475, 2810>, <0, -160, 0>),
+                    NewLocPair(<-25650, 22025, 2270>, <0, 20, 0>),
+                    NewLocPair(<-25550, 21635, 2590>, <0, 20, 0>),
+                    NewLocPair(<-25030, 24670, 2410>, <0, -75, 0>),
+                    NewLocPair(<-23125, 25320, 2410>, <0, -20, 0>),
+                    NewLocPair(<-21925, 21120, 2390>, <0, 180, 0>)
+                ],
+                <0, 0, 3000>
+            )
+        )
+
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Runoff",
+                [
+                    NewLocPair(<-23380, 9634, 3371>, <0, 90, 0>),
+                    NewLocPair(<-24917, 11273, 3085>, <0, 0, 0>),
+                    NewLocPair(<-23614, 13605, 3347>, <0, -90, 0>),
+                    NewLocPair(<-24697, 12631, 3085>, <0, 0, 0>)
+                ],
+                <0, 0, 3000>
+            )
+        )
+
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Water Treatment",
+                [
+                    NewLocPair(<5583, -30000, 3070>, <0, 0, 0>),
+                    NewLocPair(<7544, -29035, 3061>, <0, 130, 0>),
+                    NewLocPair(<10091, -30000, 3070>, <0, 180, 0>),
+                    NewLocPair(<8487, -28838, 3061>, <0, -45, 0>)
+                ],
+                <0, 0, 3000>
+            )
+        )
+
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "The Pit",
+                [
+                    NewLocPair(<-18558, 13823, 3605>, <0, 20, 0>),
+                    NewLocPair(<-16514, 16184, 3772>, <0, -77, 0>),
+                    NewLocPair(<-13826, 15325, 3749>, <0, 160, 0>),
+                    NewLocPair(<-16160, 14273, 3770>, <0, 101, 0>)
+                ],
+                <0, 0, 7000>
+            )
+        )
+
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Airbase",
+                [
+                    NewLocPair(<-24140, -4510, 2583>, <0, 90, 0>),
+                    NewLocPair(<-28675, 612, 2600>, <0, 18, 0>),
+                    NewLocPair(<-24688, 1316, 2583>, <0, 180, 0>),
+                    NewLocPair(<-26492, -5197, 2574>, <0, 50, 0>)
+                ],
+                <0, 0, 3000>
+            )
+        )
+
+        break
+
 		case "mp_rr_desertlands_64k_x_64k_tt":
         Shared_RegisterLocation(
             NewLocationSettings(
@@ -354,7 +439,12 @@ void function Sh_CustomTDM_Init()
         break
 
         case "mp_rr_desertlands_64k_x_64k":
+        case "mp_rr_desertlands_64k_x_64k_mv":
         case "mp_rr_desertlands_64k_x_64k_nx":
+        case "mp_rr_desertlands_holiday":
+        case "mp_rr_desertlands_mu1":
+        case "mp_rr_desertlands_mu1_tt":
+        case "mp_rr_desertlands_mu2":
 	        Shared_RegisterLocation(
                 NewLocationSettings(
                     "Refinery",
@@ -490,10 +580,96 @@ void function Sh_CustomTDM_Init()
                     <0, 0, 3000>
                 )
             )
+            break
 
-        
+        case "mp_rr_party_crasher":
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Party Crasher",
+                    [
+                        NewLocPair(<575, 1280, 760>, <0, 0, 0>),
+                        NewLocPair(<1727, 1024, 760>, <0, 180, 0>),
+                        NewLocPair(<1344, 1727, 760>, <0, -90, 0>),
+                        NewLocPair(<384, 1152, 760>, <0, 45, 0>)
+                    ],
+                    <0, 0, 1500>
+                )
+            )
+            break
+
+        case "mp_rr_arena_phase_runner":
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Phase Runner",
+                    [
+                        NewLocPair(<-2000, 0, 512>, <0, 0, 0>),
+                        NewLocPair(<2000, 0, 512>, <0, 180, 0>),
+                        NewLocPair(<0, -2000, 512>, <0, 90, 0>),
+                        NewLocPair(<0, 2000, 512>, <0, -90, 0>)
+                    ],
+                    <0, 0, 1500>
+                )
+            )
+            break
+
+        case "mp_rr_arena_empty":
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Arena",
+                    [
+                        NewLocPair(<-1000, 0, 128>, <0, 0, 0>),
+                        NewLocPair(<1000, 0, 128>, <0, 180, 0>),
+                        NewLocPair(<0, -1000, 128>, <0, 90, 0>),
+                        NewLocPair(<0, 1000, 128>, <0, -90, 0>)
+                    ],
+                    <0, 0, 1200>
+                )
+            )
+            break
+
+        case "mp_rr_olympus":
+        case "mp_rr_olympus_tt":
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Bonsai Plaza",
+                    [
+                        NewLocPair(<-5512, -34676, -2300>, <0, 90, 0>),
+                        NewLocPair(<-5503, -30898, -2300>, <0, -90, 0>),
+                        NewLocPair(<-4200, -32800, -2300>, <0, 180, 0>),
+                        NewLocPair(<-6800, -32800, -2300>, <0, 0, 0>)
+                    ],
+                    <0, 0, 3000>
+                )
+            )
+
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Estates",
+                    [
+                        NewLocPair(<-28116, -6083, -4080>, <0, 0, 0>),
+                        NewLocPair(<-26800, -6083, -4080>, <0, 180, 0>),
+                        NewLocPair(<-28116, -4900, -4080>, <0, -90, 0>),
+                        NewLocPair(<-28116, -7200, -4080>, <0, 90, 0>)
+                    ],
+                    <0, 0, 3000>
+                )
+            )
+            break
+
         default:
-            Assert(false, "No TDM locations found for map!")
+            Shared_RegisterLocation(
+                NewLocationSettings(
+                    "Arena",
+                    [
+                        NewLocPair(<0, 0, 512>, <0, 0, 0>),
+                        NewLocPair(<512, 0, 512>, <0, 180, 0>),
+                        NewLocPair(<-512, 0, 512>, <0, 0, 0>),
+                        NewLocPair(<0, 512, 512>, <0, -90, 0>)
+                    ],
+                    <0, 0, 1500>
+                )
+            )
+            break
     }
 
     //Client Signals
