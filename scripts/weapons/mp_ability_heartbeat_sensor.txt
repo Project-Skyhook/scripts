@@ -86,13 +86,13 @@
 
 		"heirloom_equipped"
 		{
-			"activitymodifier1P" "fist_blades"
+			"mod_activity_modifier" "fist_blades"
 
 		}
 
 		"artifact_equipped"
 		{
-			"activitymodifier1P" "artifact_equipped"
+			"mod_activity_modifier" "artifact_equipped"
 
 		}
 	}

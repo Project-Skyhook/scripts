@@ -79,59 +79,56 @@
 
 		"vantage_is_launching_mod"
 		{
-			"activitymodifier1p" "is_launching"
-			"activitymodifier3p" "is_launching"
+			"mod_activity_modifier" "is_launching"
 			"fire_rate" "0.500000"
 
 		}
 
 		"vantage_is_launching_onehand_mod"
 		{
-			"activitymodifier1p" "is_launching_onehand"
-			"activitymodifier3p" "is_launching"
+			"mod_activity_modifier" "is_launching_onehand"
 			"fire_rate" "0.500000"
 
 		}
 
 		"vantage_failed_los_mod"
 		{
-			"activitymodifier1p" "failed_los"
+			"mod_activity_modifier" "failed_los"
 
 		}
 
 		"vantage_from_perched_mod"
 		{
-			"activitymodifier1p" "from_perched"
+			"mod_activity_modifier" "from_perched"
 
 		}
 
 		"vantage_whistle_fwd"
 		{
-			"activitymodifier1p" "whistle_fwd"
+			"mod_activity_modifier" "whistle_fwd"
 
 		}
 
 		"vantage_whistle_back"
 		{
-			"activitymodifier1p" "whistle_back"
+			"mod_activity_modifier" "whistle_back"
 
 		}
 
 		"vantage_whistle_left"
 		{
-			"activitymodifier1p" "whistle_left"
+			"mod_activity_modifier" "whistle_left"
 
 		}
 
 		"vantage_whistle_right"
 		{
-			"activitymodifier1p" "whistle_right"
+			"mod_activity_modifier" "whistle_right"
 
 		}
 
 		"vantage_can_interrupt"
 		{
-			"offhand_instant_swap_to_offhand" "1"
 
 		}
 

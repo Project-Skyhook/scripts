@@ -68,19 +68,19 @@
 		"incap_lvl_0"
 		{
 			"viewmodel" "mdl/weapons/empty_handed/ptpov_emptyhand.rmdl"
-			"activitymodifier3p" "incap_lvl_0"
+			"mod_activity_modifier" "incap_lvl_0"
 
 		}
 
 		"passive_revive_incap_shield_mod"
 		{
-			"activitymodifier3p" "revive_shield"
+			"mod_activity_modifier" "revive_shield"
 
 		}
 
 		"passive_revive_incap_shield_outro_mod"
 		{
-			"activitymodifier3p" "revive_shield_outro"
+			"mod_activity_modifier" "revive_shield_outro"
 
 		}
 	}

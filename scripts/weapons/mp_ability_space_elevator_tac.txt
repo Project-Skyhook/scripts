@@ -233,8 +233,6 @@
 
 		"copycat_mod"
 		{
-			"battle_chatter_event" "bc_copycatKit_HorizonTac"
-			"offhand_disable_other_offhands" "1"
 			"weapon_type_flags" "WPT_SURVIVAL"
 
 		}

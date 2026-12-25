@@ -193,19 +193,19 @@
 
 		"newcastle_ult_leap_dash_mod"
 		{
-			"activitymodifier3p" "armored_leap_dash"
+			"mod_activity_modifier" "armored_leap_dash"
 
 		}
 
 		"newcastle_ult_leap_launch_mod"
 		{
-			"activitymodifier3p" "armored_leap_launch"
+			"mod_activity_modifier" "armored_leap_launch"
 
 		}
 
 		"newcastle_ult_leap_slam_mod"
 		{
-			"activitymodifier3p" "armored_leap_slam"
+			"mod_activity_modifier" "armored_leap_slam"
 
 		}
 

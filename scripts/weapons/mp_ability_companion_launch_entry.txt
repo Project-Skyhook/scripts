@@ -53,7 +53,6 @@
 
 		"arenas_tac_max_cooldown"
 		{
-			"ammo_regen_takes_from_stockpile" "1"
 			"ammo_default_total" "200"
 			"ammo_stockpile_max" "800"
 

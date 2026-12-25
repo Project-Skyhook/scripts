@@ -74,7 +74,7 @@
 
 		"ability_used_mod"
 		{
-			"activitymodifier1p" "ability_used"
+			"mod_activity_modifier" "ability_used"
 
 		}
 

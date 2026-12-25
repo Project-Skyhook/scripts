@@ -98,7 +98,6 @@
 			"grenade_arc_indicator_show_from_hip" "1"
 			"grenade_arc_indicator_effect" "P_arc_light_blue_bounce"
 			"grenade_arc_impact_indicator_effect" "P_van_tac_echo_AR_ping_ground"
-			"grenade_arc_indicator_show_floor_impact" "0"
 
 		}
 
