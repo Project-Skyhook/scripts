@@ -36,6 +36,7 @@ global function Consumable_SetClientTypeOnly
 global function Consumable_AddCallback_OnPlayerHealingStarted
 global function Consumable_AddCallback_OnPlayerHealingEnded
 global function Consumable_IsValidModCommand
+global function Consumable_ServerBotTryHeal
 #endif // SERVER
 
 global enum eConsumableType
@@ -1812,3 +1813,70 @@ bool function ShouldPlayUltimateSuperchargedFX( entity player )
 
 	return false
 }
+
+#if SERVER
+bool function Consumable_ServerBotTryHeal( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || !player.IsBot() )
+		return false
+
+	int chosenType = -1
+	int hp = player.GetHealth()
+	int maxHp = player.GetMaxHealth()
+	int sh = player.GetShieldHealth()
+	int maxSh = player.GetShieldHealthMax()
+	bool needHp = (maxHp > 0 && hp < int( maxHp * 0.75 ))
+	bool needSh = (maxSh > 0 && sh < int( maxSh * 0.60 ))
+
+	if ( !needHp && !needSh )
+		return false
+
+	array<int> priorityOrder
+	if ( needHp && needSh )
+		priorityOrder = [ eConsumableType.COMBO_FULL, eConsumableType.SHIELD_LARGE, eConsumableType.HEALTH_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.HEALTH_SMALL ]
+	else if ( needSh )
+		priorityOrder = [ eConsumableType.SHIELD_LARGE, eConsumableType.SHIELD_SMALL, eConsumableType.COMBO_FULL ]
+	else
+		priorityOrder = [ eConsumableType.HEALTH_LARGE, eConsumableType.HEALTH_SMALL, eConsumableType.COMBO_FULL ]
+
+	foreach ( int cType in priorityOrder )
+	{
+		if ( Consumable_CanUseConsumable( player, cType, false ) )
+		{
+			chosenType = cType
+			break
+		}
+	}
+
+	if ( chosenType < 0 )
+		return false
+
+	ConsumableInfo info = file.consumableTypeToInfo[ chosenType ]
+	file.playerToNextMod[ player ] <- info.modName
+	thread Consumable_ServerBotHealThread( player, info )
+	return true
+}
+
+void function Consumable_ServerBotHealThread( entity player, ConsumableInfo info )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+
+	float dur = (info.chargeTime > 0.5) ? info.chargeTime : 3.5
+	wait dur
+
+	if ( !IsValid( player ) || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+		return
+
+	if ( SURVIVAL_CountItemsInInventory( player, info.lootData.ref ) <= 0 )
+		return
+
+	SURVIVAL_RemoveFromPlayerInventory( player, info.lootData.ref, 1 )
+
+	if ( info.healAmount > 0 )
+		player.SetHealth( minint( player.GetMaxHealth(), player.GetHealth() + int( info.healAmount ) ) )
+
+	if ( info.shieldAmount > 0 && player.GetShieldHealthMax() > 0 )
+		player.SetShieldHealth( minint( player.GetShieldHealthMax(), player.GetShieldHealth() + int( info.shieldAmount ) ) )
+}
+#endif // SERVER

@@ -918,6 +918,8 @@ Scripts:
 	gamemodes/custom_ctf/_gamemode_custom_ctf.nut
 
 	lobby/lobbyvm/_lobbyvm.nut
+
+	bots/_sv_skyhook_bots.gnut
 ]
 
 When: "CLIENT"
