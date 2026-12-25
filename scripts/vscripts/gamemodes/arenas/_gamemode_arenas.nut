@@ -428,7 +428,7 @@ void function Arenas_OnStartZoneBrushCreated( entity ent )
 		return
 
 	ent.NotSolid()
-	ent.MakeInvisible()
+	ent.Hide()
 	file.startZoneBrushes.append( ent )
 	#if DEVELOPER
 		if ( GetDeveloperLevel() > 0 )
@@ -1575,7 +1575,7 @@ void function Arenas_SetStartZoneWalls( bool enabled )
 		{
 			wall.Solid()
 			// The Arena pack supplies the complete compatible grid material.
-			wall.MakeVisible()
+			wall.Show()
 			EmitSoundOnEntity( wall, ARENAS_SPAWNROOMWALL_SOUND_EVENT_NAME )
 		}
 		else
@@ -1583,7 +1583,7 @@ void function Arenas_SetStartZoneWalls( bool enabled )
 			StopSoundOnEntity( wall, ARENAS_SPAWNROOMWALL_SOUND_EVENT_NAME )
 			EmitSoundOnEntity( wall, ARENAS_SPAWNROOMWALL_DISSOLVE_SOUND )
 			wall.NotSolid()
-			wall.MakeInvisible()
+			wall.Hide()
 		}
 	}
 	#if DEVELOPER
