@@ -488,7 +488,6 @@ void function Thread_ValkJetHud( entity valk )
 	valk.EndSignal( "BleedOut_OnStartDying" )
 	valk.EndSignal( "DeathTotem_PreRecallPlayer" )
 	valk.EndSignal( "OnDestroy" )
-	valk.EndSignal( "OnConnectionLost" )
 
 	EndThreadOn_PlayerChangedClass( valk )
 
