@@ -24,7 +24,7 @@
 	"OnWeaponTossPrep" "Grenade_OnWeaponTossPrep"
 	"OnWeaponTossCancel" "Grenade_OnWeaponTossCancelDrop"
 	"OnWeaponDeactivate" "Grenade_OnWeaponDeactivate"
-	"OnProjectileCollision" "OnProjectileCollision_weapon_deployable_noVehicles"
+	"OnProjectileCollision" "OnProjectileCollision_weapon_deployableEx"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"projectile_ignores_vortex" "fall_vortex"
 	"viewmodel" "mdl/weapons/repulsor/ptpov_repulsor_held.rmdl"

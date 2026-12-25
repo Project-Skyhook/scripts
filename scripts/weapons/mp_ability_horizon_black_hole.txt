@@ -21,7 +21,7 @@
 	"grenade_use_mask_ability" "1"
 	"OnWeaponTossPrep" "OnWeaponTossPrep_weapon_black_hole"
 	"OnWeaponTossReleaseAnimEvent" "OnWeaponPrimaryAttack_weapon_black_hole"
-	"OnProjectileCollision" "OnProjectileCollision_weapon_deployable_noVehicles"
+	"OnProjectileCollision" "OnProjectileCollision_weapon_deployableEx"
 	"OnWeaponDeactivate" "OnWeaponDeactivate_weapon_black_hole"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"projectile_ignores_vortex" "fall_vortex"
