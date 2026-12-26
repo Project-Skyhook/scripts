@@ -439,6 +439,8 @@ void function ShadowPounce_Server_Thread( entity player, entity weapon )
 		{
 			if ( IsValid(player) )
 			{
+				if ( IsValid( weapon ) && weapon.IsInCustomActivity() )
+					weapon.StopCustomActivity()
 				ShadowPounce_DeployAndEnableWeapons( player )
 				ClearWallClimbStatusEffect( player )
 				ShadowPounce_Cleanup( player, weapon )
@@ -515,8 +517,26 @@ void function ShadowPounce_Server_Thread( entity player, entity weapon )
 
 	EmitSoundOnEntityExceptToPlayer( player, player, SHADOW_POUNCE_AIR_MOVEMENT_SOUND_3P )
 
+	// The first idle request plays the transition. S3 holds its last frame until
+	// idle is requested again from the transition's exit node.
+	int transition = -1
+	if ( IsValid( viewModelEntity ) && IsValid( weapon ) && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+	{
+		if ( weapon.StartCustomActivity( "ACT_VM_IDLE", WCAF_NONE ) )
+			transition = viewModelEntity.LookupSequence( "fire_to_loop" )
+	}
+
 	while ( ShadowPounce_ShouldPounce( player ) )
 	{
+		if ( transition >= 0 && IsValid( viewModelEntity ) && viewModelEntity.GetSequence() == transition && viewModelEntity.GetCycle() >= 1.0 )
+		{
+			transition = -1
+			if ( IsValid( weapon ) && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon && weapon.IsInCustomActivity() )
+			{
+				weapon.StopCustomActivity()
+				weapon.StartCustomActivity( "ACT_VM_IDLE", WCAF_NONE )
+			}
+		}
 		endPos = player.GetOrigin()
 		WaitFrame()
 	}
