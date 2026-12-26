@@ -1501,9 +1501,7 @@ void function InviteFriendsButton_OnActivate( var button )
 	if ( Hud_IsLocked( button ) )
 		return
 
-	if ( SteamParty_OpenInviteDialog() )
-		return
-
+	// Selecting a friend creates the Steam party if needed.
 	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
 

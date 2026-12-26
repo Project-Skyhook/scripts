@@ -287,7 +287,7 @@ void function SocialMenu_OnOpen()
 	AddCallback_OnPartyUpdated( UpdateDpadNav )
 	UpdateDpadNav()
 
-	thread InitCachedMatchPreferenceFlags()
+	InitCachedMatchPreferenceFlags( SkyhookStats_GetLoadoutJson() )
 
 	if ( !_IsMenuThinkActive() )
 	{
@@ -297,14 +297,12 @@ void function SocialMenu_OnOpen()
 }
 
 
-void function InitCachedMatchPreferenceFlags()
+void function InitCachedMatchPreferenceFlags( string loadoutJson )
 {
-	while ( !IsConnected() || !IsPersistenceAvailable() )
-	{
-		WaitFrame()
-	}
-
-	s_socialFile.cachedMatchPreferenceFlags = GetPersistentVarAsInt( "matchPreferences" )
+	// SkyHook stores the flags in the loadout. The S3 player definition has no matchPreferences field.
+	array<string> flags = RegexpFindSimple( loadoutJson, "\"pref\\.mpref\"\\s*:\\s*\"(\\d+)\"" )
+	if ( flags.len() > 0 )
+		s_socialFile.cachedMatchPreferenceFlags = flags[0].tointeger()
 }
 
 

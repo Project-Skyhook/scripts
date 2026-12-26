@@ -16,6 +16,12 @@ const int BOT_GOAL_SKYDIVE       = 7
 const int BOT_GOAL_FOLLOW_LEADER = 8
 const int BOT_GOAL_OBJECTIVE     = 9
 
+const int BOT_MOBILITY_NONE      = 0
+const int BOT_MOBILITY_ZIPLINE   = 1
+const int BOT_MOBILITY_ZIP_TOWER = 2
+const int BOT_MOBILITY_JUMPPAD   = 3
+const int BOT_MOBILITY_PORTAL    = 4
+
 const float BOT_LOOT_SEARCH_RADIUS         = 2200.0
 const float BOT_LOOT_SEARCH_RADIUS_UNARMED = 3600.0
 const float BOT_PICKUP_INTERACT_DIST       = 155.0
@@ -46,6 +52,14 @@ struct BotFightHotspot
 	int teamB = 0
 }
 
+struct BotMobilityNode
+{
+	int mobType = BOT_MOBILITY_NONE
+	vector entryPos = <0, 0, 0>
+	vector exitPos = <0, 0, 0>
+	bool isDynamic = false
+}
+
 struct BotScriptState
 {
 	float nextHealTime = 0.0
@@ -62,12 +76,15 @@ struct BotScriptState
 	float nextBagCleanTime = 0.0
 	float nextHuntTime = 0.0
 	float nextOrdnanceTime = 0.0
+	float lastZiplineRewardTime = -99.0
+	float ziplineCooldownUntil = 0.0
 	float healCoverWaitUntil = 0.0
 	vector healCoverPos = <0, 0, 0>
 	bool hasHealCover = false
 	int squadRole = 0
 	vector skydiveTarget = <0, 0, 0>
 	bool hasSkydiveTarget = false
+	bool hasLandedOnce = false
 	entity lootTarget = null
 	bool lootTargetIsBin = false
 	entity lootTargetDeathBox = null
@@ -81,6 +98,13 @@ struct
 	table<int, BotSquadDropPlan> squadDropPlans
 	table<int, BotSquadObjective> squadObjectives
 	array<BotFightHotspot> recentFights
+	array<BotMobilityNode> staticMobility
+	array<BotMobilityNode> dynamicMobility
+	array<vector> cachedSafePOIs
+	bool safePOIsBuilt = false
+	bool mobilityBuilt = false
+	float nextDynamicMobilityTime = 0.0
+	int lastZiplineCount = 0
 	table<int, array<entity> > lootGrid
 	table<int, array<entity> > binGrid
 	table<int, array<entity> > doorGrid
@@ -114,6 +138,13 @@ void function SkyhookBots_Init()
 	AddCallback_OnClientDisconnected( SkyhookBots_OnClientDisconnected )
 	AddCallback_GameStateEnter( eGameState.PickLoadout, SkyhookBots_OnPickLoadout )
 	AddDamageCallback( "player", SkyhookBots_OnPlayerDamaged )
+
+	// Tactical RL event hooks: combat revives, ziplines/zip towers, and warp gates/portals
+	AddCallback_ZiplineStart( SkyhookBots_OnZiplineStart )
+	AddCallback_OnEnterWarpGate( SkyhookBots_OnEnterWarpGate )
+	Bleedout_AddCallback_OnPlayerStartGiveFirstAid( SkyhookBots_OnStartRevive )
+	Bleedout_AddCallback_OnPlayerFinishGiveFirstAid( SkyhookBots_OnFinishRevive )
+	Bleedout_AddCallback_OnPlayerFirstAidInterrupted( SkyhookBots_OnReviveInterrupted )
 }
 
 void function SkyhookBots_OnEntitiesDidLoad()
@@ -121,6 +152,13 @@ void function SkyhookBots_OnEntitiesDidLoad()
 	file.squadDropPlans.clear()
 	file.squadObjectives.clear()
 	file.recentFights.clear()
+	file.staticMobility.clear()
+	file.dynamicMobility.clear()
+	file.cachedSafePOIs.clear()
+	file.safePOIsBuilt = false
+	file.mobilityBuilt = false
+	file.nextDynamicMobilityTime = 0.0
+	file.lastZiplineCount = 0
 	file.lootGrid.clear()
 	file.binGrid.clear()
 	file.doorGrid.clear()
@@ -163,6 +201,100 @@ float function SkyhookBots_DistToDropshipPath2D( vector pos )
 	return Distance2D( pos, closest )
 }
 
+bool function SkyhookBots_IsPosSafeInBounds( vector pos, array<entity> oobTriggers )
+{
+	// Check center + 4-point safety margin (380u) so squads never land on OOB cliffs/water edges
+	array<vector> pts = [
+		pos,
+		pos + <380.0, 0.0, 0.0>,
+		pos + <-380.0, 0.0, 0.0>,
+		pos + <0.0, 380.0, 0.0>,
+		pos + <0.0, -380.0, 0.0>
+	]
+	foreach ( vector pt in pts )
+	{
+		foreach ( entity trig in oobTriggers )
+		{
+			if ( IsValid( trig ) && trig.ContainsPoint( pt ) )
+				return false
+		}
+	}
+
+	// Verify solid playable ground underneath (not void/ocean)
+	TraceResults tr = TraceLine( pos + <0, 0, 1200>, pos - <0, 0, 3500>, [], TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+	if ( tr.fraction >= 0.99 )
+		return false
+
+	return true
+}
+
+array<vector> function SkyhookBots_BuildSafePOIDropSpots()
+{
+	if ( file.safePOIsBuilt )
+		return file.cachedSafePOIs
+
+	file.safePOIsBuilt = true
+	file.cachedSafePOIs.clear()
+
+	array<entity> oobTriggers = GetEntArrayByClass_Expensive( "trigger_out_of_bounds" )
+	array<entity> allBins = GetAllLootBins()
+	array<vector> poiCenters = MapZones_GetAllPOICenters()
+	array<vector> safePOIs
+
+	// 1. Primary: Anchor each actual named POI to an in-bounds ground loot bin inside that POI!
+	foreach ( vector poi in poiCenters )
+	{
+		vector bestSpot = poi
+		float bestDist = 2400.0
+		bool foundBin = false
+
+		foreach ( entity bin in allBins )
+		{
+			if ( !IsValid( bin ) )
+				continue
+			// Skip elevated supply-ship / hovertank bins that move away
+			if ( IsValid( bin.GetParent() ) )
+				continue
+			vector bPos = bin.GetOrigin()
+			float d = Distance2D( poi, bPos )
+			if ( d < bestDist && SkyhookBots_IsPosSafeInBounds( bPos, oobTriggers ) )
+			{
+				bestDist = d
+				bestSpot = bPos
+				foundBin = true
+			}
+		}
+
+		if ( foundBin )
+		{
+			safePOIs.append( bestSpot )
+		}
+		else if ( SkyhookBots_IsPosSafeInBounds( poi, oobTriggers ) )
+		{
+			TraceResults tr = TraceLine( poi + <0, 0, 2500>, poi - <0, 0, 6000>, [], TRACE_MASK_NPCWORLDSTATIC, TRACE_COLLISION_GROUP_NONE )
+			safePOIs.append( tr.endPos )
+		}
+	}
+
+	// 2. Fallback if map has no registered named POI table: sample safe ground loot bins
+	if ( safePOIs.len() == 0 )
+	{
+		int step = maxint( 1, allBins.len() / 48 )
+		for ( int i = 0; i < allBins.len(); i += step )
+		{
+			entity bin = allBins[ i ]
+			if ( !IsValid( bin ) || IsValid( bin.GetParent() ) )
+				continue
+			vector bPos = bin.GetOrigin()
+			if ( SkyhookBots_IsPosSafeInBounds( bPos, oobTriggers ) )
+				safePOIs.append( bPos )
+		}
+	}
+
+	file.cachedSafePOIs = safePOIs
+	return file.cachedSafePOIs
+}
+
 BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 {
 	if ( team in file.squadDropPlans && file.squadDropPlans[ team ].assigned )
@@ -171,52 +303,9 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 	BotSquadDropPlan plan
 	plan.assigned = true
 
-	// Build candidate drop targets strictly from real, in-bounds loot bins so squads NEVER
-	// land out-of-bounds or fall off map edges, and always touch down right next to loot!
-	array<entity> oobTriggers = GetEntArrayByClass_Expensive( "trigger_out_of_bounds" )
-	array<vector> candidates
-	array<entity> allBins = GetAllLootBins()
-	int step = maxint( 1, allBins.len() / 64 )
-	for ( int i = 0; i < allBins.len(); i += step )
-	{
-		entity bin = allBins[ i ]
-		if ( !IsValid( bin ) )
-			continue
-		vector pos = bin.GetOrigin()
-		bool oob = false
-		foreach ( entity trig in oobTriggers )
-		{
-			if ( IsValid( trig ) && trig.ContainsPoint( pos ) )
-			{
-				oob = true
-				break
-			}
-		}
-		if ( oob )
-			continue
-		candidates.append( pos )
-	}
+	array<vector> candidates = SkyhookBots_BuildSafePOIDropSpots()
 
-	// Fallback if a custom map has no loot bins
-	if ( candidates.len() == 0 )
-	{
-		foreach ( vector poi in MapZones_GetAllPOICenters() )
-		{
-			bool oob = false
-			foreach ( entity trig in oobTriggers )
-			{
-				if ( IsValid( trig ) && trig.ContainsPoint( poi ) )
-				{
-					oob = true
-					break
-				}
-			}
-			if ( !oob )
-				candidates.append( poi )
-		}
-	}
-
-	// Score candidate drop spots along the dropship flight corridor so squads spread out naturally
+	// Score actual reachable POIs along the dropship flight corridor (strictly inside island bounds, <= 11,500u off-path!)
 	array<vector> reachablePOIs
 	array<float> reachableT
 	if ( file.hasDropshipPath && candidates.len() > 0 )
@@ -225,10 +314,24 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 		{
 			float t = SkyhookBots_ProjectOntoDropshipPath( poi )
 			float perpDist = SkyhookBots_DistToDropshipPath2D( poi )
-			if ( t >= 0.10 && t <= 0.88 && perpDist <= 18000.0 )
+			if ( t >= 0.16 && t <= 0.84 && perpDist <= 11500.0 )
 			{
 				reachablePOIs.append( poi )
 				reachableT.append( t )
+			}
+		}
+		// Relax slightly only if the flight path was unusually extreme
+		if ( reachablePOIs.len() == 0 )
+		{
+			foreach ( vector poi in candidates )
+			{
+				float t = SkyhookBots_ProjectOntoDropshipPath( poi )
+				float perpDist = SkyhookBots_DistToDropshipPath2D( poi )
+				if ( t >= 0.12 && t <= 0.88 && perpDist <= 15000.0 )
+				{
+					reachablePOIs.append( poi )
+					reachableT.append( t )
+				}
 			}
 		}
 	}
@@ -237,24 +340,26 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 	{
 		int bestIdx = RandomInt( reachablePOIs.len() )
 		float bestScore = -999999.0
-		int sampleCount = minint( reachablePOIs.len(), 14 )
+		int sampleCount = minint( reachablePOIs.len(), 16 )
 
 		for ( int s = 0; s < sampleCount; ++s )
 		{
 			int idx = RandomInt( reachablePOIs.len() )
 			vector cand = reachablePOIs[ idx ]
 			float candT = reachableT[ idx ]
+			float perp = SkyhookBots_DistToDropshipPath2D( cand )
 
 			int squadsHere = 0
 			foreach ( int otherTeam, BotSquadDropPlan otherPlan in file.squadDropPlans )
 			{
-				if ( otherPlan.assigned && Distance2D( cand, otherPlan.poiOrigin ) < 3600.0 )
+				if ( otherPlan.assigned && Distance2D( cand, otherPlan.poiOrigin ) < 3200.0 )
 					squadsHere++
 			}
 
-			float score = RandomFloatRange( 0.0, 40.0 ) - squadsHere * 22.0
-			if ( candT < 0.16 )
-				score -= 10.0
+			// Spread across real POIs & favor closer-to-corridor drops so bots touch down fast and accurately!
+			float score = RandomFloatRange( 0.0, 32.0 ) - squadsHere * 20.0 - (perp / 1200.0)
+			if ( candT < 0.20 || candT > 0.80 )
+				score -= 8.0
 			if ( score > bestScore )
 			{
 				bestScore = score
@@ -263,27 +368,60 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 		}
 
 		plan.poiOrigin = reachablePOIs[ bestIdx ]
-		float leadT = clamp( SkyhookBots_DistToDropshipPath2D( plan.poiOrigin ) / 180000.0, 0.02, 0.09 )
-		plan.jumpProgressT = clamp( reachableT[ bestIdx ] - leadT, 0.08, 0.88 )
+		float leadT = clamp( SkyhookBots_DistToDropshipPath2D( plan.poiOrigin ) / 115000.0, 0.02, 0.08 )
+		plan.jumpProgressT = clamp( reachableT[ bestIdx ] - leadT, 0.14, 0.84 )
 	}
 	else if ( candidates.len() > 0 )
 	{
 		plan.poiOrigin = candidates[ RandomInt( candidates.len() ) ]
-		plan.jumpProgressT = RandomFloatRange( 0.15, 0.82 )
+		plan.jumpProgressT = RandomFloatRange( 0.22, 0.78 )
 	}
 	else if ( file.hasDropshipPath )
 	{
-		plan.jumpProgressT = RandomFloatRange( 0.20, 0.78 )
+		plan.jumpProgressT = RandomFloatRange( 0.28, 0.72 )
 		plan.poiOrigin = file.dropshipStart + (file.dropshipEnd - file.dropshipStart) * plan.jumpProgressT
 	}
 	else
 	{
 		plan.poiOrigin = <0, 0, 0>
-		plan.jumpProgressT = RandomFloatRange( 0.20, 0.80 )
+		plan.jumpProgressT = RandomFloatRange( 0.25, 0.75 )
 	}
 
 	file.squadDropPlans[ team ] <- plan
 	return plan
+}
+
+vector function SkyhookBots_PickNearestSafePOI( vector fromPos, float maxDist )
+{
+	array<vector> safePOIs = SkyhookBots_BuildSafePOIDropSpots()
+	vector best = fromPos
+	float bestDist = 999999.0
+	bool found = false
+
+	foreach ( vector poi in safePOIs )
+	{
+		float d = Distance2D( fromPos, poi )
+		if ( d < bestDist && d <= maxDist )
+		{
+			bestDist = d
+			best = poi
+			found = true
+		}
+	}
+	if ( found )
+		return best
+
+	// Even if all POIs are beyond maxDist, still fly toward the closest in-bounds POI instead of OOB!
+	foreach ( vector poi in safePOIs )
+	{
+		float d = Distance2D( fromPos, poi )
+		if ( d < bestDist )
+		{
+			bestDist = d
+			best = poi
+		}
+	}
+	return best
 }
 
 BotScriptState function GetOrCreateBotState( entity player )
@@ -474,8 +612,15 @@ void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 	entity attacker = DamageInfo_GetAttacker( damageInfo )
 	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() )
 	{
+		float dmgAmt = DamageInfo_GetDamage( damageInfo )
 		if ( victim.IsBot() )
-			SkyhookBot_NotifyDamaged( victim.GetEntIndex(), attacker.GetEntIndex(), DamageInfo_GetDamage( damageInfo ) )
+			SkyhookBot_NotifyDamaged( victim.GetEntIndex(), attacker.GetEntIndex(), dmgAmt )
+
+		if ( attacker.IsBot() && dmgAmt > 0.0 )
+		{
+			bool crackedShield = (victim.GetShieldHealth() > 0 && float( victim.GetShieldHealth() ) <= dmgAmt)
+			SkyhookBot_RLNotifyDamageDealt( attacker.GetEntIndex(), dmgAmt, crackedShield, false, false )
+		}
 
 		// Record active firefight hotspot so nearby armed squads can push / third-party in Survival
 		if ( IsSurvival() )
@@ -676,11 +821,15 @@ void function SkyhookBots_ThinkThread()
 		{
 			SkyhookBots_EnsureBinGrid()
 			SkyhookBots_EnsureDoorGrid()
+			SkyhookBots_EnsureMobilityCache()
+			SkyhookBots_RefreshDynamicMobility( now )
 			SkyhookBots_RefreshGroundLootGrid( now )
 		}
 		else
 		{
 			SkyhookBots_EnsureDoorGrid()
+			SkyhookBots_EnsureMobilityCache()
+			SkyhookBots_RefreshDynamicMobility( now )
 		}
 
 		// 2. Gather living bot list and process in time-sliced batches (up to 12 bots per cycle)
@@ -762,20 +911,51 @@ void function SkyhookBots_UpdateSingleBot( entity bot, float now )
 
 		if ( bot.Player_IsFreefalling() || bot.p.isSkydiving )
 		{
+			vector botPos = bot.GetOrigin()
 			if ( !st.hasSkydiveTarget )
 			{
-				BotSquadDropPlan plan = SkyhookBots_GetOrAssignSquadDropPlan( bot.GetTeam() )
-				st.skydiveTarget = plan.poiOrigin + <RandomFloatRange( -160.0, 160.0 ), RandomFloatRange( -160.0, 160.0 ), 0.0>
+				if ( st.hasLandedOnce )
+				{
+					// Mid-match redeploy from a Zip Tower or Geyser: glide into the safe ring or active objective!
+					st.skydiveTarget = SkyhookBots_PickRedeploySkydiveTarget( bot )
+				}
+				else
+				{
+					BotSquadDropPlan plan = SkyhookBots_GetOrAssignSquadDropPlan( bot.GetTeam() )
+					// If auto-ejected far past our original POI (>14,000u away), immediately retarget nearest reachable safe POI!
+					if ( Distance2D( botPos, plan.poiOrigin ) > 14000.0 )
+						st.skydiveTarget = SkyhookBots_PickNearestSafePOI( botPos, 11000.0 )
+					else
+						st.skydiveTarget = plan.poiOrigin + <RandomFloatRange( -140.0, 140.0 ), RandomFloatRange( -140.0, 140.0 ), 0.0>
+				}
 				st.hasSkydiveTarget = true
 			}
-			SkyhookBot_SetDebugLabel( entIdx, "Skydive -> POI" )
+			else if ( !st.hasLandedOnce )
+			{
+				// Mid-air reachability guard: if we dropped low (<2200u above target) while still too far to reach (>4500u),
+				// snap immediately to the nearest in-bounds safe POI so we NEVER fall short into OOB/water!
+				float remHoriz = Distance2D( botPos, st.skydiveTarget )
+				float remAlt = max( 0.0, botPos.z - st.skydiveTarget.z )
+				if ( remAlt < 2200.0 && remHoriz > max( 4200.0, remAlt * 2.1 ) )
+					st.skydiveTarget = SkyhookBots_PickNearestSafePOI( botPos, max( 4000.0, remAlt * 2.2 ) )
+			}
+			SkyhookBot_SetDebugLabel( entIdx, st.hasLandedOnce ? "Redeploy -> Ring" : "Skydive -> POI" )
 			SkyhookBot_SetOrder( entIdx, BOT_GOAL_SKYDIVE, st.skydiveTarget, 1.5, 0 )
 			return
 		}
-		else if ( st.hasSkydiveTarget || SkyhookBot_GetGoal( entIdx ) == BOT_GOAL_SKYDIVE )
+		else
 		{
-			st.hasSkydiveTarget = false
-			SkyhookBot_ClearOrder( entIdx )
+			if ( !st.hasLandedOnce )
+			{
+				st.hasLandedOnce = true
+				if ( GetConVarInt( "bot_rl_scenario" ) == 1 )
+					SkyhookBots_GrantHotZoneKit( bot )
+			}
+			if ( st.hasSkydiveTarget || SkyhookBot_GetGoal( entIdx ) == BOT_GOAL_SKYDIVE )
+			{
+				st.hasSkydiveTarget = false
+				SkyhookBot_ClearOrder( entIdx )
+			}
 		}
 	}
 
@@ -802,6 +982,10 @@ void function SkyhookBots_UpdateSingleBot( entity bot, float now )
 
 	// 1a. Proactively open closed building doors as bots walk up to them (O(1) spatial grid!)
 	SkyhookBots_AutoOpenNearbyDoors( bot )
+
+	// 1a-RL. Sync rich Survival loadout, attachments, meds, ordnance, abilities & 3rd-party fight context to C++ RL
+	if ( IsSurvival() )
+		SkyhookBots_SyncRLContext( bot, st, now )
 
 	// 1b. Registered Gamemode Objective Providers (CTF flags, Winter Express train, Shadow Royale shadows, TDM/GunGame)
 	bool handledByModeProvider = false
@@ -1123,11 +1307,32 @@ bool function SkyhookBots_TryRecoverOrDeliverBanner( entity bot )
 	return false
 }
 
+bool function SkyhookBots_IsReviveSpotSafe( entity bot, entity downedAlly )
+{
+	vector allyPos = downedAlly.GetOrigin() + <0, 0, 36>
+	int myTeam = bot.GetTeam()
+	foreach ( entity other in GetPlayerArray() )
+	{
+		if ( !IsValid( other ) || !IsAlive( other ) || other.GetTeam() == myTeam )
+			continue
+		if ( Bleedout_IsBleedingOut( other ) )
+			continue
+
+		float d = Distance( allyPos, other.GetOrigin() )
+		if ( d < 420.0 )
+			return false
+		if ( d < 1650.0 )
+		{
+			TraceResults tr = TraceLine( other.EyePosition(), allyPos, [ other, downedAlly, bot ], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+			if ( tr.fraction >= 0.96 )
+				return false
+		}
+	}
+	return true
+}
+
 bool function SkyhookBots_TryReviveTeammate( entity bot, int currentGoal )
 {
-	if ( currentGoal == BOT_GOAL_COMBAT )
-		return false
-
 	entity closestDowned = null
 	float closestDist = BOT_REVIVE_SEARCH_RADIUS
 	vector botPos = bot.GetOrigin()
@@ -1149,6 +1354,14 @@ bool function SkyhookBots_TryReviveTeammate( entity bot, int currentGoal )
 
 	if ( !IsValid( closestDowned ) )
 		return false
+
+	// During an active fight, only scripted-auto-revive if the downed teammate is actually behind cover / safe!
+	// (When RL is active, RL_MODE_REVIVE can also override combat directly based on learned safety!)
+	if ( currentGoal == BOT_GOAL_COMBAT )
+	{
+		if ( closestDist > 420.0 || !SkyhookBots_IsReviveSpotSafe( bot, closestDowned ) )
+			return false
+	}
 
 	int extra = (closestDist <= 105.0) ? (IN_USE | IN_DUCK) : 0
 	SkyhookBot_SetDebugLabel( bot.GetEntIndex(), closestDist <= 105.0 ? "Reviving Ally" : "Move -> Revive" )
@@ -1371,6 +1584,425 @@ bool function SkyhookBots_HandleImmediateLootAction( entity bot, BotScriptState 
 	return false
 }
 
+void function SkyhookBots_OnZiplineStart( entity player, entity zipline )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() || !player.IsBot() )
+		return
+
+	float now = Time()
+	if ( player in file.botStates )
+	{
+		BotScriptState st = file.botStates[ player ]
+		st.ziplineCooldownUntil = now + 22.0
+
+		// Strict 35s reward cooldown prevents RL policies from farming infinite reward by
+		// jumping on & off the same zipline repeatedly!
+		if ( (now - st.lastZiplineRewardTime) < 35.0 )
+			return
+		st.lastZiplineRewardTime = now
+	}
+
+	float bonus = 0.45
+	if ( IsValid( zipline ) )
+	{
+		array<entity> linked = zipline.GetLinkEntArray()
+		if ( linked.len() > 0 && IsValid( linked[ 0 ] ) )
+		{
+			float dz = fabs( linked[ 0 ].GetOrigin().z - zipline.GetOrigin().z )
+			if ( dz > 650.0 )
+				bonus = SkyhookBots_NeedsUrgentRingRotation( player ) ? 1.25 : 0.70
+		}
+	}
+	SkyhookBot_RLNotifyEvent( player.GetEntIndex(), bonus )
+}
+
+void function SkyhookBots_OnEnterWarpGate( entity player, entity trig )
+{
+	if ( !IsValid( player ) || !player.IsPlayer() || !player.IsBot() )
+		return
+	SkyhookBot_RLNotifyEvent( player.GetEntIndex(), 0.65 )
+}
+
+void function SkyhookBots_OnStartRevive( entity healer, entity downed, vector origin, bool selfRes )
+{
+	if ( selfRes || !IsValid( healer ) || !healer.IsPlayer() || !healer.IsBot() || !IsValid( downed ) )
+		return
+	bool safe = SkyhookBots_IsReviveSpotSafe( healer, downed )
+	SkyhookBot_RLNotifyEvent( healer.GetEntIndex(), safe ? 0.45 : -0.35 )
+}
+
+void function SkyhookBots_OnFinishRevive( entity healer, entity downed )
+{
+	if ( !IsValid( healer ) || !healer.IsPlayer() || !healer.IsBot() )
+		return
+	bool clutch = (SkyhookBot_GetTargetEntIndex( healer.GetEntIndex() ) > 0)
+	SkyhookBot_RLNotifyEvent( healer.GetEntIndex(), clutch ? 4.50 : 3.50 )
+}
+
+void function SkyhookBots_OnReviveInterrupted( entity downed, entity healer )
+{
+	if ( !IsValid( healer ) || !healer.IsPlayer() || !healer.IsBot() )
+		return
+	SkyhookBot_RLNotifyEvent( healer.GetEntIndex(), -0.50 )
+}
+
+vector function SkyhookBots_ProjectMobilityToFloor( vector pos )
+{
+	TraceResults tr = TraceLine( pos + <0, 0, 24>, pos - <0, 0, 180>, [], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_NONE )
+	if ( tr.fraction < 0.99 && !tr.startSolid )
+		return tr.endPos
+	return pos
+}
+
+void function SkyhookBots_AppendZiplineNodes( array<BotMobilityNode> dest, array<entity> zips, bool isDynamic )
+{
+	foreach ( entity z in zips )
+	{
+		if ( !IsValid( z ) )
+			continue
+
+		array<entity> links = z.GetLinkEntArray()
+		if ( links.len() == 0 || !IsValid( links[ 0 ] ) )
+			continue
+
+		vector p0 = z.GetOrigin()
+		vector p1 = links[ 0 ].GetOrigin()
+		float dist3D = Distance( p0, p1 )
+		if ( dist3D < 320.0 )
+			continue
+
+		float dz = fabs( p1.z - p0.z )
+		float horiz = Distance2D( p0, p1 )
+
+		// Vertical redeploy balloon / Jump Tower: high Z rise, tiny horizontal offset -> enter from the bottom!
+		if ( dz > 650.0 && horiz < dz * 0.65 )
+		{
+			BotMobilityNode tower
+			tower.mobType = BOT_MOBILITY_ZIP_TOWER
+			vector lowEnd  = (p0.z <= p1.z) ? p0 : p1
+			vector highEnd = (p0.z <= p1.z) ? p1 : p0
+			tower.entryPos = SkyhookBots_ProjectMobilityToFloor( lowEnd )
+			tower.exitPos  = highEnd
+			tower.isDynamic = isDynamic
+			dest.append( tower )
+		}
+		else
+		{
+			// Horizontal/angled zipline usable from either end — project entry points to walkable floor!
+			vector floor0 = SkyhookBots_ProjectMobilityToFloor( p0 )
+			vector floor1 = SkyhookBots_ProjectMobilityToFloor( p1 )
+
+			BotMobilityNode nA
+			nA.mobType = BOT_MOBILITY_ZIPLINE
+			nA.entryPos = floor0
+			nA.exitPos  = floor1
+			nA.isDynamic = isDynamic
+			dest.append( nA )
+
+			BotMobilityNode nB
+			nB.mobType = BOT_MOBILITY_ZIPLINE
+			nB.entryPos = floor1
+			nB.exitPos  = floor0
+			nB.isDynamic = isDynamic
+			dest.append( nB )
+		}
+	}
+}
+
+void function SkyhookBots_EnsureMobilityCache()
+{
+	if ( file.mobilityBuilt )
+		return
+	file.mobilityBuilt = true
+	file.staticMobility.clear()
+
+	array<entity> zips = GetEntArrayByClass_Expensive( "zipline" )
+	file.lastZiplineCount = zips.len()
+	SkyhookBots_AppendZiplineNodes( file.staticMobility, zips, false )
+
+	// World's Edge Geysers (redeploy updrafts!)
+	foreach ( entity g in GetEntArrayByScriptName( "geyser_jump" ) )
+	{
+		if ( !IsValid( g ) )
+			continue
+		BotMobilityNode gn
+		gn.mobType = BOT_MOBILITY_JUMPPAD
+		gn.entryPos = g.GetOrigin()
+		gn.exitPos  = g.GetOrigin() + <0, 0, 2200>
+		gn.isDynamic = false
+		file.staticMobility.append( gn )
+	}
+
+	// Singh Labs / Olympus Phase Runner Warp Gates
+	foreach ( entity trig in GetEntArrayByClass_Expensive( "trigger_multiple" ) )
+	{
+		if ( !IsValid( trig ) )
+			continue
+		if ( GetEditorClass( trig ) != "trigger_warp_gate" )
+			continue
+		BotMobilityNode pn
+		pn.mobType = BOT_MOBILITY_PORTAL
+		pn.entryPos = trig.GetOrigin()
+		pn.exitPos  = trig.GetOrigin() + <0, 0, 300>
+		pn.isDynamic = false
+		file.staticMobility.append( pn )
+	}
+}
+
+void function SkyhookBots_RefreshDynamicMobility( float now )
+{
+	if ( now < file.nextDynamicMobilityTime )
+		return
+	file.nextDynamicMobilityTime = now + 2.5
+	file.dynamicMobility.clear()
+
+	// Octane jump pads & map jump pads
+	foreach ( entity pad in GetEntArrayByScriptName( "jump_pad" ) )
+	{
+		if ( !IsValid( pad ) )
+			continue
+		BotMobilityNode pn
+		pn.mobType = BOT_MOBILITY_JUMPPAD
+		pn.entryPos = pad.GetOrigin()
+		pn.exitPos  = pad.GetOrigin() + pad.GetForwardVector() * 750.0 + <0, 0, 320>
+		pn.isDynamic = true
+		file.dynamicMobility.append( pn )
+	}
+
+	// Wraith Phase Tunnel portals
+	foreach ( entity pt in GetEntArrayByScriptName( "phase_tunnel_blocker" ) )
+	{
+		if ( !IsValid( pt ) )
+			continue
+		BotMobilityNode wn
+		wn.mobType = BOT_MOBILITY_PORTAL
+		wn.entryPos = pt.GetOrigin()
+		wn.exitPos  = pt.GetOrigin() + <0, 0, 120>
+		wn.isDynamic = true
+		file.dynamicMobility.append( wn )
+	}
+
+	// Newly deployed Pathfinder ziplines (re-scan if zipline entity count changed!)
+	array<entity> zips = GetEntArrayByClass_Expensive( "zipline" )
+	if ( zips.len() != file.lastZiplineCount )
+	{
+		file.lastZiplineCount = zips.len()
+		file.staticMobility.clear()
+		file.mobilityBuilt = false
+		SkyhookBots_EnsureMobilityCache()
+	}
+}
+
+vector function SkyhookBots_PickRedeploySkydiveTarget( entity bot )
+{
+	int team = bot.GetTeam()
+	vector botPos = bot.GetOrigin()
+
+	// 1. If a squad objective is already inside the safe ring, dive straight there
+	if ( team in file.squadObjectives )
+	{
+		vector objPos = file.squadObjectives[ team ].targetPos
+		if ( !SURVIVAL_DeathFieldIsValid() )
+			return objPos
+		DeathFieldData df = SURVIVAL_GetDeathFieldData()
+		vector safeC = (df.endRadius > 50.0) ? df.nextCenter : df.center
+		float safeR  = (df.endRadius > 50.0) ? df.endRadius : df.currentRadius
+		if ( Distance2D( objPos, safeC ) <= max( 500.0, safeR * 0.90 ) )
+			return objPos
+	}
+
+	// 2. Otherwise glide to an unvisited POI safely inside the next ring!
+	if ( SURVIVAL_DeathFieldIsValid() )
+	{
+		DeathFieldData df = SURVIVAL_GetDeathFieldData()
+		vector safeC = (df.endRadius > 50.0) ? df.nextCenter : df.center
+		float safeR  = (df.endRadius > 50.0) ? df.endRadius : df.currentRadius
+		return SkyhookBots_PickUnvisitedSafePOI( team, botPos, safeC, safeR )
+	}
+
+	return SkyhookBots_PickSkydiveLandingSpot( bot )
+}
+
+void function SkyhookBots_SyncRLContext( entity bot, BotScriptState st, float now )
+{
+	int entIdx = bot.GetEntIndex()
+	vector botPos = bot.GetOrigin()
+	int myTeam = bot.GetTeam()
+
+	float ammoFrac = clamp( float( AutoPlayer_GetWeaponAmmoTotal( bot ) ) / 120.0, 0.0, 1.0 )
+
+	// Compute gear & attachment quality score [0..1]: weapons + attachments + helmet/backpack/knockdown
+	float gearScore = 0.0
+	entity w0 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	entity w1 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+	if ( IsValid( w0 ) )
+	{
+		gearScore += AutoPlayer_IsWeakStarterWeapon( w0.GetWeaponClassName() ) ? 0.10 : 0.22
+		gearScore += min( 0.18, float( w0.GetMods().len() ) * 0.035 )
+	}
+	if ( IsValid( w1 ) )
+	{
+		gearScore += AutoPlayer_IsWeakStarterWeapon( w1.GetWeaponClassName() ) ? 0.08 : 0.18
+		gearScore += min( 0.16, float( w1.GetMods().len() ) * 0.032 )
+	}
+	LootData helm = EquipmentSlot_GetEquippedLootDataForSlot( bot, "helmet" )
+	LootData pack = EquipmentSlot_GetEquippedLootDataForSlot( bot, "backpack" )
+	LootData knck = EquipmentSlot_GetEquippedLootDataForSlot( bot, "incapshield" )
+	gearScore += clamp( float( helm.tier + pack.tier + knck.tier ) / 12.0, 0.0, 0.26 )
+	float gearQuality = clamp( gearScore, 0.0, 1.0 )
+
+	bool hasMeds = (SURVIVAL_CountItemsInInventory( bot, "health_pickup_health_small" ) > 0) ||
+		(SURVIVAL_CountItemsInInventory( bot, "health_pickup_health_large" ) > 0) ||
+		(SURVIVAL_CountItemsInInventory( bot, "health_pickup_combo_small" ) > 0) ||
+		(SURVIVAL_CountItemsInInventory( bot, "health_pickup_combo_large" ) > 0) ||
+		(SURVIVAL_CountItemsInInventory( bot, "health_pickup_combo_full" ) > 0)
+
+	bool hasOrdnance = AutoPlayer_HasThrowableOrdnance( bot )
+
+	bool tacReady = false
+	entity tac = bot.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( IsValid( tac ) && tac.GetWeaponPrimaryClipCountMax() > 0 )
+		tacReady = tac.GetWeaponPrimaryClipCount() >= tac.GetWeaponPrimaryClipCountMax()
+
+	bool ultReady = false
+	entity ult = bot.GetOffhandWeapon( OFFHAND_ULTIMATE )
+	if ( IsValid( ult ) && ult.GetWeaponPrimaryClipCountMax() > 0 )
+		ultReady = ult.GetWeaponPrimaryClipCount() >= ult.GetWeaponPrimaryClipCountMax()
+
+	// Combat Revive state: nearest downed teammate, safety behind cover, bleedout urgency, active rez
+	bool allyDowned = false
+	vector downedAllyPos = <0, 0, 0>
+	bool downedAllySafe = false
+	float downedAllyBleedFrac = 0.0
+	float closestDownedDist = 2600.0
+	entity closestDownedEnt = null
+	foreach ( entity mate in GetPlayerArrayOfTeam_Alive( myTeam ) )
+	{
+		if ( IsValid( mate ) && mate != bot && Bleedout_IsBleedingOut( mate ) )
+		{
+			float d = Distance( botPos, mate.GetOrigin() )
+			if ( d < closestDownedDist )
+			{
+				closestDownedDist = d
+				closestDownedEnt = mate
+			}
+		}
+	}
+	if ( IsValid( closestDownedEnt ) )
+	{
+		allyDowned = true
+		downedAllyPos = closestDownedEnt.GetOrigin()
+		downedAllySafe = SkyhookBots_IsReviveSpotSafe( bot, closestDownedEnt )
+		float bleedStart = Bleedout_GetBleedoutStartTime( closestDownedEnt )
+		downedAllyBleedFrac = (bleedStart > 0.0) ? clamp( (now - bleedStart) / 60.0, 0.0, 1.0 ) : 0.25
+	}
+	bool isRevivingNow = Bleedout_IsPlayerGivingFirstAid( bot )
+
+	bool hasThirdParty = false
+	vector thirdPartyPos = <0, 0, 0>
+	float best3PDist = 8000.0
+	foreach ( BotFightHotspot hs in file.recentFights )
+	{
+		if ( now >= hs.expireTime )
+			continue
+		if ( hs.teamA == myTeam || hs.teamB == myTeam )
+			continue
+		float d = Distance2D( botPos, hs.pos )
+		if ( d < best3PDist )
+		{
+			best3PDist = d
+			thirdPartyPos = hs.pos
+			hasThirdParty = true
+		}
+	}
+
+	// Best nearby World Mobility node (Zipline, Zip Tower, Jump Pad, Geyser, Portal) evaluated against our tactical destination!
+	vector refDest = botPos
+	bool hasRefDest = false
+	if ( SURVIVAL_DeathFieldIsValid() )
+	{
+		DeathFieldData df = SURVIVAL_GetDeathFieldData()
+		refDest = (df.endRadius > 50.0) ? df.nextCenter : df.center
+		hasRefDest = true
+	}
+	if ( myTeam in file.squadObjectives && now < file.squadObjectives[ myTeam ].expireTime )
+	{
+		refDest = file.squadObjectives[ myTeam ].targetPos
+		hasRefDest = true
+	}
+	float distToRefDest = hasRefDest ? Distance2D( botPos, refDest ) : 0.0
+
+	int bestMobType = BOT_MOBILITY_NONE
+	vector bestMobEntry = <0, 0, 0>
+	vector bestMobExit = <0, 0, 0>
+	float bestMobGain = 0.0
+	float bestMobScore = 0.0 // Must score positively to be worth diverting toward!
+
+	bool onZipCooldown = (now < st.ziplineCooldownUntil)
+
+	array< array<BotMobilityNode> > mobPools = [ file.staticMobility, file.dynamicMobility ]
+	foreach ( array<BotMobilityNode> pool in mobPools )
+	{
+		foreach ( BotMobilityNode node in pool )
+		{
+			if ( onZipCooldown && (node.mobType == BOT_MOBILITY_ZIPLINE || node.mobType == BOT_MOBILITY_ZIP_TOWER) )
+				continue
+
+			// Strict same-floor Z check (prevents bots trying to grab ziplines through floors/ceilings/doorframe headers!)
+			float dz = fabs( node.entryPos.z - botPos.z )
+			if ( dz > 115.0 )
+				continue
+			float dEntry = Distance2D( botPos, node.entryPos )
+			if ( dEntry > 1800.0 )
+				continue
+
+			float gain = 0.0
+			if ( node.mobType == BOT_MOBILITY_ZIP_TOWER )
+			{
+				// Redeploy balloons are huge when rotating long distance (> 2400u) to safe ring/objective!
+				gain = hasRefDest ? clamp( (distToRefDest - 2200.0) / 6000.0, -0.2, 1.0 ) : 0.40
+			}
+			else if ( node.mobType == BOT_MOBILITY_ZIPLINE )
+			{
+				if ( hasRefDest )
+					gain = clamp( (distToRefDest - Distance2D( node.exitPos, refDest )) / 1600.0, -1.0, 1.0 )
+				else
+					gain = clamp( (node.exitPos.z - node.entryPos.z) / 500.0, 0.0, 0.55 )
+			}
+			else if ( node.mobType == BOT_MOBILITY_JUMPPAD )
+			{
+				if ( (node.exitPos.z - node.entryPos.z) > 1000.0 )
+					gain = hasRefDest ? clamp( (distToRefDest - 1800.0) / 5000.0, 0.0, 1.0 ) : 0.45
+				else
+					gain = 0.45
+			}
+			else if ( node.mobType == BOT_MOBILITY_PORTAL )
+			{
+				gain = 0.40
+			}
+
+			// Ignore backward or marginal ziplines (must meaningfully help reach destination!)
+			if ( gain < 0.25 )
+				continue
+
+			float score = gain * 1200.0 - dEntry * 0.60
+			if ( score > bestMobScore )
+			{
+				bestMobScore = score
+				bestMobType = node.mobType
+				bestMobEntry = node.entryPos
+				bestMobExit = node.exitPos
+				bestMobGain = gain
+			}
+		}
+	}
+
+	SkyhookBot_RLSyncContext( entIdx, ammoFrac, gearQuality, hasMeds, hasOrdnance,
+		tacReady, ultReady, allyDowned, hasThirdParty, thirdPartyPos )
+	SkyhookBot_RLSyncWorldTactics( entIdx, allyDowned, downedAllyPos, downedAllySafe, downedAllyBleedFrac,
+		isRevivingNow, bestMobType, bestMobEntry, bestMobExit, bestMobGain )
+}
+
 bool function SkyhookBots_TryQuickGrabNearbyLoot( entity bot, BotScriptState st, float now )
 {
 	vector botPos = bot.GetOrigin()
@@ -1405,6 +2037,8 @@ bool function SkyhookBots_TryQuickGrabNearbyLoot( entity bot, BotScriptState st,
 					{
 						Survival_PickupItem( item, bot )
 						st.ignoredLoot[ item ] <- now + 20.0
+						float lootRew = (prio <= 2) ? 0.35 : 0.18
+						SkyhookBot_RLNotifyLoot( bot.GetEntIndex(), lootRew )
 						if ( gunCount == 0 && prio == 1 )
 							SkyhookBots_EquipPrimaryIfUnarmed( bot )
 						return true
@@ -1425,6 +2059,7 @@ bool function SkyhookBots_TryQuickGrabNearbyLoot( entity bot, BotScriptState st,
 					{
 						thread HandleLootbinUse( bin, bot )
 						file.visitedBins[ bin ] <- now
+						SkyhookBot_RLNotifyLoot( bot.GetEntIndex(), 0.15 )
 						st.waitForBinPos = bin.GetOrigin()
 						st.waitForBinLootUntil = now + 0.65
 						file.nextGroundLootCacheTime = now + 0.45
@@ -1923,4 +2558,71 @@ entity function SkyhookBots_FindNearestEnemy( entity bot )
 		}
 	}
 	return best
+}
+
+void function SkyhookBots_GrantHotZoneKit( entity bot )
+{
+	if ( !IsValid( bot ) || !IsAlive( bot ) )
+		return
+
+	// Embark ARC Raiders-style controlled offline combat/end-ring scenario:
+	// pre-kit bots with mid-game weapons, armor, meds & ordnance so RL sees 5x more
+	// geared gunfights, cover peeks, heals, revives, abilities & third-parties per hour!
+	array<string> primaries = [
+		"mp_weapon_rspn101",
+		"mp_weapon_r97",
+		"mp_weapon_vinson",
+		"mp_weapon_pdw",
+		"mp_weapon_lmg",
+		"mp_weapon_g2"
+	]
+	array<string> secondaries = [
+		"mp_weapon_energy_shotgun",
+		"mp_weapon_wingman",
+		"mp_weapon_shotgun",
+		"mp_weapon_r97",
+		"mp_weapon_pdw"
+	]
+
+	string armorRef = ( RandomInt( 2 ) == 0 ) ? "armor_pickup_lv2" : "armor_pickup_lv3"
+	Inventory_SetPlayerEquipment( bot, armorRef, "armor" )
+	Inventory_SetPlayerEquipment( bot, "helmet_pickup_lv2", "helmet" )
+	Inventory_SetPlayerEquipment( bot, "backpack_pickup_lv2", "backpack" )
+	bot.SetHealth( bot.GetMaxHealth() )
+	bot.SetShieldHealth( bot.GetShieldHealthMax() )
+
+	string pRef = primaries[ RandomInt( primaries.len() ) ]
+	string sRef = secondaries[ RandomInt( secondaries.len() ) ]
+
+	entity existing0 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	if ( IsValid( existing0 ) )
+		bot.TakeWeaponByEntNow( existing0 )
+	entity existing1 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+	if ( IsValid( existing1 ) )
+		bot.TakeWeaponByEntNow( existing1 )
+
+	entity pWpn = bot.GiveWeapon( pRef, WEAPON_INVENTORY_SLOT_PRIMARY_0, [ "optic_cq_hcog_classic" ] )
+	if ( IsValid( pWpn ) )
+	{
+		string pAmmo = AmmoType_GetRefFromIndex( pWpn.GetWeaponAmmoPoolType() )
+		if ( pAmmo != "" && SURVIVAL_Loot_IsRefValid( pAmmo ) )
+			SURVIVAL_AddToPlayerInventory( bot, pAmmo, 180 )
+	}
+
+	entity sWpn = bot.GiveWeapon( sRef, WEAPON_INVENTORY_SLOT_PRIMARY_1, [] )
+	if ( IsValid( sWpn ) )
+	{
+		string sAmmo = AmmoType_GetRefFromIndex( sWpn.GetWeaponAmmoPoolType() )
+		if ( sAmmo != "" && SURVIVAL_Loot_IsRefValid( sAmmo ) )
+			SURVIVAL_AddToPlayerInventory( bot, sAmmo, 120 )
+	}
+
+	bot.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+
+	SURVIVAL_AddToPlayerInventory( bot, "health_pickup_health_small", 4 )
+	SURVIVAL_AddToPlayerInventory( bot, "health_pickup_health_large", 1 )
+	SURVIVAL_AddToPlayerInventory( bot, "health_pickup_combo_small", 4 )
+	SURVIVAL_AddToPlayerInventory( bot, "health_pickup_combo_large", 1 )
+	SURVIVAL_AddToPlayerInventory( bot, "mp_weapon_frag_grenade", 1 )
+	SURVIVAL_AddToPlayerInventory( bot, "mp_weapon_grenade_emp", 1 )
 }

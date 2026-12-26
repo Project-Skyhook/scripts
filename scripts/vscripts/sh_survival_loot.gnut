@@ -4102,6 +4102,12 @@ bool function IsValidAttachment( string attachment )
 
 AttachmentData function GetAttachmentData( string attachment )
 {
+	if ( !( attachment in file.attachmentMatrix ) )
+	{
+		AttachmentData empty
+		empty.ref = attachment
+		return empty
+	}
 	return file.attachmentMatrix[ attachment ]
 }
 
