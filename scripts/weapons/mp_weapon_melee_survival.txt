@@ -130,6 +130,10 @@ WeaponData
 			"move_speed_modifier" "0.767384"
 			"zoomed_convar_sensitivity_index" "7"
 		}
+		vantage_jet_drive
+		{
+			"activitymodifier" "jet_driving"
+		}
 		vantage_ads_melee
 		{
 			"zoom_effects" "1"

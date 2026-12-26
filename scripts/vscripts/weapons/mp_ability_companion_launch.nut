@@ -806,6 +806,7 @@ void function JetDrive_Thread( entity player, entity companion, vector goal, boo
 	player.ClearTraverse()
 
 	Vantage_EnableUnarmedADS( player, false )
+	GiveExtraWeaponMod( player, "vantage_jet_drive" )
 
 	EmitSoundOnEntity( companion, JET_DRIVE_LAUNCH_ECHO_VOICE )
 	EmitSoundOnEntityExceptToPlayer( player, player, JET_DRIVE_LAUNCH_3P )
@@ -825,6 +826,7 @@ void function JetDrive_Thread( entity player, entity companion, vector goal, boo
 		{
 			if ( IsValid ( player ) )
 			{
+				TakeExtraWeaponMod( player, "vantage_jet_drive" )
 				VantageCompanion_SetPlayerLaunchState( player, ePlayerLaunchState.NONE )
 
 				TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_VANTAGE_JETDRIVE_END, player, player.GetOrigin(), player.GetTeam(), player )
