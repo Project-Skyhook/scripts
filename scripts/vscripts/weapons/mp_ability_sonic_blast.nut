@@ -127,7 +127,6 @@ void function MpAbilitySonicBlast_Init()
 	RegisterSignal( "SonicBlastReleased" )
 	RegisterSignal( "SonicBlastCancelled" )
 	RegisterSignal( "HitBySeerTact" )
-	RegisterSignal( "PlayerHealthRevealed" )
 	RegisterSignal( "EndHeartbeatSensorUI" )
 	RegisterSignal( "DestroyHeartbeatSensor" )
 }
@@ -601,7 +600,7 @@ void function SonicBlastHitPlayer( vector startPos, entity weapon, entity weapon
 
 	thread SonarTrackTarget_Thread( weaponOwner, victim, GetSonicBlast_Scan_Duration_Base( weaponOwner ) )
 
-	if ( victim.IsPlayer() || victim.IsPlayerDecoy() )
+	if ( victim.IsPlayer() || victim.IsPlayerDecoy() || isDummy )
 	{
 		array<entity> playersForTeam = GetFriendlySquadArrayForPlayer_AliveConnected( weaponOwner )
 		foreach ( p in playersForTeam )
@@ -883,66 +882,7 @@ void function ServerCallback_DoDamageIndicator( entity player, entity attacker )
 
 void function ServerToClient_ShowHealthRUI( entity owner, entity victim, float duration )
 {
-	thread ServerToClient_ShowHealthRUI_Thread( owner, victim, duration )
-}
-
-void function ServerToClient_ShowHealthRUI_Thread( entity owner, entity victim, float duration )
-{
-	Assert ( IsNewThread(), "Must be threaded off." )
-
-	if ( !IsValid( victim ) )
-		return
-
-	//Since golden horse can trigger this so many times, we can kill the old threads
-	victim.Signal( "PlayerHealthRevealed" )
-	victim.EndSignal( "PlayerHealthRevealed" )
-
-	victim.EndSignal( "OnDestroy" )
-	victim.EndSignal( "OnDeath" )
-
-	float endTime = Time() + duration
-	bool visible = true
-
-	#if DEVELOPER
-	if ( SONIC_BLAST_DEBUG )
-	{
-		printt("ServerToClient_ShowHealthRUI_Thread - Showing HP Bars for " + victim.GetPlayerName())
-	}
-	#endif
-
-	OnThreadEnd(
-		function() : ( owner, victim )
-		{
-			//ReconScan_RemoveHudForTarget( owner, victim )
-		}
-	)
-
-	//var rui = ReconScan_ShowHudForTarget( owner, victim, false )
-
-	while ( Time() < endTime )
-	{
-		bool phaseShifted = victim.IsPlayer() ? victim.IsPhaseShiftedOrPending() : false
-		bool scanBlocked = IsValid( owner ) && FerroWall_BlockScan( owner.EyePosition(), victim.GetWorldSpaceCenter() )
-
-		//if ( phaseShifted || scanBlocked )
-		{
-			//if ( visible )
-			{
-				//RuiSetBool( rui, "isVisible", false )
-				//visible = false
-			}
-		}
-		//else
-		{
-			//if ( !visible )
-			{
-				//RuiSetBool( rui, "isVisible", true )
-				//visible = true
-			}
-		}
-
-		WaitFrame()
-	}
+	ReconScan_ShowHealthbar( owner, victim, duration )
 }
 
 void function ServerToClient_SpawnedSonicBlast( entity ownerPlayer, int ownerTeam, vector startPos, vector blastVector, float detonationTime )
