@@ -64,7 +64,7 @@ WeaponData
 	"charge_end_forces_fire"                    "0"
 	"charge_attack_requires_full_charge"        "0"
 	"charge_weapon_fires_while_charging"        "1"
-	"energized_duration"                         "120"
+	"energized_duration"                         "120.0"
 	"energized_time_consumed_per_shot"           "0.740000"
 	"energize_activity_time"                     "3.700000"
 	"energized_max_reenergize_frac"              "0.980000"
