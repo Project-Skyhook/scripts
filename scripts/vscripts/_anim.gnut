@@ -469,6 +469,8 @@ function __PlayAnim( guy, animation_name, reference = null, optionalTag = null, 
 
     if ( guy.IsNPC() )
 	    guy.Anim_ScriptedPlayWithRefPoint( animation, origin, angles, blendTime )
+    else if ( IsValid( guy.GetParent() ) )
+	    guy.Anim_Play( animation )
     else
 	    guy.Anim_PlayWithRefPoint( animation, origin, angles, blendTime )
 
