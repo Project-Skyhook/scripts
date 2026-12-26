@@ -39,7 +39,8 @@ void function RevealTargetHealth( entity viewer, entity victim, float duration, 
 {
 	if ( !IsValid( viewer ) || viewer != GetLocalViewPlayer() || !IsAlive( viewer ) )
 		return
-	if ( !IsValid( victim ) || !IsAlive( victim ) || !viewer.DoesShareRealms( victim ) || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
+	if ( !IsValid( victim ) || !IsAlive( victim ) || Bleedout_IsBleedingOut( victim )
+		|| !viewer.DoesShareRealms( victim ) || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
 		return
 
 	// Damage can extend the visible bar, but never the scan through cover.
@@ -93,7 +94,8 @@ void function ArenasDamageHealthbar_Show( entity viewer, entity victim, TargetRe
 	float occludedSince = -1.0
 	while ( Time() < reveal.damageUntil || Time() < reveal.scanUntil )
 	{
-		if ( !IsValid( victim ) || !IsAlive( victim ) || !IsValid( viewer ) || !IsAlive( viewer )
+		if ( !IsValid( victim ) || !IsAlive( victim ) || Bleedout_IsBleedingOut( victim )
+			|| !IsValid( viewer ) || !IsAlive( viewer )
 			|| GetLocalViewPlayer() != viewer || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
 			return
 		bool player = victim.IsPlayer()
