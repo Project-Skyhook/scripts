@@ -453,7 +453,10 @@ void function DamageEntWithinBubbleShield( entity bubbleShield, entity bubbleShi
 		entInCountTable = touchingEnt
 	}
 
-	if ( IsValid( entInCountTable  ) && !( entInCountTable in countTable ) )
+	if ( !IsValid( entInCountTable ) )
+		return
+
+	if ( !( entInCountTable in countTable ) )
 		countTable[ entInCountTable ] <- 0
 
 	int timesTouched = ++countTable[ entInCountTable ]

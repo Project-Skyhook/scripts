@@ -1640,12 +1640,17 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 	foreach ( possibleHopupMod in newEquipData.baseMods )
 		ApplyDefaultToggledMods( newEquipData.baseWeapon, possibleHopupMod, mods )
 
+	array<string> validWeaponMods = GetWeaponMods_Global( newEquipData.baseWeapon )
+
 	// Auto-pickup suitable attachments from inventory
 	if ( !mods.contains( "gold" ) )
 	{
 		table<string, string> suitableAttachmentsFromInventory = GetCompatibleAttachmentsFromInventory( player, newEquipData.baseWeapon )
 		foreach ( point, mod in suitableAttachmentsFromInventory )
 		{
+			if ( !validWeaponMods.contains( mod ) )
+				continue
+
 			bool skipThisAttachment = false
 
 			foreach ( baseMod in mods )
@@ -1668,7 +1673,18 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 		}
 	}
 
-	entity weapon = player.GiveWeapon( newEquipData.baseWeapon, WEAPON_INVENTORY_SLOT_ANY, mods )
+	// Sanitize weapon mods against the weapon's valid mod list to prevent engine bitfield errors
+	// (e.g., custom weapons like mp_weapon_sentinel receiving unsupported attachment/toggled mods).
+	array<string> safeMods = []
+	foreach ( string m in mods )
+	{
+		if ( m != "" && validWeaponMods.contains( m ) && !safeMods.contains( m ) )
+			safeMods.append( m )
+		else if ( m != "" )
+			Warning( "[SkyhookLoot] Dropped unsupported mod '%s' for weapon '%s'\n", m, newEquipData.baseWeapon )
+	}
+
+	entity weapon = player.GiveWeapon( newEquipData.baseWeapon, WEAPON_INVENTORY_SLOT_ANY, safeMods )
 	if ( IsValid( weapon ) )
 	{
 		ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
