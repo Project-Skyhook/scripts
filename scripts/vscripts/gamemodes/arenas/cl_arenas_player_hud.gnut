@@ -46,21 +46,13 @@ void function Arenas_TrackPlayerHud()
 		{
 			RuiSetBool( rui, "isVisible", combatHud && GetHudDefaultVisibility() )
 			RuiSetBool( rui, "gamestateIsPlaying", GetGameState() == eGameState.Playing )
-			RuiSetImage( rui, "armorIcon", $"" )
-			RuiSetImage( rui, "helmetIcon", $"" )
 			if ( IsArenaDuelsMode() && previousDuelState != player.GetPlayerNetInt( DUELS_STATE ) )
 			{
 				previousDuelState = player.GetPlayerNetInt( DUELS_STATE )
 				PlayerHudSetWeaponInspect( false )
 			}
-			// Core owns health, healing, portrait, colour and visibility. Supply
-			// the later shield fields absent from the older shared HUD writer.
+			// EquipmentChanged supplies the armor icon and capacity. Base shield is intrinsic.
 			RuiSetInt( rui, "playerBaseHealth", player.GetMaxHealth() )
-			RuiSetInt( rui, "playerBaseShield", player.GetShieldHealthMax() )
-			RuiSetInt( rui, "armorShieldCapacity", player.GetShieldHealthMax() )
-			RuiSetInt( rui, "playerExtraShield", 0 )
-			RuiSetInt( rui, "playerExtraShieldTier", 0 )
-			RuiSetBool( rui, "showProgressMeter", false )
 		}
 		wait 0.1
 	}

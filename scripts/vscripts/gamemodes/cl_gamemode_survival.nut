@@ -1474,10 +1474,12 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 
 		UpdateActiveLootPings()
 	}
-	else if ( equipSlot == "armor" && EvolvingArmor_IsEnabled() && PlayerHasUnitFrame( player ) )
+	else if ( equipSlot == "armor" && PlayerHasUnitFrame( player )
+		&& ( EvolvingArmor_IsEnabled() || GetUnitFrameAssetForGameMode() == $"ui/unitframe_survival_v3.rpak" ) )
 	{
 		UpgradeCore_SetArmorRui( GetUnitFrame( player ).rui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
-		UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
+		if ( EvolvingArmor_IsEnabled() )
+			UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
 	}
 
 	if ( player == GetLocalClientPlayer() )
