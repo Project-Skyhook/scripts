@@ -180,8 +180,11 @@ void function HeartbeatSensor_OnPassiveChanged( entity player, int passive, bool
 		if ( IsValid( player ) )
 		{
 			//clean up
+			WeaponModDisableHeartbeatSensorADSMelee( player )
+			TakeExtraWeaponMod( player, "seer_heartbeat_sensor_active" )
 			entity weapon = player.GetOffhandWeapon( HEARTBEAT_SENSOR_OFFHAND_INDEX )
-			player.TakeOffhandWeapon( HEARTBEAT_SENSOR_OFFHAND_INDEX )
+			if ( IsValid( weapon ) && weapon.GetWeaponClassName() == HEARTBEAT_SENSOR_WEAPON_NAME )
+				player.TakeOffhandWeapon( HEARTBEAT_SENSOR_OFFHAND_INDEX )
 			player.Signal( "DestroyHeartbeatSensor" )
 
 			if ( player in file.lastHeartbeatSensorActivationTime )
@@ -208,6 +211,8 @@ void function HeartbeatSensor_OnPassiveChanged( entity player, int passive, bool
 	{
 		#if SERVER
 		player.GiveOffhandWeapon( HEARTBEAT_SENSOR_WEAPON_NAME, HEARTBEAT_SENSOR_OFFHAND_INDEX, [] )
+		if ( !GetCurrentPlaylistVarBool( "seer_heartbeat_sensor_weapons_only", HEARTBEAT_SENSOR_WEAPONS_ONLY ) )
+			WeaponModEnableHeartbeatSensorADSMelee( player )
 
 		file.lastHeartbeatSensorActivationTime[player] <- 0.0
 
@@ -222,9 +227,7 @@ void function HeartbeatSensor_OnPassiveChanged( entity player, int passive, bool
 				if ( EffectDoesExist( file.heartbeatSensorEyeVFX[player] ) )
 				{
 					EffectStop( file.heartbeatSensorEyeVFX[player], false, true )
-					delete file.heartbeatSensorEyeVFX[player]
 				}
-
 				delete file.heartbeatSensorEyeVFX[player]
 			}
 		#endif //CLIENT
@@ -243,6 +246,10 @@ void function OnPlayerSetupComplete_Seer( entity player )
 	if( GetCurrentPlaylistVarBool( "seer_heartbeat_sensor_weapons_only", HEARTBEAT_SENSOR_WEAPONS_ONLY ))
 	{
 		WeaponModDisableHeartbeatSensorADSMelee( player )
+	}
+	else
+	{
+		WeaponModEnableHeartbeatSensorADSMelee( player )
 	}
 }
 #endif
@@ -295,7 +302,7 @@ void function HeartbeatSensor_OnLocalViewPlayerChanged( entity player )
 				if ( IsValid( heartbeatSensor ) )
 				{
 					//we can't rely on entirely on an ADS check here, since the player can be in ADS but sensor disabled.
-					if ( Weapon_IsActivated( heartbeatSensor ) )
+					if ( Weapon_IsActivated( heartbeatSensor ) && !heartbeatSensor.HasMod( "disabled" ) )
 					{
 						ActivateHeartbeatSensor( player, false )
 					}
@@ -353,8 +360,12 @@ void function OnWeaponActivate_ability_heartbeat_sensor( entity weapon )
 	if ( !PlayerHasPassive( player, ePassives.PAS_PARIAH ) )
 		return
 
+	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( activeWeapon ) || weapon.HasMod( "disabled" ) )
+		return
+
 	bool isUnarmed = true
-	string activeWeaponName = player.GetActiveWeapon( eActiveInventorySlot.mainHand ).GetWeaponClassName()
+	string activeWeaponName = activeWeapon.GetWeaponClassName()
 	if( activeWeaponName != "mp_weapon_melee_survival"  )
 	{
 		//check for heirloom
@@ -403,7 +414,9 @@ void function DelayedActivateHeartbeatSensor_Thread( entity player, bool fromTac
 	{
 		if( !IsValid(player) )
 			return
-		if ( !PlayerIsInADS( player ) )
+		// PlayerIsInADS deliberately excludes melee, even with Seer's zoom mod.
+		if ( !IsValid( viewWeapon ) || viewWeapon != player.GetActiveWeapon( eActiveInventorySlot.mainHand ) ||
+			!(viewWeapon.IsWeaponAdsButtonPressed() || viewWeapon.IsWeaponInAds() || player.GetZoomFrac() > 0.0) )
 			return
 		WaitFrame()
 	}
@@ -525,44 +538,12 @@ void function AddMoveSpeedWeaponModForMelee( entity player )
 
 void function RemoveMoveSpeedWeaponModForMelee( entity player )
 {
-	entity weapon = player.GetOffhandWeapon( OFFHAND_MELEE )
-
-	if ( IsValid( weapon ) && ( DoesWeaponTriggerMeleeAttack( weapon ) ) )
-	{
-		array mods = player.GetExtraWeaponMods()
-		string modToRemove
-		if ( mods.contains( "seer_heartbeat_sensor_active" ) )
-		{
-			modToRemove = "seer_heartbeat_sensor_active"
-		}
-
-		if( modToRemove != "" )
-		{
-			#if DEVELOPER
-			if ( HEARTBEAT_SENSOR_WEAPON_MODS_DEBUG )
-			{
-				printt( FUNC_NAME() + " Removing " + modToRemove + " weapon mod." )
-			}
-			#endif
-			mods.fastremovebyvalue( modToRemove )
-			player.SetExtraWeaponMods( mods )
-		}
-	}
+	TakeExtraWeaponMod( player, "seer_heartbeat_sensor_active" )
 }
 
 void function WeaponModDisableHeartbeatSensorADSMelee( entity player )
 {
-	if ( !IsAlive( player ) )
-		return
-
-	//Note that removing these mods from the melee weapons themselves didn't work, I'm guessing because they are granted as part of the extraWeaponMods given by the passive in Bakery.
-	//Need to give/take them away in the same way.
-	array mods = player.GetExtraWeaponMods()
-
-	if ( mods.contains( "pariah_ads_melee" ) )
-		mods.fastremovebyvalue( "pariah_ads_melee" )
-
-	player.SetExtraWeaponMods( mods )
+	TakeExtraWeaponMod( player, "pariah_ads_melee" )
 }
 
 void function WeaponModEnableHeartbeatSensorADSMelee( entity player )
@@ -570,12 +551,7 @@ void function WeaponModEnableHeartbeatSensorADSMelee( entity player )
 	if ( !IsAlive( player ) )
 		return
 
-	array mods = player.GetExtraWeaponMods()
-
-	if ( !mods.contains( "pariah_ads_melee" ) )
-		mods.append( "pariah_ads_melee" )
-
-	player.SetExtraWeaponMods( mods )
+	GiveExtraWeaponMod( player, "pariah_ads_melee" )
 }
 
 void function ClientCallback_UpdateHeartbeatsHeardStat( entity player, int count )
@@ -1121,7 +1097,7 @@ void function ManageVictims_Thread( entity player )
 		foreach ( PlayersInViewInfo victimInfo in victimsInfo )
 		{
 
-			if ( IsValid( victimInfo.player ) && FerroWall_BlockScan( player.EyePosition(), victimInfo.player.GetWorldSpaceCenter() ) )
+			if ( !IsValid( victimInfo.player ) || !player.DoesShareRealms( victimInfo.player ) || FerroWall_BlockScan( player.EyePosition(), victimInfo.player.GetWorldSpaceCenter() ) )
 				continue
 
 			victimsReturned.append( victimInfo.player )
@@ -1165,13 +1141,11 @@ void function ManageVictims_Thread( entity player )
 #endif
 		file.bestVictimForAudio = bestVictimForAudio
 
-		foreach ( entity victim in file.heartbeatSensorVictims )
+		// Signalling runs the watcher's cleanup, which removes it from the live array.
+		foreach ( entity victim in clone file.heartbeatSensorVictims )
 		{
-			if ( !victimsReturned.contains( victim ) )
-			{
+			if ( IsValid( victim ) && !victimsReturned.contains( victim ) )
 				victim.Signal( "StopWatchingHeartbeatSensorVictim" )
-				file.heartbeatSensorVictims.fastremovebyvalue( victim )
-			}
 		}
 
 		wait 0.1
@@ -1232,6 +1206,8 @@ void function DoVictimHeartbeat_Thread( entity player, entity victim, float watc
 			{
 				file.heartbeatSensorVictims.removebyvalue( victim )
 			}
+			if ( victim in file.victimPlayerViewportInfo )
+				delete file.victimPlayerViewportInfo[victim]
 			if ( victim in file.waveformRadialValueTable )
 			{
 				delete file.waveformRadialValueTable[victim]

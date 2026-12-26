@@ -231,6 +231,7 @@ entity function CreateRangeDummy( vector origin, vector angles, bool isCombatAI 
 {
 	entity dummy = CreateEntity( "npc_dummie" )
 	SetSpawnOption_AISettings( dummy, "npc_dummie_combat" )
+	dummy.SetScriptName( FIRING_RANGE_DUMMIE_SCRIPT_NAME )
 	SetTargetName( dummy, isCombatAI ? "FiringRange_CombatDummy" : "FiringRange_StaticDummy" )
 	dummy.SetOrigin( origin )
 	dummy.SetAngles( angles )
