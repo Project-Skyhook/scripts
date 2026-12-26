@@ -161,6 +161,24 @@ void function Arenas_UI_BlackMarketItem( int index, int lootIndex, int count, in
 	ListPanel_Refresh( file.list )
 }
 
+// Imported market RUIs reserve zero for invalid loot. The local enum starts
+// at main weapon, so pass the explicit layout codes for both market views.
+int function BlackMarket_ItemLayout( LootData item )
+{
+	if ( item.lootType == eLootType.MAINWEAPON )
+		return 1
+	if ( item.lootType == eLootType.AMMO )
+		return 2
+	return 0
+}
+
+asset function BlackMarket_AmmoIcon( LootData item )
+{
+	if ( item.lootType == eLootType.MAINWEAPON && SURVIVAL_Loot_IsRefValid( item.ammoType ) )
+		return SURVIVAL_Loot_GetLootDataByRef( item.ammoType ).hudIcon
+	return $""
+}
+
 void function BlackMarket_BindItem( var panel, var button, int index )
 {
 	if ( index < 0 || index >= file.displayRows.len() )
@@ -216,11 +234,14 @@ void function BlackMarket_BindItem( var panel, var button, int index )
 	}
 	LootData item = SURVIVAL_Loot_GetLootDataByIndex( file.lootIndices[row] )
 	bool weapon = item.lootType == eLootType.MAINWEAPON
-	RuiSetString( rui, "buttonText", item.lootType == eLootType.AMMO ? "" : item.pickupString )
+	string title = item.lootType == eLootType.AMMO ? "" : item.pickupString
+	if ( weapon && file.counts[row] > 1 )
+		title = format( "%s   x%d", Localize( title ), file.counts[row] )
+	RuiSetString( rui, "buttonText", title )
 	RuiSetImage( rui, "iconImage", item.hudIcon )
 	RuiSetInt( rui, "lootTier", item.tier )
-	RuiSetInt( rui, "lootType", item.lootType )
-	RuiSetInt( rui, "count", weapon ? 0 : file.counts[row] )
+	RuiSetInt( rui, "lootType", BlackMarket_ItemLayout( item ) )
+	RuiSetInt( rui, "count", weapon ? 1 : file.counts[row] )
 	RuiSetBool( rui, "isPinged", false )
 	RuiSetBool( rui, "isUpgrade", false )
 	RuiSetBool( rui, "isRelevant", true )
@@ -231,10 +252,7 @@ void function BlackMarket_BindItem( var panel, var button, int index )
 	RuiSetBool( rui, "isSpecialItem", false )
 	RuiSetAsset( rui, "dibsAvatar", $"" )
 	Hud_SetEnabled( button, true )
-	asset ammoIcon = $""
-	if ( weapon && SURVIVAL_Loot_IsRefValid( item.ammoType ) )
-		ammoIcon = SURVIVAL_Loot_GetLootDataByRef( item.ammoType ).hudIcon
-	RuiSetAsset( rui, "ammoTypeImage", ammoIcon )
+	RuiSetAsset( rui, "ammoTypeImage", BlackMarket_AmmoIcon( item ) )
 	Hud_SetLocked( button, file.remaining <= 0 && item.lootType != eLootType.AMMO )
 	ToolTipData tooltip
 	tooltip.titleText = item.pickupString
@@ -267,10 +285,10 @@ void function UI_BlackMarketTaken( int playerSlot, int itemSlot, int lootIndex, 
 	LootData item = SURVIVAL_Loot_GetLootDataByIndex( lootIndex )
 	var rui = Hud_GetRui( panel )
 	RuiSetImage( rui, "iconImage", item.hudIcon )
-	RuiSetImage( rui, "ammoTypeImage", $"" )
+	RuiSetImage( rui, "ammoTypeImage", BlackMarket_AmmoIcon( item ) )
 	RuiSetInt( rui, "count", count )
 	RuiSetInt( rui, "lootTier", item.tier )
-	RuiSetInt( rui, "lootType", item.lootType )
+	RuiSetInt( rui, "lootType", BlackMarket_ItemLayout( item ) )
 	RuiSetBool( rui, "isFocused", false )
 	RuiSetBool( rui, "isFullyKitted", item.lootType == eLootType.MAINWEAPON && item.tier == 4 )
 }

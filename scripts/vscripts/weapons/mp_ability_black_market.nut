@@ -115,6 +115,7 @@ struct BlackMarketListing
 	entity source
 	int lootIndex
 	bool fromBin
+	int totalCount
 }
 
 struct BlackMarketPage
@@ -1471,23 +1472,35 @@ void function BlackMarket_SendPage( entity player, entity market, int requestedP
 		return order != 0 ? order : left.source.GetEntIndex() - right.source.GetEntIndex()
 	} )
 
+	// The page lists loot types. Taking a row still consumes one real source,
+	// which is revalidated on pickup, and the next page refresh recounts it.
+	array<BlackMarketListing> grouped
+	foreach ( listing in items )
+	{
+		LootData item = SURVIVAL_Loot_GetLootDataByIndex( listing.lootIndex )
+		int amount = listing.fromBin ? item.countPerDrop : listing.source.GetClipCount()
+		if ( item.lootType == eLootType.MAINWEAPON )
+			amount = 1
+		if ( grouped.len() == 0 || grouped.top().lootIndex != listing.lootIndex )
+			grouped.append( listing )
+		grouped.top().totalCount += maxint( 1, amount )
+	}
+
 	const int rows = 128
 	BlackMarketPage currentPage
-	currentPage.number = maxint( 0, minint( requestedPage, (items.len() - 1) / rows ) )
+	currentPage.number = maxint( 0, minint( requestedPage, (grouped.len() - 1) / rows ) )
 	int start = currentPage.number * rows
-	int stop = minint( items.len(), start + rows )
+	int stop = minint( grouped.len(), start + rows )
 	int remaining = maxint( 0, GetBlackMarketUseLimit( player ) - GetBlackMarketUseCount( market, player ) )
 	int page = stop > start ? currentPage.number : BLACK_MARKET_EMPTY_PAGE
 	if ( player.GetTeam() == market.GetTeam() )
 		page = page | BLACK_MARKET_OWN_TEAM_PAGE_FLAG
-	BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_PAGE, page, remaining, stop < items.len() ? 1 : 0 )
+	BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_PAGE, page, remaining, stop < grouped.len() ? 1 : 0 )
 	for ( int index = start; index < stop; ++index )
 	{
-		BlackMarketListing listing = items[index]
+		BlackMarketListing listing = grouped[index]
 		currentPage.items.append( listing )
-		LootData item = SURVIVAL_Loot_GetLootDataByIndex( listing.lootIndex )
-		int count = listing.fromBin ? item.countPerDrop : listing.source.GetClipCount()
-		BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_ITEM, index - start, listing.lootIndex, minint( 16384, maxint( 0, count ) ) )
+		BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_ITEM, index - start, listing.lootIndex, minint( 16384, listing.totalCount ) )
 	}
 	file.marketPageItems[ player ] <- currentPage
 }
@@ -1640,8 +1653,12 @@ void function BlackMarket_TrackUseWidget( entity market )
 	if ( !IsValid( player ) )
 		return
 	player.EndSignal( "OnDestroy", "OnDeath" )
-	OnThreadEnd( void function() : ( market )
+	int radiusFx = StartParticleEffectOnEntity( market, GetParticleSystemIndex( BLACK_MARKET_RADIUS_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+	EffectSetControlPointVector( radiusFx, 1, <GetBlackMarketNearbyLootRadius( market.GetOwner() ), 0, 0> )
+	OnThreadEnd( void function() : ( market, radiusFx )
 	{
+		if ( EffectDoesExist( radiusFx ) )
+			EffectStop( radiusFx, false, true )
 		if ( file.marketInUse == market )
 		{
 			Arenas_SetWeaponHudMarketOpen( false )

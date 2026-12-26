@@ -906,6 +906,13 @@ void function TrackPrimaryWeaponEnabled( entity player, var rui, string endStrin
 		if ( IsValid( selectedWeapon ) )
 			weaponUsesAmmoStatus = !player.IsUsingOffhandWeapon( eActiveInventorySlot.mainHand ) || selectedWeapon.GetWeaponSettingBool( eWeaponVar.offhand_uses_hud_ammo_status )
 
+		if ( rui == file.ammo_status_hint )
+		{
+			entity prompt = player.GetUsePromptEntity()
+			if ( IsValid( prompt ) && prompt.GetScriptName() == BLACK_MARKET_SCRIPTNAME )
+				weaponUsesAmmoStatus = false
+		}
+
 		RuiSetBool( rui, "weaponIsUp", player.GetWeaponDisableFlags() != WEAPON_DISABLE_FLAGS_ALL && player.GetWeaponDisableFlags() != WEAPON_DISABLE_FLAGS_MAIN && weaponUsesAmmoStatus )
 		WaitFrame()
 	}
