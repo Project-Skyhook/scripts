@@ -421,7 +421,16 @@ void function FillAttachmentTable()
 // Append all equipments
 void function FillEquipmentTable()
 {
-	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.ARMOR ))
+	array<LootData> armor = []
+	foreach ( data in SURVIVAL_Loot_GetByType( eLootType.ARMOR ) )
+	{
+		if ( SURVIVAL_Loot_IsRefDisabled( data.ref ) || UpgradeCore_IsEquipmentArmorCore( data.ref ) != UpgradeCore_IsEnabled() )
+			continue
+		// The normal pickup and its evolving form would spawn the same shield.
+		if ( EvolvingArmor_GetRef( data.ref ) == data.ref )
+			armor.append( data )
+	}
+	file.equipmentsPerIndex.append( armor )
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.HELMET ))
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.INCAPSHIELD ))
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.BACKPACK ))

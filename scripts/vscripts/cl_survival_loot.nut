@@ -756,6 +756,16 @@ table<string, string> function BuildAttachmentMapForPickupPrompt( entity player,
 	return GetCompatibleAttachmentsFromInventory( player, data.ref )
 }
 
+int function ArmorPromptCharge( LootData data, int shields, bool evolving )
+{
+	int capacity = SURVIVAL_GetArmorShieldCapacity( data.tier )
+	if ( capacity == 0 )
+		return 0
+
+	// The prompt uses a four-cell scale for body shields and five for EVO and cores.
+	return ClampInt( shields, 0, capacity ) * (evolving ? 125 : 100) / capacity
+}
+
 void function UpdateLootRuiWithData( entity player, var rui, LootData data, int lootContext, LootRef lootRef, bool isInMenu )
 {
 	RuiSetVisible( rui, true )
@@ -788,6 +798,8 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	RuiSetBool( rui, "hasReplace", false )
 	RuiSetInt( rui, "propertyValue", -1 )
 	RuiSetInt( rui, "replacePropertyValue", -1 )
+	RuiSetBool( rui, "isEvolvingArmor", false )
+	RuiSetBool( rui, "isReplaceEvolvingArmor", false )
 
 
 	RuiSetString( rui, "usePromptText", asMain.displayString )
@@ -809,12 +821,13 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 		if ( asMain.additionalData.lootType == eLootType.ARMOR )
 		{
-			// Shield cores draw five bars instead of four.
-			if ( UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref ) )
-				RuiSetInt( rui, "replacePropertyValue", SURVIVAL_GetPlayerShieldHealthFromArmor( player ) * 125 / player.GetShieldHealthMax() )
-			else
-				RuiSetInt( rui, "replacePropertyValue", int( SURVIVAL_GetPlayerShieldHealthFromArmor( player ) / float(SURVIVAL_GetArmorShieldCapacity( asMain.additionalData.tier )) * 100) )
-			RuiSetBool( rui, "isReplaceEvolvingArmor", UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref ) )
+			bool core = UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref )
+			bool evolving = core || EvolvingArmor_IsShield( asMain.additionalData.ref )
+			int shields = SURVIVAL_GetPlayerShieldHealthFromArmor( player )
+			if ( core )
+				shields += GetPlayerExtraShields( player )
+			RuiSetInt( rui, "replacePropertyValue", ArmorPromptCharge( asMain.additionalData, shields, evolving ) )
+			RuiSetBool( rui, "isReplaceEvolvingArmor", evolving )
 		}
 	}
 
@@ -843,16 +856,12 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 		if ( !isInMenu && GetLootPromptStyle() == eLootPromptStyle.COMPACT )
 			RuiSetString( rui, "titleText", Localize( "#SURVIVAL_PICKUP_ARMOR_STATUS", Localize( data.pickupString ).toupper(), lootRef.lootProperty, SURVIVAL_GetArmorShieldCapacity( data.tier ) ) )
 
-		if ( UpgradeCore_IsEquipmentArmorCore( data.ref ) )
-		{
-			RuiSetInt( rui, "propertyValue", int( lootRef.lootProperty / float( SURVIVAL_GetArmorShieldCapacity( data.tier ) ) * 125 ) )
+		bool core = UpgradeCore_IsEquipmentArmorCore( data.ref )
+		bool evolving = core || EvolvingArmor_IsShield( data.ref )
+		RuiSetInt( rui, "propertyValue", ArmorPromptCharge( data, lootRef.lootProperty, evolving ) )
+		RuiSetBool( rui, "isEvolvingArmor", evolving )
+		if ( core )
 			RuiSetString( rui, "subText", Localize( data.desc, lootRef.lootProperty ) )
-		}
-		else
-		{
-			RuiSetInt( rui, "propertyValue", int(lootRef.lootProperty / float(SURVIVAL_GetArmorShieldCapacity( data.tier )) * 100) )
-		}
-		RuiSetBool( rui, "isEvolvingArmor", UpgradeCore_IsEquipmentArmorCore( data.ref ) )
 	}
 
 	if ( data.ammoType != "" )
