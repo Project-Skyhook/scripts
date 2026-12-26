@@ -107,6 +107,9 @@ WeaponData
 		{
 			"raise_time"		"*0.5"
 			"charge_time"		"*0.5"
+			"charge_sound_1p"                       "Ult_Acc_Charge_Upgraded"
+			"charge_sound_3p"                       "Ult_Acc_Charge_Upgraded_3p"
+			"activitymodifier"                      "fast_charge"
 		}
 
 		health_small
@@ -115,6 +118,11 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/health_injector/w_health_injector.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_SMALL"
 			"charge_time"                           "4.0"
+			"charge_sound_1p"                       "Health_Syringe_Charge_Short_sdk"
+			"charge_sound_3p"                       "Health_Syringe_Charge_Short_3p_sdk"
+			"fire_sound_1_player_1p"                "Health_Syringe_Primary_sdk"
+			"fire_sound_2_player_1p"                "Health_Syringe_Holster_sdk"
+			"fire_sound_1_player_3p"                "Health_Syringe_Holster_3p_sdk"
 			"hud_icon"                              "rui/hud/loot/loot_stim_health_small"
 			"activitymodifier"						"health_prop"
 
@@ -133,6 +141,11 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/health_injector/w_health_injector.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_LARGE"
 			"charge_time"                           "7.0"
+			"charge_sound_1p"                       "Health_Syringe_Charge_sdk"
+			"charge_sound_3p"                       "Health_Syringe_Charge_3p_sdk"
+			"fire_sound_1_player_1p"                "Health_Syringe_Primary_sdk"
+			"fire_sound_2_player_1p"                "Health_Syringe_Holster_sdk"
+			"fire_sound_1_player_3p"                "Health_Syringe_Holster_3p_sdk"
 			"hud_icon"                              "rui/hud/loot/loot_stim_health_large"
 			"activitymodifier"						"health_prop"
 
@@ -151,6 +164,11 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/shield_battery/w_shield_battery_small.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_COMBO_SMALL"
 			"charge_time"                           "2.0"
+			"charge_sound_1p"                       "Shield_Battery_Charge_Short_sdk"
+			"charge_sound_3p"                       "Shield_Battery_Charge_Short_3p_sdk"
+			"fire_sound_1_player_1p"                "Shield_Battery_Primary_sdk"
+			"fire_sound_2_player_1p"                "Shield_Battery_Holster_sdk"
+			"fire_sound_1_player_3p"                "Shield_Battery_Holster_3p_sdk"
 			"hud_icon"                              "rui/hud/loot/loot_stim_shield_small"
 			"activitymodifier"						"shield_prop"
 
@@ -173,6 +191,11 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/shield_battery/w_shield_battery.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_COMBO_LARGE"
 			"charge_time"                           "4.0"
+			"charge_sound_1p"                       "Shield_Battery_Charge_sdk"
+			"charge_sound_3p"                       "Shield_Battery_Charge_3p_sdk"
+			"fire_sound_1_player_1p"                "Shield_Battery_Primary_sdk"
+			"fire_sound_2_player_1p"                "Shield_Battery_Holster_sdk"
+			"fire_sound_1_player_3p"                "Shield_Battery_Holster_3p_sdk"
 			"hud_icon"                              "rui/hud/loot/loot_stim_shield_large"
 			"activitymodifier"						"shield_prop"
 
@@ -195,6 +218,11 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/shield_battery/w_shield_battery.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_COMBO_FULL"
 			"charge_time"                           "9.0"
+			"charge_sound_1p"                       "PhoenixKit_Charge_sdk"
+			"charge_sound_3p"                       "PhoenixKit_Charge_3p_sdk"
+			"fire_sound_1_player_1p"                "PhoenixKit_Primary"
+			"fire_sound_2_player_1p"                "Shield_Battery_Holster_sdk"
+			"fire_sound_1_player_3p"                "Shield_Battery_Holster_3p_sdk"
 			"hud_icon"                              "rui/hud/loot/loot_stim_combo_full"
 			"activitymodifier"						"shield_prop"
 
@@ -217,6 +245,10 @@ WeaponData
 			"playermodel" 							"mdl/Weapons/ultimate_accelerant/w_ultimate_accelerant.rmdl"
 			"printname"                             "#SURVIVAL_PICKUP_HEALTH_ULTIMATE"
 			"charge_time"                           "6.0"
+			"charge_sound_1p"                       "Ult_Acc_Charge"
+			"charge_sound_3p"                       "Ult_Acc_Charge_3p"
+			"fire_sound_1_player_1p"                "Ult_Acc_Primary"
+			"fire_sound_1_player_3p"                "Ult_Acc_end_3p"
 			"hud_icon"                              "rui/hud/loot/loot_health_ultimate"
  			"activitymodifier"						"ultimate_battery"
 

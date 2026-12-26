@@ -57,7 +57,6 @@ global struct ConsumableInfo
 {
 	LootData&           lootData
 	float               chargeTime = UNSET_CHARGE_TIME
-	string              chargeSoundName = ""
 	string              cancelSoundName = ""
 	float               healAmount
 	float               shieldAmount
@@ -185,7 +184,6 @@ void function Consumable_Init()
 			phoenixKit.lootData = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_combo_full" )
 			phoenixKit.healAmount = 100.0
 			phoenixKit.shieldAmount = 100.0
-			phoenixKit.chargeSoundName = "PhoenixKit_Charge"
 			phoenixKit.cancelSoundName = ""
 			phoenixKit.modName = "phoenix_kit"
 		}
@@ -200,7 +198,6 @@ void function Consumable_Init()
 			shieldLarge.healAmount = 0.0
 			shieldLarge.shieldAmount = 100.0
 			shieldLarge.healCap = 0.0
-			shieldLarge.chargeSoundName = "Shield_Battery_Charge"
 			shieldLarge.cancelSoundName = ""
 			shieldLarge.modName = "shield_large"
 		}
@@ -215,7 +212,6 @@ void function Consumable_Init()
 			shieldSmall.healAmount = 0.0
 			shieldSmall.shieldAmount = 25.0
 			shieldSmall.healCap = 0.0
-			shieldSmall.chargeSoundName = "Shield_Battery_Charge_Short"
 			shieldSmall.cancelSoundName = ""
 			shieldSmall.modName = "shield_small"
 		}
@@ -229,7 +225,6 @@ void function Consumable_Init()
 			healthLarge.lootData = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_health_large" )
 			healthLarge.healAmount = 100.0
 			healthLarge.shieldAmount = 0.0
-			healthLarge.chargeSoundName = "Health_Syringe_Charge"
 			healthLarge.cancelSoundName = ""
 			healthLarge.modName = "health_large"
 		}
@@ -243,7 +238,6 @@ void function Consumable_Init()
 			healthSmall.lootData = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_health_small" )
 			healthSmall.healAmount = 25.0
 			healthSmall.shieldAmount = 0.0
-			healthSmall.chargeSoundName = "Health_Syringe_Charge_Short"
 			healthSmall.cancelSoundName = ""
 			healthSmall.modName = "health_small"
 		}
@@ -258,7 +252,6 @@ void function Consumable_Init()
 			ultimateBattery.healAmount = 0
 			ultimateBattery.healTime = 0.0
 			ultimateBattery.lootData = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_ultimate" )
-			ultimateBattery.chargeSoundName = "Ult_Acc_Charge"
 			ultimateBattery.cancelSoundName = ""
 			ultimateBattery.modName = "ultimate_battery"
 		}
@@ -700,11 +693,6 @@ bool function OnWeaponChargeBegin_Consumable( entity weapon )
 		if ( player != GetLocalViewPlayer() || !(InPrediction() && IsFirstTimePredicted()) )
 			return true
 
-		if ( info.chargeSoundName != "" && DoesAliasExist( info.chargeSoundName ) )
-		{
-			EmitSoundOnEntity( player, info.chargeSoundName )
-		}
-
 		if ( ShouldPlayUltimateSuperchargedFX( player ) && DoesAliasExist( WATTSON_EXTRA_ULT_ACCEL_SFX ) )
 		{
 			EmitSoundOnEntity( player, WATTSON_EXTRA_ULT_ACCEL_SFX )
@@ -745,11 +733,6 @@ void function OnWeaponChargeEnd_Consumable( entity weapon )
 
 	if ( currentMod != "" ) //
 	{
-		if ( info.chargeSoundName != "" )
-		{
-			StopSoundOnEntity( player, info.chargeSoundName )
-		}
-
 		if ( ShouldPlayUltimateSuperchargedFX( player ) )
 		{
 			StopSoundOnEntity( player, WATTSON_EXTRA_ULT_ACCEL_SFX )
