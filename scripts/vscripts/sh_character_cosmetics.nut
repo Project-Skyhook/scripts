@@ -62,6 +62,8 @@ global function DEV_TestCharacterSkinData
 //
 
 global const int MAX_SKYDIVE_EMOTES = 8
+// texture_list/camo_skins in common_early is shared by characters and equipment.
+global const int CAMO_TEXTURE_COUNT = 209
 const asset ORIGINAL_REVENANT_SKIN = $"settings/itemflav/character_skin/revenant/legacy.rpak"
 
 ///////////////////////
@@ -78,6 +80,7 @@ struct FileStruct_LifetimeLevel
 	table<ItemFlavor, array<LoadoutEntry> >             loadoutCharacterSkydiveEmoteSlotMap
 
 	table<ItemFlavor, ItemFlavor> skinCharacterMap
+	table<ItemFlavor, asset> skinAppearanceMap
 	table<ItemFlavor, ItemFlavor> executionCharacterMap
 	table<ItemFlavor, ItemFlavor> killQuipCharacterMap
 	table<ItemFlavor, ItemFlavor> introQuipCharacterMap
@@ -110,6 +113,11 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		foreach( ItemFlavor skin in skinList )
 		{
 			fileLevel.skinCharacterMap[skin] <- characterClass
+			// A rare mask and its camo are a pair. Resolve both to the default
+			// appearance if the selected pattern is absent from the texture list.
+			asset settings = ItemFlavor_GetAsset( skin )
+			if ( GetGlobalSettingsInt( settings, "camoIndex" ) >= CAMO_TEXTURE_COUNT )
+				fileLevel.skinAppearanceMap[skin] <- ItemFlavor_GetAsset( skinList[0] )
 			SetupCharacterSkin( skin )
 		}
 
@@ -383,6 +391,9 @@ asset function CharacterSkin_GetAppearanceAsset( ItemFlavor flavor )
 {
 	if ( flavor in fileLevel.skinCharacterMap && CharacterClass_IsOriginalRevenant( fileLevel.skinCharacterMap[flavor] ) )
 		return ORIGINAL_REVENANT_SKIN
+
+	if ( flavor in fileLevel.skinAppearanceMap )
+		return fileLevel.skinAppearanceMap[flavor]
 
 	return ItemFlavor_GetAsset( flavor )
 }

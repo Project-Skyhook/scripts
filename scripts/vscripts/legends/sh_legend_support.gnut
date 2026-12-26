@@ -3574,9 +3574,9 @@ void function AbilityCosmetics_Apply( entity ability, string skinName, int camoI
 			camoIndex = 0
 		}
 
-		if ( camoIndex >= 3 ) //CAMO_SKIN_COUNT
+		if ( camoIndex >= CAMO_TEXTURE_COUNT )
 		{
-			Assert ( false, "Tried to set camoIndex of " + string(camoIndex) + " but the maximum index is 3" )
+			Assert( false, "Ability camo " + string( camoIndex ) + " is outside the texture list" )
 			camoIndex = 0
 		}
 
