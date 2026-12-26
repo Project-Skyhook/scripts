@@ -4,6 +4,7 @@
 
 WeaponData
 {
+	"bodygroup32_name" "lasersight_sml"
 	// General
 	"printname"   									"#WPN_RE45_AUTOPISTOL"
 	"shortprintname"   								"#WPN_RE45_AUTOPISTOL_SHORT"

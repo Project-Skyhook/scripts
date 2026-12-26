@@ -4,6 +4,7 @@
 
 WeaponData
 {
+	"bodygroup32_name" "lasersight_sml"
 	// General
 	"printname"   									"#WPN_P2011"
 	"shortprintname"								"#WPN_P2011_SHORT"

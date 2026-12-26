@@ -3,6 +3,7 @@
 #base "_base_mags_heavy.txt"
 "WeaponData"
 {
+	"bodygroup32_name" "lasersight_sml"
 	// Everything below comes from the ported Wingman. These keys are the stock ones it did not set.
 	"longdesc" "#WPN_WINGMAN_LONGDESC"
 	"menu_category" "pistol"

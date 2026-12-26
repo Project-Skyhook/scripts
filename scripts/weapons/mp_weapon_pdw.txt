@@ -5,6 +5,7 @@
 
 WeaponData
 {
+	"bodygroup32_name" "lasersight_lrg"
 	// General
 	"printname"   									"#WPN_PDW"
 	"shortprintname"   								"#WPN_PDW_SHORT"
@@ -386,7 +387,7 @@ WeaponData
 	UiData1
 	{
 		"ui"							"ui/r97_reticle"
-		"mesh"							"models/weapons/attachments/r97_rui_upper"
+		"mesh"							"models/weapons/attachments/prowler_smg_upper_reticle"
 		Args
 		{
 			vis							player_zoomfrac

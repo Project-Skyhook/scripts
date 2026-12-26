@@ -2,6 +2,7 @@
 #base "mp_weapon_r97.txt"
 WeaponData
 {
+	"bodygroup32_name" "lasersight_sml"
 	"ammo_pool_type" "highcal"
 	"damage_flags" "DF_BULLET"
 	"damage_leg_scale" "0.800000"

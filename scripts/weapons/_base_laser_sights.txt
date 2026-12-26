@@ -1,5 +1,6 @@
 WeaponData
 {
+	"bodygroup32_set" "0"
 	Mods
 	{
 		"laser_sight_l1"

@@ -6,6 +6,7 @@
 
 WeaponData
 {
+	"bodygroup32_name" "lasersight_lrg"
 	// General
 	"printname"   									"Volt SMG"
 	"shortprintname"   								"Volt"
