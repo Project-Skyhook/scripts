@@ -470,6 +470,30 @@ void function ServerBrowser_ToggleFavoriteClicked( var button )
 		ServerBrowser_ApplyFiltersAndRender( true )
 }
 
+bool function ServerBrowser_IsMapInstalled( string mapName )
+{
+	if ( mapName == "" || mapName.tolower() == "mp_lobby" )
+		return true
+
+	string lowerTarget = mapName.tolower()
+	array<string> installed = GetAvailableMaps()
+	foreach ( string m in installed )
+	{
+		if ( m.tolower() == lowerTarget )
+			return true
+	}
+	return false
+}
+
+void function ServerBrowser_ShowMissingMapDialog( string mapName )
+{
+	ConfirmDialogData data
+	data.headerText = "MISSING MAP"
+	data.messageText = "You do not have " + GetUIMapName( mapName ) + " (" + mapName + ") installed.\n\nEnable it in the Skyhook Launcher under Settings > Game Files > Optional Maps to join this server."
+	data.contextImage = $"ui/menu/common/dialog_notice"
+	OpenOKDialogFromData( data )
+}
+
 void function ServerBrowser_ConnectBtnClicked( var button )
 {
 	if ( file.activeTab == SB_TAB_FRIENDS )
@@ -487,6 +511,11 @@ void function ServerBrowser_ConnectBtnClicked( var button )
 	if ( sel != null )
 	{
 		expect ServerListing( sel )
+		if ( !ServerBrowser_IsMapInstalled( sel.svMapName ) )
+		{
+			ServerBrowser_ShowMissingMapDialog( sel.svMapName )
+			return
+		}
 		printf( "Connecting to server: (ID: " + sel.svServerID + " | Name: " + sel.svServerName + " | Map: " + sel.svMapName + " | Playlist: " + sel.svPlaylist + ")" )
 	}
 	RunClientScript( "UICallback_ServerBrowserJoinServer", file.selectedServerID )
@@ -774,7 +803,8 @@ void function ServerBrowser_PopulateExpandedDrawer( ServerListing sv )
 	RuiSetString( file.expandedRui, "description", sv.svDescription != "" ? sv.svDescription : "No server description provided." )
 	RuiSetString( file.expandedRui, "telemetryText", reg + "  ·  " + tick + "  ·  " + xport + "  ·  " + pingStr )
 	RuiSetString( file.expandedRui, "playlist", modeDisp + "  //  " + mapDisp )
-	RuiSetString( file.expandedRui, "mapName", mapDisp )
+	bool hasMap = ServerBrowser_IsMapInstalled( sv.svMapName )
+	RuiSetString( file.expandedRui, "mapName", hasMap ? mapDisp : ( mapDisp + "  [NOT INSTALLED]" ) )
 	RuiSetInt( file.expandedRui, "currentPlayers", sv.svCurrentPlayers )
 	RuiSetInt( file.expandedRui, "maxPlayers", sv.svMaxPlayers > 0 ? sv.svMaxPlayers : 60 )
 	RuiSetInt( file.expandedRui, "friendCount", sv.svFriendCount )
@@ -784,7 +814,7 @@ void function ServerBrowser_PopulateExpandedDrawer( ServerListing sv )
 	ServerBrowser_UpdateFavoriteButtonVisual( sv.svListKey )
 
 	RuiSetString( file.browserFrameRui, "selectedServerName", ServerBrowser_Truncate( sv.svServerName, 44 ) )
-	RuiSetString( file.connectBtnRui, "buttonText", "CONNECT" )
+	RuiSetString( file.connectBtnRui, "buttonText", hasMap ? "CONNECT" : "MISSING MAP" )
 	RuiSetBool( file.connectBtnRui, "hasSelection", true )
 }
 
@@ -1333,6 +1363,12 @@ void function ServerBrowser_StartConnection( int id )
 	if ( id < 0 || id >= m_vServerList.len() )
 		return
 
+	if ( !ServerBrowser_IsMapInstalled( m_vServerList[id].svMapName ) )
+	{
+		ServerBrowser_ShowMissingMapDialog( m_vServerList[id].svMapName )
+		return
+	}
+
 	var connPanel = Hud_GetChild( file.menu, "R5RConnectingPanel" )
 	Hud_SetVisible( connPanel, true )
 
@@ -1362,6 +1398,12 @@ void function ServerBrowser_ConnectToFriendThread( int friendIdx )
 	FriendListing fl = m_vFriendList[friendIdx]
 	if ( !fl.inServer || !fl.canJoin )
 		return
+
+	if ( !ServerBrowser_IsMapInstalled( fl.mapName ) )
+	{
+		ServerBrowser_ShowMissingMapDialog( fl.mapName )
+		return
+	}
 
 	var connPanel = Hud_GetChild( file.menu, "R5RConnectingPanel" )
 	Hud_SetVisible( connPanel, true )
