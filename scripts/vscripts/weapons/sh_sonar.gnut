@@ -198,7 +198,8 @@ void function SonarEnd( entity ent, int team )
 		if ( file.entitySonarFXs[ent].len() )
 		{
 			entity fx = file.entitySonarFXs[ent][0]
-			fx.EffectStop()
+			if ( IsValid( fx ) )
+				EffectStop( fx )
 			file.entitySonarFXs[ent].fastremovebyvalue( fx )
 		}
 	}

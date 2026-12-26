@@ -186,6 +186,7 @@ void function RunTDM()
     AddSpawnCallback("prop_dynamic", _OnPropDynamicSpawned)
 
     bool firstMigratedRound = SkyhookMigration_IsRestoringMatch()
+    int rlRoundsOnMap = 0
     for( ; ; )
     {
         if ( firstMigratedRound && file.locationSettings.len() > 0 )
@@ -203,11 +204,53 @@ void function RunTDM()
         firstMigratedRound = false
         VotingPhase();
         StartRound( false );
+
+        // Headless TDM RL Self-Play: rotate maps after every round to reset engine edict pool
+        // (prevents CreateEdict failed on high-baseline maps like Kings Canyon) & train across all maps!
+        if ( GetConVarBool( "bot_rl_train" ) )
+        {
+            rlRoundsOnMap++
+            if ( rlRoundsOnMap >= 1 )
+            {
+                DestroyPlayerProps()
+                foreach ( entity pl in GetPlayerArray() )
+                {
+                    if ( !IsValid( pl ) )
+                        continue
+                    if ( pl.IsZiplining() )
+                        pl.Zipline_Stop()
+                    if ( IsValid( pl.GetParent() ) )
+                        pl.ClearParent()
+                }
+                wait 0.25
+                array<string> rlTdmMaps = [
+                    "mp_rr_canyonlands_mu1",
+                    "mp_rr_desertlands_64k_x_64k",
+                    "mp_rr_aqueduct",
+                    "mp_rr_arena_composite",
+                    "mp_rr_party_crasher",
+                    "mp_rr_arena_phase_runner",
+                    "mp_rr_olympus"
+                ]
+                string curMap = GetMapName()
+                string nextMap = rlTdmMaps[ 0 ]
+                for ( int mi = 0; mi < rlTdmMaps.len(); mi++ )
+                {
+                    if ( rlTdmMaps[ mi ] == curMap )
+                    {
+                        nextMap = rlTdmMaps[ (mi + 1) % rlTdmMaps.len() ]
+                        break
+                    }
+                }
+                GameRules_ChangeMap( nextMap, GetCurrentPlaylistName() )
+                WaitForever()
+            }
+        }
     }
     WaitForever()
 }
 
-// purpose: destroy all player-spawned props
+// purpose: destroy all player-spawned props, traps, drones & dropped loot between rounds
 void function DestroyPlayerProps()
 {
     foreach( prop in file.playerSpawnedProps )
@@ -216,6 +259,36 @@ void function DestroyPlayerProps()
             prop.Destroy()
     }
     file.playerSpawnedProps.clear()
+
+    // Clean up player-owned ability props (Caustic traps, Wattson fences/pylons, Octane pads, Crypto drones)
+    foreach ( entity ps in GetEntArrayByClass_Expensive( "prop_script" ) )
+    {
+        if ( !IsValid( ps ) )
+            continue
+        string sn = ps.GetScriptName()
+        if ( sn == "gas_trap" || sn == "tesla_trap" || sn == "trophy_system" || sn == "jump_pad" || sn == "dirty_bomb" || sn == "survival_loot_deathbox" )
+            ps.Destroy()
+    }
+    foreach ( entity pv in GetEntArrayByClass_Expensive( "player_vehicle" ) )
+    {
+        if ( IsValid( pv ) )
+            pv.Destroy()
+    }
+    foreach ( entity loot in GetEntArrayByClass_Expensive( "prop_survival" ) )
+    {
+        if ( IsValid( loot ) )
+            loot.Destroy()
+    }
+    foreach ( entity wpn in GetEntArrayByClass_Expensive( "weaponx" ) )
+    {
+        if ( IsValid( wpn ) && !IsValid( wpn.GetWeaponOwner() ) )
+            wpn.Destroy()
+    }
+    foreach ( entity tv in GetEntArrayByClass_Expensive( "trace_volume" ) )
+    {
+        if ( IsValid( tv ) )
+            tv.Destroy()
+    }
 }
 
 // purpose: run the voting phase for all players
@@ -320,8 +393,9 @@ void function TDM_SafeDeployWeapons( entity player )
 void function StartRound( bool skipIntroForMigration = false )
 {
     SetGameState(eGameState.Playing)
+    bool skipIntro = skipIntroForMigration || GetConVarBool( "bot_rl_train" )
 
-    if ( !skipIntroForMigration )
+    if ( !skipIntro )
     {
         file.inIntroCutscene = true
         foreach( player in GetPlayerArray() )
@@ -364,7 +438,7 @@ void function StartRound( bool skipIntroForMigration = false )
         {
             if ( !player.IsBot() )
             {
-                if ( !skipIntroForMigration )
+                if ( !skipIntro )
                 {
                     thread ScreenFadeFromBlack(player, 0.5, 0.5)
                     Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START)
@@ -410,6 +484,10 @@ void function StartRound( bool skipIntroForMigration = false )
         WaitFrame()
     }
     file.tdmState = eTDMState.IN_PROGRESS
+    int imcScore = GameRules_GetTeamScore( TEAM_IMC )
+    int milScore = GameRules_GetTeamScore( TEAM_MILITIA )
+    int winTeam = (imcScore >= milScore) ? TEAM_IMC : TEAM_MILITIA
+    SkyhookBot_RLNotifyMatchEnd( winTeam )
     SkyhookBot_SetArenaBounds( false, <0, 0, 0>, 0.0 )
 
     if ( IsValid( file.bubbleBoundary ) )
@@ -573,7 +651,9 @@ void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
 
             if ( victim.IsBot() )
             {
-                wait min( Deathmatch_GetRespawnDelay(), 3.0 )
+                SkyhookBot_RLNotifyDeath( victim.GetEntIndex(), 2, 2 )
+                float botRespawnWait = GetConVarBool( "bot_rl_train" ) ? 0.5 : min( Deathmatch_GetRespawnDelay(), 3.0 )
+                wait botRespawnWait
                 if ( IsValid( victim ) )
                 {
                     _HandleRespawn( victim )
@@ -619,6 +699,9 @@ void function _OnPlayerDied( entity victim, entity attacker, var damageInfo )
                 score++;
 
                 GameRules_SetTeamScore(attacker.GetTeam(), score);
+
+                if ( attacker.IsBot() && attacker != victim )
+                    SkyhookBot_RLNotifyDamageDealt( attacker.GetEntIndex(), 0.0, false, false, true )
 
                 int invscore = attacker.GetPlayerNetInt( "kills" )
                 invscore++;

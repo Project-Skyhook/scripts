@@ -920,6 +920,72 @@ playlists
 			} } }
 		}
 
+		survival_rl_train
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Survival RL Training"
+				description                                    "Accelerated 60-bot Survival self-play RL training arena."
+				abbreviation                                   "RL Train"
+				visible                                        0
+				min_players                                    1
+				max_players                                    60
+				max_teams                                      20
+				waiting_for_players_countdown_seconds          2
+				waiting_for_players_timeout_seconds            8
+				waiting_for_players_has_black_screen           0
+				survival_enable_gladiator_intros               0
+				character_select_time_max                      1.0
+				character_select_time_min                      1.0
+				deathfield_preShrinkDuration_0                 45
+				deathfield_preShrinkDuration_1                 35
+				deathfield_preShrinkDuration_2                 30
+				deathfield_preShrinkDuration_3                 25
+				deathfield_preShrinkDuration_4                 20
+				deathfield_preShrinkDuration_5                 15
+				deathfield_preShrinkDuration_6                 10
+				deathfield_preShrinkDuration_7                 10
+				deathfield_shrinkSpeed_0                       320
+				deathfield_shrinkSpeed_1                       260
+				deathfield_shrinkSpeed_2                       220
+				deathfield_shrinkSpeed_3                       180
+				deathfield_shrinkSpeed_4                       140
+				deathfield_shrinkSpeed_5                       120
+			}
+			gamemodes { survival { maps {
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_olympus                                  1
+			} } }
+		}
+
+		survival_rl_hotzone
+		{
+			inherit survival_rl_train
+			vars
+			{
+				name                                           "Survival RL Hot-Zone Curriculum"
+				description                                    "Fast-ring pre-kitted mid/end-game combat curriculum for Skyhook RL."
+				abbreviation                                   "RL HotZone"
+				visible                                        0
+				deathfield_preShrinkDuration_0                 18
+				deathfield_preShrinkDuration_1                 15
+				deathfield_preShrinkDuration_2                 15
+				deathfield_preShrinkDuration_3                 12
+				deathfield_preShrinkDuration_4                 10
+				deathfield_preShrinkDuration_5                 8
+				deathfield_preShrinkDuration_6                 6
+				deathfield_preShrinkDuration_7                 6
+				deathfield_shrinkSpeed_0                       420
+				deathfield_shrinkSpeed_1                       340
+				deathfield_shrinkSpeed_2                       280
+				deathfield_shrinkSpeed_3                       220
+				deathfield_shrinkSpeed_4                       170
+				deathfield_shrinkSpeed_5                       140
+			}
+		}
+
 		///////////////////////////////////
 		////////////  CUSTOM  /////////////
 		///////////////////////////////////
@@ -1117,6 +1183,43 @@ playlists
 				mp_rr_aqueduct_night                           1
 				mp_rr_ashs_redemption                          1
 				mp_rr_arena_composite                          1
+			} } }
+		}
+
+		custom_tdm_rl_train
+		{
+			inherit custom_tdm
+			vars
+			{
+				name                                           "TDM RL Training"
+				description                                    "Accelerated 6v6 Team Deathmatch self-play RL training arena."
+				abbreviation                                   "TDM RL"
+				visible                                        0
+				min_players                                    1
+				max_players                                    12
+				max_teams                                      2
+				waiting_for_players_countdown_seconds          1
+				waiting_for_players_timeout_seconds            3
+				waiting_for_players_has_black_screen           0
+				character_select_time_max                      0.5
+				character_select_time_min                      0.5
+				voting_time                                    1
+				intro_cutscene_num_spawns                      0
+				intro_cutscene_spawn_duration                  0
+				respawn_delay                                  1
+				replay_enabled                                 0
+				round_time                                     240
+				scorelimit                                     50
+			}
+			gamemodes { custom_tdm { maps {
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_desertlands_64k_x_64k                    1
+				mp_rr_aqueduct                                 1
+				mp_rr_arena_composite                          1
+				mp_rr_party_crasher                            1
+				mp_rr_arena_phase_runner                       1
+				mp_rr_olympus                                  1
+				mp_rr_ashs_redemption                          1
 			} } }
 		}
 

@@ -682,7 +682,7 @@ void function CryptoDrone_OnUsePressed( entity player )
 	if ( target.GetScriptName() == LOOT_BIN_SCRIPTNAME )
 	{
 		if ( !LootBin_IsOpen( target ) )
-			HandleLootbinUse( target, player )
+			thread HandleLootbinUse( target, player )
 		return
 	}
 

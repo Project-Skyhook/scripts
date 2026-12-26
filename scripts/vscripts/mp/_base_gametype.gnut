@@ -19,6 +19,7 @@ struct
 	PilotLoadoutDef& playbackBotLoadout
 	array<entity> outOfBoundsTriggers = []
 	array<entity> hurtTriggers = []
+	array<entity> arenasStartBarriers = []
 	bool functionref( entity, entity, var ) isProtectedFromFriendlyFire
 	table< entity, OutOfBoundsDataStruct > outOfBoundsTable
 } file
@@ -73,6 +74,7 @@ function BaseGametype_Init()
 	RegisterSignal( "OnRespawnSelect" )
 
 	AddCallback_EntitiesDidLoad( BaseGametypeEntitiesDidLoad )
+	AddSpawnCallbackEditorClass( "func_brush", "func_brush_arenas_start_zone", OnArenasStartZoneBrushSpawned )
 
 	BaseGametype_Init_MPSP()
 
@@ -84,6 +86,54 @@ void function BaseGametypeEntitiesDidLoad()
 {
 	OutOfBoundsSetup()
 	TriggerHurtSetup()
+	ArenasStartZoneBarriersCleanup()
+}
+
+bool function ShouldDisableArenasStartBarriers()
+{
+	string gm = GameRules_GetGameMode()
+	return ( gm.find( "arena" ) == -1 )
+}
+
+void function OnArenasStartZoneBrushSpawned( entity ent )
+{
+	if ( !IsValid( ent ) || !ShouldDisableArenasStartBarriers() )
+		return
+
+	ent.NotSolid()
+	ent.Hide()
+	file.arenasStartBarriers.append( ent )
+}
+
+void function ArenasStartZoneBarriersCleanup()
+{
+	if ( !ShouldDisableArenasStartBarriers() )
+		return
+
+	int removed = 0
+	foreach ( entity brush in file.arenasStartBarriers )
+	{
+		if ( !IsValid( brush ) )
+			continue
+		brush.NotSolid()
+		brush.Hide()
+		brush.Fire( "Disable" )
+		brush.Destroy()
+		removed++
+	}
+	file.arenasStartBarriers.clear()
+
+	int muted = 0
+	foreach ( entity snd in GetEntArrayByScriptName( "Arena_SpawnRoom_Emit_BoundaryWall" ) )
+	{
+		if ( !IsValid( snd ) )
+			continue
+		snd.Destroy()
+		muted++
+	}
+
+	if ( removed > 0 || muted > 0 )
+		printt( "[ArenasBarriers] Removed " + removed + " starting-room barrier(s) and " + muted + " boundary sound emitter(s) for mode '" + GameRules_GetGameMode() + "'" )
 }
 
 function CreateTeamColorControlPoints()

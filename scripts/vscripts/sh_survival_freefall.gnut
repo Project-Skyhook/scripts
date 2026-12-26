@@ -396,6 +396,9 @@ void function SkydiveTest()
 
 void function PlayerSkydiveFromCurrentPosition( entity player )
 {
+	if ( !IsValid( player ) || !IsAlive( player ) || player.Player_IsFreefalling() || player.p.isSkydiving )
+		return
+
 	Signal( player, "PlayerSkydiveFromCurrentPosition" )
 	EndSignal( player, "PlayerSkydiveFromCurrentPosition" )
 
@@ -570,7 +573,8 @@ void function PlayerSkyDive( entity player, vector driverViewVector, array<entit
 		file.skydivePlayerDataLookup[ player ] <- skydiveData
 	file.skydivePlayerDataLookup[ player ] = skydiveData
 
-	player.Player_BeginFreefall( <0,0,0> ) // TODO: Revisit this
+	if ( !player.Player_IsFreefalling() )
+		player.Player_BeginFreefall( <0,0,0> ) // TODO: Revisit this
 
 	PlayerSkydiveThirdPersonEnable( player )
 

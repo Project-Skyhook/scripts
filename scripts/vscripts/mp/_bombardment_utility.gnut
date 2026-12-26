@@ -37,9 +37,13 @@ void function Bombardment_MortarBarrageFocused( entity weapon, asset effect, vec
 	ThreatDetection_CreateThreatZoneForBombardment( owner, origin, owner.GetTeam(), radius + 256.0, duration + 2.5 )
 	Autoplayer_AddPathExclusionZone( origin, radius * 0.85, duration + 4.0 )
 
-	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
-	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )
-	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat( weapon.GetWeaponClassName(), "projectile_launch_speed" )
+	string wepClass = weapon.GetWeaponClassName()
+	var fireSoundVal = GetWeaponInfoFileKeyField_Global( wepClass, "fire_sound_1_player_3p" )
+	string fire_sound_1_player_3p = (fireSoundVal != null) ? expect string( fireSoundVal ) : ""
+	var incomingVal = GetWeaponInfoFileKeyField_Global( wepClass, "sound_incoming" )
+	string sound_incoming = (incomingVal != null) ? expect string( incomingVal ) : ""
+	var speedVal = GetWeaponInfoFileKeyField_Global( wepClass, "projectile_launch_speed" )
+	float projectile_launch_speed = (speedVal != null) ? expect float( speedVal ) : 5000.0
 
 	int damageFlags = weapon.GetWeaponDamageFlags()
 	WeaponFireGrenadeParams fireGrenadeParams
@@ -119,9 +123,13 @@ void function Bombardment_MortarBarrageDetCord( entity weapon, asset effect, vec
 	ThreatDetection_CreateThreatZoneForBombardment( owner, barrageCenter, owner.GetTeam(), barrageRadius, ( interval * count ) + 8.0 )
 	Autoplayer_AddPathExclusionZone( barrageCenter, barrageRadius * 0.8, ( interval * count ) + 8.0 )
 
-	string fire_sound_1_player_3p = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "fire_sound_1_player_3p" )
-	string sound_incoming = GetWeaponInfoFileKeyField_GlobalString( weapon.GetWeaponClassName(), "sound_incoming" )
-	float projectile_launch_speed = GetWeaponInfoFileKeyField_GlobalFloat( weapon.GetWeaponClassName(), "projectile_launch_speed" )
+	string wepClass = weapon.GetWeaponClassName()
+	var fireSoundVal = GetWeaponInfoFileKeyField_Global( wepClass, "fire_sound_1_player_3p" )
+	string fire_sound_1_player_3p = (fireSoundVal != null) ? expect string( fireSoundVal ) : ""
+	var incomingVal = GetWeaponInfoFileKeyField_Global( wepClass, "sound_incoming" )
+	string sound_incoming = (incomingVal != null) ? expect string( incomingVal ) : ""
+	var speedVal = GetWeaponInfoFileKeyField_Global( wepClass, "projectile_launch_speed" )
+	float projectile_launch_speed = (speedVal != null) ? expect float( speedVal ) : 5000.0
 
 	int damageFlags = weapon.GetWeaponDamageFlags()
 	WeaponFireMissileParams fireMissileParams

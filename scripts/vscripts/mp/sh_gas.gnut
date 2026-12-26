@@ -695,8 +695,15 @@ void function CreateGasExposureRadius( SmokescreenStruct smokescreen )
 
 					if ( trace.fraction < 0.5 )
 					{
-						if ( offsetVector != offsetVectors[0] && IsValid( smokeFXs[i][0] ) )
-							smokeFXs[i][0].Destroy()
+						if ( offsetVector != offsetVectors[0] )
+						{
+							if ( IsValid( smokeFXs[i][0] ) )
+								smokeFXs[i][0].Destroy()
+							if ( IsValid( smokeFXs[i][1] ) )
+								smokeFXs[i][1].Destroy()
+							smokeFXs[i][0] = null
+							smokeFXs[i][1] = null
+						}
 
 						continue
 					}
@@ -716,6 +723,8 @@ void function CreateGasExposureRadius( SmokescreenStruct smokescreen )
 									EffectSetControlPointVector( fx, 1, center )
 
 								smokeFXs[i][0] = fx
+								if ( IsValid( smokeFXs[i][1] ) )
+									smokeFXs[i][1].Destroy()
 								smokeFXs[i][1] = CreateTraceBlockerVolume( (offsetCenter + FX_GAS_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCKLOS, smokescreen.traceBlockerTeam, smokescreen.traceBlockerScriptName )
 
 								if ( smokescreen.smokeSource != null )
@@ -759,6 +768,8 @@ void function CreateGasExposureRadius( SmokescreenStruct smokescreen )
 								EffectSetControlPointVector( fx, 1, center )
 
 							smokeFXs[i][0] = fx
+							if ( IsValid( smokeFXs[i][1] ) )
+								smokeFXs[i][1].Destroy()
 							smokeFXs[i][1] = CreateTraceBlockerVolume( (offsetCenter + FX_GAS_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCKLOS, smokescreen.traceBlockerTeam, smokescreen.traceBlockerScriptName )
 
 							//if ( smokescreen.smokeSource != null )

@@ -297,9 +297,11 @@ void function Sequence_Playing()
 	if ( !GetCurrentPlaylistVarBool( "match_ending_enabled", true ) || GetConVarInt( "mp_enablematchending" ) < 1 )
 		WaitForever() // match never ending
 
+	float rlMatchStartTime = Time()
 	while ( GetGameState() == eGameState.Playing )
 	{
-		if ( GetNumTeamsRemaining() <= 1 )
+		bool rlTimeCapReached = SkyhookBot_IsRLTraining() && (Time() - rlMatchStartTime) > 540.0
+		if ( GetNumTeamsRemaining() <= 1 || rlTimeCapReached )
 		{
 			array<int> remainingTeams = GetTeamsForPlayers( GetPlayerArray_AliveConnected() )
 			int winnerTeam = remainingTeams.len() > 0 ? remainingTeams[0] : TEAM_UNASSIGNED
@@ -320,6 +322,30 @@ void function Sequence_Playing()
 void function Sequence_WinnerDetermined()
 {
 	FlagSet( "DeathFieldPaused" )
+	SkyhookBot_RLNotifyMatchEnd( GetWinningTeam() )
+
+	// Headless Survival RL Self-Play: cleanly detach all players/vehicles & fast-cycle into the next match!
+	if ( SkyhookBot_IsRLTraining() )
+	{
+		foreach ( entity p in GetPlayerArray() )
+		{
+			if ( !IsValid( p ) )
+				continue
+			if ( Bleedout_IsPlayerGivingFirstAid( p ) || Bleedout_IsPlayerGettingFirstAid( p ) )
+				Bleedout_ReviveForceStop( p )
+			if ( p.IsZiplining() )
+				p.Zipline_Stop()
+			if ( IsValid( p.GetParent() ) )
+				p.ClearParent()
+		}
+		wait 1.2
+		array<string> rlMaps = [ "mp_rr_canyonlands_mu1", "mp_rr_desertlands_64k_x_64k", "mp_rr_olympus" ]
+		string curMap = GetMapName()
+		int curIdx = rlMaps.find( curMap )
+		string nextMap = (curIdx >= 0) ? rlMaps[ (curIdx + 1) % rlMaps.len() ] : curMap
+		GameRules_ChangeMap( nextMap, GetCurrentPlaylistName() )
+		return
+	}
 
 	foreach ( player in GetPlayerArray() )
 	{
@@ -662,6 +688,8 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 		// Supposed to be bleeding
 		Bleedout_StartPlayerBleedout( victim, attacker, damageInfo )
 		DeathRecap_SendToPlayer( victim, attacker, sourceId, damageType, maxint( 1, dmgInt ), true )
+		if ( IsValid( attacker ) && attacker.IsPlayer() && attacker.IsBot() && attacker != victim )
+			SkyhookBot_RLNotifyDamageDealt( attacker.GetEntIndex(), 0.0, false, true, false )
 
 		// Add the cool splashy blood and big red crosshair hitmarker
 		DamageInfo_AddCustomDamageType( damageInfo, DF_KILLSHOT )
@@ -816,7 +844,12 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 		PreScoreEventUpdateStats( creditedKiller, victim )
 		ScoreEvent_PlayerKilled( victim, creditedKiller, damageInfo )
 		PostScoreEventUpdateStats( creditedKiller, victim )
+		if ( creditedKiller.IsBot() )
+			SkyhookBot_RLNotifyDamageDealt( creditedKiller.GetEntIndex(), 0.0, false, false, true )
 	}
+
+	if ( victim.IsBot() )
+		SkyhookBot_RLNotifyDeath( victim.GetEntIndex(), Survival_GetCurrentRank( victim ), maxint( file.initialSquadCount, 1 ) )
 
 	// Allow active LTMs (Solos Token, Three Strikes, Shadow Royale, Winter Express) to handle custom respawn/elimination
 	if ( file.playerKilledInterceptCallback != null )

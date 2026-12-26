@@ -657,8 +657,8 @@ void function AddTitanCallback_OnHealthSegmentLost( entity ent, void functionref
 void function RemoveTitanCallback_OnHealthSegmentLost( entity ent, void functionref( entity titan, entity victim ) callbackFunc )
 {
 	int index = ent.e.entSegmentLostCallbacks.find( callbackFunc )
-
-	Assert( index != -1, "Requested DamageCallback " + string( callbackFunc ) + " to be removed not found! " )
+	if ( index == -1 )
+		return
 	ent.e.entSegmentLostCallbacks.fastremove( index )
 }
 
@@ -673,8 +673,8 @@ void function AddEntityCallback_OnDamaged( entity ent, void functionref( entity 
 void function RemoveEntityCallback_OnDamaged( entity ent, void functionref( entity ent, var damageInfo ) callbackFunc )
 {
 	int index = ent.e.entDamageCallbacks.find( callbackFunc )
-
-	Assert( index != -1, "Requested DamageCallback " + string( callbackFunc ) + " to be removed not found! " )
+	if ( index == -1 )
+		return
 	ent.e.entDamageCallbacks.fastremove( index )
 
 	if ( ent.e.entDamageCallbacks.len() == 0 && ent.e.entPostDamageCallbacks.len() == 0 )
@@ -692,8 +692,8 @@ void function AddEntityCallback_OnPostDamaged( entity ent, void functionref( ent
 void function RemoveEntityCallback_OnPostDamaged( entity ent, void functionref( entity ent, var damageInfo ) callbackFunc )
 {
 	int index = ent.e.entPostDamageCallbacks.find( callbackFunc )
-
-	Assert( index != -1, "Requested PostDamageCallback " + string( callbackFunc ) + " to be removed not found! " )
+	if ( index == -1 )
+		return
 	ent.e.entPostDamageCallbacks.fastremove( index )
 
 	if ( ent.e.entPostDamageCallbacks.len() == 0 && ent.e.entDamageCallbacks.len() == 0 )

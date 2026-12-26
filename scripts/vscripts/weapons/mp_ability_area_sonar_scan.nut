@@ -150,6 +150,8 @@ void function AreaSonarScan_SonarThink( entity owner )
 
 	if ( !(owner in file.eyesEffectHandles) )
 		file.eyesEffectHandles[owner] <- null
+	else if ( IsValid( file.eyesEffectHandles[owner] ) )
+		file.eyesEffectHandles[owner].Destroy()
 
 	StartParticleEffectOnEntity( owner, GetParticleSystemIndex( FLASHEFFECT ), FX_PATTACH_POINT_FOLLOW, pulseAttachmentID )
 	file.eyesEffectHandles[owner] = StartParticleEffectOnEntity_ReturnEntity( owner, GetParticleSystemIndex( EYEEFFECT ), FX_PATTACH_POINT_FOLLOW, pulseAttachmentID )

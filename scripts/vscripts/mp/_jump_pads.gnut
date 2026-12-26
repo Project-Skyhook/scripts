@@ -137,6 +137,9 @@ void function OnJumpPadAreaEnter( entity trigger, entity ent )
 	if ( !IsValid( ent ) || !ent.IsPlayer() )
 		return
 
+	if ( ent.IsBot() )
+		SkyhookBot_RLNotifyEvent( ent.GetEntIndex(), 0.55 )
+
 	ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( ent ), Loadout_CharacterClass() )
 	string charRef = ItemFlavor_GetHumanReadableRef( character )
 

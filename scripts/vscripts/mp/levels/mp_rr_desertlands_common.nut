@@ -300,6 +300,8 @@ void function GeyersJumpTriggerArea( entity jumpPad )
 
 void function Geyser_OnJumpPadAreaEnter( entity trigger, entity ent )
 {
+	if ( IsValid( ent ) && ent.IsPlayer() && ent.IsBot() )
+		SkyhookBot_RLNotifyEvent( ent.GetEntIndex(), 0.75 )
 	Geyser_JumpPadPushEnt( trigger, ent, trigger.GetOrigin(), trigger.GetAngles() )
 }
 
