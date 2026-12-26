@@ -613,12 +613,11 @@ void function Consumable_DisplayProgressBar( entity player, entity weapon, int c
 	float raiseTime = weapon.GetWeaponSettingFloat( eWeaponVar.raise_time )
 	float chargeTime = weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )
 
-	var rui = CreateCockpitPostFXRui( $"ui/consumable_progress.rpak" )
+	var rui = CreateFullscreenRui( $"ui/consumable_progress.rpak" )
 
 	RuiSetGameTime( rui, "healStartTime", Time() )
 	RuiSetString( rui, "consumableName", consumableName )
-	RuiSetFloat( rui, "raiseTime", raiseTime )
-	RuiSetFloat( rui, "chargeTime", chargeTime )
+	RuiSetFloat( rui, "totalHealTime", raiseTime + chargeTime )
 	RuiSetImage( rui, "hudIcon", hudIcon )
 	RuiSetInt( rui, "consumableType", consumableRecoveryType )
 
