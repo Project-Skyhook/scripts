@@ -1,4 +1,5 @@
 const string PING_CENTER_OFFSET = "0.4 0.55 0"
+global const int INT_INDEX_PING_COMMON_QUANTITY = 4
 global function PlayerWaypoints_Init
 
 #if CLIENT
@@ -939,7 +940,6 @@ const int INT_INDEX_PING_COMMON_TICKETID = 1
 const int INT_INDEX_PING_COMMON_PACKEDRESPONSES = 2
 //
 const int INT_INDEX_PING_LOC_CONFIRMCOUNTER = 3
-global const int INT_INDEX_PING_COMMON_QUANTITY = 4
 
 //////
 //
