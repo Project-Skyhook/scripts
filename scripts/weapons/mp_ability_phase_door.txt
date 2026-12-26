@@ -101,6 +101,11 @@ WeaponData
 
 	Mods
 	{
+		upgrade_core_tac_cooldown_reduction
+		{
+			"regen_ammo_refill_rate" "*1.5"
+		}
+
 		arenas_tac_max_cooldown
 		{
 			"regen_ammo_refill_rate" "0.0"

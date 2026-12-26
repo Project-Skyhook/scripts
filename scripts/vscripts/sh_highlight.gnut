@@ -42,6 +42,7 @@ global function SetDefaultMPEnemyHighlight
 
 #if CLIENT
 global function ClInitHighlight
+global function ClHighlight_SetVoidVision
 global function ClientCodeCallback_HighlightServerContextChanged
 global function ClientCodeCallback_HighlightServerFunctionsChanged
 global function ManageHighlightEntity
@@ -163,6 +164,9 @@ struct
 {
 	bool registeringHighlights = false
 	int colorblindMode
+	#if CLIENT
+		table<entity, int> voidVision
+	#endif
 } file
 
 void function Highlight_Init()
@@ -617,6 +621,13 @@ void function Highlight_Init()
 	//
 	//
 	//
+
+	highlight = RegisterHighlight( "phase_door_vision" )
+	HighlightContext_SetOutline( highlight, HIGHLIGHT_OUTLINE_CUSTOM_COLOR_OBEY_Z )
+	HighlightContext_SetRadius( highlight, 3 )
+	HighlightContext_SetParam( highlight, 0, <1, 0.3, 0.1> )
+	HighlightContext_SetDrawFunc( highlight, eHighlightDrawFunc.LOS )
+	HighlightContext_SetADSFade( highlight, false )
 
 	Highlight_EndRegisteringHighlights()
 
@@ -1105,6 +1116,30 @@ void function ClearSurvivalPropHighlight( entity ent, int contextId = HIGHLIGHT_
 }
 
 #if CLIENT
+// Keep the reveal local to the traveller. Sonar takes priority over this context.
+void function ClHighlight_SetVoidVision( entity ent, bool enabled )
+{
+	int slot = HIGHLIGHT_CHARACTER_SPECIAL_HIGHLIGHT
+	if ( enabled )
+	{
+		file.voidVision[ent] <- ent.Highlight_GetState( slot )
+		__SetEntityContextHighlight( ent, slot, GetHighlight( "phase_door_vision" ) )
+	}
+	else
+	{
+		int previous = file.voidVision[ent]
+		delete file.voidVision[ent]
+		if ( !IsValid( ent ) || ent.Highlight_GetState( slot ) != GetHighlight( "phase_door_vision" ).highlightId )
+			return
+		HighlightContext ornull saved = GetHighlightForId( previous )
+		if ( previous > 0 && saved != null )
+			__SetEntityContextHighlight( ent, slot, expect HighlightContext( saved ) )
+		else
+			ent.Highlight_SetFunctions( slot, 0, true, 0, 2, 0, false )
+	}
+	ManageHighlightEntity( ent )
+}
+
 void function ClInitHighlight( entity ent )
 {
 	ManageHighlightEntity( ent )
@@ -1758,7 +1793,11 @@ int function GetHighlightContextForEnt( entity viewPlayer, entity ent )
 		#endif
 		if ( StatusEffect_GetSeverity( ent, eStatusEffect.sonar_detected ) && ent.IsHighlightEnabledForTeam( viewPlayer.GetTeam() ) )
 			return HIGHLIGHT_CONTEXT_SONAR
-		else if ( ShouldCausticGasHighlight( viewPlayer, ent ) )
+		#if CLIENT
+			if ( ent in file.voidVision )
+				return HIGHLIGHT_CHARACTER_SPECIAL_HIGHLIGHT
+		#endif
+		if ( ShouldCausticGasHighlight( viewPlayer, ent ) )
 			return HIGHLIGHT_CHARACTER_SPECIAL_HIGHLIGHT
 		else if ( entTeam != TEAM_UNASSIGNED )
 			return HIGHLIGHT_CONTEXT_ENEMY

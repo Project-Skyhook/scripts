@@ -25,6 +25,7 @@ const string NEXUS_USE_CMD = "arenas_nexus_use"
 const string NEXUS_DISMANTLE_CMD = "arenas_nexus_dismantle"
 const string NEXUS_CANCEL_CMD = "arenas_nexus_cancel"
 const float NEXUS_LIFETIME = 120.0
+const float NEXUS_ENDLESS = 1000000.0
 const float NEXUS_RANGE = 32000.0
 const float NEXUS_USE_HOLD = 0.3
 const float NEXUS_TRAVEL_SPEED = 1800.0
@@ -356,7 +357,7 @@ entity function Nexus_Create( entity owner, vector origin, vector angles, entity
     root.placement = origin
     root.realms = receiver.GetRealms()
     root.angles = angles
-    root.expires = Time() + NEXUS_LIFETIME
+    root.expires = PlayerHasPassive( root.owner, ePassives.PAS_ALTER_UPGRADE_ULT_DURATION ) ? NEXUS_ENDLESS : Time() + NEXUS_LIFETIME
     file.roots[receiver] <- root
     receiver.Anim_PlayOnly( "animseq/props/alter_teleporter/prop_alter_teleporter_deploy.rseq" )
     top.Anim_PlayOnly( "animseq/props/alter_teleporter/prop_alter_teleporter_deploy.rseq" )
@@ -413,9 +414,15 @@ void function Nexus_Lifetime( NexusRoot root )
     Nexus_StartFX( root, root.receiver, 0 )
     Nexus_StartFX( root, root.top, 2 )
     Nexus_WorldSound( root.receiver, NexusSound.IDLE )
-    while ( !root.closing && Time() < root.expires )
+    while ( !root.closing )
     {
         if ( !IsValid( root.owner ) || root.receiver.GetHealth() <= 0 || DistanceSqr( root.receiver.GetOrigin(), root.placement ) > 1.0 ) return
+        if ( root.expires != NEXUS_ENDLESS && PlayerHasPassive( root.owner, ePassives.PAS_ALTER_UPGRADE_ULT_DURATION ) )
+        {
+            root.expires = NEXUS_ENDLESS
+            root.nextStateSync = Time()
+        }
+        if ( Time() >= root.expires ) return
         // Never follow a moving surfaceParent with a destination whose safety has changed.
         if ( root.hadParent && (!IsValid( root.surfaceParent ) || DistanceSqr( root.surfaceParent.GetOrigin(), root.parentOrigin ) > 1.0 || DistanceSqr( root.surfaceParent.GetAngles(), root.parentAngles ) > 0.1) ) return
         if ( IsArenaMode() && !Arenas_AreAbilitiesEnabled() ) return
@@ -928,16 +935,17 @@ void function Nexus_MarkerThink( entity player, entity receiver )
             if ( mate != player && IsValid( mate ) && player.DoesShareRealms( mate ) && squad.len() < 3 ) squad.append( mate )
         int uses = 0
         foreach ( entity mate in squad ) if ( Nexus_HasUsed( receiver, mate ) ) uses++
+        float expires = receiver in file.expires ? file.expires[receiver] : Time()
         foreach ( var rui in [marker, hint] )
         {
             RuiSetFloat3( rui, "pos", receiver.GetOrigin() )
             RuiSetBool( rui, "isInRange", inRange )
             RuiSetBool( rui, "isOwner", receiver.GetOwner() == player )
             RuiSetBool( rui, "isChanneling", channeling )
-            RuiSetBool( rui, "isEndless", false )
+            RuiSetBool( rui, "isEndless", expires == NEXUS_ENDLESS )
             RuiSetInt( rui, "squadSize", squad.len() )
             RuiSetFloat( rui, "arcFill", fill )
-            RuiSetGameTime( rui, "endTime", receiver in file.expires ? file.expires[receiver] : Time() )
+            RuiSetGameTime( rui, "endTime", expires == NEXUS_ENDLESS ? RUI_BADGAMETIME : expires )
         }
         RuiSetBool( marker, "isVisible", valid && inRange )
         RuiSetFloat3( marker, "playerAngles", player.EyeAngles() )

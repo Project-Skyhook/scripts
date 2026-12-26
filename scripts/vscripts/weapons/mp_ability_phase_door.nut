@@ -16,6 +16,7 @@ global function PhaseDoor_DebugRoute
 #if CLIENT
 global function OnClientAnimEvent_ability_phase_door
 global function ServerCallback_PhaseDoorPlacement
+global function ServerCallback_PhaseDoorVision
 global function ServerCallback_PhaseDoorSound
 #endif
 
@@ -137,6 +138,8 @@ void function MpAbilityPhaseDoor_Init()
 	// Bounds are [0,8): all eight production failure statuses must fit.
 	if ( !IsLobby() )
 	{
+		RegisterSignal( "PhaseDoorVision" )
+		Remote_RegisterClientFunction( "ServerCallback_PhaseDoorVision" )
 		Remote_RegisterClientFunction( "ServerCallback_PhaseDoorPlacement", "entity", "int", 0, 8,
 			"float", 0.0, 10000.0, 32, "vector", -65536.0, 65536.0, 32, "vector", -1.0, 1.0, 32, "bool" )
 		Remote_RegisterClientFunction( "ServerCallback_PhaseDoorSound", "int", 0, PhaseDoorSound.COUNT, "vector", -MAX_WORLD_COORD, MAX_WORLD_COORD, 32 )
@@ -1083,6 +1086,8 @@ void function PhaseDoor_TeleportPlayer( entity trigger, entity player, bool from
 	file.lastTeleportTime[player] <- Time()
 	file.lastEntrance[player] <- trigger
 	file.lastExit[player] <- data.pairedTrigger
+	if ( PlayerHasPassive( player, ePassives.PAS_ALTER_UPGRADE_TAC_SCAN ) )
+		Remote_CallFunction_NonReplay( player, "ServerCallback_PhaseDoorVision" )
 
 	vector direction = data.destinationNormal
 	if ( direction.z > 0.70610678 )
@@ -1112,6 +1117,60 @@ void function PhaseDoor_TeleportPlayer( entity trigger, entity player, bool from
 #endif
 
 #if CLIENT
+void function ServerCallback_PhaseDoorVision()
+{
+	thread PhaseDoor_Vision( GetLocalClientPlayer() )
+}
+
+void function PhaseDoor_Vision( entity player )
+{
+	player.Signal( "PhaseDoorVision" )
+	player.EndSignal( "PhaseDoorVision", "OnDeath", "OnDestroy", "CleanUpPlayerAbilities" )
+	array<entity> marked
+	OnThreadEnd( function() : (marked)
+	{
+		foreach ( target in marked )
+			ClHighlight_SetVoidVision( target, false )
+	} )
+
+	float radius = GetCurrentPlaylistVarFloat( "alter_void_vision_maxDistFromPlayerForHighlight", 25.0 ) / INCHES_TO_METERS
+	float until = Time() + PHASE_DOOR_TELEPORT_TIME + GetCurrentPlaylistVarFloat( "alter_void_vision_postPhaseVisionTime", 2.0 )
+	while ( Time() < until && player == GetLocalViewPlayer() && IsAlive( player ) && PlayerHasPassive( player, ePassives.PAS_ALTER_UPGRADE_TAC_SCAN ) )
+	{
+		array<entity> targets = GetPlayerArrayOfEnemies_Alive( player.GetTeam() )
+		targets.extend( GetPlayerDecoyArray() )
+		array<entity> visible
+		foreach ( target in targets )
+		{
+			if ( !IsValid( target ) || !IsEnemyTeam( player.GetTeam(), target.GetTeam() ) || !player.DoesShareRealms( target ) )
+				continue
+			if ( target.IsPlayer() && target.IsPhaseShiftedOrPending() )
+				continue
+			if ( DistanceSqr( player.EyePosition(), target.EyePosition() ) >= radius * radius )
+				continue
+			TraceResults trace = TraceLine( player.EyePosition(), target.EyePosition(), [player, target], TRACE_MASK_VISIBLE, TRACE_COLLISION_GROUP_NONE )
+			if ( trace.fraction < 1.0 )
+				continue
+			visible.append( target )
+			if ( !marked.contains( target ) )
+			{
+				marked.append( target )
+				ClHighlight_SetVoidVision( target, true )
+			}
+			ReconScan_ShowHealthbar( player, target, min( 0.15, until - Time() ) )
+		}
+		foreach ( target in clone marked )
+		{
+			if ( !visible.contains( target ) )
+			{
+				ClHighlight_SetVoidVision( target, false )
+				marked.removebyvalue( target )
+			}
+		}
+		wait 0.1
+	}
+}
+
 struct PhaseDoorPreview
 {
 	int entrance = -1

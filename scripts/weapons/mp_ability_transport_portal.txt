@@ -203,6 +203,10 @@
 
  Mods
  {
+  upgrade_core_ult_cooldown_reduction
+  {
+   "regen_ammo_refill_rate" "*1.33333333"
+  }
   arenas_ultimate_finite
   {
    "regen_ammo_refill_rate" "0"
