@@ -558,6 +558,7 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 	#endif
 
 	#if SERVER
+		thread Valk_HoldJetControls( owner, weapon )
 		owner.Signal( "JumpPadStart" )
 		array<string> attachments = [ "vent_left", "vent_right" ]
 		CreateValkJumpJetEffects( owner, attachments, SKYWARD_JUMPJETS_FRIENDLY, SKYWARD_JUMPJETS_ENEMY, false ) // todo: don't use a single file struct field for all players
@@ -581,6 +582,17 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 }
 
 #if SERVER
+void function Valk_HoldJetControls( entity player, entity weapon )
+{
+	EndSignal( player, "OnDestroy", "OnDeath", "JetpackOff", "JetpackPassiveRemoved" )
+	EndSignal( weapon, "OnDestroy" )
+
+	// The native draw overwrites activities started in OnWeaponActivate.
+	WaitFrame()
+	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+		weapon.StartCustomActivity( "ACT_VM_CHARGE", WCAF_NONE )
+}
+
 void function ValkUlt_FreefallBegin( entity player )
 {
 	if ( !IsValid( player ) )
