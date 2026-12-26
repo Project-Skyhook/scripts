@@ -13,7 +13,7 @@ global function Hack_HandleSilenceDamage
 
 //SILENCE AREA VARS
 const float SILENCE_AREA_DURATION = 10.0
-const float SILENCE_AREA_RADIUS = 175.0 //should match damageDef value
+const float SILENCE_AREA_RADIUS = 150.0 // damagedef_ability_silence radius
 const float SILENCE_EFFECT_DURATION = 20.0 //
 const string SILENCE_SELF_MOD = "self_silence"
 
@@ -119,11 +119,8 @@ var function OnWeaponTossReleaseAnimEvent_ability_silence( entity weapon, Weapon
 #if SERVER
 bool function ShouldStickToHitEnt( entity hitEnt )
 {
-	if ( !IsValid( hitEnt ) )
-		return false
-
-
-	return true
+	// Static ground uses world particles. Only attach a mover to moving geometry.
+	return IsValid( hitEnt ) && !hitEnt.IsPlayer() && hitEnt.HasPusherAncestor()
 }
 #endif // SERVER
 
@@ -158,8 +155,7 @@ void function OnProjectileCollision_ability_silence( entity projectile, vector p
 			{
 				mover = CreateArenasMover( SILENCE_MOVER_SCRIPTNAME, origin, FlattenAngles( projectile.GetAngles() ) )
 
-				if ( hitEnt.HasPusherAncestor() && !hitEnt.IsPlayer() )
-					mover.SetParent( hitEnt ) // don't ever parent to players
+				mover.SetParent( hitEnt )
 
 				mover.RemoveFromAllRealms()
 				mover.AddToOtherEntitysRealms( player )
@@ -174,6 +170,15 @@ void function OnProjectileCollision_ability_silence( entity projectile, vector p
 void function CreateSilenceField( entity player, vector origin, entity mover, vector normal )
 {
 	player.EndSignal( "OnDestroy", "CleanUpPlayerAbilities" )
+	if ( IsValid( mover ) )
+	{
+		mover.EndSignal( "OnDestroy" )
+		OnThreadEnd( void function() : ( mover )
+		{
+			if ( IsValid( mover ) )
+				mover.Destroy()
+		} )
+	}
 	wait 0.25
 	if ( !IsValid( player ) )	//Defensive fix - shouldn't be necessary R5DEV-123707
 		return
@@ -196,7 +201,8 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 		EmitSoundAtPosition( TEAM_UNASSIGNED, origin, "Revenant_Silence_Sustain", player )
 	}
 
-	DebugDrawSphere( origin, 100, 0, 255, 0, true, SILENCE_AREA_DURATION )
+	if ( SILENCE_DEBUG )
+		DebugDrawSphere( origin, 100, 0, 255, 0, true, SILENCE_AREA_DURATION )
 
 	vector center = origin
 	float radius = SILENCE_AREA_RADIUS
@@ -238,7 +244,6 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 			if ( IsValid( mover ) )
 			{
 				StopSoundOnEntity( mover, "Revenant_Silence_Sustain" )
-				mover.Destroy()
 			}
 			else
 			{
@@ -249,9 +254,6 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 
 	bool fxDestroyed = false
 
-	//EmitSoundAtPosition( TEAM_UNASSIGNED, origin, GasGrenade_GasCloud )
-	if ( IsValid( mover ) )
-		mover.EndSignal( "OnDestroy" )
 	int team = player.GetTeam()
 	while( true )
 	{
@@ -279,7 +281,7 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 				DebugDrawLine( center, trace.endPos, 255,0,0, true, 0.1 )
 			#endif
 
-			if ( trace.hitEnt != null && !trace.hitSky )
+			if ( i != 0 && trace.hitEnt != null && !trace.hitSky )
 			{
 				vector dif = ( offsetCenter - center ) * trace.fraction
 				radiusOrigin = center + dif
@@ -308,17 +310,17 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 								entity fx
 								if ( !IsValid( mover ) )
 								{
-									fx = StartParticleEffectInWorld_ReturnEntity( index, offsetCenter + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
+									fx = StartParticleEffectInWorld_ReturnEntity( index, radiusOrigin + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
 									EffectSetControlPointVector( fx, 1, center + FX_SILENCE_SMOKE_OFFSET )
 								}
 								else
 								{
-									fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, offsetVector + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
+									fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, dif + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
 									EffectAddTrackingForControlPoint( fx, 1, mover, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, mover.LookupAttachment( "REF" ) ) //probably needs and offset too
 								}
 
 								smokeFXs[i][0] = fx
-								smokeFXs[i][1] = CreateTraceBlockerVolume( (offsetCenter + FX_SILENCE_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
+								smokeFXs[i][1] = CreateTraceBlockerVolume( (radiusOrigin + FX_SILENCE_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
 
 								if ( IsValid( mover ) )
 									smokeFXs[i][1].SetParent( mover )
@@ -433,7 +435,7 @@ void function ApplySilence( entity ent, var damageInfo )
 	if ( ent.GetScriptName() == GIBRALTAR_GUN_SHIELD_NAME )
 		ent = ent.GetOwner()
 
-	if ( !ent.IsPlayer() )
+	if ( !IsValid( ent ) || !ent.IsPlayer() )
 		return
 
 	bool heightCheck = false
@@ -451,7 +453,7 @@ void function ApplySilence( entity ent, var damageInfo )
 	if ( heightCheck )
 	{
 		entity silenceOwner = DamageInfo_GetAttacker( damageInfo )
-		if( silenceOwner.GetTeam() == ent.GetTeam() )
+		if ( !IsValid( silenceOwner ) || silenceOwner.GetTeam() == ent.GetTeam() )
 		{
 			DamageInfo_SetDamage( damageInfo, 0.0 )
 			return //(mk): don't silence yourself.
