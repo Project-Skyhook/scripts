@@ -1188,6 +1188,9 @@ void function ShadowForm_StartClient( entity ent, int statusEffect, bool actuall
 	if ( ent != GetLocalViewPlayer() )
 		return
 
+	ent.Signal( "ShadowForm_EndShadowScreenFx" )
+	file.mitigatedDamageRemaining = file.shieldHealth
+	thread ShadowForm_TimerThink( ent )
 	thread ShadowForm_FXThink( ent )
 }
 
@@ -1202,6 +1205,26 @@ void function ShadowForm_StopClient( entity ent, int statusEffect, bool actually
 	Rumble_Play( "rumble_burn_card_activate", {} )
 
 	ent.Signal( "ShadowForm_EndShadowScreenFx" )
+}
+
+void function ShadowForm_TimerThink( entity player )
+{
+	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "ShadowForm_EndShadowScreenFx" )
+
+	var rui = CreateFullscreenRui( $"ui/shadow_form_time_bar.rpak", HUD_Z_BASE )
+	OnThreadEnd(
+		function() : ( rui )
+		{
+			RuiDestroyIfAlive( rui )
+		}
+	)
+
+	RuiTrackFloat( rui, "timeRemaining", player, RUI_TRACK_STATUS_EFFECT_TIME_REMAINING, eStatusEffect.shadow_form )
+	while ( player == GetLocalViewPlayer() && IsInForgedShadows( player ) )
+	{
+		MpAbilityShadowForm_PopulateRui( player, rui )
+		WaitFrame()
+	}
 }
 
 void function ShadowForm_FXThink( entity player )
@@ -1225,8 +1248,6 @@ void function ShadowForm_FXThink( entity player )
 
 	EmitSoundOnEntity( player, SHADOW_FORM_ACTIVATE_SOUND_1P ) // 1p activation sound
 	EmitSoundOnEntity( player, SHADOW_FORM_LOOP_SOUND_1P )  // 1p looping sound
-
-	file.mitigatedDamageRemaining = file.shieldHealth
 
 	OnThreadEnd(
 		function() : ( player, fxHandle )
@@ -1299,7 +1320,6 @@ void function MpAbilityShadowForm_PopulateRui( entity player,  var rui )
 {
 	if( rui != null )
 	{
-		RuiTrackFloat( rui, "timeRemaining", player, RUI_TRACK_STATUS_EFFECT_TIME_REMAINING, eStatusEffect.shadow_form )
 		RuiSetFloat( rui, "mitigatedDamageRemaining", file.mitigatedDamageRemaining )
 		RuiSetFloat( rui, "maxMitigatedDamage", file.shieldHealth )
 		RuiSetBool( rui, "enableDmgFlash", file.enableDmgFlash )
