@@ -54,7 +54,7 @@
 
 	// Behavior - Firing
 	//
-	"fire_rate"                                    "1.25"
+	"fire_rate"                                    "1.3"
 	"impulse_force"                                "1000"
 
 	// Behavior - ADS (tied to animation)
@@ -66,17 +66,17 @@
 
 	// Damage
 	//
-	"damage_near_value"                            "23"
-	"damage_far_value"                             "23"
-	"damage_very_far_value"                        "23"
-	"damage_near_value_titanarmor"                 "23"
-	"damage_far_value_titanarmor"                  "23"
-	"damage_very_far_value_titanarmor"             "23"
+	"damage_near_value"                            "22"
+	"damage_far_value"                             "22"
+	"damage_very_far_value"                        "22"
+	"damage_near_value_titanarmor"                 "22"
+	"damage_far_value_titanarmor"                  "22"
+	"damage_very_far_value_titanarmor"             "22"
 	"damage_rodeo"                                 "80"
 	"critical_hit_damage_scale"                    "2.0"
 
 	// Damage - Behavior
-	"damage_flags"                                 "DF_SNIPER | DF_BULLET | DF_KNOCK_BACK | DF_DISMEMBERMENT"
+	"damage_flags"                                 "DF_BULLET | DF_KNOCK_BACK"
 
 	// Viewmodel
 	"viewmodel_offset_ads"                         "0 -3.0 0"
@@ -86,7 +86,7 @@
 
 	// Projectile
 
-	"projectile_launch_speed" 						"32000"
+	"projectile_launch_speed" 						"31000"
 	"projectiles_per_shot" 							"3"
 
 	"blast_pattern"									"doubletake"
@@ -116,7 +116,7 @@
 	//
 
 	"ammo_pool_type"                               "special"
-	"ammo_clip_size"                               "5"
+	"ammo_clip_size"                               "6"
 	"ammo_stockpile_max"                           "120"
 	"ammo_default_total"                           "120"
 	"ammo_per_shot"                                "1"
@@ -178,19 +178,19 @@
 
 	// Spread
 	//
-	"spread_stand_hip"                         "4"
-	"spread_stand_hip_run"                     "6"
-	"spread_stand_hip_sprint"                  "7"
-	"spread_crouch_hip"                        "3"
-	"spread_air_hip"                           "8"
+	"spread_stand_hip"                         "2.5"
+	"spread_stand_hip_run"                     "4.15"
+	"spread_stand_hip_sprint"                  "5"
+	"spread_crouch_hip"                        "1.86"
+	"spread_air_hip"                           "5.8"
 
 	"spread_stand_ads"						    "0"
 	"spread_crouch_ads"   					    "0"
-	"spread_air_ads"  						    "2.0"
+	"spread_air_ads"  						    "4"
 
-	"spread_kick_on_fire_stand_hip"            "1"
-	"spread_kick_on_fire_crouch_hip"           "1"
-	"spread_kick_on_fire_air_hip"              "1"
+	"spread_kick_on_fire_stand_hip"            "0.75"
+	"spread_kick_on_fire_crouch_hip"           "0.75"
+	"spread_kick_on_fire_air_hip"              "0.75"
 
 	"spread_max_kick_stand_hip"                "7.0"
 	"spread_max_kick_crouch_hip"               "5.0"
@@ -316,8 +316,79 @@
 	"burn_tick_rate"                "0.8"       //how often we do a damage tick = (tick_rate / burn_time)
 	"sound_burn_damage_tick_1p" 	"flesh_thermiteburn_3p_vs_1p"
 
+	"damage_headshot_scale" "1.5"
+	"low_ammo_fraction" "0.35"
+	"deployfirst_time" "1.5"
+	"headshot_distance" "17716"
+	"damage_near_distance" "1000"
+	"damage_far_distance" "2500"
+	"damage_very_far_distance" "5000"
+	"deploy_time" "0.65"
+	"holster_time" "0.55"
+	"raise_time" "0.5"
+	"lower_time" "0.4"
+	"zoom_time_in" "0.3"
+	"zoom_time_out" "0.26"
+	"ads_move_speed_scale" "0.425"
+	"projectile_lifetime" "5"
+	"pass_through_depth" "0"
+	"pass_through_damage_preserved_scale" "0.65"
+	"spread_kick_on_fire_stand_ads" "0"
+	"spread_kick_on_fire_crouch_ads" "0"
+	"spread_kick_on_fire_air_ads" "0"
+	"spread_max_kick_stand_ads" "0"
+	"spread_max_kick_crouch_ads" "0"
+	"spread_max_kick_air_ads" "0"
+	"viewkick_move_scale" "1"
+	"viewkick_duck_scale" "1"
+	"viewkick_air_scale_ads" "2"
+	"viewdrift_ads_delay" "1.2"
+	"viewdrift_ads_speed_pitch" "0.4"
+	"viewdrift_ads_speed_yaw" "0.4"
+	"viewdrift_ads_stand_scale_pitch" "0.5"
+	"viewdrift_ads_stand_scale_yaw" "0.4"
+	"viewdrift_ads_crouch_scale_pitch" "0.3"
+	"viewdrift_ads_air_scale_pitch" "0.6"
+	"viewdrift_ads_air_scale_yaw" "0.65"
+
 	"Mods"
 	{
+		stock_sniper_l1
+		{
+			"zoom_time_in" "*0.8"
+			"zoom_time_out" "*0.8"
+			"deploy_time" "*0.75"
+			"holster_time" "*0.75"
+		}
+		stock_sniper_l2
+		{
+			"zoom_time_in" "*0.75"
+			"zoom_time_out" "*0.75"
+			"deploy_time" "*0.7"
+			"holster_time" "*0.7"
+		}
+		stock_sniper_l3
+		{
+			"zoom_time_in" "*0.7"
+			"zoom_time_out" "*0.7"
+			"deploy_time" "*0.65"
+			"holster_time" "*0.65"
+		}
+		"hopup_smart_reload"
+		{
+		}
+		"overloaded_ammo"
+		{
+			"ammo_clip_size" "++2"
+		}
+		"fast_reload_mod"
+		{
+			"reload_time" "1.4"
+		}
+		energy_mag_l4
+		{
+			"ammo_clip_size" "10"
+		}
 		gold
 		{
 		}
@@ -355,6 +426,8 @@
 
 		optic_cq_hcog_classic
 		{
+			"zoom_time_in" "0.29"
+			"zoom_time_out" "0.25"
 			"bodygroup3_set"	"1"
 
 			// Enable HCOG Classic Hopup RUI
@@ -363,6 +436,8 @@
 
 		optic_cq_hcog_bruiser
 		{
+			"zoom_time_in" "0.29"
+			"zoom_time_out" "0.25"
 			"bodygroup3_set"	"1"
 
 			// Enable HCOG Bruiser Hopup RUI
@@ -371,6 +446,8 @@
 
 		optic_cq_holosight
 		{
+			"zoom_time_in" "0.29"
+			"zoom_time_out" "0.25"
 			"bodygroup3_set"	"1"
 
 			// Enable Holosight Hopup RUI
@@ -379,6 +456,8 @@
 
 		optic_cq_holosight_variable
 		{
+			"zoom_time_in" "0.29"
+			"zoom_time_out" "0.25"
 			"bodygroup3_set"	"1"
 
 			// Enable Holosight Hopup RUI
@@ -387,6 +466,8 @@
 
 		optic_ranged_hcog
 		{
+			"zoom_time_in" "0.34"
+			"zoom_time_out" "0.29"
 			"bodygroup3_set"	"1"
 
 			// Enable Ranged HCOG Hopup RUI
@@ -395,6 +476,8 @@
 
 		optic_ranged_aog_variable
 		{
+			"zoom_time_in" "0.36"
+			"zoom_time_out" "0.3"
 			"bodygroup3_set"	"1"
 
 			// Enable Ranged AOG Hopup RUI
@@ -447,17 +530,17 @@
 
 		energy_mag_l1
 		{
-			"ammo_clip_size"   					"6"
+			"ammo_clip_size"   					"7"
 		}
 
 		energy_mag_l2
 		{
-			"ammo_clip_size"   					"7"
+			"ammo_clip_size"   					"8"
 		}
 
 		energy_mag_l3
 		{
-			"ammo_clip_size"   					"8"
+			"ammo_clip_size"   					"10"
 		}
 	}
 

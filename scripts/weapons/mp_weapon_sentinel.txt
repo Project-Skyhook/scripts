@@ -258,6 +258,9 @@
 	"viewmodel_ads_rui_bottomleft_attachment"	"RUI_BL_CROSSHAIR_SENTINEL"
 	"viewmodel_ads_centerpoint_attachment"      "ADS_CENTER_SIGHT_SENTINEL"
 
+	"damage_headshot_scale" "1.8"
+	"viewdrift_ads_delay" "1.1"
+
 	"Mods"
 	{
 	    gold

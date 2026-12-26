@@ -734,7 +734,7 @@ bool function IsCustomAttachment(LootData data)
 
 bool function IsCustomWeapon(LootData data)
 {
-	var weaponMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var weaponMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 
 	int col = GetDataTableColumnByName( weaponMatrix, data.baseWeapon )
 

@@ -577,7 +577,7 @@ void function SURVIVAL_Loot_InitShared()
 	// --------------------------
 	// attachment data
 	// --------------------------
-	var attachmentMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var attachmentMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 	int amRowCount       = GetDatatableRowCount( attachmentMatrix )
 
 	array<LootData> allWeapons = SURVIVAL_Loot_GetByType( eLootType.MAINWEAPON )
@@ -597,21 +597,13 @@ void function SURVIVAL_Loot_InitShared()
 		if ( SURVIVAL_Loot_IsRefDisabled( wData.ref ) )
 			continue
 
-		weaponsByClass[wData.lootTags[0]].append( wData.ref )
+		if ( !weaponsByClass[wData.lootTags[0]].contains( wData.baseWeapon ) )
+			weaponsByClass[wData.lootTags[0]].append( wData.baseWeapon )
 	}
-
-	int featureFlagRowIdx = -1
 
 	for ( int i = 0; i < amRowCount; i++ )
 	{
 		string attachmentName = GetDataTableString( attachmentMatrix, i, GetDataTableColumnByName( attachmentMatrix, "attachmentName" ) )
-
-		//
-		if ( attachmentName == "featureFlag" )
-		{
-			featureFlagRowIdx = i
-			continue
-		}
 
 		string rowFeatureFlagRef = GetDataTableString( attachmentMatrix, i, GetDataTableColumnByName( attachmentMatrix, "featureFlag" ) )
 		if ( rowFeatureFlagRef != "" && !GetFeatureFlagByString( rowFeatureFlagRef ) )
@@ -629,23 +621,7 @@ void function SURVIVAL_Loot_InitShared()
 			if ( aData.compatibleWeapons.contains( data.baseWeapon ) )
 				continue
 
-			// A stabilizer and a laser share one slot. The old matrix predates
-			// lasers and still grants stabilizers to the original SMGs.
-			if ( aData.attachPoint == "barrel" && !GetWeaponMods_Global( data.baseWeapon ).contains( attachmentName ) )
-				continue
-
 			int col = GetDataTableColumnByName( attachmentMatrix, data.baseWeapon )
-
-			// WEAPON FRAMEWORK
-			// commented out because it caused errors for custom weapons.
-			// You might be able to move this to the if section below.
-			/*string colFeatureFlagRef = GetDataTableString( attachmentMatrix, featureFlagRowIdx, col )
-			if ( colFeatureFlagRef != "" && !GetFeatureFlagByString( colFeatureFlagRef ) )
-			{
-				//printf( "Skipping weapon attachment data for %s because feature flag %s is off.", data.baseWeapon, colFeatureFlagRef )
-				continue
-			}*/
-			//END WEAPON FRAMEWORK
 
 			if ( col != -1 )
 			{
@@ -662,22 +638,6 @@ void function SURVIVAL_Loot_InitShared()
 		}
 
 		file.attachmentMatrix[ attachmentName ] <- aData
-	}
-
-	SniperAmmo_AddAttachments( file.attachmentMatrix )
-
-	foreach ( string laser in [ "laser_sight_l1", "laser_sight_l2", "laser_sight_l3" ] )
-	{
-		AttachmentData attachment
-		attachment.ref = laser
-		attachment.attachPoint = "barrel"
-		foreach ( weapon in allWeapons )
-		{
-			if ( weapon.supportedAttachments.contains( "barrel" ) && !attachment.compatibleWeapons.contains( weapon.baseWeapon )
-				&& GetWeaponMods_Global( weapon.baseWeapon ).contains( laser ) )
-				attachment.compatibleWeapons.append( weapon.baseWeapon )
-		}
-		file.attachmentMatrix[laser] <- attachment
 	}
 
 	// Makes custom hopups compatible with vanilla weapons.
@@ -703,19 +663,10 @@ void function SURVIVAL_Loot_InitShared()
 		{
 			aData.tagData.attachmentTags.append( eAttachmentTag.BARREL )
 		}
-		else if ( aData.attachPoint == "mag" ) // TODO: logic...
+		else if ( aData.attachPoint == "mag" && SURVIVAL_Loot_IsRefValid( aData.ref ) )
 		{
-			foreach ( weaponClass, weaponList in weaponsByClass )
-			{
-				foreach ( weaponRef in weaponList )
-				{
-					if ( aData.compatibleWeapons.contains( weaponRef ) )
-					{
-						LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( weaponRef )
-						aData.tagData.ammoRef = weaponData.ammoType
-					}
-				}
-			}
+			// The CAR accepts two magazine families regardless of the currently selected ammo.
+			aData.tagData.ammoRef = SURVIVAL_Loot_GetLootDataByRef( aData.ref ).ammoType
 		}
 		else
 		{

@@ -2,6 +2,7 @@
 #base "_base_optics_cq.txt"
 #base "_base_optics_cq_threat.txt"
 #base "_base_shotgun_bolts.txt"
+#base "_base_stocks_tactical.txt"
 
 WeaponData
 {
@@ -53,11 +54,11 @@ WeaponData
 	"charge_effect_3p"								"P_mflash_nrg_shot_charge"
 	"charge_effect_attachment"						"muzzle_flash"
 
-	"projectiles_per_shot" 							"11"
+	"projectiles_per_shot" 							"9"
 
-	"blast_pattern"									"energy_shotgun"
+	"blast_pattern"									"energy_shotgun_2"
 	"blast_pattern_zero_distance"        			"512.0"
-	"blast_pattern_default_scale"        			"1.5"
+	"blast_pattern_default_scale"        			"1.65"
 	"blast_pattern_npc_scale"            			"1.8"  // scales on top of the default
 
 	// Effects
@@ -125,15 +126,15 @@ WeaponData
 	"ammo_stockpile_max"							"100"
 	"ammo_no_remove_from_stockpile"					"1"
 	"ammo_min_to_fire"								"1"
-	"ammo_clip_size"   								"6"
+	"ammo_clip_size"   								"5"
 	"ammo_per_shot"                                 "1"
 
 	// Damage - When Used by Players
-	"damage_near_value"   							"10"
-	"damage_far_value"								"10"
+	"damage_near_value"   							"11"
+	"damage_far_value"								"11"
 
-	"damage_near_value_titanarmor"					"10"
-	"damage_far_value_titanarmor" 					"10"
+	"damage_near_value_titanarmor"					"11"
+	"damage_far_value_titanarmor" 					"11"
 	"damage_rodeo" 									"550"
 	"damage_near_distance"							"100"
 	"damage_far_distance" 							"750"
@@ -271,8 +272,31 @@ WeaponData
 	// Custom int for hopup rui optic selection
 	"custom_int_0"							"0"
 
+	"low_ammo_fraction" "0.3"
+	"damage_headshot_scale" "1"
+	"allow_headshots" "0"
+	"damage_leg_scale" "1"
+	"projectile_launch_speed" "20000"
+	"bolt_hitsize" "0.4"
+	"bolt_hitsize_grow1_time" "0.025"
+	"bolt_hitsize_grow1_size" "0.6"
+	"bolt_hitsize_grow2_time" "0.1"
+	"bolt_hitsize_grow2_size" "1"
+	"bolt_hitsize_growfinal_lerptime" "0.1"
+	"bolt_hitsize_growfinal_size" "1"
+	"damage_flags" "DF_SHOTGUN | DF_BULLET | DF_KNOCK_BACK"
+
 	Mods
 	{
+		shotgun_bolt_l4
+		{
+			"fire_rate" "*1.0"
+			"rechamber_time" "*0.84"
+		}
+		hopup_shield_breaker
+		{
+			"damage_shield_scale" "1.1"
+		}
 		gold
 		{
 		}

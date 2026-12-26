@@ -40,6 +40,13 @@ void function SURVIVAL_LootDistribution_InitShared()
         
         if(groupRef == "") //This is not a group header, this is content of a group
         {
+            // These two weapons now use ordinary ammo and spawn in the weapon pools below.
+            if ( entryRef == "mp_weapon_lstar" || entryRef == "mp_weapon_mastiff" )
+                continue
+            if ( entryRef == "hopup_energy_choke" || entryRef == "hopup_selectfire" || entryRef == "hopup_double_tap"
+                || entryRef == "hopup_highcal_rounds" || entryRef == "optic_cq_threat" )
+                continue
+
             LootDistro ld = NewLootDistro(entryRef, entryDistribution)
             distributions.push(ld)
         }
@@ -54,6 +61,31 @@ void function SURVIVAL_LootDistribution_InitShared()
             distributions.clear()
             currentGroupRef = groupRef
         }
+    }
+
+    AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_low", 5.0 )
+    AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_medium", 3.0 )
+    AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_high", 3.0 )
+    AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_low", 4.0 )
+    AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_medium", 4.0 )
+    AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_high", 5.0 )
+
+    foreach ( string mag in [ "bullets_mag_l4", "highcal_mag_l4", "energy_mag_l4" ] )
+    {
+        AddCustomItemToLootPool( mag, "attachment_low", 0.1 )
+        AddCustomItemToLootPool( mag, "attachment_medium", 0.15 )
+        AddCustomItemToLootPool( mag, "attachment_high", 0.25 )
+        AddCustomItemToLootPool( mag, "loot_roller_contents_legendary", 9.0 )
+    }
+    AddCustomItemToLootPool( "shotgun_bolt_l4", "attachment_low", 0.2 )
+    AddCustomItemToLootPool( "shotgun_bolt_l4", "attachment_medium", 0.3 )
+    AddCustomItemToLootPool( "shotgun_bolt_l4", "attachment_high", 1.0 )
+    AddCustomItemToLootPool( "shotgun_bolt_l4", "loot_roller_contents_legendary", 9.0 )
+    foreach ( string hopup in [ "hopup_smart_reload", "hopup_shield_breaker" ] )
+    {
+        AddCustomItemToLootPool( hopup, "attachment_medium", 0.2 )
+        AddCustomItemToLootPool( hopup, "attachment_high", 0.5 )
+        AddCustomItemToLootPool( hopup, "loot_roller_contents_legendary", 4.0 )
     }
 
     // The original distribution table predates laser sights.

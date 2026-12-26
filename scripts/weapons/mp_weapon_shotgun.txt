@@ -2,6 +2,7 @@
 #base "_base_optics_cq.txt"
 #base "_base_optics_cq_threat.txt"
 #base "_base_shotgun_bolts.txt"
+#base "_base_stocks_tactical.txt"
 
 WeaponData
 {
@@ -90,11 +91,11 @@ WeaponData
 	// Ammo
 	"ammo_clip_size"   								"8"
 
-	"projectiles_per_shot" 							"9"
+	"projectiles_per_shot" 							"8"
 	"blast_pattern"									"eva8"
 	"primary_attack_ignores_spread"					"1"
 	"blast_pattern_zero_distance"        			"512.0"
-	"blast_pattern_default_scale"        			"1.5"
+	"blast_pattern_default_scale"        			"1.4"
 	"blast_pattern_npc_scale"            			"1.0"  // scales on top of the default scale
 
 	// Damage - When Used by Players
@@ -105,7 +106,7 @@ WeaponData
 	"damage_rodeo" 									"550"
 	"damage_near_distance"							"250"
 	"damage_far_distance" 							"850"
-	"damage_headshot_scale"							"1.5"
+	"damage_headshot_scale"							"1"
 	"damage_leg_scale"                              "1.0"
 
 	// Damage - When Used by NPCs
@@ -117,16 +118,16 @@ WeaponData
 	// Spread
 
 	// NOTE for projectile shotguns, set this to the size of the spread pattern at the intended engagement range
-	"spread_stand_hip"								"1.3"
-	"spread_stand_hip_run"							"1.3"
-	"spread_stand_hip_sprint"                       "1.3"
-	"spread_crouch_hip"   							"1.3"
-	"spread_air_hip"  								"1.3"
-	"spread_stand_ads"								"1.3"
-	"spread_crouch_ads"   							"1.3"
-	"spread_air_ads"  								"1.3"
-	"spread_wallrunning"  							"1.3"
-	"spread_wallhanging"  							"1.3"
+	"spread_stand_hip"								"1.2"
+	"spread_stand_hip_run"							"1.2"
+	"spread_stand_hip_sprint"                       "1.2"
+	"spread_crouch_hip"   							"1.2"
+	"spread_air_hip"  								"1.2"
+	"spread_stand_ads"								"1.2"
+	"spread_crouch_ads"   							"1.2"
+	"spread_air_ads"  								"1.2"
+	"spread_wallrunning"  							"1.2"
+	"spread_wallhanging"  							"1.2"
 
 	"spread_decay_rate"   							"500"
 	"spread_decay_delay"  							"0"
@@ -164,14 +165,14 @@ WeaponData
 	"dof_nearDepthEnd"								"0.0"
 
 	// Behavior
-	"fire_rate"   									"2.0"
-	"reload_time" 									"2.75"
-	"reload_time_late1"								"1.45"
-	"reload_time_late2"								"0.25"
-	"reloadempty_time"								"3.0"
-	"reloadempty_time_late1"						"2"
-	"reloadempty_time_late2"						"1"
-	"reloadempty_time_late3"						"0.8"
+	"fire_rate"   									"2.8"
+	"reload_time" 									"2.3"
+	"reload_time_late1"								"1.15"
+	"reload_time_late2"								"0.2"
+	"reloadempty_time"								"2.5"
+	"reloadempty_time_late1"						"1.6"
+	"reloadempty_time_late2"						"0.8"
+	"reloadempty_time_late3"						"0.65"
 
 	"deployfirst_time"								"1.35"
 
@@ -180,15 +181,15 @@ WeaponData
 	// View Kick
 	"viewkick_spring" 								"shotgun"
 
-	"viewkick_pitch_base" 							"-1.75"
-	"viewkick_pitch_random"   						"0.75"
+	"viewkick_pitch_base" 							"-0.8"
+	"viewkick_pitch_random"   						"0.5"
 	"viewkick_pitch_softScale"						"0.3"
-	"viewkick_pitch_hardScale"						"1.5"
+	"viewkick_pitch_hardScale"						"1"
 
-	"viewkick_yaw_base"   							"-0.65"
-	"viewkick_yaw_random" 							"0.38"
+	"viewkick_yaw_base"   							"-0.5"
+	"viewkick_yaw_random" 							"0.3"
 	"viewkick_yaw_softScale"  						"0.38"
-	"viewkick_yaw_hardScale"  						"1.5"
+	"viewkick_yaw_hardScale"  						"1.2"
 
 	"viewkick_roll_base"  							"0"
 	"viewkick_roll_randomMin" 						"0.6"
@@ -240,8 +241,37 @@ WeaponData
 	"burn_tick_rate"                "0.8"           //how often we do a damage tick = (tick_rate / burn_time)
 	"sound_burn_damage_tick_1p" 	"flesh_thermiteburn_3p_vs_1p"
 
+	"low_ammo_fraction" "0.3"
+	"lower_time" "0.23"
+	"raise_time" "0.27"
+	"allow_headshots" "0"
+	"bolt_hitsize" "0.4"
+	"bolt_hitsize_grow1_time" "0.025"
+	"bolt_hitsize_grow1_size" "0.6"
+	"bolt_hitsize_grow2_time" "0.1"
+	"bolt_hitsize_grow2_size" "1"
+	"bolt_hitsize_growfinal_lerptime" "0.1"
+	"bolt_hitsize_growfinal_size" "1"
+	"damage_flags" "DF_SHOTGUN | DF_BULLET | DF_KNOCK_BACK"
+
 	Mods
 	{
+		shotgun_bolt_l1
+		{
+			"fire_rate" "*1.08"
+		}
+		shotgun_bolt_l2
+		{
+			"fire_rate" "*1.15"
+		}
+		shotgun_bolt_l3
+		{
+			"fire_rate" "*1.2"
+		}
+		shotgun_bolt_l4
+		{
+			"fire_rate" "*1.2"
+		}
 		gold
 		{
 		}

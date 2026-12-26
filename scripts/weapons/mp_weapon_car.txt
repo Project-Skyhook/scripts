@@ -162,6 +162,18 @@ WeaponData
 	"ui1_enable" "1"
 	"ui2_enable" "1"
 	"ui3_enable" "0"
+	"raise_from_sprint_time" "0"
+	"ads_move_speed_scale" "0.75"
+	MP_BASE
+	{
+		"damage_near_value" "14"
+		"damage_far_value" "14"
+		"damage_very_far_value" "14"
+		"damage_near_value_titanarmor" "14"
+		"damage_far_value_titanarmor" "14"
+		"damage_very_far_value_titanarmor" "14"
+	}
+
 	Mods
 	{
 		// S3 treats ammo_pool_type as class metadata, not a moddable value.
@@ -174,13 +186,13 @@ WeaponData
 			"reloadempty_time_late2" "1.04"
 		}
 		bullets_mag_l1 { "ammo_clip_size" "23" }
-		bullets_mag_l2 { "ammo_clip_size" "25" }
-		bullets_mag_l3 { "ammo_clip_size" "28" }
-		bullets_mag_l4 { "ammo_clip_size" "28" }
+		bullets_mag_l2 { "ammo_clip_size" "26" }
+		bullets_mag_l3 { "ammo_clip_size" "30" }
+		bullets_mag_l4 { "ammo_clip_size" "30" }
 		highcal_mag_l1 { "ammo_clip_size" "23" }
-		highcal_mag_l2 { "ammo_clip_size" "25" }
-		highcal_mag_l3 { "ammo_clip_size" "28" }
-		highcal_mag_l4 { "ammo_clip_size" "28" }
+		highcal_mag_l2 { "ammo_clip_size" "26" }
+		highcal_mag_l3 { "ammo_clip_size" "30" }
+		highcal_mag_l4 { "ammo_clip_size" "30" }
 		legendary1 { "viewmodel" "mdl/weapons/akimbo/car/car_base_v.rmdl" "playermodel" "mdl/weapons/akimbo/car/car_base_w.rmdl" }
 	}
 	UiData1

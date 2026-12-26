@@ -1604,7 +1604,7 @@ float function GetFovScalar( entity player )
 
 void function DumpAttachmentTags()
 {
-	var attachmentMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var attachmentMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 	for ( int row = 0; row < GetDatatableRowCount( attachmentMatrix ); row++ )
 	{
 		string attachment      = GetDataTableString( attachmentMatrix, row, GetDataTableColumnByName( attachmentMatrix, "attachmentName" ) )

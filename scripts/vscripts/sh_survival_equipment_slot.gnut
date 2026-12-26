@@ -41,6 +41,7 @@ global const table<string, asset> emptyAttachmentSlotImages = {
 	hopup_selectfire       = $"rui/pilot_loadout/mods/empty_hopup_autofire"
 	hopup_em_choke         = $"rui/pilot_loadout/mods/empty_hopup_em_choke"
 	hopup_skullpiercer     = $"rui/pilot_loadout/mods/empty_hopup_skullpiercer"
+	hopup_smart_reload     = $"rui/pilot_loadout/mods/hopup_smart_reload_empty"
 	hopup_shield_breaker   = $"rui/pilot_loadout/mods/empty_hopup_shield_breaker"
 	hopup_unshielded_dmg   = $"rui/pilot_loadout/mods/empty_hopup_unshielded_dmg"
 	hopup_highcal_rounds   = $"rui/pilot_loadout/mods/empty_hopup_anvilreceiver"

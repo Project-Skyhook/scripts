@@ -4,7 +4,6 @@ global function SniperAmmo_GetAttachmentTable
 
 #if SERVER || CLIENT
 global function SniperAmmo_AddToLootPools
-global function SniperAmmo_AddAttachments
 #endif
 
 global const asset SNIPER_AMMO_LOOT_DATATABLE = $"datatable/survival/sniper_loot.rpak"
@@ -13,7 +12,6 @@ const asset SNIPER_AMMO_MODS_DATATABLE = $"datatable/survival/sniper_mods.rpak"
 const asset SURVIVAL_MODS_DATATABLE = $"datatable/survival_weapon_mods.rpak"
 
 const array<string> SNIPER_MAGS = [ "sniper_mag_l1", "sniper_mag_l2", "sniper_mag_l3", "sniper_mag_l4" ]
-const array<string> SNIPER_MAG_WEAPONS = [ "mp_weapon_dmr", "mp_weapon_sentinel" ]
 
 
 // The table that names and describes this attachment.
@@ -61,37 +59,5 @@ void function SniperAmmo_AddToLootPools()
 	AddCustomItemToLootPool( SENTINEL_CLASS, "weapon_medium", 3.0 )
 	AddCustomItemToLootPool( SENTINEL_CLASS, "weapon_high", 3.0 )
 	AddCustomItemToLootPool( SENTINEL_CLASS, "sniper_rifles", 22.0 )
-}
-
-
-void function SniperAmmo_AddAttachments( table<string, AttachmentData> attachments )
-{
-	foreach ( string mag in SNIPER_MAGS )
-	{
-		AttachmentData data
-		data.ref = mag
-		data.attachPoint = "mag"
-		foreach ( string weapon in SNIPER_MAG_WEAPONS )
-		{
-			if ( SURVIVAL_Loot_IsRefValid( weapon ) )
-				data.compatibleWeapons.append( weapon )
-		}
-		attachments[ mag ] <- data
-	}
-
-	// The Longbow used heavy ammo.
-	foreach ( string mag in [ "highcal_mag_l1", "highcal_mag_l2", "highcal_mag_l3" ] )
-	{
-		if ( mag in attachments && attachments[ mag ].compatibleWeapons.contains( "mp_weapon_dmr" ) )
-			attachments[ mag ].compatibleWeapons.removebyvalue( "mp_weapon_dmr" )
-	}
-
-	if ( SURVIVAL_Loot_IsRefValid( "mp_weapon_dmr_gold" ) )
-	{
-		LootData gold = SURVIVAL_Loot_GetLootDataByRef( "mp_weapon_dmr_gold" )
-		gold.baseMods.removebyvalue( "highcal_mag_l3" )
-		if ( !gold.baseMods.contains( "sniper_mag_l4" ) )
-			gold.baseMods.append( "sniper_mag_l4" )
-	}
 }
 #endif // SERVER || CLIENT

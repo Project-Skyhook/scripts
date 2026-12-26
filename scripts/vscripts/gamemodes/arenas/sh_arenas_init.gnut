@@ -44,84 +44,6 @@ void function Arenas_RegisterDamageSources()
 		RegisterDamageSourceId( weapon )
 }
 
-void function Arenas_EnableAddedWeaponAttachments()
-{
-	// Keep ordinary weapons' permissions unchanged. Only copy the donor family
-	// compatibility when the new native class actually exposes that mod.
-	table<string, string> families = {
-		["mp_weapon_car"] = "mp_weapon_r97",
-		["mp_weapon_car_light"] = "mp_weapon_r97",
-		["mp_weapon_semipistol_akimbo"] = "mp_weapon_semipistol",
-		["mp_weapon_shotgun_pistol_akimbo"] = "mp_weapon_shotgun_pistol",
-        ["mp_weapon_wingman_akimbo"] = "mp_weapon_wingman",
-        ["mp_weapon_nemesis"] = "mp_weapon_hemlok",
-        ["mp_weapon_3030"] = "mp_weapon_g2",
-        ["mp_weapon_autopistol_fusion"] = "mp_weapon_autopistol"
-	}
-	// The S3 attachment matrix has no columns for these two.
-	table<string, string> unlistedFamilies = {
-		["mp_weapon_volt_smg"] = "mp_weapon_r97",
-		["mp_weapon_sentinel"] = "mp_weapon_dmr"
-	}
-	foreach ( string weapon, string donor in unlistedFamilies )
-	{
-		if ( SURVIVAL_Loot_IsRefValid( weapon ) && IsCustomWeapon( SURVIVAL_Loot_GetLootDataByRef( weapon ) ) )
-			families[weapon] <- donor
-	}
-	foreach ( string weapon, string donor in families )
-	{
-		if ( !SURVIVAL_Loot_IsRefValid( weapon ) )
-			continue
-		array<string> nativeMods = GetWeaponMods_Global( weapon )
-		if ( weapon == AUTOPISTOL_FUSION )
-		{
-			LootData burst = SURVIVAL_Loot_GetLootDataByRef( weapon )
-			// Also handle older mounted loot tables which inherit pistol slots.
-			burst.supportedAttachments.clear()
-			burst.supportedAttachments.extend( ["barrel", "mag", "sight"] )
-		}
-		bool isCar = weapon == "mp_weapon_car" || weapon == "mp_weapon_car_light"
-		foreach ( string mod, LootData loot in SURVIVAL_Loot_GetLootDataTable() )
-		{
-			if ( !IsValidAttachment( mod ) )
-				continue
-			AttachmentData attachment = GetAttachmentData( mod )
-			bool allowed = nativeMods.contains( mod ) && attachment.compatibleWeapons.contains( donor )
-			// The S3 loot matrix has no modern Nemesis/30-30 donor classes.
-			// Use their native Mods for the actual ammo and stock families.
-			if ( weapon == "mp_weapon_volt_smg" && CanAttachmentEquipToAttachPoint( mod, "mag" ) )
-				allowed = nativeMods.contains( mod ) && mod.find( "energy_mag_" ) == 0
-			if ( weapon == "mp_weapon_nemesis" )
-			{
-				if ( CanAttachmentEquipToAttachPoint( mod, "mag" ) )
-					allowed = nativeMods.contains( mod ) && mod.find( "energy_mag_" ) == 0
-				if ( CanAttachmentEquipToAttachPoint( mod, "grip" ) )
-					allowed = nativeMods.contains( mod ) && mod.find( "stock_tactical_" ) == 0
-			}
-			if ( weapon == "mp_weapon_3030" )
-			{
-				if ( CanAttachmentEquipToAttachPoint( mod, "mag" ) )
-					allowed = nativeMods.contains( mod ) && mod.find( "highcal_mag_" ) == 0
-				if ( CanAttachmentEquipToAttachPoint( mod, "grip" ) )
-					allowed = nativeMods.contains( mod ) && mod.find( "stock_sniper_" ) == 0
-			}
-			// The burst RE-45 has no stock or hopup. Its inherited S3 pistol
-			// definitions must not add those attachment permissions back.
-			if ( weapon == "mp_weapon_autopistol_fusion"
-				&& (CanAttachmentEquipToAttachPoint( mod, "grip" ) || mod.find( "hopup_" ) == 0) )
-				allowed = false
-			if ( isCar && CanAttachmentEquipToAttachPoint( mod, "mag" ) )
-				allowed = nativeMods.contains( mod ) && (attachment.compatibleWeapons.contains( "mp_weapon_r97" ) || attachment.compatibleWeapons.contains( "mp_weapon_hemlok" ))
-			if ( CanAttachmentEquipToAttachPoint( mod, "barrel" ) )
-				continue // Shared loot registration already checked the weapon itself.
-			if ( allowed && !attachment.compatibleWeapons.contains( weapon ) )
-				attachment.compatibleWeapons.append( weapon )
-			else if ( !allowed && attachment.compatibleWeapons.contains( weapon ) )
-				attachment.compatibleWeapons.removebyvalue( weapon )
-		}
-	}
-}
-
 void function Arenas_ApplyGroundWeaponPresets()
 {
 	// Native ground pickups use LootData.baseMods too. Keep their real mods
@@ -176,7 +98,8 @@ array<string> function Arenas_GetResolvedWeaponSetMods( string ref )
 			// the native set's slot when the authored attachment is unavailable.
 			foreach ( string attachment in split( GetDataTableString( presets, row, presetColumn ), " " ) )
 			{
-				if ( !nativeMods.contains( attachment ) || !IsValidAttachment( attachment ) )
+				if ( !nativeMods.contains( attachment ) || !IsValidAttachment( attachment )
+					|| !GetAttachmentData( attachment ).compatibleWeapons.contains( weaponClass ) )
 					continue
 
 				string point = Arenas_GetAttachmentPoint( weaponClass, attachment )
@@ -199,13 +122,6 @@ array<string> function Arenas_GetResolvedWeaponSetMods( string ref )
 	if ( IsAkimboRef( ref ) && nativeMods.contains( "hopup_unshielded_dmg" )
 		&& IsValidAttachment( "hopup_unshielded_dmg" ) && !mods.contains( "hopup_unshielded_dmg" ) )
 		mods.append( "hopup_unshielded_dmg" )
-	// The target names its built-in charge behavior hopup_energy_choke. It is
-	// a weapon setting, absent from the loot attachment matrix, and must stay
-	// installed on every Arena Peacekeeper without exposing a hop-up slot.
-	if ( IsArenaMode() && weaponClass == "mp_weapon_energy_shotgun"
-		&& GetWeaponMods_Global( weaponClass ).contains( "hopup_energy_choke" )
-		&& !mods.contains( "hopup_energy_choke" ) )
-		mods.append( "hopup_energy_choke" )
 	if ( !data.lootTags.contains( "pistol" ) && !data.lootTags.contains( "smg" ) )
 		return mods
 	array<string> parts = split( ref, "_" )
@@ -407,7 +323,6 @@ void function Arenas_Init()
     MpWeapon3030_Init()
 	InitLegendAbilities()
 	Alter_Init()
-	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
 	AddClientCommandCallback( "DEV_Arenas_GiveWeapon", ClientCommand_DEV_Arenas_GiveWeapon )
 	AddClientCommandCallback( "DEV_Arenas_SetOptic", ClientCommand_DEV_Arenas_SetOptic )
 	Arenas_CarePackageAmmo_Init()
@@ -661,7 +576,7 @@ void function Arenas_Init()
     MpWeapon3030_Init()
 	InitLegendAbilities()
 	Alter_Init()
-	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
+	AddCallback_OnToggleFireSelect( Arenas_ToggleBuiltInChoke )
 	if ( !IsArenaMode() )
 		AddCallback_OnClientScriptInit( Arenas_WeaponHudInit )
 	if ( IsArenaMode() || GetCurrentPlaylistName() == "survival_arenas_duels" )
@@ -669,7 +584,6 @@ void function Arenas_Init()
 	if ( !IsArenaMode() )
 		return
 
-	AddCallback_OnToggleFireSelect( Arenas_ToggleBuiltInChoke )
 	SetSurvivalPlayerHudAsset( $"ui/survival_player_hud_v2.rpak" )
 	AddCallback_OnClientScriptInit( Arenas_PlayerHudInit )
 	GameMode_AddClientInit( SURVIVAL_ARENAS, Arenas_ClientInit )
@@ -691,11 +605,10 @@ void function Arenas_RefreshInventory()
 
 bool function Arenas_ToggleBuiltInChoke( entity player, entity weapon )
 {
-	if ( !IsArenaMode() || weapon.GetWeaponClassName() != "mp_weapon_energy_shotgun" )
+	string name = weapon.GetWeaponClassName()
+	if ( name != "mp_weapon_energy_shotgun" && name != "mp_weapon_doubletake" )
 		return false
 
-	// This target's charge settings live in this native mod. The later loot
-	// table points at a separate "choke" toggle which this weapon does not have.
 	if ( DoesModExist( weapon, "hopup_energy_choke" ) )
 		WeaponModCommand_Toggle( "hopup_energy_choke" )
 	return true
