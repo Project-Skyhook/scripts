@@ -274,17 +274,48 @@ void function Sequence_Playing()
 
 		FlagClear( "SpawnInDropship" )
 
+		// First eject any jumpmasters still aboard so their squad drops together,
+		// then force-eject any remaining stragglers (even if isJumpingWithSquad was still true).
 		foreach ( player in GetPlayerArray() )
 		{
-			if ( player.GetPlayerNetBool( "playerInPlane" ) )
-				Survival_DropPlayerFromPlane_UseCallback( player )
+			if ( IsValid( player ) && player.GetPlayerNetBool( "playerInPlane" ) && player.GetPlayerNetBool( "isJumpmaster" ) )
+				Survival_DropPlayerFromPlane( player, true, true )
+		}
+		foreach ( player in GetPlayerArray() )
+		{
+			if ( IsValid( player ) && player.GetPlayerNetBool( "playerInPlane" ) )
+				Survival_DropPlayerFromPlane( player, true, true )
 		}
 
 		wait DROP_TIMEOUT_TIME
 
-		centerEnt.Destroy()
-		minimapPlaneEnt.Destroy()
-		dropship.Destroy()
+		// Safety detach: guarantee no player is still parented to the dropship before Destroy()
+		foreach ( player in GetPlayerArray() )
+		{
+			if ( !IsValid( player ) )
+				continue
+			entity p = player.GetParent()
+			if ( p == dropship || p == minimapPlaneEnt || p == centerEnt )
+			{
+				if ( player.GetPlayerNetBool( "playerInPlane" ) )
+					Survival_DropPlayerFromPlane( player, true, true )
+				if ( IsValid( player ) && IsValid( player.GetParent() ) )
+					player.ClearParent()
+				if ( IsValid( player ) )
+				{
+					player.SetPlayerNetBool( "playerInPlane", false )
+					player.Show()
+					player.Solid()
+				}
+			}
+		}
+
+		if ( IsValid( centerEnt ) )
+			centerEnt.Destroy()
+		if ( IsValid( minimapPlaneEnt ) )
+			minimapPlaneEnt.Destroy()
+		if ( IsValid( dropship ) )
+			dropship.Destroy()
 	}
 
 	wait 5.0
