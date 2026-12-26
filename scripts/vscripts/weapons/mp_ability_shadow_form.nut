@@ -739,6 +739,14 @@ void function ShadowForm_ShieldRegenDelay( entity player )
 	thread ShadowForm_CreateShieldAroundPlayer( player )
 }
 
+int function ShadowForm_ShieldVisibility( entity player )
+{
+	int flags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	if ( player.IsThirdPersonShoulderModeOn() )
+		flags = flags | ENTITY_VISIBLE_TO_OWNER
+	return flags
+}
+
 void function ShadowForm_CreateShieldAroundPlayer( entity player )
 {
 	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "ExitShadowForm" )
@@ -791,7 +799,7 @@ void function ShadowForm_CreateShieldAroundPlayer( entity player )
 
 	// Forged Shadows Shield FX
 	entity shadowShieldFX = StartParticleEffectOnEntity_ReturnEntity( shadowShield, GetParticleSystemIndex( SHADOW_FORM_SHIELD_FX_3P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
-	shadowShieldFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	shadowShieldFX.kv.VisibilityFlags = ShadowForm_ShieldVisibility( player )
 	shadowShieldFX.SetOwner( player )
 	shadowShieldFX.SetParent( shadowShield )
 	CopyRealmsFromTo( player, shadowShieldFX )
@@ -865,13 +873,9 @@ void function ShadowForm_CreateShieldAroundPlayer( entity player )
 			{
 				file.forgedShadowShieldFX[player].SetVisibilityFlags( ENTITY_VISIBLE_TO_NOBODY )
 			}
-			//else if( player.IsPlayerCameraInThirdPerson() )
-			//{
-				//file.forgedShadowShieldFX[player].SetVisibilityFlags( ENTITY_VISIBLE_TO_EVERYONE )
-			//}
 			else
 			{
-				file.forgedShadowShieldFX[player].SetVisibilityFlags( ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY )
+				file.forgedShadowShieldFX[player].SetVisibilityFlags( ShadowForm_ShieldVisibility( player ) )
 			}
 		}
 
@@ -1275,13 +1279,13 @@ void function ShadowShield_ToggleFX_Think( entity player )
 	entity cockpit = player.GetCockpit()
 	if( !IsValid( cockpit ) )
 		return
-	entity viewPlayer = GetLocalViewPlayer()
 	if ( player != GetLocalViewPlayer() )
 		return
 
+	EndSignal( cockpit, "OnDestroy" )
 	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "ShadowForm_EndShadowScreenFx" )
 
-	file.shadowShieldFx = StartParticleEffectOnEntity( viewPlayer, GetParticleSystemIndex( SHADOW_FORM_SHIELD_ACTIVE_FX_1P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
+	file.shadowShieldFx = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( SHADOW_FORM_SHIELD_ACTIVE_FX_1P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
 	EffectSetIsWithCockpit( file.shadowShieldFx, true )
 	Rumble_Play( "rumble_stim_activate", {} )
 
@@ -1305,7 +1309,7 @@ void function ShadowShield_ToggleFX_Think( entity player )
 		}
 		if( !effectiveActive && ( shieldHealth == file.shieldHealth ) )
 		{
-			file.shadowShieldFx = StartParticleEffectOnEntity( viewPlayer, GetParticleSystemIndex( SHADOW_FORM_SHIELD_ACTIVE_FX_1P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
+			file.shadowShieldFx = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( SHADOW_FORM_SHIELD_ACTIVE_FX_1P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
 			EffectSetIsWithCockpit( file.shadowShieldFx, true )
 			effectiveActive = true
 			Rumble_Play( "rumble_stim_activate", {} )
