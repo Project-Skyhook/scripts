@@ -43,7 +43,7 @@ resource/ui/menus/panels/tabs_lobby.res
 		ControlName				RuiButton
 		InheritProperties		TabButtonLobby
 		scriptID				0
-		xpos                    -650 //-700
+		xpos                    0
 		pin_to_sibling			Anchor
 		pin_corner_to_sibling	TOP_LEFT
 		pin_to_sibling_corner	TOP

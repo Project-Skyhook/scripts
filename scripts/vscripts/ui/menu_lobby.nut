@@ -99,8 +99,11 @@ void function OnLobbyMenu_Open()
 	file.autoOpenedPostGame = false
 	SetConVarBool( "party_readyToSearch", false )
 
+	TabData tabData = GetTabDataForPanel( file.menu )
 	if ( !file.tabsInitialized )
 	{
+		tabData.centerTabs = true
+
 		// Restore classic Apex lobby tabs: PLAY, LEGENDS, LOADOUT, SERVERS (Create / Store / Pass hidden)
 		array<var> desiredPanels = [
 			GetPanel( "PlayPanel" ),
@@ -119,12 +122,10 @@ void function OnLobbyMenu_Open()
 
 	if ( uiGlobal.lastMenuNavDirection == MENU_NAV_FORWARD )
 	{
-		TabData tabData = GetTabDataForPanel( file.menu )
 		ActivateTab( tabData, 0 )
 	}
 	else
 	{
-		TabData tabData = GetTabDataForPanel( file.menu )
 		ActivateTab( tabData, tabData.activeTabIdx )
 	}
 
