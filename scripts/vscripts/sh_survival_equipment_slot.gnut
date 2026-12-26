@@ -168,7 +168,6 @@ void function SURVIVAL_EquipmentSlot_InitShared()
 		e = RegisterEquipslot( GADGET_SLOT )
 		e.title                  = "#GADGET_SLOT"
 		e.emptyCommsAction       = eCommsAction.INVENTORY_NEED_GADGET
-		e.emptyImage             = $"rui/hud/dpad/empty_slot"
 		e.trackingNetInt         = "equipedItemLootIndex_Gadgets"
 		#if SERVER || CLIENT
 			e.trackingVisionPickupPOI      = eTrackingVisionNetworkedPOITypes.PLAYER_LOOT_PICKUP
