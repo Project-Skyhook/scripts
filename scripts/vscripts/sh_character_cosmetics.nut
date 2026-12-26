@@ -269,8 +269,10 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 void function SetupCharacterSkin( ItemFlavor skin )
 {
 	#if SERVER || CLIENT
-		PrecacheModel( CharacterSkin_GetBodyModel( skin ) )
-		PrecacheModel( CharacterSkin_GetArmsModel( skin ) )
+		// Precache both Revenant kits even if the server switches after registration.
+		asset settings = ItemFlavor_GetAsset( skin )
+		PrecacheModel( GetGlobalSettingsAsset( settings, "bodyModel" ) )
+		PrecacheModel( GetGlobalSettingsAsset( settings, "armsModel" ) )
 	#endif
 }
 
@@ -375,11 +377,22 @@ void function PlayQuip( string quipAlias, entity emitter, EHI playerEHI, entity 
 #endif
 
 
+// A saved or networked skin takes precedence over the loadout default.
+// Resolve the visual kit at draw time without changing the saved selection.
+asset function CharacterSkin_GetAppearanceAsset( ItemFlavor flavor )
+{
+	if ( flavor in fileLevel.skinCharacterMap && CharacterClass_IsOriginalRevenant( fileLevel.skinCharacterMap[flavor] ) )
+		return ORIGINAL_REVENANT_SKIN
+
+	return ItemFlavor_GetAsset( flavor )
+}
+
+
 asset function CharacterSkin_GetBodyModel( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "bodyModel" )
+	return GetGlobalSettingsAsset( CharacterSkin_GetAppearanceAsset( flavor ), "bodyModel" )
 }
 
 
@@ -387,7 +400,7 @@ asset function CharacterSkin_GetArmsModel( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "armsModel" )
+	return GetGlobalSettingsAsset( CharacterSkin_GetAppearanceAsset( flavor ), "armsModel" )
 }
 
 
@@ -395,7 +408,7 @@ string function CharacterSkin_GetSkinName( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsString( ItemFlavor_GetAsset( flavor ), "skinName" )
+	return GetGlobalSettingsString( CharacterSkin_GetAppearanceAsset( flavor ), "skinName" )
 }
 
 
@@ -403,7 +416,7 @@ int function CharacterSkin_GetCamoIndex( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsInt( ItemFlavor_GetAsset( flavor ), "camoIndex" )
+	return GetGlobalSettingsInt( CharacterSkin_GetAppearanceAsset( flavor ), "camoIndex" )
 }
 
 
