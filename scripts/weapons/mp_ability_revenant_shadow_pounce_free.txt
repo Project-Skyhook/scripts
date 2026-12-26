@@ -15,6 +15,7 @@
 	"OnWeaponOwnerChanged" "OnWeaponOwnerChanged_shadow_pounce_free"
 	"zoom_effects" "0"
 	"viewmodel" "mdl/weapons/empty_handed/ptpov_revenant_shadowpounce.rmdl"
+	"activitymodifier" "unarmed"
 	"playermodel" "mdl/weapons/empty_hands/ptpov_empty_hands.rmdl"
 	"leveled_pickup" "1"
 	"bone_merge_world_model" "1"
@@ -91,6 +92,11 @@
 		"survival_finite_ordnance"
 		{
 
+		}
+
+		"shadow_pounce_flight"
+		{
+			"activitymodifier" "playerlaunching"
 		}
 
 		"shadow_pounce_target_indicator"

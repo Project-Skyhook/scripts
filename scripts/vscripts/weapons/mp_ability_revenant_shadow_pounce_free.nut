@@ -432,6 +432,7 @@ void function ShadowPounce_Server_Thread( entity player, entity weapon )
 	vector startPos = player.GetOrigin()
 	vector endPos = player.GetOrigin()
 	array <entity> shadowPounceLaunchFx
+	weapon.AddMod( "shadow_pounce_flight" )
 
 	OnThreadEnd(
 		function() : ( player, weapon, shadowPounceLaunchFx )
@@ -455,7 +456,10 @@ void function ShadowPounce_Server_Thread( entity player, entity weapon )
 			}
 
 			if( IsValid( weapon ) )
+			{
+				weapon.RemoveMod( "shadow_pounce_flight" )
 				weapon.SetNextAttackAllowedTime( Time() )
+			}
 		}
 	)
 
