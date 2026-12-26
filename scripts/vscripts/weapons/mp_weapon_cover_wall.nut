@@ -1066,7 +1066,7 @@ bool function CoverWall_PickUp( entity player, entity baseWall )
 }
 void function PlayPickupAnimAndDissolveAfter( entity wall )
 {
-	waitthread PlayAnim( wall, "prop_rampart_wall_destroy" )
+	waitthread PlayAnim( wall, "prop_rampart_wall_destroy", wall.GetParent() )
 
 	if ( IsValid( wall ) )
 		wall.Dissolve( ENTITY_DISSOLVE_CORE, <0,0,0>, 1000  )
