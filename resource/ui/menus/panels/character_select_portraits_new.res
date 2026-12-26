@@ -453,4 +453,48 @@
  pin_corner_to_sibling CENTER
  pin_to_sibling_corner CENTER
  }
+ Upgrade0
+ {
+ ControlName RuiPanel
+ rui "ui/character_skill_display.rpak"
+ xpos 1280
+ ypos 248
+ wide 275
+ tall 220
+ visible 0
+ enabled 0
+ }
+ Upgrade1
+ {
+ ControlName RuiPanel
+ rui "ui/character_skill_display.rpak"
+ xpos 1564
+ ypos 248
+ wide 275
+ tall 220
+ visible 0
+ enabled 0
+ }
+ Upgrade2
+ {
+ ControlName RuiPanel
+ rui "ui/character_skill_display.rpak"
+ xpos 1280
+ ypos 474
+ wide 275
+ tall 220
+ visible 0
+ enabled 0
+ }
+ Upgrade3
+ {
+ ControlName RuiPanel
+ rui "ui/character_skill_display.rpak"
+ xpos 1564
+ ypos 474
+ wide 275
+ tall 220
+ visible 0
+ enabled 0
+ }
 }

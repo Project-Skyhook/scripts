@@ -152,8 +152,7 @@ struct FileLevelStruct
 		array<var>                       gCardRuiHandles
 		array<NestedGladiatorCardHandle> nestedGladiatorCardHandles
 
-		table<int, ItemFlavor> buttonIndexCharacterMap
-		array<int>             buttonIndexUsed
+		array<ItemFlavor>      buttonCharacters
 		array<int>             lockedButtonIndexies
 
 		ItemFlavor ornull desiredCharacterOrNull = null
@@ -848,11 +847,12 @@ void function UpdateMenuButtons()
 	allCharacters.extend( lockedCharacters )
 	allCharacters.extend( disabledCharacters )
 
-	Assert( allCharacters.len() < NUM_CHARACTER_SELECT_BUTTONS, "Character select doesn't have enough character buttons. Has " + NUM_CHARACTER_SELECT_BUTTONS + " but needs " + allCharacters.len() )
-	fileLevel.buttonIndexUsed.clear()
-
-	table<int, ItemFlavor> mappingTable = GetCharacterButtonMapping( allCharacters, NUM_CHARACTER_SELECT_BUTTONS )
-	foreach( int buttonIndex, ItemFlavor itemFlav in mappingTable )
+	Assert( allCharacters.len() <= NUM_CHARACTER_SELECT_BUTTONS, "Character select doesn't have enough character buttons. Has " + NUM_CHARACTER_SELECT_BUTTONS + " but needs " + allCharacters.len() )
+	// The class shelves have no empty cells. Use the sparse menu indices
+	// only for ordering, then bind the same contiguous controls for focus and clicks.
+	fileLevel.lockedButtonIndexies.clear()
+	fileLevel.buttonCharacters = GetCharacterButtonOrder( allCharacters, NUM_CHARACTER_SELECT_BUTTONS )
+	foreach ( int buttonIndex, ItemFlavor itemFlav in fileLevel.buttonCharacters )
 	{
 		var button    = fileLevel.characterButtons[buttonIndex]
 		var buttonRui = fileLevel.characterButtonRuis[buttonIndex]
@@ -860,19 +860,12 @@ void function UpdateMenuButtons()
 		if ( lockedCharacters.contains( itemFlav ) )
 			fileLevel.lockedButtonIndexies.append( buttonIndex )
 
-		//
-		fileLevel.buttonIndexCharacterMap[ buttonIndex ] <- itemFlav
-		fileLevel.buttonIndexUsed.append( buttonIndex )
-
-		//
 		RuiSetImage( buttonRui, "portraitImage", CharacterSelect_GetModernPortrait( itemFlav ) )
 		RuiSetImage( buttonRui, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( itemFlav ) )
 		RuiSetString( buttonRui, "portraitName", Localize( ItemFlavor_GetLongName( itemFlav ) ) )
 		RuiSetImage( buttonRui, "roleImage", CharacterClass_GetCharacterRoleImage( itemFlav ) )
 	}
 
-	// Lay out the actual mapped buttons, including sparse mod character indices.
-	fileLevel.buttonIndexUsed.sort()
 	LayoutCompactCharacterButtons()
 	UpdateButtonStates()
 }
@@ -885,8 +878,8 @@ void function LayoutCompactCharacterButtons()
 		array<int> members
 		groups.append( members )
 	}
-	foreach ( int index in fileLevel.buttonIndexUsed )
-		groups[CharacterSelect_GetModernDisplayRole( fileLevel.buttonIndexCharacterMap[index] )].append( index )
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
+		groups[CharacterSelect_GetModernDisplayRole( character )].append( index )
 	// The label artwork has a minimum footprint even for a one-legend class.
 	// Center each run of portraits inside that space and keep both rows centered.
 	int portraitWidth = 77
@@ -1277,10 +1270,34 @@ void function ReloadMenu()
 //	╚═════╝  ╚═════╝    ╚═╝      ╚═╝    ╚═════╝ ╚═╝  ╚═══╝    ╚═╝  ╚═╝ ╚═════╝   ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
 
 #if CLIENT
+void function UpdateUpgradePreview( ItemFlavor ornull character )
+{
+	array<UpgradeCoreChoice> upgrades
+	if ( character != null && !fileLevel.detailsPanelVisible && UpgradeCore_IsEnabled() )
+		upgrades = UpgradeCore_GetUpgradesForCharacter( expect ItemFlavor( character ) )
+
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+	{
+		var panel = Hud_GetChild( fileLevel.portraitsPanel, "Upgrade" + i )
+		Hud_SetVisible( panel, i < upgrades.len() )
+		if ( i >= upgrades.len() )
+			continue
+
+		UpgradeCoreChoice choice = upgrades[i]
+		var rui = Hud_GetRui( panel )
+		RuiSetGameTime( rui, "initTime", Time() )
+		RuiSetImage( rui, "skillIcon", choice.icon )
+		RuiSetString( rui, "skillType", Localize( "#HUD_LEVEL_N", string( 2 + i / UPGRADE_CORE_UPGRADES_PER_LEVEL ) ) )
+		RuiSetString( rui, "skillName", Localize( choice.title ) )
+		RuiSetString( rui, "skillDesc", Localize( choice.shortDesc ) )
+	}
+}
+
 void function UpdateForFocusOnButtonIndex( int buttonIndex )
 {
-	ItemFlavor itemFlav = fileLevel.buttonIndexCharacterMap[buttonIndex]
+	ItemFlavor itemFlav = fileLevel.buttonCharacters[buttonIndex]
 
+	UpdateUpgradePreview( itemFlav )
 	UpdateCharacterDetailsMenu( fileLevel.detailsRui, itemFlav, false )
 	Hud_SetVisible( fileLevel.detailsPanel, fileLevel.detailsPanelVisible )
 
@@ -1357,7 +1374,7 @@ void function OnLoadoutButton_Activate( var button )
 		return
 
 	int buttonIndex      = fileLevel.characterButtons.find( button )
-	ItemFlavor character = fileLevel.buttonIndexCharacterMap[ buttonIndex ]
+	ItemFlavor character = fileLevel.buttonCharacters[ buttonIndex ]
 
 	if ( fileLevel.isBrowseMode )
 	{
@@ -1735,14 +1752,14 @@ void function UpdateButtonStates()
 		if ( !IsValid( button ) )
 			return
 
-		if ( (!fileLevel.isBrowseMode && (currentLockStepIndex < 0 || currentLockStepIndex >= MAX_TEAM_PLAYERS)) || !fileLevel.buttonIndexUsed.contains( i ) )
+		if ( (!fileLevel.isBrowseMode && (currentLockStepIndex < 0 || currentLockStepIndex >= MAX_TEAM_PLAYERS)) || i >= fileLevel.buttonCharacters.len() )
 		{
 			// Lockstep index is -1, meaning the countdown is showing, so hide all buttons
 			// OR
 			// Lockstep index is = MAX_TEAM_PLAYERS, meaning all players have got their turn, but we want to leave the buttons visible
 			// Button not used, make sure it's hidden and disabled
 
-			if ( currentLockStepIndex < 0 || Time() >= GetGlobalNetTime( "squadPresentationStartTime" ) )
+			if ( i >= fileLevel.buttonCharacters.len() || currentLockStepIndex < 0 || Time() >= GetGlobalNetTime( "squadPresentationStartTime" ) )
 				Hud_SetVisible( button, false )
 
 			Hud_SetEnabled( button, false )
@@ -1751,7 +1768,7 @@ void function UpdateButtonStates()
 		}
 
 		var buttonRui        = fileLevel.characterButtonRuis[i]
-		ItemFlavor character = fileLevel.buttonIndexCharacterMap[ i ]
+		ItemFlavor character = fileLevel.buttonCharacters[ i ]
 
 		// Button is used. Set defaults
 		Hud_SetVisible( button, true )
@@ -1916,9 +1933,9 @@ void function UpdateButtonStates()
 			}
 			else
 			{
-				// Never had a player
+				// Keep the picking index available for late arrivals.
 				RuiSetString( playerRui, "characterName", "" )
-				RuiSetString( playerRui, "playerName", "" )
+				RuiSetString( playerRui, "playerName", Localize( "#CHARACTER_SELECT_EMPTY_SLOT" ) )
 				RuiSetInt( playerRui, "micStatus", 3 )
 				RuiSetBool( playerRui, "statusTextVisible", false )
 				RuiSetBool( playerRui, "isDisconnected", false )
@@ -1927,43 +1944,22 @@ void function UpdateButtonStates()
 		}
 	}
 
-	// Update Details Panel
-	if ( fileLevel.detailsPanelVisible )
+	// Both previews follow the hovered portrait, then the current pick.
+	ItemFlavor ornull detailsCharacter = fileLevel.desiredCharacterOrNull
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
 	{
-		Hud_SetVisible( fileLevel.detailsPanel, true )
-
-		ItemFlavor ornull detailsCharacter = null
-
-		// Update with hovered button character
-		for ( int i = 0 ; i < fileLevel.characterButtons.len() ; i++ )
+		if ( Hud_IsFocused( fileLevel.characterButtons[index] ) )
 		{
-			var button = fileLevel.characterButtons[i]
-
-			if ( !Hud_IsFocused( button ) )
-				continue
-
-			detailsCharacter = fileLevel.buttonIndexCharacterMap[ i ]
+			detailsCharacter = character
 			break
 		}
-
-		// If no hovered button we can use whatever the menu character is
-		if ( detailsCharacter == null )
-			detailsCharacter = fileLevel.desiredCharacterOrNull
-
-		if ( detailsCharacter != null )
-		{
-			UpdateCharacterDetailsMenu( fileLevel.detailsRui, expect ItemFlavor( detailsCharacter ), false )
-			Hud_SetVisible( fileLevel.detailsPanel, true )
-		}
-		else
-		{
-			Hud_SetVisible( fileLevel.detailsPanel, false )
-		}
 	}
-	else
-	{
-		Hud_SetVisible( fileLevel.detailsPanel, false )
-	}
+
+	bool picking = fileLevel.isBrowseMode || (currentLockStepIndex >= 0 && currentLockStepIndex < MAX_TEAM_PLAYERS)
+	UpdateUpgradePreview( picking ? detailsCharacter : null )
+	Hud_SetVisible( fileLevel.detailsPanel, fileLevel.detailsPanelVisible && detailsCharacter != null )
+	if ( fileLevel.detailsPanelVisible && detailsCharacter != null )
+		UpdateCharacterDetailsMenu( fileLevel.detailsRui, expect ItemFlavor( detailsCharacter ), false )
 
 	// Update Footer Text
 
@@ -2808,12 +2804,7 @@ entity ornull function GetPlayerWithLockedCharacter( ItemFlavor character, array
 
 int function GetButtonIndexForCharacter( ItemFlavor character )
 {
-	foreach( int index, ItemFlavor itemFlav in fileLevel.buttonIndexCharacterMap )
-	{
-		if ( character == itemFlav )
-			return index
-	}
-	return -1
+	return fileLevel.buttonCharacters.find( character )
 }
 
 array<entity> function GetPlayerSquad()
