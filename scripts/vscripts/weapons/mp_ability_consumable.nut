@@ -290,6 +290,7 @@ void function Consumable_Init()
 	#if CLIENT
 		AddCallback_OnPlayerConsumableInventoryChanged( SwitchSelectedConsumableIfEmptyAndPushClientSelectionToServer ) //client authoritative selection
 
+		RegisterSignal( "StopChainHeal" )
 		SetCallback_UseConsumable( Consumable_HandleConsumableUseCommand )
 	#endif
 }
@@ -452,11 +453,23 @@ void function OnWeaponActivate_Consumable( entity weapon )
 	ConsumableInfo info = file.consumableTypeToInfo[ consumableType ]
 
 #if CLIENT
-	if ( SURVIVAL_CountItemsInInventory( weapon.GetOwner(), info.lootData.ref ) <= 0 )
+	int count = SURVIVAL_CountItemsInInventory( weaponOwner, info.lootData.ref )
+	if ( count <= 0 )
 	{
-		Consumable_CancelHeal( weapon.GetOwner() )
+		Consumable_CancelHeal( weaponOwner )
 	}
 	
+	if ( IsFirstTimePredicted() )
+	{
+		Signal( weaponOwner, "StopChainHeal" )
+		if ( GetCurrentPlaylistVarBool( "chain_heal_enabled", true ) )
+		{
+			ChainHeal_Begin( consumableType, int( info.healAmount ), int( info.shieldAmount ), count,
+				weaponOwner.GetMaxHealth() - weaponOwner.GetHealth(), weaponOwner.GetShieldHealthMax() - weaponOwner.GetShieldHealth(),
+				Time(), GetCurrentPlaylistVarFloat( "chain_heal_queue_delay", 0.2 ) )
+		}
+	}
+
 	Chroma_ConsumableBegin( weapon, info )
 #endif // CLIENT
 
@@ -545,7 +558,13 @@ void function OnWeaponDeactivate_Consumable( entity weapon )
 		if ( !InPrediction() )
 			return
 
-
+		if ( IsFirstTimePredicted() )
+		{
+			if ( file.healCompletedSuccessfully && ChainHeal_GetQueued() >= 0 )
+				thread UseQueuedHeal( weaponOwner, weapon )
+			else
+				ChainHeal_Finish( false )
+		}
 
 		string currentMod = GetConsumableModOnWeapon( weapon )
 		if ( currentMod != "" )
@@ -602,7 +621,7 @@ void function OnWeaponRaise_Consumable( entity weapon )
 void function Consumable_DisplayProgressBar( entity player, entity weapon, int consumableRecoveryType )
 {
 	player.EndSignal( "OnDeath" )
-	player.EndSignal( "OnChargeEnd" )
+	// Charge can restart during prediction. Only deactivation ends the whole use.
 	player.EndSignal( "ConsumableDestroyRui" )
 
 	string consumableName = weapon.GetWeaponSettingString( eWeaponVar.printname )
@@ -626,7 +645,29 @@ void function Consumable_DisplayProgressBar( entity player, entity weapon, int c
 		}
 	)
 
-	wait raiseTime + chargeTime
+	int displayed = -1
+	float endTime = Time() + raiseTime + chargeTime
+	while ( Time() < endTime )
+	{
+		int queued = ChainHeal_GetQueued()
+		if ( queued != displayed )
+		{
+			displayed = queued
+			if ( queued >= 0 )
+			{
+				asset icon = file.consumableTypeToInfo[ queued ].lootData.hudIcon
+				string prefix = "%$" + icon + "% `1" + Localize( "#CHAIN_HEAL_QUEUED" ) + "`0     "
+				RuiSetString( rui, "hintKeyboardMouse", prefix + Localize( "#CHAIN_HEAL_CLEAR_QUEUE_PC" ) )
+				RuiSetString( rui, "hintController", prefix + Localize( "#CHAIN_HEAL_CLEAR_QUEUE_GAMEPAD" ) )
+			}
+			else
+			{
+				RuiSetString( rui, "hintKeyboardMouse", "#SURVIVAL_CANCEL_HEAL_PC" )
+				RuiSetString( rui, "hintController", "#SURVIVAL_CANCEL_HEAL_GAMEPAD" )
+			}
+		}
+		WaitFrame()
+	}
 }
 
 
@@ -908,7 +949,53 @@ void function AddModAndFireWeapon_Thread( entity player, string modName )
 		return
 
 	entity weapon = player.GetOffhandWeapon( OFFHAND_SLOT_FOR_CONSUMABLES )
+	if ( !IsValid( weapon ) )
+		return
 
+	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+	{
+		int type = file.modNameToConsumableType[ modName ]
+		ConsumableInfo info = file.consumableTypeToInfo[ type ]
+		int count = SURVIVAL_CountItemsInInventory( player, info.lootData.ref )
+		ChainHeal_Queue( type, int( info.healAmount ), int( info.shieldAmount ), count,
+			player.GetMaxHealth() - player.GetHealth(), player.GetShieldHealthMax() - player.GetShieldHealth(), Time() )
+		return
+	}
+
+	Signal( player, "StopChainHeal" )
+	ChainHeal_Finish( false )
+	StartConsumable( player, modName )
+}
+
+void function UseQueuedHeal( entity player, entity weapon )
+{
+	player.EndSignal( "StopChainHeal" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+
+	// leave prediction and let the server replicate the completed use before checking the inventory and sending a single normal offhand request
+	float deadline = Time() + 1.0
+	WaitFrame()
+	while ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon || player.GetPlayerNetBool( "isHealing" ) )
+	{
+		if ( Time() >= deadline || !IsValid( weapon ) || ChainHeal_GetQueued() < 0 )
+		{
+			ChainHeal_Finish( false )
+			return
+		}
+		WaitFrame()
+	}
+
+	int next = ChainHeal_GetQueued()
+	bool allowed = next >= 0 && IsValid( weapon ) && player.GetOffhandWeapon( OFFHAND_SLOT_FOR_CONSUMABLES ) == weapon
+	allowed = allowed && Consumable_CanUseConsumable( player, next, false )
+	next = ChainHeal_Finish( allowed )
+	if ( next >= 0 )
+		StartConsumable( player, file.consumableTypeToInfo[ next ].modName )
+}
+
+void function StartConsumable( entity player, string modName )
+{
 	file.clientPlayerNextMod = modName
 	player.ClientCommand( "SetNextHealModType " + modName )
 	//Remote_CallFunction_NonReplay( "ClientCallback_SetNextHealModType", modName )
@@ -1101,7 +1188,9 @@ void function PlayConsumableUseChroma( entity weapon, ConsumableInfo info )
 
 void function Consumable_CancelHeal( entity player )
 {
-	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ).GetWeaponClassName() != CONSUMABLE_WEAPON_NAME )
+	ChainHeal_Clear()
+	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( activeWeapon ) || activeWeapon.GetWeaponClassName() != CONSUMABLE_WEAPON_NAME )
 		return
 
 	player.ClientCommand( "invnext" )
