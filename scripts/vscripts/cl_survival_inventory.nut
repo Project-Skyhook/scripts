@@ -136,6 +136,7 @@ void function Cl_Survival_InventoryInit()
 	AddCallback_OnUpdateTooltip( eTooltipStyle.WEAPON_LOOT_PROMPT, OnUpdateLootPrompt )
 
 	AddCallback_LocalPlayerPickedUpLoot( TryUpdateGroundList )
+	AddCallback_OnPlayerConsumableInventoryChanged( ResetInventoryMenu )
 
 	AddLocalPlayerTookDamageCallback( TryCloseSurvivalInventoryFromDamage )
 	AddLocalPlayerTookDamageCallback( ShowHealHint )
@@ -845,12 +846,11 @@ int function GetCommsActionForBackpackItem( var button, int position )
 }
 
 
-void function UICallback_UpdateSling( var button, var label )
+void function UICallback_UpdateSling( var button )
 {
 	entity player = GetLocalClientPlayer()
 	bool show = IsAlive( player ) && player == GetLocalViewPlayer() && DoesPlayerHaveWeaponSling( player )
 	Hud_SetVisible( button, show )
-	Hud_SetVisible( label, show )
 	if ( !show )
 		return
 
@@ -867,11 +867,16 @@ void function UICallback_UpdateSling( var button, var label )
 		tier = inUlt ? eLootTier.LEGENDARY : SURVIVAL_GetLootDataFromWeapon( weapon ).tier
 	}
 
-	Hud_SetText( label, title )
 	Hud_SetLocked( button, inUlt )
 	var rui = Hud_GetRui( button )
 	RuiSetImage( rui, "iconImage", icon )
 	RuiSetInt( rui, "lootTier", tier )
+
+	string slotLabel = IsValid( weapon ) ? "#PAS_WEAPON_SLING" : "#SLING_EMPTY"
+	RuiSetString( rui, "weaponSlotString", slotLabel )
+	RuiSetString( rui, "weaponSlotStringConsole", slotLabel )
+	RuiSetString( rui, "weaponName", IsValid( weapon ) ? SURVIVAL_GetLootDataFromWeapon( weapon ).pickupString : "" )
+	RuiSetInt( rui, "count", IsValid( weapon ) ? weapon.GetWeaponPrimaryClipCount() : 0 )
 
 	ToolTipData tip
 	tip.titleText = title
@@ -893,28 +898,90 @@ void function UICallback_SwapSling( bool secondSlot )
 }
 
 
-void function UICallback_UpdateInventoryUpgrade( var button )
+void function InventoryUpgradeImage( var panel, string name, asset image, vector color, float alpha )
+{
+	var rui = Hud_GetRui( Hud_GetChild( panel, name ) )
+	RuiSetImage( rui, "basicImage", image )
+	RuiSetFloat3( rui, "basicImageColor", color )
+	RuiSetFloat( rui, "basicImageAlpha", alpha )
+}
+
+vector function InventoryUpgradeColor( int level )
+{
+	int tier = UpgradeCore_GetArmorTierForLevel( level )
+	return SrgbToLinear( GetKeyColor( COLORID_TEXT_LOOT_TIER0, tier ) / 255.0 )
+}
+
+void function UICallback_UpdateInventoryUpgrade( var tree, var armor )
 {
 	entity player = GetLocalClientPlayer()
-	int index = int( Hud_GetScriptID( button ) )
-	array<UpgradeCoreChoice> choices = UpgradeCore_GetUpgradesForPlayer( player )
-	bool show = UpgradeCore_IsEnabled() && IsAlive( player ) && player == GetLocalViewPlayer() && index < choices.len()
-	Hud_SetVisible( button, show )
+	bool show = UpgradeCore_IsEnabled() && IsAlive( player ) && player == GetLocalViewPlayer()
+	Hud_SetVisible( armor, show )
+	Hud_SetVisible( tree, show )
 	if ( !show )
 		return
 
-	UpgradeCoreChoice choice = choices[index]
-	int level = index / UPGRADE_CORE_UPGRADES_PER_LEVEL + 1
+	int level = UpgradeCore_GetPlayerLevel( player )
+	vector color = InventoryUpgradeColor( level )
+	InventoryUpgradeImage( armor, "Background", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_bg", <0,0,0>, 0.5 )
+	InventoryUpgradeImage( armor, "Frame", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_frame", <1,1,1>, 0.07 )
+	InventoryUpgradeImage( armor, "Border", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_border", color, 0.35 )
+	InventoryUpgradeImage( armor, "Icon", $"rui/hud/loot/loot_armor_upgrade", color, 1.0 )
+	InventoryUpgradeImage( armor, "Arrows", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_frame", <0.31,0.36,0.36>, 0.25 )
+	InventoryUpgradeImage( armor, "Charge", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_icon", color, 1.0 )
+	InventoryUpgradeImage( armor, "Bracket", $"rui/menu/inventory/gear_container_side_bracket", <1,1,1>, 0.5 )
+
+	array<UpgradeCoreChoice> choices = UpgradeCore_GetUpgradesForPlayer( player )
+	Hud_SetVisible( tree, choices.len() > 0 )
+	InventoryUpgradeImage( tree, "LeftBracket", $"rui/hud/upgrades/legend_upgrades_tree_bracket_flipped", <1,1,1>, 0.07 )
+	InventoryUpgradeImage( tree, "RightBracket", $"rui/hud/upgrades/legend_upgrades_tree_bracket", <1,1,1>, 0.07 )
+	for ( int i = 0; i <= UPGRADE_CORE_TOTAL_LEVELS; i++ )
+	{
+		var row = Hud_GetChild( tree, "Tier" + i )
+		bool unlocked = level >= i
+		vector tierColor = InventoryUpgradeColor( i )
+		vector outline = unlocked ? tierColor : <0.3,0.3,0.3>
+		InventoryUpgradeImage( row, "Background", $"rui/gladiator_cards/upgrades/legend_upgrades_glad_card_bg", <0,0,0>, 0.5 )
+		InventoryUpgradeImage( row, "Outline", $"rui/gladiator_cards/upgrades/legend_upgrades_glad_card_outline", outline, 1.0 )
+		InventoryUpgradeImage( row, "Icon", $"rui/hud/loot/loot_armor_upgrade", tierColor, unlocked ? 1.0 : 0.55 )
+		Hud_SetText( Hud_GetChild( row, "Level" ), Localize( "#LVL_N", string( i + 1 ) ) )
+		asset connector = level > i ? $"rui/hud/upgrades/legend_upgrades_tree_arrow_line_unlocked" : $"rui/hud/upgrades/legend_upgrades_tree_arrow_line"
+		InventoryUpgradeImage( row, "Connector", connector, <1,1,1>, i == UPGRADE_CORE_TOTAL_LEVELS ? 0.0 : 1.0 )
+		for ( int side = 0; side < UPGRADE_CORE_UPGRADES_PER_LEVEL; side++ )
+		{
+			int index = (i - 1) * UPGRADE_CORE_UPGRADES_PER_LEVEL + side
+			string prefix = side == 0 ? "Left" : "Right"
+			bool hasChoice = index >= 0 && index < UPGRADE_CORE_NUM_UPGRADES && index < choices.len()
+			foreach ( suffix in ["Background", "Outline", "Icon", "Lock", "Connector", "Arrow"] )
+				Hud_SetVisible( Hud_GetChild( row, prefix + suffix ), hasChoice )
+			if ( index >= 0 && index < UPGRADE_CORE_NUM_UPGRADES )
+				Hud_SetVisible( Hud_GetChild( tree, "UpgradeChoice" + index ), hasChoice )
+			if ( hasChoice )
+				UpdateInventoryChoice( player, row, tree, index, choices[index], prefix, i, outline )
+		}
+	}
+}
+
+void function UpdateInventoryChoice( entity player, var row, var tree, int index, UpgradeCoreChoice choice, string prefix, int level, vector color )
+{
+	var button = Hud_GetChild( tree, "UpgradeChoice" + index )
 	bool selected = UpgradeCore_IsUpgradeSelected( player, index )
 	bool available = UpgradeCore_IsUpgradeSelectable( player, index )
+	bool locked = UpgradeCore_GetPlayerLevel( player ) < level
+	bool left = prefix == "Left"
+	float alpha = selected || available ? 1.0 : (locked ? 0.55 : 0.12)
+	asset fill = left ? $"rui/hud/upgrades/legend_upgrades_tree_upgrade_bg" : $"rui/hud/upgrades/legend_upgrades_tree_upgrade_bg_flipped"
+	asset edge = left ? $"rui/hud/upgrades/legend_upgrades_tree_upgrade_outline" : $"rui/hud/upgrades/legend_upgrades_tree_upgrade_outline_flipped"
+	asset line = left ? $"rui/hud/upgrades/legend_upgrades_tree_upgrade_line" : $"rui/hud/upgrades/legend_upgrades_tree_upgrade_line_flipped"
+	asset arrow = left ? $"rui/hud/upgrades/legend_upgrades_choice_arrows_flipped" : $"rui/hud/upgrades/legend_upgrades_choice_arrows"
+	InventoryUpgradeImage( row, prefix + "Background", fill, <0,0,0>, 0.7 )
+	InventoryUpgradeImage( row, prefix + "Outline", edge, color, alpha )
+	InventoryUpgradeImage( row, prefix + "Connector", line, color, selected ? 1.0 : 0.0 )
+	InventoryUpgradeImage( row, prefix + "Arrow", arrow, color, alpha )
+	InventoryUpgradeImage( row, prefix + "Icon", choice.icon, <1,1,1>, alpha )
+	InventoryUpgradeImage( row, prefix + "Lock", $"rui/menu/buttons/lock", <1,1,1>, locked ? 1.0 : 0.0 )
 	Hud_SetLocked( button, !available )
-	Hud_SetSelected( button, selected )
-
-	var rui = Hud_GetRui( button )
-	RuiSetImage( rui, "iconImage", choice.icon )
-	RuiSetInt( rui, "lootTier", available || selected ? UpgradeCore_GetArmorTierForLevel( level ) : 0 )
-	RuiSetInt( rui, "count", 0 )
-	RuiSetString( rui, "passiveText", selected ? "#EQUIPPED_LOOT_REWARD" : "" )
+	InventoryUpgradeImage( tree, "UpgradeChoice" + index, fill, color, selected ? 0.35 : (available ? 0.15 : 0.0) )
 
 	ToolTipData tip
 	tip.titleText = Localize( "#HUD_LEVEL_N", string( level + 1 ) ) + "  " + Localize( choice.title )
@@ -939,7 +1006,8 @@ void function UICallback_UpdateEquipmentButton( var button )
 	LootData data    = EquipmentSlot_GetEquippedLootDataForSlot( player, equipmentSlot )
 	string equipment = data.ref
 
-	RuiSetImage( rui, "iconImage", GetEmptyEquipmentImage( equipmentSlot ) )
+	asset emptyIcon = equipmentSlot == "armor" && UpgradeCore_IsEnabled() ? $"rui/hud/loot/loot_upgrade_core_none" : GetEmptyEquipmentImage( equipmentSlot )
+	RuiSetImage( rui, "iconImage", emptyIcon )
 	RuiSetInt( rui, "lootTier", 0 )
 	RuiSetInt( rui, "count", 0 )
 	RuiSetString( rui, "passiveText", "" )

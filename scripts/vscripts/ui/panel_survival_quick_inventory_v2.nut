@@ -315,9 +315,9 @@ void function SurvivalQuickInventory_OnUpdate()
 	if ( IsLobby() )
 		return
 
-	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
-		RunClientScript( "UICallback_UpdateInventoryUpgrade", Hud_GetChild( file.mainInventoryPanel, "UpgradeChoice" + i ) )
-	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ), Hud_GetChild( file.mainInventoryPanel, "SlingName" ) )
+	var tree = Hud_GetChild( file.mainInventoryPanel, "PlayerUpgradeInfo" )
+	RunClientScript( "UICallback_UpdateInventoryUpgrade", tree, Hud_GetChild( file.mainInventoryPanel, "ArmorLevel" ) )
+	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ) )
 
 	foreach ( button in file.equipmentButtons )
 	{
@@ -427,7 +427,7 @@ void function InitMainInventoryPanel( var panel )
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICK, OnSlingClick )
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICKRIGHT, OnSlingClickRight )
 	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
-		Hud_AddEventHandler( Hud_GetChild( panel, "UpgradeChoice" + i ), UIE_CLICK, OnInventoryUpgradeClick )
+		Hud_AddEventHandler( Hud_GetChild( Hud_GetChild( panel, "PlayerUpgradeInfo" ), "UpgradeChoice" + i ), UIE_CLICK, OnInventoryUpgradeClick )
 	array<var> buttons = GetElementsByClassname( GetParentMenu( panel ), "SurvivalEquipment" )
 	foreach ( button in buttons )
 	{
@@ -1051,23 +1051,81 @@ void function StartEquipmentExtendedUse( var button, float duration )
 }
 
 //
+void function UpdateInventoryLayout( var panel, bool hasSling )
+{
+	var primary = Hud_GetChild( panel, "MainWeapon0" )
+	var secondary = Hud_GetChild( panel, "MainWeapon1" )
+	var sling = Hud_GetChild( panel, "SlingWeapon" )
+	var grid = file.inventoryGridStatic
+	var first = Hud_GetChild( grid, "GridButton0x0" )
+	Hud_SetWidth( Hud_GetChild( panel, "BackerInventoryBG" ), Hud_GetWidth( grid ) + ContentScaledXAsInt( 20 ) )
+	var tree = Hud_GetChild( panel, "PlayerUpgradeInfo" )
+	Hud_SetY( primary, Hud_GetBaseY( primary ) + ContentScaledYAsInt( hasSling ? 50 : 0 ) )
+	Hud_SetNavDown( primary, hasSling ? sling : first )
+	Hud_SetNavDown( secondary, hasSling ? sling : Hud_GetChild( grid, "GridButton0x4" ) )
+	Hud_SetNavDown( sling, first )
+
+	var armor = Hud_GetChild( panel, "Armor" )
+	var helmet = Hud_GetChild( panel, "Helmet" )
+	var incap = Hud_GetChild( panel, "IncapShield" )
+	bool core = UpgradeCore_IsEnabled()
+	// Move the inner slot first so the two pins never point at each other.
+	if ( core )
+	{
+		Hud_SetPinSibling( helmet, "IncapShield" )
+		Hud_SetPinSibling( armor, "Helmet" )
+	}
+	else
+	{
+		Hud_SetPinSibling( armor, "IncapShield" )
+		Hud_SetPinSibling( helmet, "Armor" )
+	}
+	Hud_SetX( armor, core ? ContentScaledXAsInt( 38 ) : Hud_GetBaseX( armor ) )
+	var outer = core ? armor : helmet
+	var inner = core ? helmet : armor
+	Hud_SetNavLeft( outer, null )
+	Hud_SetNavRight( outer, inner )
+	Hud_SetNavLeft( inner, outer )
+	Hud_SetNavRight( inner, incap )
+	Hud_SetNavLeft( incap, inner )
+	Hud_SetNavUp( outer, Hud_GetChild( grid, "GridButton1x1" ) )
+	Hud_SetNavUp( inner, Hud_GetChild( grid, "GridButton1x2" ) )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x0" ), outer )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x1" ), outer )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x2" ), inner )
+
+	var left = Hud_GetChild( tree, "UpgradeChoice1" )
+	Hud_SetNavLeft( primary, core ? left : null )
+	Hud_SetNavLeft( first, core ? left : null )
+	Hud_SetNavLeft( Hud_GetChild( grid, "GridButton1x0" ), core ? Hud_GetChild( tree, "UpgradeChoice3" ) : null )
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+	{
+		var option = Hud_GetChild( tree, "UpgradeChoice" + i )
+		if ( i < UPGRADE_CORE_UPGRADES_PER_LEVEL )
+			Hud_SetNavUp( option, primary )
+		else
+			Hud_SetNavDown( option, outer )
+		if ( i % 2 == 1 )
+			Hud_SetNavRight( option, Hud_GetChild( grid, "GridButton" + (i / 2) + "x0" ) )
+	}
+}
+
 void function UpdateBackpackDpadNav()
 {
 	if( !Hud_HasChild( file.inventoryGridStatic, "GridButton0x0" ) )
 		return
 
-	const int MAX_BACKPACK_SLOTS = 7
-	var mainWeap0 = Hud_GetChild( file.mainInventoryPanel, "MainWeapon0" )
+	var sling = Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" )
+	bool hasSling = Hud_IsVisible( sling )
+	var navUp = hasSling ? sling : Hud_GetChild( file.mainInventoryPanel, "MainWeapon0" )
 
-	for( int i = 0; i < MAX_BACKPACK_SLOTS; i++ )
+	for ( int i = 0; i < SURVIVAL_BACKPACK_LIMIT_MAX / INVENTORY_ROWS; i++ )
 	{
 		var gridBtn = Hud_GetChild( file.inventoryGridStatic, "GridButton0x" + i )
-		Hud_SetNavUp( gridBtn, mainWeap0 )
+		Hud_SetNavUp( gridBtn, navUp )
 	}
 
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x0" ), Hud_GetChild( file.mainInventoryPanel, "Helmet" ) )
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x1" ), Hud_GetChild( file.mainInventoryPanel, "Helmet" ) )
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x2" ), Hud_GetChild( file.mainInventoryPanel, "Armor" ) )
+	UpdateInventoryLayout( file.mainInventoryPanel, hasSling )
 	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x3" ), Hud_GetChild( file.mainInventoryPanel, "IncapShield" ) )
 	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x4" ), Hud_GetChild( file.mainInventoryPanel, "BackPack" ) )
 	#if(false)
