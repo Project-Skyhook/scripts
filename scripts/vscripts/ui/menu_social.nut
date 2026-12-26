@@ -140,7 +140,7 @@ void function InitSocialMenu( var newMenuArg ) //
 	s_socialFile.menuHeaderRui = Hud_GetRui( Hud_GetChild( s_socialFile.menu, "MenuHeader" ) )
 	s_socialFile.decorationRui = Hud_GetRui( Hud_GetChild( s_socialFile.menu, "Decoration" ) )
 	s_socialFile.friendGrid = Hud_GetChild( menu, "FriendGrid" )
-	GridPanel_Init( s_socialFile.friendGrid, FRIEND_GRID_ROWS, FRIEND_GRID_COLUMNS, OnBindFriendGridFriend, GetFriendCount, FriendButtonInit )
+	GridPanel_Init( s_socialFile.friendGrid, FRIEND_GRID_ROWS, FRIEND_GRID_COLUMNS, OnBindFriendGridFriend, GetSocialGridFriendCount, FriendButtonInit )
 
 	var buttonSizer = Hud_GetChild( s_socialFile.friendGrid, "GridButton0x0" )
 	int baseWidth   = Hud_GetBaseWidth( buttonSizer )
@@ -219,7 +219,7 @@ void function OnBindFriendGridFriend( var panel, var button, int index )
 }
 
 
-int function GetFriendCount( var panel )
+int function GetSocialGridFriendCount( var panel )
 {
 	if ( !s_socialFile.friendsData.isValid )
 		return 0
@@ -242,13 +242,14 @@ void function UpdateMyFriendButton()
 	Friend friend
 	friend.status = eFriendStatus.ONLINE_INGAME
 	friend.name = GetPlayerName()
-	friend.hardware = ""
+	friend.hardware = "STEAM"
 	friend.ingame = true
-	friend.id = GetPlayerUID()
+	string localSteamId = GetLocalSteamID()
+	friend.id = localSteamId != "" ? localSteamId : GetPlayerUID()
 
-	Party party = GetParty()
-	friend.presence = Localize( "#PARTY_N_N", party.numClaimedSlots, party.numSlots )
-	friend.inparty = party.numClaimedSlots > 0
+	int partyCount = SteamParty_GetMemberCount()
+	friend.presence = Localize( "#PARTY_N_N", partyCount > 0 ? partyCount : 1, 3 )
+	friend.inparty = SteamParty_IsInParty()
 
 	FriendButton_Init( s_socialFile.myGridButton, friend )
 }
@@ -298,12 +299,12 @@ void function SocialMenu_OnOpen()
 
 void function InitCachedMatchPreferenceFlags()
 {
-	//while ( !IsPersistenceAvailable() )
-	//{
-	//	WaitFrame()
-	//}
+	while ( !IsConnected() || !IsPersistenceAvailable() )
+	{
+		WaitFrame()
+	}
 
-	//s_socialFile.cachedMatchPreferenceFlags = GetPersistentVarAsInt( "matchPreferences" )
+	s_socialFile.cachedMatchPreferenceFlags = GetPersistentVarAsInt( "matchPreferences" )
 }
 
 
@@ -317,17 +318,18 @@ void function SocialMenu_Update()
 {
 	s_socialFile.friends.clear()
 
-	int steamCount = RefreshSkyhookFriends()
+	int steamCount = RefreshFriends()
 	for ( int i = 0; i < steamCount; i++ )
 	{
 		Friend f
-		f.id = string( i )
-		f.name = GetSkyhookFriendName( i )
-		f.hardware = "PC"
+		string friendSteamId = GetFriendSteamID( i )
+		f.id = friendSteamId != "" ? friendSteamId : string( i )
+		f.name = GetFriendName( i )
+		f.hardware = "STEAM"
 		f.status = eFriendStatus.ONLINE_INGAME
-		f.ingame = GetSkyhookFriendInServer( i ) || GetSkyhookFriendInParty( i )
-		f.inparty = false
-		f.presence = GetSkyhookFriendStatus( i )
+		f.ingame = GetFriendInServer( i ) || GetFriendInParty( i )
+		f.inparty = (Skyhook_FindSteamPartyMemberIndexByUID( f.id ) >= 0)
+		f.presence = GetFriendStatus( i )
 		s_socialFile.friends.append( f )
 	}
 
@@ -524,11 +526,29 @@ void function FriendButton_Init( var button, Friend friend )
 	bool gotUserInfo = false
 	if ( !isOffline )
 	{
-		bool canInvite = !friend.inparty && GetParty().numFreeSlots > 0
+		bool canInvite = !friend.inparty && SteamParty_GetMemberCount() < 3
 
 		toolTipData.actionHint2 = canInvite ? "#A_BUTTON_INVITE" : ""
 
-		if ( friend.ingame && friend.hardware != "" && !friend.inparty )
+		if ( friend.hardware == "STEAM" && !friend.inparty )
+		{
+			int count = GetFriendCount()
+			for ( int i = 0; i < count; i++ )
+			{
+				if ( GetFriendSteamID( i ) == friend.id )
+				{
+					bool canJoin = GetFriendCanJoin( i ) || GetFriendCanJoinParty( i )
+					toolTipData.actionHint3 = canJoin ? "#X_BUTTON_JOIN" : ""
+					gotUserInfo = true
+					RuiSetBool( rui, "partyInMatch", GetFriendInServer( i ) )
+					RuiSetBool( rui, "partyIsFull", false )
+					RuiSetString( rui, "privacy", canJoin ? "open" : "invite" )
+					RuiSetInt( rui, "timeInMatch", 0 )
+					break
+				}
+			}
+		}
+		else if ( friend.ingame && friend.hardware != "" && !friend.inparty )
 		{
 			CommunityUserInfo ornull userInfo = GetUserInfo( friend.hardware, friend.id )
 			if ( userInfo != null )
@@ -609,13 +629,14 @@ bool function MyFriendButton_OnKeyPress( var button, int keyId, bool isDown )
 	Friend friend
 	friend.status = eFriendStatus.ONLINE_INGAME
 	friend.name = GetPlayerName()
-	friend.hardware = ""
+	friend.hardware = "STEAM"
 	friend.ingame = true
-	friend.id = GetPlayerUID()
+	string localSteamId = GetLocalSteamID()
+	friend.id = localSteamId != "" ? localSteamId : GetPlayerUID()
 
-	Party party = GetParty()
-	friend.presence = Localize( "#PARTY_N_N", party.numClaimedSlots, party.numSlots )
-	friend.inparty = party.numClaimedSlots > 0
+	int partyCount = SteamParty_GetMemberCount()
+	friend.presence = Localize( "#PARTY_N_N", partyCount > 0 ? partyCount : 1, 3 )
+	friend.inparty = SteamParty_IsInParty()
 
 	InspectFriend( friend )
 
@@ -657,21 +678,38 @@ void function FriendButton_OnJoin( var panel, var button, int index )
 	if ( friendIdx < 0 || friendIdx >= s_socialFile.friends.len() )
 		return
 
-	if ( GetSkyhookFriendCanJoin( friendIdx ) || GetSkyhookFriendCanJoinParty( friendIdx ) )
+	if ( GetFriendCanJoin( friendIdx ) || GetFriendCanJoinParty( friendIdx ) )
 	{
 		EmitUISound( "menu_accept" )
-		ConnectToSkyhookFriend( friendIdx )
+		ConnectToFriend( friendIdx )
 		CloseActiveMenuNoParms()
 	}
 }
 
+
+bool function TryConnectToSteamFriendByUID( string uid )
+{
+	if ( uid == "" )
+		return false
+
+	int count = GetFriendCount()
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( GetFriendSteamID( i ) == uid && (GetFriendCanJoin( i ) || GetFriendCanJoinParty( i )) )
+		{
+			ConnectToFriend( i )
+			return true
+		}
+	}
+	return false
+}
 
 void function OnJoinUserDialogResult( int result )
 {
 	switch ( result )
 	{
 		case eDialogResult.YES:
-			if ( JoinUserParty( s_socialFile.actionFriend.hardware, s_socialFile.actionFriend.id, false ) )
+			if ( TryConnectToSteamFriendByUID( s_socialFile.actionFriend.id ) )
 			{
 				HudElem_SetRuiArg( s_socialFile.actionButton, "actionString", "#JOIN_SUCCESS" )
 				CloseActiveMenuNoParms()
@@ -693,8 +731,9 @@ void function OnLeavePartyDialogResult( int result )
 			if ( IsInParty( s_socialFile.actionFriend.id ) )
 				return
 
+			SteamParty_Leave()
 			HudElem_SetRuiArg( s_socialFile.actionButton, "actionSendTime", Time(), eRuiArgType.GAMETIME )
-			if ( JoinUserParty( s_socialFile.actionFriend.hardware, s_socialFile.actionFriend.id, false ) )
+			if ( TryConnectToSteamFriendByUID( s_socialFile.actionFriend.id ) )
 			{
 				HudElem_SetRuiArg( s_socialFile.actionButton, "actionString", "#JOIN_SUCCESS" )
 				CloseActiveMenuNoParms()
@@ -719,7 +758,7 @@ void function OnBringPartyDialogResult( int result )
 				return
 
 			HudElem_SetRuiArg( s_socialFile.actionButton, "actionSendTime", Time(), eRuiArgType.GAMETIME )
-			if ( JoinUserParty( s_socialFile.actionFriend.hardware, s_socialFile.actionFriend.id, true ) )
+			if ( TryConnectToSteamFriendByUID( s_socialFile.actionFriend.id ) )
 			{
 				HudElem_SetRuiArg( s_socialFile.actionButton, "actionString", "#JOIN_SUCCESS" )
 				CloseActiveMenuNoParms()
@@ -753,7 +792,7 @@ void function FriendButton_OnInspect( var panel, var button, int index )
 void function FriendButton_OnGetFocus( var panel, var button, int index )
 {
 	Friend friend = s_socialFile.friends[index]
-	if ( friend.hardware != "" && friend.id != "" )
+	if ( friend.hardware != "" && friend.hardware != "STEAM" && friend.id != "" )
 		CommunityUserInfo ornull userInfo = GetUserInfo( friend.hardware, friend.id )
 }
 
@@ -772,13 +811,13 @@ void function OnPartyPrivacyButton_Activate( var button )
 
 	if ( GetConVarString( "party_privacy" ) == "open" )
 	{
-		//HudElem_SetRuiArg( s_socialFile.partyPrivacyButton, "buttonText", Localize( "#PARTY_PRIVACY_N", Localize( "#SETTING_INVITE") ) )
 		SetConVarString( "party_privacy", "invite" )
+		SteamParty_SetPrivacy( true )
 	}
 	else
 	{
-		//HudElem_SetRuiArg( s_socialFile.partyPrivacyButton, "buttonText", Localize( "#PARTY_PRIVACY_N", Localize( "#SETTING_OPEN") ) )
 		SetConVarString( "party_privacy", "open" )
+		SteamParty_SetPrivacy( false )
 	}
 }
 
@@ -805,28 +844,17 @@ void function OnLastSquadInvitePrivacyButton_Activate( var button )
 void function UpdateSteamButton()
 {
 	var button = s_socialFile.steamButton
-	Hud_Show( button )
-
-	int linkStatus = GetSteamAccountStatus();
-	if ( linkStatus == -1 )
+	if ( IsSteamReady() )
+	{
+		Hud_SetLocked( button, false )
+		Hud_Show( button )
+		HudElem_SetRuiArg( s_socialFile.steamButton, "buttonText", "INVITE STEAM FRIENDS" )
+	}
+	else
 	{
 		Hud_SetLocked( button, true )
 		Hud_Hide( button )
 		HudElem_SetRuiArg( s_socialFile.steamButton, "buttonText", "" )
-	}
-	else if ( linkStatus == 0 )
-	{
-		// printt( "account unlinked - prompting to log in!" )
-		Hud_SetLocked( button, false )
-		Hud_Show( button )
-		HudElem_SetRuiArg( s_socialFile.steamButton, "buttonText", "LINK_STEAM_BUTTON" )
-	}
-	else if ( linkStatus == 1 )
-	{
-		// printt( "account linked - prompting to log out! setting button text to " + GetConVarString( "steam_name" ) )
-		Hud_SetLocked( button, false )
-		Hud_Show( button )
-		HudElem_SetRuiArg( s_socialFile.steamButton, "buttonText", Localize( "#STEAM_ACCOUNT_LINKED", GetConVarString( "steam_name" ) ) )
 	}
 }
 #endif
@@ -834,34 +862,15 @@ void function UpdateSteamButton()
 #if PC_PROG
 void function OnSteamLinkButton_Activate( var button )
 {
-	int linkStatus = GetSteamAccountStatus();
-	if ( linkStatus == -1 )
+	if ( IsSteamReady() )
 	{
-	}
-	else if ( linkStatus == 0 )
-	{
-		LinkSteamAccount()
-	}
-	else if ( linkStatus == 1 )
-	{
-		ConfirmDialogData data
-		data.headerText = "#UNLINK_STEAM_HEADER"
-		data.messageText = "#UNLINK_STEAM_MESSAGE"
-		data.contextImage = $"ui/menu/common/dialog_notice"
-		data.resultCallback = OnUnlinkSteamAccountResult
-		data.noText = ["#B_BUTTON_NO", "#NO"]
-
-		OpenConfirmDialogFromData( data )
-		AdvanceMenu( GetMenu( "ConfirmDialog" ) )
+		SteamParty_OpenInviteDialog()
 	}
 }
 
 void function OnUnlinkSteamAccountResult( int result )
 {
-	if ( result != eDialogResult.YES )
-		return
-
-	UnlinkSteamAccount()
+	// Legacy Origin-Steam unlinking removed; Steam is the primary platform.
 }
 
 #endif
@@ -955,11 +964,11 @@ void function PreviewFriendCosmetics( bool isForLocalPlayer, CommunityUserInfo o
 
 void function InviteFriend( Friend friend )
 {
-	array<string> ids
-	ids.append( friend.id )
+	if ( friend.id == "" )
+		return
 
-	printt( " InviteFriend id:", ids[0] )
-	DoInviteToParty( ids )
+	printt( "InviteFriend (Steam) id:", friend.id )
+	SteamParty_InviteSteamID( friend.id )
 }
 
 
@@ -1012,19 +1021,152 @@ void function InspectMenu_OnOpen()
 }
 
 
+int function Skyhook_FindSteamPartyMemberIndexByUID( string uid )
+{
+	if ( uid == "" )
+		return -1
+
+	int count = SteamParty_GetMemberCount()
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( SteamParty_GetMemberSteamID( i ) == uid )
+			return i
+	}
+	return -1
+}
+
+ItemFlavor ornull function Skyhook_ResolveUIFlavorOrNull( string refOrGuid, int expectedType )
+{
+	if ( refOrGuid == "" )
+		return null
+
+	int guid = ConvertItemFlavorGUIDStringToGUID( refOrGuid )
+	if ( IsValidItemFlavorGUID( guid ) )
+	{
+		ItemFlavor flav = GetItemFlavorByGUID( guid )
+		if ( ItemFlavor_GetType( flav ) == expectedType )
+			return flav
+	}
+
+	if ( IsValidItemFlavorHumanReadableRef( refOrGuid ) )
+	{
+		ItemFlavor flav = GetItemFlavorByHumanReadableRef( refOrGuid )
+		if ( ItemFlavor_GetType( flav ) == expectedType )
+			return flav
+	}
+
+	return null
+}
+
+void function PreviewSteamPartyFriendCosmetics( int partyIdx )
+{
+	Signal( uiGlobal.signalDummy, "HaltPreviewFriendCosmetics" )
+	EndSignal( uiGlobal.signalDummy, "HaltPreviewFriendCosmetics" )
+
+	SetupMenuGladCard( s_inspectFile.combinedCard, "card", false )
+
+	string memberName = SteamParty_GetMemberName( partyIdx )
+	string legendRef  = SteamParty_GetMemberLegend( partyIdx )
+	string skinRef    = SteamParty_GetMemberSkin( partyIdx )
+
+	SendMenuGladCardPreviewString( eGladCardPreviewCommandType.NAME, 0, memberName )
+
+	ItemFlavor ornull charOrNull = Skyhook_ResolveUIFlavorOrNull( legendRef, eItemType.character )
+	if ( charOrNull == null )
+		charOrNull = GetItemFlavorByHumanReadableRef( "character_lifeline" )
+	ItemFlavor character = expect ItemFlavor( charOrNull )
+	SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.CHARACTER, 0, character )
+
+	ItemFlavor ornull skinOrNull = Skyhook_ResolveUIFlavorOrNull( skinRef, eItemType.character_skin )
+	if ( skinOrNull != null && CharacterSkin_GetCharacterFlavor( expect ItemFlavor( skinOrNull ) ) != character )
+		skinOrNull = null
+	if ( skinOrNull == null )
+		skinOrNull = GetDefaultItemFlavorForLoadoutSlot( EHI_null, Loadout_CharacterSkin( character ) )
+	ItemFlavor skin = expect ItemFlavor( skinOrNull )
+	SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.SKIN, 0, skin )
+
+	RunClientScript( "UIToClient_PreviewCharacterSkin", ItemFlavor_GetNetworkIndex_DEPRECATED( skin ), ItemFlavor_GetNetworkIndex_DEPRECATED( character ) )
+
+	ItemFlavor frame = GetDefaultItemFlavorForLoadoutSlot( EHI_null, Loadout_GladiatorCardFrame( character ) )
+	SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.FRAME, 0, frame )
+
+	ItemFlavor stance = GetDefaultItemFlavorForLoadoutSlot( EHI_null, Loadout_GladiatorCardStance( character ) )
+	SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.STANCE, 0, stance )
+
+	for ( int badgeIndex = 0; badgeIndex < GLADIATOR_CARDS_NUM_BADGES; badgeIndex++ )
+	{
+		ItemFlavor badge = GetDefaultItemFlavorForLoadoutSlot( EHI_null, Loadout_GladiatorCardBadge( character, badgeIndex ) )
+		SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.BADGE, badgeIndex, badge, 0 )
+	}
+
+	for ( int trackerIndex = 0; trackerIndex < GLADIATOR_CARDS_NUM_TRACKERS; trackerIndex++ )
+	{
+		ItemFlavor tracker = GetDefaultItemFlavorForLoadoutSlot( EHI_null, Loadout_GladiatorCardStatTracker( character, trackerIndex ) )
+		int val = (trackerIndex == 0) ? SteamParty_GetMemberKills( partyIdx ) : 0
+		SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.TRACKER, trackerIndex, tracker, val )
+	}
+
+	SendMenuGladCardPreviewCommand( eGladCardPreviewCommandType.RANKED_SHOULD_SHOW, 0, null )
+
+	OnThreadEnd( void function() {
+		SetupMenuGladCard( null, "", false )
+	} )
+
+	WaitForever()
+}
+
 void function OnUserInfoUpdated( string hardware, string id )
 {
-	bool isForLocalPlayer = (s_socialFile.actionFriend.id == GetPlayerUID())
+	string localSteamId = GetLocalSteamID()
+	bool isForLocalPlayer = (s_socialFile.actionFriend.id == GetPlayerUID()) || (localSteamId != "" && s_socialFile.actionFriend.id == localSteamId)
 
-	if ( (s_socialFile.actionFriend.hardware == "" && !isForLocalPlayer) || s_socialFile.actionFriend.id == "" )
+	if ( s_socialFile.actionFriend.id == "" )
+	{
+		Hud_SetVisible( s_inspectFile.statsSummaryPanel, false )
+		Hud_SetVisible( s_inspectFile.statsSeasonButton, false )
 		return
+	}
+
+	if ( !isForLocalPlayer )
+	{
+		int steamIdx = Skyhook_FindSteamPartyMemberIndexByUID( s_socialFile.actionFriend.id )
+		if ( steamIdx >= 0 )
+		{
+			thread PreviewSteamPartyFriendCosmetics( steamIdx )
+
+			Hud_SetVisible( s_inspectFile.statsSummaryPanel, true )
+			Hud_SetVisible( s_inspectFile.statsSeasonButton, false )
+			StatCard_UpdateAndDisplayRemoteStats(
+				s_inspectFile.statsSummaryRui,
+				SteamParty_GetMemberLevel( steamIdx ),
+				SteamParty_GetMemberXP( steamIdx ),
+				SteamParty_GetMemberKills( steamIdx ),
+				SteamParty_GetMemberDeaths( steamIdx ),
+				SteamParty_GetMemberWins( steamIdx ),
+				SteamParty_GetMemberDamage( steamIdx ),
+				SteamParty_GetMemberMatches( steamIdx )
+			)
+			return
+		}
+
+		if ( s_socialFile.actionFriend.hardware == "" )
+		{
+			Hud_SetVisible( s_inspectFile.statsSummaryPanel, false )
+			Hud_SetVisible( s_inspectFile.statsSeasonButton, false )
+			return
+		}
+	}
 
 	CommunityUserInfo ornull userInfoOrNull
 	if ( !isForLocalPlayer )
 	{
 		userInfoOrNull = GetUserInfo( s_socialFile.actionFriend.hardware, s_socialFile.actionFriend.id )
 		if ( userInfoOrNull == null )
-			return // todo(bm): display spinner
+		{
+			Hud_SetVisible( s_inspectFile.statsSummaryPanel, false )
+			Hud_SetVisible( s_inspectFile.statsSeasonButton, false )
+			return
+		}
 	}
 
 	thread PreviewFriendCosmetics( isForLocalPlayer, userInfoOrNull )
@@ -1061,16 +1203,18 @@ void function InspectMenu_OnClose()
 void function OnViewProfile( var button )
 {
 	#if PC_PROG
-		if ( !Origin_IsOverlayAvailable() )
+		if ( !Steam_IsOverlayAvailable() )
 		{
 			ConfirmDialogData dialogData
-			dialogData.headerText = ""
-			dialogData.messageText = "#ORIGIN_INGAME_REQUIRED"
+			dialogData.headerText = "Steam Overlay Unavailable"
+			dialogData.messageText = "Enable the Steam Overlay in Steam settings to view player profiles."
 			dialogData.contextImage = $"ui/menu/common/dialog_notice"
 
 			OpenOKDialogFromData( dialogData )
 			return
 		}
+		Steam_OpenUserProfileOverlay( s_socialFile.actionFriend.id )
+		return
 	#endif
 
 	ShowPlayerProfileCardForUID( s_socialFile.actionFriend.id )

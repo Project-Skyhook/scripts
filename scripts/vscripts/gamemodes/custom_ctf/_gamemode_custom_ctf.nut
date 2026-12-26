@@ -93,7 +93,89 @@ void function _CustomCTF_Init()
     if(GLOBAL_CHAT_ENABLED)
         AddClientCommandCallback("say", ClientCommand_Say)
 
+    SkyhookBots_RegisterObjectiveProvider( CustomCTF_GetBotObjective )
+
     thread RUNCTF()
+}
+
+BotModeObjective function CustomCTF_GetBotObjective( entity bot )
+{
+    BotModeObjective obj
+    if ( !IsValid( bot ) || !IsAlive( bot ) || file.ctfState != eCTFState.IN_PROGRESS )
+        return obj
+
+    int team = bot.GetTeam()
+    CTFPoint myFlag = ( team == TEAM_IMC ) ? IMCPoint : MILITIAPoint
+    CTFPoint enemyFlag = ( team == TEAM_IMC ) ? MILITIAPoint : IMCPoint
+
+    if ( !IsValid( myFlag.pole ) || !IsValid( enemyFlag.pole ) )
+        return obj
+
+    obj.valid = true
+    obj.goalType = 9 // BOT_GOAL_OBJECTIVE
+    obj.duration = 2.0
+
+    // 1. We are carrying the enemy flag -> sprint home to score!
+    if ( enemyFlag.pickedup && enemyFlag.holdingplayer == bot )
+    {
+        obj.targetPos = myFlag.spawn
+        obj.label = "CTF: Score Flag!"
+        return obj
+    }
+
+    // 2. Friendly flag is dropped -> rush to return it!
+    if ( myFlag.dropped && IsValid( myFlag.pole ) )
+    {
+        obj.targetPos = myFlag.pole.GetOrigin()
+        obj.label = "CTF: Return Flag"
+        return obj
+    }
+
+    // 3. Enemy is carrying our flag -> defenders intercept the carrier!
+    if ( myFlag.pickedup && IsValid( myFlag.holdingplayer ) && IsAlive( myFlag.holdingplayer ) )
+    {
+        bool isInterceptor = ( bot.GetEntIndex() % 2 == 0 ) || Distance2D( bot.GetOrigin(), myFlag.holdingplayer.GetOrigin() ) < 1800.0
+        if ( isInterceptor )
+        {
+            obj.targetPos = myFlag.holdingplayer.GetOrigin()
+            obj.label = "CTF: Hunt Carrier"
+            return obj
+        }
+    }
+
+    // 4. Teammate is carrying enemy flag -> escort them back to base!
+    if ( enemyFlag.pickedup && IsValid( enemyFlag.holdingplayer ) && IsAlive( enemyFlag.holdingplayer ) )
+    {
+        vector carrierPos = enemyFlag.holdingplayer.GetOrigin()
+        vector toHome = Normalize( myFlag.spawn - carrierPos )
+        vector side = <-toHome.y, toHome.x, 0.0>
+        float sideSign = ( bot.GetEntIndex() % 2 == 0 ) ? 1.0 : -1.0
+        obj.targetPos = carrierPos + toHome * 260.0 + side * ( sideSign * 180.0 )
+        obj.label = "CTF: Escort Carrier"
+        return obj
+    }
+
+    // 5. Split team roles: 65% Attack enemy flag (with flank lanes), 35% Defend base/mid!
+    int roleMod = bot.GetEntIndex() % 3
+    if ( roleMod == 0 )
+    {
+        vector toMid = Normalize( enemyFlag.spawn - myFlag.spawn )
+        vector flank = <-toMid.y, toMid.x, 0.0>
+        float fSign = ( bot.GetEntIndex() % 2 == 0 ) ? 1.0 : -1.0
+        obj.targetPos = myFlag.spawn + toMid * 420.0 + flank * ( fSign * 220.0 )
+        obj.label = "CTF: Defend Base"
+    }
+    else
+    {
+        vector flagPos = enemyFlag.dropped ? enemyFlag.pole.GetOrigin() : enemyFlag.spawn
+        vector toFlag = Normalize( flagPos - bot.GetOrigin() )
+        vector flank = <-toFlag.y, toFlag.x, 0.0>
+        float fSign = ( roleMod == 1 ) ? 1.0 : -1.0
+        float d = Distance2D( bot.GetOrigin(), flagPos )
+        obj.targetPos = ( d > 650.0 ) ? ( flagPos + flank * ( fSign * 260.0 ) ) : flagPos
+        obj.label = "CTF: Capture Flag"
+    }
+    return obj
 }
 
 // Register location settings from sh_ file
@@ -223,7 +305,7 @@ bool function ClientCommand_SetPlayerClass(entity player, array<string> args)
 
     // set players classid for next spawn and every spawn after that
     player.p.CTFClassID = classid
-    player.SetPersistentVar( "gen", classid )
+    SkyhookPersistence_SetIntPref( player, "pref.ctf_class", classid )
 
     return true
 }
@@ -1127,9 +1209,13 @@ void function _OnPlayerConnected(entity player)
 
     Remote_CallFunction_NonReplay(player, "ServerCallback_CTF_SetObjectiveText", CTF_SCORE_GOAL_TO_WIN)
 
-    // why gen
-    int SavedPlayerClass = player.GetPersistentVarAsInt( "gen" )
-    if (SavedPlayerClass > NUMBER_OF_CLASS_SLOTS || SavedPlayerClass < 0)
+    int SavedPlayerClass = SkyhookPersistence_GetIntPref( player, "pref.ctf_class", 0 )
+    if ( player.IsBot() )
+    {
+        SavedPlayerClass = RandomInt( NUMBER_OF_CLASS_SLOTS )
+        SkyhookBots_AssignLegendToBot( player, false )
+    }
+    if (SavedPlayerClass >= NUMBER_OF_CLASS_SLOTS || SavedPlayerClass < 0)
         SavedPlayerClass = 0
 
     player.p.CTFClassID = SavedPlayerClass
@@ -1700,6 +1786,7 @@ entity function CreateRingBoundary(LocationSettingsCTF location)
 
     CTF.ringCenter = bubbleCenter
     CTF.ringRadius = bubbleRadius
+    SkyhookBot_SetArenaBounds( true, bubbleCenter, bubbleRadius )
 
     entity bubbleShield = CreateEntity( "prop_dynamic" )
     bubbleShield.SetValueForModelKey( BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )

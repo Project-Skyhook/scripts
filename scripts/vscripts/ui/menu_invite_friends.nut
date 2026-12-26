@@ -45,12 +45,21 @@ void function InviteFriendsMenu_OnOpen()
 
 void function InviteFriendsMenu_Update()
 {
-	file.friendsData = GetFriendsData( true )
-	if ( !file.friendsData.isValid )
-		return // TEMP HACK
-
 	file.friends.clear()
-	file.friends.extend( file.friendsData.friends )
+
+	int steamCount = RefreshFriends()
+	for ( int i = 0; i < steamCount; i++ )
+	{
+		Friend f
+		string sid = GetFriendSteamID( i )
+		f.id = sid != "" ? sid : string( i )
+		f.name = GetFriendName( i )
+		f.hardware = "STEAM"
+		f.status = eFriendStatus.ONLINE_INGAME
+		f.ingame = GetFriendInServer( i ) || GetFriendInParty( i )
+		f.presence = GetFriendStatus( i )
+		file.friends.append( f )
+	}
 
 	Hud_InitGridButtons( file.friendList, file.friends.len() )
 	var scrollPanel = Hud_GetChild( file.friendList, "ScrollPanel" )

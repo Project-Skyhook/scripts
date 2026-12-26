@@ -1366,6 +1366,12 @@ void function OnNPCKilled( entity victim, entity attacker, var damageInfo )
 }
 void function StatsHook_PlayerRespawnedTeammate( entity respawnCaller, entity respawningPlayer )
 {
+	if ( ShouldGatherStats( respawnCaller ) )
+		__IncrementStat_Int( respawnCaller, ResolveStatEntry( CAREER_STATS.times_respawned_ally ), 1 )
+
+	AddXP( respawnCaller, XP_TYPE.RESPAWN_ALLY, 1 )
+	SkyhookPersistence_OnPlayerRespawnedTeammate( respawnCaller, respawningPlayer )
+
 	if ( GetCurrentPlaylistVarInt( "valentines_event", 0 ) > 0 )
 		__IncrementStat_Int( respawnCaller, ResolveStatEntry( CAREER_STATS.valentines_revives_and_respawns ), 1 )
 

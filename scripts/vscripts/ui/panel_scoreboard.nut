@@ -212,10 +212,10 @@ void function OnPostGameScoreboardRow_Activate( var button )
 	if ( xuid != "" )
 	{
 		#if PC_PROG
-			if ( Origin_IsOverlayAvailable() )
-				ShowPlayerProfileCardForUID( file.buttonXuids[ button ] )
+			if ( Steam_IsOverlayAvailable() )
+				Steam_OpenUserProfileOverlay( xuid )
 		#else
-			ShowPlayerProfileCardForUID( file.buttonXuids[ button ] )
+			Steam_OpenUserProfileOverlay( xuid )
 		#endif
 	}
 }
@@ -223,7 +223,7 @@ void function OnPostGameScoreboardRow_Activate( var button )
 bool function IsPostGameViewProfileValid()
 {
 	#if PC_PROG
-		if ( !Origin_IsOverlayAvailable() )
+		if ( !Steam_IsOverlayAvailable() )
 			return false
 	#endif // PC_PROG
 

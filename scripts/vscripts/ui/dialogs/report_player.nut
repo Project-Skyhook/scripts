@@ -66,7 +66,13 @@ void function ClientToUI_ShowReportPlayerDialog( string playerName, string playe
 	#endif
 
 	if ( ver == 1 )
-		ShowPlayerProfileCardForUID( file.reportPlayerUID )
+	{
+		#if PC_PROG
+			Steam_OpenUserProfileOverlay( file.reportPlayerUID )
+		#else
+			ShowPlayerProfileCardForUID( file.reportPlayerUID )
+		#endif
+	}
 	else if ( ver == 2 )
 		AdvanceMenu( GetMenu( "ReportPlayerDialog" ) )
 }
@@ -145,16 +151,17 @@ void function ReportOtherButton_OnActivate( var button )
 		{
 			CloseActiveMenu( true, true )
 
-			if ( !Origin_IsOverlayAvailable() )
+			if ( !Steam_IsOverlayAvailable() )
 			{
 				ConfirmDialogData dialogData
-				dialogData.headerText = ""
-				dialogData.messageText = "#ORIGIN_INGAME_REQUIRED"
+				dialogData.headerText = "Steam Overlay Unavailable"
+				dialogData.messageText = "Enable the Steam Overlay in Steam settings to view player profiles."
 				dialogData.contextImage = $"ui/menu/common/dialog_notice"
 
 				OpenOKDialogFromData( dialogData )
+				return
 			}
-			ShowPlayerProfileCardForUID( file.reportPlayerUID )
+			Steam_OpenUserProfileOverlay( file.reportPlayerUID )
 		}
 	#else
 		CloseActiveMenu( true, true )

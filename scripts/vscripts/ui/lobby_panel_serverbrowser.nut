@@ -51,6 +51,24 @@ struct FriendListing
 	string statusText
 }
 
+global struct ServerListing
+{
+	int svServerID
+	string svListKey
+	string svServerName
+	string svMapName
+	string svPlaylist
+	string svDescription
+	int svMaxPlayers
+	int svCurrentPlayers
+	int svPing
+	string svRegion
+	int svTickRate
+	string svTransport
+	int svFriendCount
+	string svFriendNames
+}
+
 struct
 {
 	var menu
@@ -520,7 +538,7 @@ void function ServerBrowser_FriendBtnClicked( var button )
 	file.selectedFriendIdx = fl.friendIdx
 
 	// 1-click Join whenever the friend is in a joinable match OR joinable Steam Party!
-	if ( fl.canJoin || GetSkyhookFriendCanJoinParty( fl.friendIdx ) )
+	if ( fl.canJoin || GetFriendCanJoinParty( fl.friendIdx ) )
 	{
 		if ( fl.inServer )
 		{
@@ -528,7 +546,7 @@ void function ServerBrowser_FriendBtnClicked( var button )
 		}
 		else
 		{
-			ConnectToSkyhookFriend( fl.friendIdx )
+			ConnectToFriend( fl.friendIdx )
 		}
 		return
 	}
@@ -1216,18 +1234,18 @@ void function ServerBrowser_RenderCurrentPage()
 void function ServerBrowser_ReloadFriends()
 {
 	m_vFriendList.clear()
-	int count = RefreshSkyhookFriends()
+	int count = RefreshFriends()
 	for ( int i = 0; i < count; i++ )
 	{
 		FriendListing fl
 		fl.friendIdx = i
-		fl.name = GetSkyhookFriendName( i )
-		fl.inServer = GetSkyhookFriendInServer( i )
-		fl.canJoin = GetSkyhookFriendCanJoin( i )
-		fl.serverName = GetSkyhookFriendServerName( i )
-		fl.mapName = GetSkyhookFriendMap( i )
-		fl.playlist = GetSkyhookFriendPlaylist( i )
-		fl.statusText = GetSkyhookFriendStatus( i )
+		fl.name = GetFriendName( i )
+		fl.inServer = GetFriendInServer( i )
+		fl.canJoin = GetFriendCanJoin( i )
+		fl.serverName = GetFriendServerName( i )
+		fl.mapName = GetFriendMap( i )
+		fl.playlist = GetFriendPlaylist( i )
+		fl.statusText = GetFriendStatus( i )
 		m_vFriendList.append( fl )
 	}
 }
@@ -1365,7 +1383,7 @@ void function ServerBrowser_ConnectToFriendThread( int friendIdx )
 
 	Hud_SetVisible( connPanel, false )
 
-	ConnectToSkyhookFriend( friendIdx )
+	ConnectToFriend( friendIdx )
 }
 
 int function MS_GetPlayerCount()

@@ -20,6 +20,7 @@ struct
 	var datacenterButton
 
 	var serversButton
+	var socialButton
 	var playersButton
 } file
 
@@ -107,6 +108,15 @@ void function InitLobbyMenu( var newMenuArg )
 	HudElem_SetRuiArg( postGameButton, "icon", $"rui/menu/lobby/postgame_icon" )
 	HudElem_SetRuiArg( postGameButton, "shortcutText", "%[BACK|TAB]%" )
 	Hud_AddEventHandler( postGameButton, UIE_CLICK, PostGameButton_OnActivate )
+
+	var socialButton = Hud_GetChild( menu, "SocialButton" )
+	file.socialButton = socialButton
+	ToolTipData socialToolTip
+	socialToolTip.descText = "#MENU_TITLE_FRIENDS"
+	Hud_SetToolTipData( socialButton, socialToolTip )
+	HudElem_SetRuiArg( socialButton, "icon", $"rui/menu/lobby/friends_icon" )
+	HudElem_SetRuiArg( socialButton, "shortcutText", "%[STICK2|]%" )
+	Hud_AddEventHandler( socialButton, UIE_CLICK, SocialButton_OnActivate )
 
 	var playersButton = Hud_GetChild( menu, "PlayersButton" )
 	file.playersButton = playersButton
@@ -314,6 +324,7 @@ void function UpdateCornerButtons()
 	else
 		Hud_SetX( postGameButton, Hud_GetBaseX( postGameButton ) - Hud_GetWidth( postGameButton ) - Hud_GetBaseX( postGameButton ) )
 
+	Hud_SetVisible( file.socialButton, isPlayPanelActive )
 	Hud_SetVisible( file.playersButton, isPlayPanelActive )
 	Hud_SetVisible( file.serversButton, isPlayPanelActive )
 	Hud_SetVisible( file.gameMenuButton, isPlayPanelActive )
@@ -322,6 +333,20 @@ void function UpdateCornerButtons()
 	Hud_SetVisible( accessibilityHint, isPlayPanelActive && IsAccessibilityChatHintEnabled() )
 
 	Hud_SetEnabled( file.gameMenuButton, !IsDialog( GetActiveMenu() ) )
+
+	int count = GetFriendCount()
+	if ( count > 0 )
+	{
+		HudElem_SetRuiArg( file.socialButton, "buttonText", "" + count )
+		Hud_SetWidth( file.socialButton, Hud_GetBaseWidth( file.socialButton ) * 2 )
+		InitButtonRCP( file.socialButton )
+	}
+	else
+	{
+		HudElem_SetRuiArg( file.socialButton, "buttonText", "" )
+		Hud_ReturnToBaseSize( file.socialButton )
+		InitButtonRCP( file.socialButton )
+	}
 
 	Hud_SetVisible( file.datacenterButton, false )
 
@@ -354,6 +379,7 @@ void function RegisterInputs()
 	if ( file.inputsRegistered )
 		return
 
+	RegisterButtonPressedCallback( BUTTON_STICK_RIGHT, SocialButton_OnActivate )
 	RegisterButtonPressedCallback( BUTTON_START, GameMenuButton_OnActivate )
 	RegisterButtonPressedCallback( BUTTON_BACK, PostGameButton_OnActivate )
 	RegisterButtonPressedCallback( KEY_TAB, PostGameButton_OnActivate )
@@ -367,11 +393,24 @@ void function DeregisterInputs()
 	if ( !file.inputsRegistered )
 		return
 
+	DeregisterButtonPressedCallback( BUTTON_STICK_RIGHT, SocialButton_OnActivate )
 	DeregisterButtonPressedCallback( BUTTON_START, GameMenuButton_OnActivate )
 	DeregisterButtonPressedCallback( BUTTON_BACK, PostGameButton_OnActivate )
 	DeregisterButtonPressedCallback( KEY_TAB, PostGameButton_OnActivate )
 	DeregisterButtonPressedCallback( KEY_ENTER, OnLobbyMenu_FocusChat )
 	file.inputsRegistered = false
+}
+
+
+void function SocialButton_OnActivate( var button )
+{
+	if ( IsDialog( GetActiveMenu() ) )
+		return
+
+	if ( !IsTabPanelActive( GetPanel( "PlayPanel" ) ) )
+		return
+
+	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
 
 
@@ -431,7 +470,7 @@ void function OnLobbyMenu_PostGameOrChat( var button )
 		{
 			if ( Time() - startTime > HOLD_FOR_CHAT_DELAY )
 			{
-				if ( GetPartySize() > 1 )
+				if ( SteamParty_GetMemberCount() > 1 )
 				{
 					printt( "starting message mode", Hud_IsEnabled( GetLobbyChatBox() ) )
 					Hud_StartMessageMode( GetLobbyChatBox() )
@@ -487,7 +526,7 @@ void function OnLobbyMenu_FocusChat( var panel )
 		if ( !IsTabPanelActive( GetPanel( "PlayPanel" ) ) )
 			return
 
-		if ( GetPartySize() > 1 )
+		if ( SteamParty_GetMemberCount() > 1 )
 		{
 			var playPanel = Hud_GetChild( file.menu, "PlayPanel" )
 			var textChat  = Hud_GetChild( playPanel, "ChatRoomTextChat" )

@@ -46,6 +46,57 @@ void function _CustomTDM_Init()
         AddClientCommandCallback("tgive", ClientCommand_GiveWeapon)
     }
 
+    SkyhookBots_RegisterObjectiveProvider( CustomTDM_GetBotObjective )
+}
+
+BotModeObjective function CustomTDM_GetBotObjective( entity bot )
+{
+    BotModeObjective obj
+    if ( !IsValid( bot ) || !IsAlive( bot ) || file.tdmState != eTDMState.IN_PROGRESS )
+        return obj
+
+    entity nearest = SkyhookBots_FindNearestEnemy( bot )
+    if ( !IsValid( nearest ) )
+        return obj
+
+    obj.valid = true
+    obj.goalType = 9 // BOT_GOAL_OBJECTIVE
+    obj.duration = 1.8
+
+    if ( IsGunGameMode() )
+    {
+        // Detect melee/knife tier in Gun Game so bots sprint-slide-melee instead of hesitating
+        entity act = bot.GetActiveWeapon( eActiveInventorySlot.mainHand )
+        if ( IsValid( act ) && act.GetWeaponClassName().find( "melee" ) >= 0 )
+        {
+            obj.meleeOnly = true
+            obj.targetPos = nearest.GetOrigin()
+            obj.label = "GunGame: Melee Rush"
+            return obj
+        }
+        obj.targetPos = nearest.GetOrigin()
+        obj.label = "GunGame: Hunt"
+        return obj
+    }
+
+    // TDM: push enemy with natural per-bot flank offsets so squads don't single-file
+    vector ePos = nearest.GetOrigin()
+    float d = Distance2D( bot.GetOrigin(), ePos )
+    int role = bot.GetEntIndex() % 3
+    if ( d > 520.0 && role != 0 )
+    {
+        vector toE = Normalize( ePos - bot.GetOrigin() )
+        vector side = <-toE.y, toE.x, 0.0>
+        float sign = ( role == 1 ) ? 1.0 : -1.0
+        obj.targetPos = ePos + side * ( sign * 240.0 )
+        obj.label = ( role == 1 ) ? "TDM: Flank Left" : "TDM: Flank Right"
+    }
+    else
+    {
+        obj.targetPos = ePos
+        obj.label = "TDM: Push Fight"
+    }
+    return obj
 }
 
 // BEGIN CLIENT COMMANDS
@@ -134,10 +185,24 @@ void function RunTDM()
     WaitForGameState(eGameState.Playing)
     AddSpawnCallback("prop_dynamic", _OnPropDynamicSpawned)
 
+    bool firstMigratedRound = SkyhookMigration_IsRestoringMatch()
     for( ; ; )
     {
+        if ( firstMigratedRound && file.locationSettings.len() > 0 )
+        {
+            firstMigratedRound = false
+            int restoredLoc = SkyhookMigration_GetRestoredTDMLocationIndex()
+            if ( restoredLoc < 0 || restoredLoc >= file.locationSettings.len() )
+                restoredLoc = 0
+            file.selectedLocation = file.locationSettings[restoredLoc]
+            file.hasSelectedLocation = true
+            SkyhookMigration_SetTDMLocationIndex( restoredLoc )
+            StartRound( true )
+            continue
+        }
+        firstMigratedRound = false
         VotingPhase();
-        StartRound();
+        StartRound( false );
     }
     WaitForever()
 }
@@ -198,6 +263,7 @@ void function VotingPhase()
 
     file.selectedLocation = file.locationSettings[choice]
     file.hasSelectedLocation = true
+    SkyhookMigration_SetTDMLocationIndex( choice )
 
     foreach(player in GetPlayerArray())
     {
@@ -251,40 +317,43 @@ void function TDM_SafeDeployWeapons( entity player )
     }
 }
 
-void function StartRound()
+void function StartRound( bool skipIntroForMigration = false )
 {
-    file.inIntroCutscene = true
     SetGameState(eGameState.Playing)
 
-    foreach( player in GetPlayerArray() )
+    if ( !skipIntroForMigration )
     {
-        if( IsValid( player ) )
+        file.inIntroCutscene = true
+        foreach( player in GetPlayerArray() )
         {
-            if ( !player.IsBot() )
+            if( IsValid( player ) )
             {
-                thread ScreenFadeToFromBlack(player)
-                AddCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
+                if ( !player.IsBot() )
+                {
+                    thread ScreenFadeToFromBlack(player)
+                    AddCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
+                }
+                if ( IsAlive( player ) )
+                    TDM_SafeMakeInvincible( player )
+                TDM_SafeHolsterWeapons( player )
+                player.FreezeControlsOnServer()
             }
-            if ( IsAlive( player ) )
-                TDM_SafeMakeInvincible( player )
-            TDM_SafeHolsterWeapons( player )
-            player.FreezeControlsOnServer()
+
+        }
+        wait 1
+        foreach(player in GetPlayerArray())
+        {
+            if( IsValid( player ) && !player.IsBot() )
+                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoLocationIntroCutscene")
         }
 
+        foreach(player in GetPlayerArray())
+        {
+            if( IsValid( player ) && !player.IsBot() )
+                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 4, eTDMAnnounce.MAP_FLYOVER)
+        }
+        wait Deathmatch_GetIntroCutsceneSpawnDuration() * Deathmatch_GetIntroCutsceneNumSpawns()
     }
-    wait 1
-    foreach(player in GetPlayerArray())
-    {
-        if( IsValid( player ) && !player.IsBot() )
-            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoLocationIntroCutscene")
-    }
-
-    foreach(player in GetPlayerArray())
-    {
-        if( IsValid( player ) && !player.IsBot() )
-            Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 4, eTDMAnnounce.MAP_FLYOVER)
-    }
-    wait Deathmatch_GetIntroCutsceneSpawnDuration() * Deathmatch_GetIntroCutsceneNumSpawns()
 
     file.inIntroCutscene = false
     file.roundSpawnCursor = 0
@@ -295,9 +364,12 @@ void function StartRound()
         {
             if ( !player.IsBot() )
             {
-                thread ScreenFadeFromBlack(player, 0.5, 0.5)
+                if ( !skipIntroForMigration )
+                {
+                    thread ScreenFadeFromBlack(player, 0.5, 0.5)
+                    Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START)
+                }
                 RemoveCinematicFlag(player, CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO)
-                Remote_CallFunction_NonReplay(player, "ServerCallback_TDM_DoAnnouncement", 5, eTDMAnnounce.ROUND_START)
             }
             if ( !IsAlive( player ) )
                 _HandleRespawn( player )
@@ -307,7 +379,8 @@ void function StartRound()
             player.UnfreezeControlsOnServer()
             if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) ) )
                 player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
-            TpPlayerToSpawnPoint(player)
+            if ( !skipIntroForMigration || !SkyhookMigration_RestorePlayerIfPending( player ) )
+                TpPlayerToSpawnPoint(player)
         }
 
     }
@@ -321,7 +394,15 @@ void function StartRound()
         array<entity> squad = GetPlayerArrayOfTeam(team)
         //thread RespawnPlayersInDropshipAtPoint(squad, squad[0].GetOrigin(), squad[0].GetAngles())
     }
-    float endTime = Time() + GetCurrentPlaylistVarFloat("round_time", 480)
+    float roundDur = GetCurrentPlaylistVarFloat("round_time", 480)
+    if ( skipIntroForMigration )
+    {
+        float rem = SkyhookMigration_GetRestoredRoundTimeRemaining()
+        if ( rem > 5.0 )
+            roundDur = rem
+    }
+    float endTime = Time() + roundDur
+    SkyhookMigration_SetTDMRoundEndTime( endTime )
     while( Time() <= endTime )
     {
         if(file.tdmState == eTDMState.WINNER_DECIDED)

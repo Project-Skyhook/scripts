@@ -594,6 +594,33 @@ void function OnClientConnected( entity player )
 
 void function OnClientDisconnected( entity player )
 {
+	if ( IsValid( player ) )
+	{
+		// Synchronously detach any player parented to (or through) the
+		// disconnecting player (revives, executions, skydive follow, etc.)
+		// before the engine removes the player entity — otherwise removing
+		// an entity with an attached CPlayer triggers a fatal engine error.
+		player.ClearParent()
+		foreach ( entity other in GetPlayerArray() )
+		{
+			if ( !IsValid( other ) || other == player )
+				continue
+
+			entity p = other.GetParent()
+			int depth = 0
+			while ( IsValid( p ) && depth < 8 )
+			{
+				if ( p == player )
+				{
+					other.ClearParent()
+					break
+				}
+				p = p.GetParent()
+				depth++
+			}
+		}
+	}
+
 	if ( player in file.currentPlayerTeamMap )
 		delete file.currentPlayerTeamMap[player]
 

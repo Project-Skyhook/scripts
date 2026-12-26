@@ -741,7 +741,7 @@ bool function ScoreboardInputMP( int key )
 			return true
 
 		case BUTTON_Y:
-			ShowPlayerProfile( file.selectedPlayer )
+			Scoreboard_OpenPlayerProfile( file.selectedPlayer )
 			return true
 
 		case BUTTON_X:
@@ -828,12 +828,26 @@ void function AddScoreboardCallback_OnHiding( void functionref() func )
 }
 
 
+void function Scoreboard_OpenPlayerProfile( entity target )
+{
+	if ( !IsValid( target ) )
+		return
+
+	#if PC_PROG
+		string uid = target.GetPlatformUID()
+		if ( uid != "" )
+			Steam_OpenUserProfileOverlay( uid )
+	#else
+		ShowPlayerProfile( target )
+	#endif
+}
+
 void function ScoreboardProfile( entity player )
 {
 	if ( !file.hasFocus )
 		return
 
-	ShowPlayerProfile( file.selectedPlayer )
+	Scoreboard_OpenPlayerProfile( file.selectedPlayer )
 }
 
 void function ScoreboardMute( entity player )

@@ -737,7 +737,12 @@ void function WaitForCanisterPickup( entity canisterProxy )
 
 bool function PickUpCanister( entity player )
 {
+	if ( !IsValid( player ) )
+		return false
+
 	entity weapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
+	if ( !IsValid( weapon ) )
+		return false
 
 	string className = weapon.GetWeaponClassName()
 	if ( className != "mp_weapon_dirty_bomb" )

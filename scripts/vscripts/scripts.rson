@@ -438,6 +438,7 @@ Scripts:
 	mp/_codecallbacks.gnut
 	mp/_gamestate.nut
 	mp/_skyhook_persistence.gnut
+	mp/_skyhook_host_migration.gnut
 	mp/_goblin_dropship.nut
 	//mp/_loadout_crate.nut
 	mp/_music.gnut
@@ -498,7 +499,6 @@ Scripts:
 	conversation/_survival_commentary.gnut
 
 	gamemodes/_gamemode_tdm.nut
-	gamemodes/_death_recap.nut
 	gamemodes/_gamemode_survival.nut
 	mp/_base_gametype_mp.gnut
 	mp/_playlist.gnut
@@ -821,8 +821,6 @@ Scripts:
 	ui/create_panel_map.nut
 	ui/create_panel_playlist.nut
 	ui/lobby_panel_serverbrowser.nut
-	ui/panel_gamemode_maps.nut
-	ui/dialogs/gamemode_select_v4.nut
 	ui/CTFMenus/menu_ctf_vote.nut
 ]
 

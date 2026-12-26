@@ -43,6 +43,11 @@ global function RemoveCallback_StatChanged_Float
 global function StatsInternals_EndStats
 global function StatsInternals_UpdatePersistenceOnDisconnect
 global function StatsInternals_UpdatePersistenceOnPurchase
+global function StatsInternals_HydrateStat_Int
+global function StatsInternals_HydrateStat_Float
+global function StatsInternals_HydrateStat_Bool
+global function StatsInternals_GetMatchDelta_Int
+global function StatsInternals_GetMatchDelta_Float
 #endif
 
 #if SERVER && DEVELOPER
@@ -627,6 +632,123 @@ void function StatsInternals_UpdatePersistenceOnDisconnect( entity player )
 void function StatsInternals_UpdatePersistenceOnPurchase( entity player )
 {
 	Stats_Save( player )
+}
+
+void function StatsInternals_HydrateStat_Int( entity player, StatEntry entry, int value, bool setStartOfMatch = true )
+{
+	if ( !IsValid( player ) || entry.type != eStatType.INT )
+		return
+
+	if ( entry.behavior == eStatBehavior.CALCULATED && !entry.shouldCache )
+		return
+
+	try
+	{
+		player.SetPersistentVar( entry.persistenceFullKey_Current, value )
+	}
+	catch ( e ) {}
+
+	if ( player.p.statValues_Int.len() > entry.indexWithinType )
+	{
+		int oldValue = player.p.statValues_Int[entry.indexWithinType]
+		player.p.statValues_Int[entry.indexWithinType] = value
+		if ( setStartOfMatch && player.p.statValuesAtStart_Int.len() > entry.indexWithinType )
+			player.p.statValuesAtStart_Int[entry.indexWithinType] = value
+
+		if ( oldValue != value )
+		{
+			if ( entry.indexWithinType in player.p.statEntryChangeCallbacks_Int )
+				foreach( StatChangedCallbackType_Int cb in player.p.statEntryChangeCallbacks_Int[entry.indexWithinType] )
+					cb( player, oldValue, value )
+
+			foreach( StatEntry dependent in entry.dependents )
+				OnDependentStatDependencyChanged( player, dependent )
+		}
+	}
+}
+
+void function StatsInternals_HydrateStat_Float( entity player, StatEntry entry, float value, bool setStartOfMatch = true )
+{
+	if ( !IsValid( player ) || entry.type != eStatType.FLOAT )
+		return
+
+	if ( entry.behavior == eStatBehavior.CALCULATED && !entry.shouldCache )
+		return
+
+	try
+	{
+		player.SetPersistentVar( entry.persistenceFullKey_Current, value )
+	}
+	catch ( e ) {}
+
+	if ( player.p.statValues_Float.len() > entry.indexWithinType )
+	{
+		float oldValue = player.p.statValues_Float[entry.indexWithinType]
+		player.p.statValues_Float[entry.indexWithinType] = value
+		if ( setStartOfMatch && player.p.statValuesAtStart_Float.len() > entry.indexWithinType )
+			player.p.statValuesAtStart_Float[entry.indexWithinType] = value
+
+		if ( oldValue != value )
+		{
+			if ( entry.indexWithinType in player.p.statEntryChangeCallbacks_Float )
+				foreach( StatChangedCallbackType_Float cb in player.p.statEntryChangeCallbacks_Float[entry.indexWithinType] )
+					cb( player, oldValue, value )
+
+			foreach( StatEntry dependent in entry.dependents )
+				OnDependentStatDependencyChanged( player, dependent )
+		}
+	}
+}
+
+void function StatsInternals_HydrateStat_Bool( entity player, StatEntry entry, bool value, bool setStartOfMatch = true )
+{
+	if ( !IsValid( player ) || entry.type != eStatType.BOOL )
+		return
+
+	if ( entry.behavior == eStatBehavior.CALCULATED && !entry.shouldCache )
+		return
+
+	try
+	{
+		player.SetPersistentVar( entry.persistenceFullKey_Current, value )
+	}
+	catch ( e ) {}
+
+	if ( player.p.statValues_Bool.len() > entry.indexWithinType )
+	{
+		bool oldValue = player.p.statValues_Bool[entry.indexWithinType]
+		player.p.statValues_Bool[entry.indexWithinType] = value
+		if ( setStartOfMatch && player.p.statValuesAtStart_Bool.len() > entry.indexWithinType )
+			player.p.statValuesAtStart_Bool[entry.indexWithinType] = value
+
+		if ( oldValue != value )
+		{
+			if ( entry.indexWithinType in player.p.statEntryChangeCallbacks_Bool )
+				foreach( StatChangedCallbackType_Bool cb in player.p.statEntryChangeCallbacks_Bool[entry.indexWithinType] )
+					cb( player, oldValue, value )
+
+			foreach( StatEntry dependent in entry.dependents )
+				OnDependentStatDependencyChanged( player, dependent )
+		}
+	}
+}
+
+int function StatsInternals_GetMatchDelta_Int( entity player, StatEntry entry )
+{
+	if ( !IsValid( player ) || entry.type != eStatType.INT )
+		return 0
+	if ( player.p.statValues_Int.len() <= entry.indexWithinType || player.p.statValuesAtStart_Int.len() <= entry.indexWithinType )
+		return 0
+	return maxint( 0, player.p.statValues_Int[entry.indexWithinType] - player.p.statValuesAtStart_Int[entry.indexWithinType] )
+}
+
+float function StatsInternals_GetMatchDelta_Float( entity player, StatEntry entry )
+{
+	if ( !IsValid( player ) || entry.type != eStatType.FLOAT )
+		return 0.0
+	if ( player.p.statValues_Float.len() <= entry.indexWithinType || player.p.statValuesAtStart_Float.len() <= entry.indexWithinType )
+		return 0.0
+	return max( 0.0, player.p.statValues_Float[entry.indexWithinType] - player.p.statValuesAtStart_Float[entry.indexWithinType] )
 }
 #endif
 

@@ -1,0 +1,1051 @@
+global function SkyhookMigration_Init
+global function SkyhookMigration_FlushCheckpointNow
+global function SkyhookMigration_IsRestoringMatch
+global function SkyhookMigration_HasSavedPlayerState
+global function SkyhookMigration_RestorePlayerIfPending
+global function SkyhookMigration_GetRestoredTDMLocationIndex
+global function SkyhookMigration_GetRestoredRoundTimeRemaining
+global function SkyhookMigration_SetTDMLocationIndex
+global function SkyhookMigration_SetTDMRoundEndTime
+
+struct RestoredWeaponSlot
+{
+	string weaponClass = ""
+	int    clipAmmo = -1
+	array<string> mods
+}
+
+struct RestoredInvItem
+{
+	string itemRef = ""
+	int    count = 0
+}
+
+struct RestoredPlayerState
+{
+	string steamId = ""
+	int    team = TEAM_IMC
+	bool   alive = true
+	bool   bleedout = false
+	vector origin = <0, 0, 0>
+	vector angles = <0, 0, 0>
+	int    health = 100
+	int    maxHealth = 100
+	int    shield = 0
+	int    maxShield = 0
+	string armorRef = ""
+	string helmetRef = ""
+	string backpackRef = ""
+	string incapRef = ""
+	string legendGuid = ""
+	int    kills = 0
+	int    assists = 0
+	int    activeSlot = 0
+	float  ultFrac = 0.0
+	RestoredWeaponSlot weapon0
+	RestoredWeaponSlot weapon1
+	array<RestoredInvItem> inventory
+	bool   restored = false
+}
+
+struct RestoredMatchState
+{
+	bool   valid = false
+	string playlist = ""
+	int    gameState = eGameState.Playing
+	float  elapsedSec = 0.0
+	int    imcScore = 0
+	int    milScore = 0
+	int    tdmLocIdx = -1
+	float  tdmTimeRemaining = -1.0
+
+	bool   ringActive = false
+	int    ringStage = 0
+	vector ringCenter = <0, 0, 0>
+	vector ringNextCenter = <0, 0, 0>
+	float  ringCurRadius = 40000.0
+	float  ringEndRadius = 40000.0
+	bool   ringShrinking = false
+	float  ringTimeRemaining = 30.0
+
+	table<int, int> teamScores
+	table<string, RestoredPlayerState> players
+	array<RestoredPlayerState> bots
+}
+
+struct
+{
+	bool  initialized = false
+	bool  isRestoringMatch = false
+	bool  matchRestoreApplied = false
+	float matchStartTime = 0.0
+	float restoreWindowEndTime = 0.0
+
+	int   currentTDMLocIdx = -1
+	float currentTDMRoundEndTime = 0.0
+
+	RestoredMatchState restoreData
+} file
+
+void function SkyhookMigration_Init()
+{
+	if ( file.initialized )
+		return
+	file.initialized = true
+	file.matchStartTime = Time()
+
+	if ( IsLobby() )
+		return
+
+	AddCallback_OnClientConnected( SkyhookMigration_OnClientConnected )
+
+	if ( SkyhookMigration_IsRestoring() )
+	{
+		string raw = SkyhookMigration_GetCheckpointJson()
+		if ( raw != "" && SkyhookMigration_ParseCheckpoint( raw ) )
+		{
+			file.isRestoringMatch = true
+			file.restoreWindowEndTime = Time() + 30.0
+			printt( "[SkyhookMigration] Parsed checkpoint: " + file.restoreData.players.len() + " human(s), " + file.restoreData.bots.len() + " bot(s), playlist=" + file.restoreData.playlist + ", ringActive=" + file.restoreData.ringActive )
+			thread SkyhookMigration_RestoreMatchThread()
+		}
+		else
+		{
+			printt( "[SkyhookMigration] Restoring flag set without valid checkpoint; clearing." )
+			SkyhookMigration_ClearCheckpoint()
+			SkyhookMigration_NotifyRestoreComplete()
+		}
+	}
+
+	thread SkyhookMigration_CheckpointLoop()
+}
+
+bool function SkyhookMigration_IsRestoringMatch()
+{
+	return file.isRestoringMatch && file.restoreData.valid && Time() <= file.restoreWindowEndTime
+}
+
+int function SkyhookMigration_GetRestoredTDMLocationIndex()
+{
+	if ( !file.isRestoringMatch || !file.restoreData.valid )
+		return -1
+	return file.restoreData.tdmLocIdx
+}
+
+float function SkyhookMigration_GetRestoredRoundTimeRemaining()
+{
+	if ( !file.isRestoringMatch || !file.restoreData.valid )
+		return -1.0
+	return file.restoreData.tdmTimeRemaining
+}
+
+void function SkyhookMigration_SetTDMLocationIndex( int idx )
+{
+	file.currentTDMLocIdx = idx
+}
+
+void function SkyhookMigration_SetTDMRoundEndTime( float endTime )
+{
+	file.currentTDMRoundEndTime = endTime
+}
+
+string function SkyhookMigration_GetPlayerKey( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return ""
+
+	string sid = SkyhookStats_GetPlayerSteamID( player.GetEntIndex() )
+	if ( sid.len() == 17 )
+		return sid
+
+	string uid = player.GetPlatformUID()
+	if ( uid.len() == 17 )
+		return uid
+
+	return player.GetPlayerName()
+}
+
+bool function SkyhookMigration_HasSavedPlayerState( entity player )
+{
+	if ( !file.isRestoringMatch || !file.restoreData.valid || !IsValid( player ) || player.IsBot() )
+		return false
+
+	string key = SkyhookMigration_GetPlayerKey( player )
+	if ( key != "" && (key in file.restoreData.players) )
+		return !file.restoreData.players[ key ].restored
+
+	return false
+}
+
+// ============================================================================
+// CHECKPOINT SERIALIZATION (runs every 2.0s & synchronously on graceful leave)
+// ============================================================================
+
+string function SkyhookMigration_CleanToken( string s )
+{
+	string out = ""
+	for ( int i = 0; i < s.len(); i++ )
+	{
+		string c = s.slice( i, i + 1 )
+		if ( c == "|" || c == "\n" || c == "\r" || c == "," || c == ";" || c == ":" )
+			continue
+		out += c
+	}
+	return out
+}
+
+string function SkyhookMigration_EncodeOpt( string s )
+{
+	// Respawn Squirrel split() skips consecutive delimiters ("||"), so empty
+	// optional fields must be encoded with a non-empty sentinel.
+	return ( s == "" ) ? "-" : s
+}
+
+string function SkyhookMigration_DecodeOpt( string s )
+{
+	return ( s == "-" ) ? "" : s
+}
+
+string function SkyhookMigration_FmtVec( vector v )
+{
+	return format( "%.1f,%.1f,%.1f", v.x, v.y, v.z )
+}
+
+vector function SkyhookMigration_ParseVec( string s )
+{
+	array<string> parts = split( s, "," )
+	if ( parts.len() < 3 )
+		return <0, 0, 0>
+	return < parts[0].tofloat(), parts[1].tofloat(), parts[2].tofloat() >
+}
+
+string function SkyhookMigration_SerializeWeapon( entity player, int slot )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return ""
+
+	entity w = player.GetNormalWeapon( slot )
+	if ( !IsValid( w ) )
+		return ""
+
+	string cls = SkyhookMigration_CleanToken( w.GetWeaponClassName() )
+	if ( cls == "" )
+		return ""
+
+	int clip = w.GetWeaponPrimaryClipCount()
+	array<string> mods = w.GetMods()
+	string modsStr = ""
+	for ( int i = 0; i < mods.len(); i++ )
+	{
+		if ( i > 0 )
+			modsStr += ";"
+		modsStr += SkyhookMigration_CleanToken( mods[i] )
+	}
+
+	return cls + ":" + string( clip ) + ":" + modsStr
+}
+
+string function SkyhookMigration_SerializeInventory( entity player )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) )
+		return ""
+
+	string out = ""
+	try
+	{
+		array<ConsumableInventoryItem> inv = SURVIVAL_GetPlayerInventory( player )
+		int added = 0
+		foreach ( ConsumableInventoryItem item in inv )
+		{
+			if ( item.count <= 0 )
+				continue
+			LootData ld = SURVIVAL_Loot_GetLootDataByIndex( item.type )
+			string ref = SkyhookMigration_CleanToken( ld.ref )
+			if ( ref == "" )
+				continue
+			if ( added > 0 )
+				out += ","
+			out += ref + ":" + string( item.count )
+			added++
+			if ( added >= 32 )
+				break
+		}
+	}
+	catch ( e ) {}
+	return out
+}
+
+string function SkyhookMigration_SerializeActorRecord( string prefix, string key, entity player )
+{
+	bool alive = IsAlive( player )
+	bool bleedout = alive && Bleedout_IsBleedingOut( player )
+	vector org = player.GetOrigin()
+	vector ang = player.EyeAngles()
+	int hp = alive ? player.GetHealth() : 0
+	int maxHp = player.GetMaxHealth()
+	int sh = alive ? player.GetShieldHealth() : 0
+	int maxSh = player.GetShieldHealthMax()
+
+	string armorRef = ""
+	string helmetRef = ""
+	string backpackRef = ""
+	string incapRef = ""
+	if ( alive )
+	{
+		try
+		{
+			armorRef = SkyhookMigration_CleanToken( EquipmentSlot_GetLootRefForSlot( player, "armor" ) )
+			helmetRef = SkyhookMigration_CleanToken( EquipmentSlot_GetLootRefForSlot( player, "helmet" ) )
+			backpackRef = SkyhookMigration_CleanToken( EquipmentSlot_GetLootRefForSlot( player, "backpack" ) )
+			incapRef = SkyhookMigration_CleanToken( EquipmentSlot_GetLootRefForSlot( player, "incapshield" ) )
+		}
+		catch ( e1 ) {}
+	}
+
+	string legendGuid = ""
+	try
+	{
+		EHI ehi = ToEHI( player )
+		if ( LoadoutSlot_IsReady( ehi, Loadout_CharacterClass() ) )
+		{
+			ItemFlavor flav = LoadoutSlot_GetItemFlavor( ehi, Loadout_CharacterClass() )
+			legendGuid = SkyhookMigration_CleanToken( ItemFlavor_GetGUIDString( flav ) )
+		}
+	}
+	catch ( e2 ) {}
+
+	int kills = 0
+	int assists = 0
+	try
+	{
+		kills = player.GetPlayerNetInt( "kills" )
+		assists = player.GetPlayerNetInt( "assists" )
+	}
+	catch ( e3 ) {}
+
+	int activeSlot = 0
+	if ( alive )
+	{
+		entity actWep = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+		if ( IsValid( actWep ) )
+		{
+			int s = GetSlotForWeapon( player, actWep )
+			if ( s == WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+				activeSlot = 1
+		}
+	}
+
+	float ultFrac = 0.0
+	if ( alive )
+	{
+		try
+		{
+			entity ult = player.GetOffhandWeapon( OFFHAND_INVENTORY )
+			if ( IsValid( ult ) )
+			{
+				int maxClip = ult.GetWeaponPrimaryClipCountMax()
+				if ( maxClip > 0 )
+					ultFrac = float( ult.GetWeaponPrimaryClipCount() ) / float( maxClip )
+			}
+		}
+		catch ( e4 ) {}
+	}
+
+	string w0 = SkyhookMigration_SerializeWeapon( player, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	string w1 = SkyhookMigration_SerializeWeapon( player, WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+	string invStr = SkyhookMigration_SerializeInventory( player )
+
+	return prefix + "|" + SkyhookMigration_EncodeOpt( key ) + "|" +
+		string( player.GetTeam() ) + "|" +
+		( alive ? "1" : "0" ) + "|" +
+		( bleedout ? "1" : "0" ) + "|" +
+		SkyhookMigration_FmtVec( org ) + "|" +
+		SkyhookMigration_FmtVec( ang ) + "|" +
+		string( hp ) + "|" +
+		string( maxHp ) + "|" +
+		string( sh ) + "|" +
+		string( maxSh ) + "|" +
+		SkyhookMigration_EncodeOpt( armorRef ) + "|" +
+		SkyhookMigration_EncodeOpt( helmetRef ) + "|" +
+		SkyhookMigration_EncodeOpt( backpackRef ) + "|" +
+		SkyhookMigration_EncodeOpt( incapRef ) + "|" +
+		SkyhookMigration_EncodeOpt( legendGuid ) + "|" +
+		string( kills ) + "|" +
+		string( assists ) + "|" +
+		string( activeSlot ) + "|" +
+		format( "%.3f", ultFrac ) + "|" +
+		SkyhookMigration_EncodeOpt( w0 ) + "|" +
+		SkyhookMigration_EncodeOpt( w1 ) + "|" +
+		SkyhookMigration_EncodeOpt( invStr ) + "\n"
+}
+
+string function SkyhookMigration_BuildCheckpoint()
+{
+	float elapsed = max( 0.0, Time() - file.matchStartTime )
+	float tdmRem = ( file.currentTDMRoundEndTime > Time() ) ? ( file.currentTDMRoundEndTime - Time() ) : -1.0
+
+	string out = "M|1|" +
+		SkyhookMigration_EncodeOpt( SkyhookMigration_CleanToken( GetCurrentPlaylistName() ) ) + "|" +
+		string( GetGameState() ) + "|" +
+		format( "%.1f", elapsed ) + "|" +
+		string( GameRules_GetTeamScore( TEAM_IMC ) ) + "|" +
+		string( GameRules_GetTeamScore( TEAM_MILITIA ) ) + "|" +
+		string( file.currentTDMLocIdx ) + "|" +
+		format( "%.1f", tdmRem ) + "\n"
+
+	// Deathfield / Ring state (Survival / BR modes)
+	try
+	{
+		bool ringActive = Flag( "DeathCircleActive" )
+		int ringStage = SURVIVAL_GetCurrentDeathFieldStage()
+		if ( ringStage < 0 )
+			ringStage = 0
+		DeathFieldData df = SURVIVAL_GetDeathFieldData()
+		bool shrinking = SURVIVAL_GetDeathFieldShrinking()
+		float remTime = 0.0
+		if ( shrinking )
+			remTime = max( 1.0, df.endTime - Time() )
+		else
+			remTime = max( 1.0, df.startTime - Time() )
+
+		out += "R|" + ( ringActive ? "1" : "0" ) + "|" +
+			string( ringStage ) + "|" +
+			SkyhookMigration_FmtVec( df.center ) + "|" +
+			SkyhookMigration_FmtVec( df.nextCenter ) + "|" +
+			format( "%.1f", df.currentRadius ) + "|" +
+			format( "%.1f", df.endRadius ) + "|" +
+			( shrinking ? "1" : "0" ) + "|" +
+			format( "%.1f", remTime ) + "\n"
+	}
+	catch ( e ) {}
+
+	// Non-zero team scores across all active teams
+	table<int, bool> seenTeams
+	foreach ( entity p in GetPlayerArray() )
+	{
+		if ( !IsValid( p ) )
+			continue
+		int t = p.GetTeam()
+		if ( t in seenTeams )
+			continue
+		seenTeams[ t ] <- true
+		int sc = GameRules_GetTeamScore( t )
+		if ( sc > 0 )
+			out += "T|" + string( t ) + "|" + string( sc ) + "\n"
+	}
+
+	// Per-player snapshots (humans keyed by SteamID64, bots indexed as B|<idx>)
+	int botIdx = 0
+	foreach ( entity player in GetPlayerArray() )
+	{
+		if ( !IsValid( player ) )
+			continue
+
+		if ( player.IsBot() )
+		{
+			out += SkyhookMigration_SerializeActorRecord( "B", string( botIdx ), player )
+			botIdx++
+		}
+		else
+		{
+			string key = SkyhookMigration_GetPlayerKey( player )
+			if ( key == "" )
+				continue
+			out += SkyhookMigration_SerializeActorRecord( "P", key, player )
+		}
+	}
+
+	return out
+}
+
+void function SkyhookMigration_FlushCheckpointNow()
+{
+	if ( IsLobby() || !SkyhookMigration_IsEnabled() )
+		return
+
+	string payload = SkyhookMigration_BuildCheckpoint()
+	if ( payload != "" )
+		SkyhookMigration_BroadcastCheckpoint( payload )
+}
+
+void function SkyhookMigration_CheckpointLoop()
+{
+	svGlobal.levelEnt.EndSignal( "GameEnd" )
+
+	wait 2.0
+
+	for ( ; ; )
+	{
+		if ( !IsLobby() && SkyhookMigration_IsEnabled() && GetGameState() == eGameState.Playing )
+		{
+			SkyhookMigration_FlushCheckpointNow()
+		}
+		wait 2.0
+	}
+}
+
+// ============================================================================
+// CHECKPOINT DESERIALIZATION & RESTORATION
+// ============================================================================
+
+void function SkyhookMigration_ParseWeaponInto( string tok, RestoredWeaponSlot rw )
+{
+	rw.weaponClass = ""
+	rw.clipAmmo = -1
+	rw.mods.clear()
+	if ( tok == "" )
+		return
+
+	array<string> parts = split( tok, ":" )
+	if ( parts.len() >= 1 )
+		rw.weaponClass = parts[0]
+	if ( parts.len() >= 2 && parts[1] != "" )
+		rw.clipAmmo = parts[1].tointeger()
+	if ( parts.len() >= 3 && parts[2] != "" )
+		rw.mods = split( parts[2], ";" )
+}
+
+bool function SkyhookMigration_ParseCheckpoint( string raw )
+{
+	RestoredMatchState data = file.restoreData
+	data.valid = false
+	data.playlist = ""
+	data.gameState = eGameState.Playing
+	data.elapsedSec = 0.0
+	data.imcScore = 0
+	data.milScore = 0
+	data.tdmLocIdx = -1
+	data.tdmTimeRemaining = -1.0
+	data.ringActive = false
+	data.ringStage = 0
+	data.ringCenter = <0, 0, 0>
+	data.ringNextCenter = <0, 0, 0>
+	data.ringCurRadius = 40000.0
+	data.ringEndRadius = 40000.0
+	data.ringShrinking = false
+	data.ringTimeRemaining = 30.0
+	data.teamScores.clear()
+	data.players.clear()
+	data.bots.clear()
+
+	array<string> lines = split( raw, "\n" )
+
+	foreach ( string line in lines )
+	{
+		if ( line == "" )
+			continue
+
+		array<string> f = split( line, "|" )
+		if ( f.len() < 2 )
+			continue
+
+		string recType = f[0]
+		if ( recType == "M" && f.len() >= 9 )
+		{
+			data.valid = true
+			data.playlist = SkyhookMigration_DecodeOpt( f[2] )
+			data.gameState = f[3].tointeger()
+			data.elapsedSec = f[4].tofloat()
+			data.imcScore = f[5].tointeger()
+			data.milScore = f[6].tointeger()
+			data.tdmLocIdx = f[7].tointeger()
+			data.tdmTimeRemaining = f[8].tofloat()
+		}
+		else if ( recType == "R" && f.len() >= 9 )
+		{
+			data.ringActive = ( f[1] == "1" )
+			data.ringStage = f[2].tointeger()
+			data.ringCenter = SkyhookMigration_ParseVec( f[3] )
+			data.ringNextCenter = SkyhookMigration_ParseVec( f[4] )
+			data.ringCurRadius = f[5].tofloat()
+			data.ringEndRadius = f[6].tofloat()
+			data.ringShrinking = ( f[7] == "1" )
+			data.ringTimeRemaining = f[8].tofloat()
+		}
+		else if ( recType == "T" && f.len() >= 3 )
+		{
+			data.teamScores[ f[1].tointeger() ] <- f[2].tointeger()
+		}
+		else if ( ( recType == "P" || recType == "B" ) && f.len() >= 20 )
+		{
+			RestoredPlayerState ps
+			ps.steamId = SkyhookMigration_DecodeOpt( f[1] )
+			ps.team = f[2].tointeger()
+			ps.alive = ( f[3] == "1" )
+			ps.bleedout = ( f[4] == "1" )
+			ps.origin = SkyhookMigration_ParseVec( f[5] )
+			ps.angles = SkyhookMigration_ParseVec( f[6] )
+			ps.health = f[7].tointeger()
+			ps.maxHealth = f[8].tointeger()
+			ps.shield = f[9].tointeger()
+			ps.maxShield = f[10].tointeger()
+			ps.armorRef = SkyhookMigration_DecodeOpt( f[11] )
+			ps.helmetRef = SkyhookMigration_DecodeOpt( f[12] )
+			ps.backpackRef = SkyhookMigration_DecodeOpt( f[13] )
+			ps.incapRef = SkyhookMigration_DecodeOpt( f[14] )
+			ps.legendGuid = SkyhookMigration_DecodeOpt( f[15] )
+			ps.kills = f[16].tointeger()
+			ps.assists = f[17].tointeger()
+			ps.activeSlot = f[18].tointeger()
+			ps.ultFrac = f[19].tofloat()
+			if ( f.len() >= 21 )
+				SkyhookMigration_ParseWeaponInto( SkyhookMigration_DecodeOpt( f[20] ), ps.weapon0 )
+			if ( f.len() >= 22 )
+				SkyhookMigration_ParseWeaponInto( SkyhookMigration_DecodeOpt( f[21] ), ps.weapon1 )
+			if ( f.len() >= 23 )
+			{
+				string invRaw = SkyhookMigration_DecodeOpt( f[22] )
+				if ( invRaw != "" )
+				{
+					array<string> invParts = split( invRaw, "," )
+					foreach ( string entry in invParts )
+					{
+						array<string> itemParts = split( entry, ":" )
+						if ( itemParts.len() == 2 && itemParts[0] != "" )
+						{
+							RestoredInvItem item
+							item.itemRef = itemParts[0]
+							item.count = itemParts[1].tointeger()
+							if ( item.count > 0 )
+								ps.inventory.append( item )
+						}
+					}
+				}
+			}
+
+			if ( recType == "B" )
+				data.bots.append( ps )
+			else if ( ps.steamId != "" )
+				data.players[ ps.steamId ] <- ps
+		}
+	}
+
+	return data.valid
+}
+
+void function SkyhookMigration_RestoreMatchThread()
+{
+	FlagWait( "EntitiesDidLoad" )
+
+	// Apply saved ring parameters before DeathCircleActive fires.
+	if ( file.restoreData.ringActive )
+	{
+		try
+		{
+			SURVIVAL_SetRestoredDeathField(
+				file.restoreData.ringStage,
+				file.restoreData.ringCenter,
+				file.restoreData.ringNextCenter,
+				file.restoreData.ringCurRadius,
+				file.restoreData.ringEndRadius,
+				file.restoreData.ringShrinking,
+				file.restoreData.ringTimeRemaining
+			)
+		}
+		catch ( e ) {}
+	}
+
+	// Wait briefly for the newly promoted local host player to attach.
+	float deadline = Time() + 6.0
+	while ( GetPlayerArray().len() == 0 && Time() < deadline )
+		WaitFrame()
+
+	// Restore team scores.
+	if ( file.restoreData.imcScore > 0 )
+		GameRules_SetTeamScore( TEAM_IMC, file.restoreData.imcScore )
+	if ( file.restoreData.milScore > 0 )
+		GameRules_SetTeamScore( TEAM_MILITIA, file.restoreData.milScore )
+	foreach ( int team, int score in file.restoreData.teamScores )
+	{
+		if ( score > 0 )
+			GameRules_SetTeamScore( team, score )
+	}
+
+	file.matchStartTime = Time() - file.restoreData.elapsedSec
+	file.matchRestoreApplied = true
+
+	// Jump straight into Playing so we skip WaitingForPlayers / PickLoadout / Prematch!
+	if ( GetGameState() < eGameState.Playing )
+		SetGameState( eGameState.Playing )
+
+	// Restore AI bots right away (reusing any already-spawned bots before bot_autofill adds duplicates).
+	if ( file.restoreData.bots.len() > 0 )
+		thread SkyhookMigration_RestoreBotsThread()
+
+	// Restore any players already connected (such as the local elected host).
+	wait 0.2
+	foreach ( entity p in GetPlayerArray() )
+	{
+		if ( IsValid( p ) && !p.IsBot() )
+			thread SkyhookMigration_RestorePlayerDelayed( p )
+	}
+
+	wait 0.5
+	SkyhookMigration_NotifyRestoreComplete()
+}
+
+void function SkyhookMigration_RestoreBotsThread()
+{
+	int savedCount = file.restoreData.bots.len()
+	if ( savedCount <= 0 )
+		return
+
+	// Only spawn/restore bots that were actually alive at checkpoint time;
+	// dead bots from earlier in the match don't need to be re-spawned and killed.
+	array<RestoredPlayerState> aliveSavedBots
+	foreach ( RestoredPlayerState bs in file.restoreData.bots )
+	{
+		if ( bs.alive )
+			aliveSavedBots.append( bs )
+	}
+
+	int aliveCount = aliveSavedBots.len()
+
+	// Count existing bots (e.g. if bot_autofill already spawned some)
+	array<entity> existingBots
+	foreach ( entity p in GetPlayerArray() )
+	{
+		if ( IsValid( p ) && p.IsBot() )
+			existingBots.append( p )
+	}
+
+	// Count how many alive bots we need per team, reusing existing bots on matching teams first
+	table<int, int> neededByTeam
+	foreach ( RestoredPlayerState bs in aliveSavedBots )
+	{
+		int t = bs.team
+		if ( !(t in neededByTeam) )
+			neededByTeam[ t ] <- 0
+		neededByTeam[ t ]++
+	}
+
+	foreach ( entity b in existingBots )
+	{
+		int bt = b.GetTeam()
+		if ( bt in neededByTeam && neededByTeam[ bt ] > 0 )
+			neededByTeam[ bt ]--
+	}
+
+	// Spawn only the deficit needed to match the checkpointed alive bot roster
+	int totalToSpawn = aliveCount - existingBots.len()
+	if ( totalToSpawn > 0 )
+	{
+		foreach ( int team, int cnt in neededByTeam )
+		{
+			if ( cnt <= 0 || totalToSpawn <= 0 )
+				continue
+			int spawnNow = minint( cnt, totalToSpawn )
+			SkyhookBot_SpawnBots( spawnNow, team )
+			totalToSpawn -= spawnNow
+		}
+		if ( totalToSpawn > 0 )
+			SkyhookBot_SpawnBots( totalToSpawn, 0 )
+	}
+
+	// Wait briefly for newly spawned bots to finish OnClientConnected & initial spawn
+	wait 0.3
+
+	array<entity> liveBots
+	foreach ( entity p in GetPlayerArray() )
+	{
+		if ( IsValid( p ) && p.IsBot() )
+			liveBots.append( p )
+	}
+
+	printt( "[SkyhookMigration] Restoring " + aliveCount + " alive checkpointed bot(s) across " + liveBots.len() + " live bot(s)..." )
+
+	// Match bots to saved alive states (preferring same team first)
+	table<entity, bool> usedBots
+	foreach ( RestoredPlayerState bs in aliveSavedBots )
+	{
+		if ( bs.restored )
+			continue
+
+		entity matchedBot = null
+		foreach ( entity b in liveBots )
+		{
+			if ( !(b in usedBots) && b.GetTeam() == bs.team )
+			{
+				matchedBot = b
+				break
+			}
+		}
+		if ( matchedBot == null )
+		{
+			foreach ( entity b in liveBots )
+			{
+				if ( !(b in usedBots) )
+				{
+					matchedBot = b
+					break
+				}
+			}
+		}
+
+		if ( matchedBot == null )
+			break
+
+		usedBots[ matchedBot ] <- true
+		bs.restored = true
+		SkyhookMigration_ApplyRestoredPlayerState( matchedBot, bs )
+	}
+
+	// If autofill spawned more bots than were alive before migration, quietly remove extras
+	foreach ( entity b in liveBots )
+	{
+		if ( !(b in usedBots) && IsValid( b ) && IsAlive( b ) )
+		{
+			try
+			{
+				SetPlayerEliminated( b )
+				b.Die( svGlobal.worldspawn, svGlobal.worldspawn, { damageSourceId = eDamageSourceId.damagedef_suicide } )
+			}
+			catch ( eExtra ) {}
+		}
+	}
+}
+
+void function SkyhookMigration_OnClientConnected( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return
+
+	// Send our Steam Match Lobby ID + migration sequence to every joining client so
+	// they join the Match Lobby and can participate in future live host migrations.
+	SkyhookMigration_SendSessionMeta( player.GetEntIndex() )
+
+	if ( SkyhookMigration_IsRestoringMatch() )
+	{
+		thread SkyhookMigration_RestorePlayerDelayed( player )
+	}
+}
+
+void function SkyhookMigration_RestorePlayerDelayed( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() )
+		return
+
+	// Allow gamemode's OnClientConnected to run first, then override with exact saved state.
+	wait 0.25
+	if ( !IsValid( player ) )
+		return
+
+	SkyhookMigration_RestorePlayerIfPending( player )
+}
+
+void function SkyhookMigration_ApplyWeaponSlot( entity player, int slot, RestoredWeaponSlot rw )
+{
+	if ( !IsValid( player ) || !IsAlive( player ) || rw.weaponClass == "" )
+		return
+
+	try
+	{
+		entity existing = player.GetNormalWeapon( slot )
+		if ( IsValid( existing ) )
+			player.TakeWeaponByEntNow( existing )
+
+		entity given = player.GiveWeapon( rw.weaponClass, slot, rw.mods )
+		if ( IsValid( given ) && rw.clipAmmo >= 0 )
+		{
+			int maxClip = given.GetWeaponPrimaryClipCountMax()
+			int clamped = rw.clipAmmo
+			if ( maxClip > 0 && clamped > maxClip )
+				clamped = maxClip
+			given.SetWeaponPrimaryClipCount( clamped )
+		}
+	}
+	catch ( e ) {}
+}
+
+bool function SkyhookMigration_RestorePlayerIfPending( entity player )
+{
+	if ( !IsValid( player ) || player.IsBot() || !file.isRestoringMatch || !file.restoreData.valid )
+		return false
+
+	string key = SkyhookMigration_GetPlayerKey( player )
+	if ( key == "" || !(key in file.restoreData.players) )
+		return false
+
+	RestoredPlayerState ps = file.restoreData.players[ key ]
+	if ( ps.restored )
+		return false
+	ps.restored = true
+
+	printt( "[SkyhookMigration] Restoring player " + player.GetPlayerName() + " (" + key + ") alive=" + ps.alive + " team=" + ps.team + " pos=" + ps.origin )
+	SkyhookMigration_ApplyRestoredPlayerState( player, ps )
+	return true
+}
+
+void function SkyhookMigration_ApplyRestoredPlayerState( entity player, RestoredPlayerState ps )
+{
+	if ( !IsValid( player ) )
+		return
+
+	// 1. Restore exact team assignment
+	if ( ps.team > 0 && player.GetTeam() != ps.team )
+	{
+		try { SetTeam( player, ps.team ) } catch ( e1 ) {}
+	}
+
+	// 2. Restore saved Legend character class if needed
+	if ( ps.legendGuid != "" )
+	{
+		try
+		{
+			ItemFlavor ornull charFlav = GetItemFlavorByGUID( ConvertItemFlavorGUIDStringToGUID( ps.legendGuid ) )
+			if ( charFlav != null )
+			{
+				expect ItemFlavor( charFlav )
+				CharacterSelect_AssignCharacter( player, charFlav )
+				if ( player.IsBot() && IsAlive( player ) )
+				{
+					asset setFile = CharacterClass_GetSetFile( charFlav )
+					if ( setFile != $"" && player.GetPlayerSettings() != setFile )
+					{
+						player.SetPlayerSettingsWithMods( setFile, [] )
+						if ( LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterSkin( charFlav ) ) )
+							CharacterSkin_Apply( player, LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterSkin( charFlav ) ) )
+					}
+				}
+			}
+		}
+		catch ( e2 ) {}
+	}
+
+	// 3. Restore kills / assists net vars
+	try
+	{
+		player.SetPlayerNetInt( "kills", ps.kills )
+		player.SetPlayerNetInt( "assists", ps.assists )
+	}
+	catch ( e3 ) {}
+
+	// 4. Handle dead / eliminated players vs alive players
+	if ( !ps.alive )
+	{
+		if ( IsAlive( player ) )
+		{
+			try
+			{
+				SetPlayerEliminated( player )
+				player.Die( svGlobal.worldspawn, svGlobal.worldspawn, { damageSourceId = eDamageSourceId.damagedef_suicide } )
+			}
+			catch ( e4 ) {}
+		}
+		return
+	}
+
+	// Ensure player is spawned, unparented from any dropship, visible, solid, and unfrozen!
+	player.ClearParent()
+	if ( !IsAlive( player ) )
+	{
+		try { DecideRespawnPlayer( player, false ) } catch ( e5 ) {}
+	}
+
+	if ( !IsAlive( player ) )
+		return
+
+	player.Show()
+	player.Solid()
+	player.UnforceCrouch()
+	player.UnforceStand()
+	player.UnfreezeControlsOnServer()
+	RemoveCinematicFlag( player, CE_FLAG_HIDE_MAIN_HUD_INSTANT | CE_FLAG_HIDE_MAIN_HUD | CE_FLAG_INTRO )
+	player.SetPlayerNetBool( "playerInPlane", false )
+	player.SetPlayerNetBool( "isJumpingWithSquad", false )
+
+	// 5. Teleport to exact saved origin & view angles
+	player.SetOrigin( ps.origin )
+	player.SetAngles( ps.angles )
+	player.SetVelocity( <0, 0, 0> )
+
+	// 6. Restore equipment (armor, helmet, backpack, knockdown shield)
+	try
+	{
+		if ( ps.armorRef != "" && SURVIVAL_Loot_IsRefValid( ps.armorRef ) )
+			Inventory_SetPlayerEquipment( player, ps.armorRef, "armor" )
+		if ( ps.helmetRef != "" && SURVIVAL_Loot_IsRefValid( ps.helmetRef ) )
+			Inventory_SetPlayerEquipment( player, ps.helmetRef, "helmet" )
+		if ( ps.backpackRef != "" && SURVIVAL_Loot_IsRefValid( ps.backpackRef ) )
+			Inventory_SetPlayerEquipment( player, ps.backpackRef, "backpack" )
+		if ( ps.incapRef != "" && SURVIVAL_Loot_IsRefValid( ps.incapRef ) )
+			Inventory_SetPlayerEquipment( player, ps.incapRef, "incapshield" )
+	}
+	catch ( e6 ) {}
+
+	// 7. Restore exact health & shield values
+	if ( ps.maxHealth > 0 )
+		player.SetMaxHealth( ps.maxHealth )
+	if ( ps.health > 0 )
+		player.SetHealth( ps.health )
+	if ( ps.maxShield > 0 && player.GetShieldHealthMax() < ps.maxShield )
+		player.SetShieldHealthMax( ps.maxShield )
+	if ( ps.shield >= 0 )
+		player.SetShieldHealth( minint( ps.shield, player.GetShieldHealthMax() ) )
+
+	// 8. Restore primary/secondary weapons + attachments/mods + clip ammo
+	if ( ps.weapon0.weaponClass != "" || ps.weapon1.weaponClass != "" )
+	{
+		SkyhookMigration_ApplyWeaponSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_0, ps.weapon0 )
+		SkyhookMigration_ApplyWeaponSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_1, ps.weapon1 )
+
+		int targetSlot = ( ps.activeSlot == 1 ) ? WEAPON_INVENTORY_SLOT_PRIMARY_1 : WEAPON_INVENTORY_SLOT_PRIMARY_0
+		if ( IsValid( player.GetNormalWeapon( targetSlot ) ) )
+			player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, targetSlot )
+	}
+
+	// 9. Restore backpack inventory (ammo, heals, ordnance)
+	if ( ps.inventory.len() > 0 )
+	{
+		try
+		{
+			array<ConsumableInventoryItem> curInv = SURVIVAL_GetPlayerInventory( player )
+			foreach ( ConsumableInventoryItem existingItem in curInv )
+			{
+				if ( existingItem.count > 0 )
+				{
+					LootData existingLd = SURVIVAL_Loot_GetLootDataByIndex( existingItem.type )
+					if ( existingLd.ref != "" )
+						SURVIVAL_RemoveFromPlayerInventory( player, existingLd.ref, existingItem.count )
+				}
+			}
+		}
+		catch ( e7 ) {}
+
+		foreach ( RestoredInvItem item in ps.inventory )
+		{
+			try
+			{
+				if ( SURVIVAL_Loot_IsRefValid( item.itemRef ) )
+					SURVIVAL_AddToPlayerInventory( player, item.itemRef, item.count )
+			}
+			catch ( e8 ) {}
+		}
+	}
+
+	// 10. Restore ultimate charge
+	if ( ps.ultFrac > 0.0 )
+	{
+		try
+		{
+			entity ult = player.GetOffhandWeapon( OFFHAND_INVENTORY )
+			if ( IsValid( ult ) )
+			{
+				int maxClip = ult.GetWeaponPrimaryClipCountMax()
+				if ( maxClip > 0 )
+					ult.SetWeaponPrimaryClipCount( int( float( maxClip ) * clamp( ps.ultFrac, 0.0, 1.0 ) ) )
+			}
+		}
+		catch ( e9 ) {}
+	}
+
+	// 11. Restore downed / bleedout state if they were knocked
+	if ( ps.bleedout )
+	{
+		try { Bleedout_StartPlayerBleedout( player, null ) } catch ( e10 ) {}
+	}
+
+	// Ensure weapons are deployed and controls active
+	player.DeployWeapon()
+	player.Server_TurnOffhandWeaponsDisabledOff()
+}

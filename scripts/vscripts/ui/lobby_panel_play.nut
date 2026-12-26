@@ -6,9 +6,6 @@ global function ClientToUI_PartyMemberJoinedOrLeft
 global function GetModeSelectButton
 global function GetLobbyChatBox
 
-global function R5RPlay_SetSelectedPlaylist
-global function R5RPlay_SetSelectedServer
-
 global function Lobby_GetPlaylists
 global function Lobby_GetSelectedPlaylist
 global function Lobby_IsPlaylistAvailable
@@ -82,39 +79,6 @@ const table< int, string > playlistStateMap = {
 
 const string PLAYLIST_TRAINING = "survival_training"
 
-global enum JoinType
-{
-    ServerJoin = 0,
-    QuickPlay = 1,
-    None = 2
-}
-
-global struct ServerListing
-{
-	int svServerID
-	string svListKey
-	string svServerName
-	string svMapName
-	string svPlaylist
-	string svDescription
-	int svMaxPlayers
-	int svCurrentPlayers
-	int svPing
-	string svRegion
-	int svTickRate
-	string svTransport
-	int svFriendCount
-	string svFriendNames
-}
-
-struct
-{
-    int quickPlayType = JoinType.None
-    string TopServerSelectedName = ""
-    int TopServerSelectedID = -1
-    string TopServerMapName = ""
-} quickplay
-
 struct
 {
 	var panel
@@ -168,6 +132,7 @@ struct
 	bool fullInstallNotification = false
 
 	bool wasReady = false
+	bool wasQuickMatchActive = false
 
 	bool  haveShownSelfMatchmakingDelay = false
 	bool  haveShownPartyMemberMatchmakingDelay = false
@@ -177,19 +142,6 @@ struct
 	float currentMaxMatchmakingDelayEndTime = -1
 
 	string lastPlaylistDisplayed
-
-	ServerListing &m_vSelectedServer
-	array<ServerListing> m_vServerList
-	array<ServerListing> m_vFilteredServerList
-
-	bool searching = false
-	bool foundserver = false
-	bool noservers = false
-	bool searchCancelled = false
-	bool firststart = false
-
-	string g_selectedPlaylist = ""
-	string g_selectedMap = ""
 } file
 
 void function InitPlayPanel( var panel )
@@ -212,12 +164,9 @@ void function InitPlayPanel( var panel )
 	Hud_AddEventHandler( file.gamemodeSelectV2Button, UIE_CLICK, GameModeSelectV2Button_OnActivate )
 	Hud_AddEventHandler( file.gamemodeSelectV2Button, UIE_GET_FOCUS, GameModeSelectV2Button_OnGetFocus )
 	Hud_AddEventHandler( file.gamemodeSelectV2Button, UIE_LOSE_FOCUS, GameModeSelectV2Button_OnLoseFocus )
-
-	Hud_SetVisible( file.modeButton, false )
-	Hud_SetVisible( file.gamemodeSelectV2Button, true )
+	Hud_SetVisible( file.gamemodeSelectV2Button, false )
 
 	file.readyButton = Hud_GetChild( panel, "ReadyButton" )
-	HudElem_SetRuiArg(file.readyButton, "buttonText", Localize("#READY"))
 	Hud_AddEventHandler( file.readyButton, UIE_CLICK, ReadyButton_OnActivate )
 
 	file.inviteFriendsButton0 = Hud_GetChild( panel, "InviteFriendsButton0" )
@@ -251,8 +200,8 @@ void function InitPlayPanel( var panel )
 	Hud_AddEventHandler( file.friendButton1, UIE_CLICKRIGHT, FriendButton_OnRightClick )
 
 	file.allChallengesButton = Hud_GetChild( panel, "AllChallengesButton" )
-	Hud_SetVisible( file.allChallengesButton, false )
-	Hud_SetEnabled( file.allChallengesButton, false )
+	//Hud_SetVisible( file.allChallengesButton, true )
+	//Hud_SetEnabled( file.allChallengesButton, true )
 	HudElem_SetRuiArg( file.allChallengesButton, "buttonText", Localize( "#CHALLENGES_LOBBY_BUTTON" ) )
 	Hud_AddEventHandler( file.allChallengesButton, UIE_CLICK, AllChallengesButton_OnActivate )
 
@@ -280,6 +229,8 @@ void function InitPlayPanel( var panel )
 
 	var rankedBadge = Hud_GetChild( file.panel, "RankedBadge" )
 	Hud_AddEventHandler( rankedBadge, UIE_CLICK, OpenRankedInfoPage )
+	Hud_AddEventHandler( rankedBadge, UIE_GET_FOCUS, RankedBadge_OnGetFocus )
+	Hud_AddEventHandler( rankedBadge, UIE_LOSE_FOCUS, RankedBadge_OnLoseFocus )
 	AddUICallback_OnLevelInit( Ranked_OnLevelInit )
 	AddCallback_OnPartyMemberAdded( TryShowMatchmakingDelayDialog )
 	AddCallback_OnPartyMemberRemoved( UpdateCurrentMaxMatchmakingDelayEndTime )
@@ -310,9 +261,12 @@ void function UpdateLastPlayedPlayerInfo()
 	}
 
 	int maxTrackedSquadMembers = PersistenceGetArrayCount( "lastGameSquadStats" )
-	foreach ( index, member in GetParty().members )
+	int steamCount = SteamParty_GetMemberCount()
+	for ( int i = 0; i < steamCount; i++ )
 	{
-		curPartyMemberUids.append( member.uid )
+		string mUid = SteamParty_GetMemberSteamID( i )
+		if ( mUid != "" )
+			curPartyMemberUids.append( mUid )
 	}
 
 	for ( int i = 0; i < maxTrackedSquadMembers; i++ )
@@ -384,10 +338,6 @@ void function PlayPanel_OnShow( var panel )
 {
 	//UI_SetPresentationType( ePresentationType.PLAY )
 
-	RuiSetString( Hud_GetRui( Hud_GetChild( file.panel, "SelfButton" ) ), "playerName", GetPlayerName() )
-	RuiSetString( Hud_GetRui( Hud_GetChild( file.panel, "SelfButton" ) ), "accountLevel", GetAccountDisplayLevel( 100 ) )
-	RuiSetFloat( Hud_GetRui( Hud_GetChild( file.panel, "SelfButton" ) ), "accountXPFrac", 1.0 )
-
 	if ( IsFullyConnected() )
 	{
 		AccessibilityHint( eAccessibilityHint.LOBBY_CHAT )
@@ -406,7 +356,7 @@ void function PlayPanel_OnShow( var panel )
 	AddCallbackAndCallNow_OnGRXInventoryStateChanged( UpdateFriendButtons )
 	AddCallbackAndCallNow_RemoteMatchInfoUpdated( OnRemoteMatchInfoUpdated )
 
-	//ClientCommand( "ViewingMainLobbyPage" )
+	ClientCommand( "ViewingMainLobbyPage" )
 
 	MiniPromo_Start()
 
@@ -426,13 +376,6 @@ void function PlayPanel_OnShow( var panel )
 
 	thread TryRunDialogFlowThread()
 	thread Lobby_ShowBattlePassPopup()
-
-	if(!file.firststart)
-	{
-		string map = "mp_rr_party_crasher"
-		R5RPlay_SetSelectedPlaylist( map, GetUIMapAsset( map, true ), "survival_arenas", GetUIPlaylistName( "survival_arenas" ) + " - " + GetUIMapName( map ) )
-		file.firststart = true
-	}
 }
 
 
@@ -448,8 +391,8 @@ void function UpdateLobbyButtons()
 		return
 
 	UpdateFillButton()
-	//UpdateReadyButton()
-	//UpdateModeButton()
+	UpdateReadyButton()
+	UpdateModeButton()
 	UpdateFriendButtons()
 	UpdateLastPlayedButtons()
 	UpdatePlaylistBadges()
@@ -489,10 +432,24 @@ void function UpdateHDTextureProgress()
 
 void function UpdateFillButtonVisibility()
 {
-	if ( GetCurrentPlaylistVarBool( "enable_teamNoFill", false ) )
+	string pl = Lobby_GetSelectedPlaylist()
+	bool isPractice = ( pl == "survival_firingrange" || pl == "survival_training" )
+	bool showBotFill = !isPractice
+
+	if ( showBotFill )
 	{
+		bool showRanked = IsRankedPlaylist( pl )
+		if ( showRanked )
+			Hud_SetPinSibling( file.fillButton, "RankedBadge" )
+		else if ( GamemodeSelectV2_IsEnabled() )
+			Hud_SetPinSibling( file.fillButton, Hud_GetHudName( file.gamemodeSelectV2Button ) )
+		else
+			Hud_SetPinSibling( file.fillButton, Hud_GetHudName( file.modeButton ) )
+
 		Hud_SetVisible( file.fillButton, true )
-		Hud_SetNavUp( file.modeButton, file.fillButton )
+		var lowerBtn = GamemodeSelectV2_IsEnabled() ? file.gamemodeSelectV2Button : file.modeButton
+		Hud_SetNavUp( lowerBtn, file.fillButton )
+		Hud_SetNavDown( file.fillButton, lowerBtn )
 		Hud_SetNavDown( file.inviteFriendsButton0, file.fillButton )
 		Hud_SetNavLeft( file.inviteFriendsButton0, file.fillButton )
 	}
@@ -582,9 +539,7 @@ array<string> function Lobby_GetPlaylists()
 
 string function Lobby_GetSelectedPlaylist()
 {
-	bool isLeader       = IsPartyLeader()
-	string playlistName = isLeader ? file.selectedPlaylist : GetParty().playlistName
-	return playlistName
+	return GetSelectedPlaylist()
 }
 
 
@@ -594,6 +549,11 @@ bool function Lobby_IsPlaylistAvailable( string playlistName )
 }
 
 
+string function Skyhook_GetDefaultMapForPlaylist( string playlistName )
+{
+	return Skyhook_GetRotatedMapForPlaylist( playlistName )
+}
+
 void function UICodeCallback_OnSteamPartyUpdated()
 {
 	if ( file.panel != null )
@@ -602,6 +562,9 @@ void function UICodeCallback_OnSteamPartyUpdated()
 
 void function UICodeCallback_OnStatsProfileUpdated()
 {
+	if ( IsLobby() && IsFullyConnected() )
+		ClientCommand( "Skyhook_RefreshLobbyPersistence" )
+
 	if ( file.panel != null )
 		UpdateFriendButtons()
 }
@@ -613,8 +576,11 @@ void function Lobby_SetSelectedPlaylist( string playlistName )
 	UpdateLobbyButtons()
 	Lobby_UpdateLoadscreenFromPlaylist()
 
-	// The party playlist is not set here: matches start from CreateServer, and the mod
-	// system prefers the party playlist over the one the server runs.
+	if ( playlistName.len() > 0 )
+	{
+		SetMatchmakingPlaylist( playlistName )
+		SteamParty_SetPlaylist( playlistName, Skyhook_GetDefaultMapForPlaylist( playlistName ) )
+	}
 }
 
 
@@ -730,104 +696,187 @@ void function KeepMicIconUpdated( PartyMember info, var rui )
 
 void function UpdateFriendButtons()
 {
-	Hud_SetVisible( file.inviteFriendsButton0, false )
-	Hud_SetVisible( file.inviteFriendsButton1, false )
-
-	Hud_SetVisible( file.friendButton0, false )
-	Hud_SetVisible( file.friendButton1, false )
-	return
-
 	Signal( uiGlobal.signalDummy, "UpdateFriendButtons" )
 
-	Hud_SetVisible( file.inviteFriendsButton0, !file.personInLeftSpot )
-	Hud_SetVisible( file.inviteFriendsButton1, !file.personInRightSlot )
+	// Sync Steam Party members (slots 0 & 1) alongside local player (SelfButton)
+	string myUid = GetLocalSteamID()
+	if ( myUid == "" )
+		myUid = GetPlayerUID()
+
+	int partyCount = SteamParty_GetMemberCount()
+	bool hasLeft = false
+	bool hasRight = false
+
+	int friendCount = GetFriendCount()
+	RuiSetInt( Hud_GetRui( file.inviteFriendsButton0 ), "onlineFriendCount", friendCount )
+	RuiSetInt( Hud_GetRui( file.inviteFriendsButton1 ), "onlineFriendCount", friendCount )
+
+	// Local player nameplate (with real Cloudflare D1 Level & XP!)
+	{
+		var selfRui = Hud_GetRui( file.selfButton )
+		RuiSetBool( selfRui, "canViewStats", true )
+		RuiSetString( selfRui, "playerName", GetPlayerName() )
+		RuiSetBool( selfRui, "isLeader", partyCount > 1 && SteamParty_IsLeader() )
+		RuiSetBool( selfRui, "isReady", QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" ) )
+		RuiSetBool( selfRui, "inMatch", false )
+		RuiSetString( selfRui, "footerText", "" )
+
+		int myLevel = SkyhookStats_GetLevel()
+		int myLevelIdx = maxint( 0, myLevel - 1 )
+		int myXP = SkyhookStats_GetXP()
+		float xpFrac = float( myXP % 18000 ) / 18000.0
+		RuiSetString( selfRui, "accountLevel", GetAccountDisplayLevel( myLevelIdx ) )
+		RuiSetImage( selfRui, "accountBadge", GetAccountDisplayBadge( myLevelIdx ) )
+		RuiSetFloat( selfRui, "accountXPFrac", xpFrac )
+		RuiSetBool( selfRui, "showRanked", false )
+	}
 
 	Hud_SetVisible( file.friendButton0, false )
 	Hud_SetVisible( file.friendButton1, false )
 
-	int count = GetInGameFriendCount( true )
-	RuiSetInt( Hud_GetRui( file.inviteFriendsButton0 ), "onlineFriendCount", count )
-	RuiSetInt( Hud_GetRui( file.inviteFriendsButton1 ), "onlineFriendCount", count )
-
-	Party party = GetParty()
-	foreach ( PartyMember partyMember in party.members )
+	// Build map of remote Steam Party members (excluding local player)
+	table<string, int> remoteUidToIdx = {}
+	array<string> remoteUids = []
+	for ( int i = 0; i < partyCount; i++ )
 	{
-		if ( partyMember.uid == GetPlayerUID() )
+		string mUid = SteamParty_GetMemberSteamID( i )
+		if ( mUid == "" || mUid == myUid )
+			continue
+		if ( !(mUid in remoteUidToIdx) )
 		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			Hud_SetToolTipData( file.selfButton, toolTipData )
-
-			var friendRui = Hud_GetRui( file.selfButton )
-
-			RuiSetBool( friendRui, "canViewStats", true )
-
-			UpdateFriendButton( friendRui, partyMember, false )
-		}
-		else if ( partyMember.uid == file.friendInLeftSpot.id )
-		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			toolTipData.actionHint2 = IsPlayerVoiceMutedForUID( partyMember.uid ) ? "#X_BUTTON_UNMUTE" : "#X_BUTTON_MUTE"
-			Hud_SetToolTipData( file.friendButton0, toolTipData )
-
-			var friendRui = Hud_GetRui( file.friendButton0 )
-			UpdateFriendButton( friendRui, partyMember, file.friendInLeftSpot.ingame )
-			Hud_SetVisible( file.friendButton0, true )
-			if ( file.leftWasReady != partyMember.ready )
-				EmitUISound( partyMember.ready ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
-
-			file.leftWasReady = partyMember.ready
-		}
-		else if ( partyMember.uid == file.friendInRightSpot.id )
-		{
-			ToolTipData toolTipData
-			toolTipData.tooltipStyle = eTooltipStyle.BUTTON_PROMPT
-			toolTipData.actionHint1 = "#A_BUTTON_INSPECT"
-			toolTipData.actionHint2 = IsPlayerVoiceMutedForUID( partyMember.uid ) ? "#X_BUTTON_UNMUTE" : "#X_BUTTON_MUTE"
-			Hud_SetToolTipData( file.friendButton1, toolTipData )
-
-			var friendRui = Hud_GetRui( file.friendButton1 )
-			UpdateFriendButton( friendRui, partyMember, file.friendInRightSpot.ingame )
-			Hud_SetVisible( file.friendButton1, true )
-
-			if ( file.rightWasReady != partyMember.ready )
-				EmitUISound( partyMember.ready ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
-
-			file.rightWasReady = partyMember.ready
+			remoteUidToIdx[mUid] <- i
+			remoteUids.append( mUid )
 		}
 	}
+
+	// Preserve left/right pedestal slot alignment when members are already placed
+	int leftIdx = -1
+	int rightIdx = -1
+	string leftUid = ""
+	string rightUid = ""
+
+	if ( file.friendInLeftSpot.id != "" && (file.friendInLeftSpot.id in remoteUidToIdx) )
+	{
+		leftUid = file.friendInLeftSpot.id
+		leftIdx = remoteUidToIdx[leftUid]
+	}
+	if ( file.friendInRightSpot.id != "" && file.friendInRightSpot.id != leftUid && (file.friendInRightSpot.id in remoteUidToIdx) )
+	{
+		rightUid = file.friendInRightSpot.id
+		rightIdx = remoteUidToIdx[rightUid]
+	}
+
+	// Assign any newly joined remote party members to the first free slot
+	foreach ( string rUid in remoteUids )
+	{
+		if ( rUid == leftUid || rUid == rightUid )
+			continue
+		if ( leftIdx == -1 )
+		{
+			leftUid = rUid
+			leftIdx = remoteUidToIdx[rUid]
+		}
+		else if ( rightIdx == -1 )
+		{
+			rightUid = rUid
+			rightIdx = remoteUidToIdx[rUid]
+		}
+	}
+
+	// Populate Left Teammate Slot (FriendButton0)
+	if ( leftIdx >= 0 )
+	{
+		string mName = SteamParty_GetMemberName( leftIdx )
+		bool mReady = SteamParty_GetMemberReady( leftIdx )
+		bool mLeader = SteamParty_GetMemberIsLeader( leftIdx )
+		bool mInMatch = SteamParty_GetMemberInMatch( leftIdx )
+		int mLevel = SteamParty_GetMemberLevel( leftIdx )
+		int mLevelIdx = maxint( 0, mLevel - 1 )
+		int mXP = SteamParty_GetMemberXP( leftIdx )
+
+		var rui = Hud_GetRui( file.friendButton0 )
+		RuiSetBool( rui, "canViewStats", true )
+		RuiSetString( rui, "playerName", mName )
+		RuiSetBool( rui, "isLeader", mLeader )
+		RuiSetBool( rui, "isReady", mReady )
+		RuiSetBool( rui, "inMatch", mInMatch )
+		RuiSetString( rui, "footerText", mInMatch ? "#PROMPT_IN_MATCH" : "" )
+		RuiSetString( rui, "accountLevel", GetAccountDisplayLevel( mLevelIdx ) )
+		RuiSetImage( rui, "accountBadge", GetAccountDisplayBadge( mLevelIdx ) )
+		RuiSetFloat( rui, "accountXPFrac", float( mXP % 18000 ) / 18000.0 )
+		RuiSetBool( rui, "showRanked", false )
+		Hud_SetVisible( file.friendButton0, true )
+
+		hasLeft = true
+		file.friendInLeftSpot.id = leftUid
+		file.friendInLeftSpot.hardware = "STEAM"
+		file.friendInLeftSpot.name = mName
+		file.friendInLeftSpot.ingame = mInMatch
+		if ( file.leftWasReady != mReady )
+			EmitUISound( mReady ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
+		file.leftWasReady = mReady
+	}
+	else
+	{
+		file.friendInLeftSpot.id = ""
+		file.friendInLeftSpot.hardware = ""
+		file.friendInLeftSpot.name = ""
+		file.friendInLeftSpot.ingame = false
+		file.leftWasReady = false
+	}
+
+	// Populate Right Teammate Slot (FriendButton1)
+	if ( rightIdx >= 0 )
+	{
+		string mName = SteamParty_GetMemberName( rightIdx )
+		bool mReady = SteamParty_GetMemberReady( rightIdx )
+		bool mLeader = SteamParty_GetMemberIsLeader( rightIdx )
+		bool mInMatch = SteamParty_GetMemberInMatch( rightIdx )
+		int mLevel = SteamParty_GetMemberLevel( rightIdx )
+		int mLevelIdx = maxint( 0, mLevel - 1 )
+		int mXP = SteamParty_GetMemberXP( rightIdx )
+
+		var rui = Hud_GetRui( file.friendButton1 )
+		RuiSetBool( rui, "canViewStats", true )
+		RuiSetString( rui, "playerName", mName )
+		RuiSetBool( rui, "isLeader", mLeader )
+		RuiSetBool( rui, "isReady", mReady )
+		RuiSetBool( rui, "inMatch", mInMatch )
+		RuiSetString( rui, "footerText", mInMatch ? "#PROMPT_IN_MATCH" : "" )
+		RuiSetString( rui, "accountLevel", GetAccountDisplayLevel( mLevelIdx ) )
+		RuiSetImage( rui, "accountBadge", GetAccountDisplayBadge( mLevelIdx ) )
+		RuiSetFloat( rui, "accountXPFrac", float( mXP % 18000 ) / 18000.0 )
+		RuiSetBool( rui, "showRanked", false )
+		Hud_SetVisible( file.friendButton1, true )
+
+		hasRight = true
+		file.friendInRightSpot.id = rightUid
+		file.friendInRightSpot.hardware = "STEAM"
+		file.friendInRightSpot.name = mName
+		file.friendInRightSpot.ingame = mInMatch
+		if ( file.rightWasReady != mReady )
+			EmitUISound( mReady ? SOUND_START_MATCHMAKING_3P : SOUND_STOP_MATCHMAKING_3P )
+		file.rightWasReady = mReady
+	}
+	else
+	{
+		file.friendInRightSpot.id = ""
+		file.friendInRightSpot.hardware = ""
+		file.friendInRightSpot.name = ""
+		file.friendInRightSpot.ingame = false
+		file.rightWasReady = false
+	}
+
+	file.personInLeftSpot = hasLeft
+	file.personInRightSlot = hasRight
+	Hud_SetVisible( file.inviteFriendsButton0, !hasLeft )
+	Hud_SetVisible( file.inviteFriendsButton1, !hasRight )
 
 	ToolTipData toolTipData
 	toolTipData.titleText = "#INVITE"
-	toolTipData.descText = "#INVITE_HINT"
-
-	entity player = GetUIPlayer()
-	if ( IsLocalClientEHIValid() && IsValid( player ) )
-	{
-		bool hasPremiumPass                = false
-		ItemFlavor ornull activeBattlePass = GetPlayerActiveBattlePass( ToEHI( player ) )
-		bool hasActiveBattlePass           = activeBattlePass != null
-		if ( hasActiveBattlePass && GRX_IsInventoryReady() )
-		{
-			expect ItemFlavor( activeBattlePass )
-			hasPremiumPass = DoesPlayerOwnBattlePass( player, activeBattlePass )
-			if ( hasPremiumPass )
-				toolTipData.descText = Localize( "#INVITE_HINT_BP" )
-		}
-	}
-
-	#if PC_PROG
-		if ( !Origin_IsOverlayAvailable() && !GetCurrentPlaylistVarBool( "social_menu_enabled", true ) )
-		{
-			toolTipData.descText = "#ORIGIN_INGAME_REQUIRED"
-			Hud_SetLocked( file.inviteFriendsButton0, true )
-			Hud_SetLocked( file.inviteFriendsButton1, true )
-		}
-	#endif //PC_PROG
-
+	toolTipData.descText = IsSteamReady() ? "Invite Steam Friends to your Squad" : "Start Steam to invite friends"
+	Hud_SetLocked( file.inviteFriendsButton0, !IsSteamReady() )
+	Hud_SetLocked( file.inviteFriendsButton1, !IsSteamReady() )
 	Hud_SetToolTipData( file.inviteFriendsButton0, toolTipData )
 	Hud_SetToolTipData( file.inviteFriendsButton1, toolTipData )
 }
@@ -894,34 +943,41 @@ void function UpdatePlaylistBadges()
 
 		int score               = GetPlayerRankScore( GetUIPlayer() )
 		RankedDivisionData data = GetCurrentRankedDivisionFromScore( score )
+		int tierIdx             = data.tier.index
 
-		RuiSetInt( rui, "score", score )
-		RuiSetInt( rui, "scoreMax", 0 )
-		RuiSetFloat( rui, "scoreFrac", 1.0 )
-		RuiSetString( rui, "rankName", data.divisionName )
-		PopulateRuiWithRankedBadgeDetails( rui, score, Ranked_GetDisplayNumberForRuiBadge( GetUIPlayer() ) )
-		RuiSetBool( rui, "inSeason", IsRankedInSeason() )
+		asset badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_bronze"
+		if ( tierIdx >= 5 )      badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_apex"
+		else if ( tierIdx == 4 ) badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_diamond"
+		else if ( tierIdx == 3 ) badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_plat"
+		else if ( tierIdx == 2 ) badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_gold"
+		else if ( tierIdx == 1 ) badgeAsset = $"rui/gladiator_cards/badges/badge_ranked_s2_rewards_silver"
 
-		if ( data.tier.index != file.lobbyRankTier )
-		{
-			RuiDestroyNestedIfAlive( rui, "rankedBadgeHandle" )
-			CreateNestedRankedRui( rui, data.tier )
-			file.lobbyRankTier = data.tier.index
-		}
+		string divLabel = Localize( data.divisionName ).toupper()
+		string costStr  = data.tier.entryCost <= 0 ? "FREE" : format( "-%d RP", data.tier.entryCost )
+
+		float frac = 1.0
+		string rpStr = format( "%d RP", score )
 
 		ToolTipData tooltip
 		tooltip.titleText = data.divisionName
 
 		RankedDivisionData ornull nextData = GetNextRankedDivisionFromScore( score )
-
 		if ( nextData != null )
 		{
 			expect RankedDivisionData( nextData )
 			tooltip.descText = Localize( "#RANKED_TOOLTIP_NEXT", Localize( nextData.divisionName ).toupper(), (nextData.scoreMin - score) )
-
-			RuiSetInt( rui, "scoreMax", nextData.scoreMin )
-			RuiSetFloat( rui, "scoreFrac", float( score - data.scoreMin ) / float( nextData.scoreMin - data.scoreMin ) )
+			rpStr = format( "%d / %d RP", score, nextData.scoreMin )
+			int span = maxint( 1, nextData.scoreMin - data.scoreMin )
+			frac = clamp( float( score - data.scoreMin ) / float( span ), 0.0, 1.0 )
 		}
+
+		RuiSetImage( rui, "badgeImage", badgeAsset )
+		RuiSetString( rui, "eyebrowText", "RANKED LEAGUES  ·  SERIES 2" )
+		RuiSetString( rui, "rankName", divLabel )
+		RuiSetString( rui, "rpText", rpStr )
+		RuiSetString( rui, "entryCostText", costStr )
+		RuiSetFloat( rui, "scoreFrac", frac )
+		RuiSetInt( rui, "tierIndex", tierIdx )
 
 		Hud_SetToolTipData( rankedBadge, tooltip )
 		return
@@ -1086,6 +1142,13 @@ void function UpdateLastPlayedButtons()
 
 void function ClientToUI_PartyMemberJoinedOrLeft( string leftSpotUID, string leftSpotHardware, string leftSpotName, bool leftSpotInMatch, string rightSpotUID, string rightSpotHardware, string rightSpotName, bool rightSpotInMatch )
 {
+	// Ignore empty wipes while an active Steam Party has teammates (e.g. during tab transitions)
+	if ( leftSpotUID == "" && rightSpotUID == "" && SteamParty_GetMemberCount() > 1 )
+	{
+		UpdateLobbyButtons()
+		return
+	}
+
 	bool personInLeftSpot  = leftSpotUID.len() > 0
 	bool persinInRightSpot = rightSpotUID.len() > 0
 
@@ -1114,27 +1177,25 @@ bool function CanActivateReadyButton()
 	if ( IsConnectingToMatch() )
 		return false
 
-	// just checking the if it's the lobby menu broke the progressive dowload dialog box.
-	// It tries to run ReadyButtonActivate() from inside the callback of the ConfirmDialog... but it would fail since the active menu was still the dialog.
 	if ( GetActiveMenu() == GetMenu( "ModeSelectDialog" ) )
 		return false
 
-	bool isReady = GetConVarBool( "party_readyToSearch" )
-
-	// always allow unready
-	if ( isReady )
+	if ( QuickMatch_IsActive() )
 		return true
 
-	if ( !Lobby_IsPlaylistAvailable( GetSelectedPlaylist() ) )
-		return false
-
-	return true
+	return GetSelectedPlaylist() != ""
 }
 
 
 string function GetSelectedPlaylist()
 {
-	return IsPartyLeader() ? file.selectedPlaylist : GetParty().playlistName
+	if ( SteamParty_IsInParty() && !SteamParty_IsLeader() )
+	{
+		string partyPl = SteamParty_GetPlaylist()
+		if ( partyPl != "" )
+			return partyPl
+	}
+	return file.selectedPlaylist != "" ? file.selectedPlaylist : "survival"
 }
 
 
@@ -1142,29 +1203,6 @@ int function Lobby_GetPlaylistState( string playlistName )
 {
 	if ( playlistName == "" )
 		return ePlaylistState.NO_PLAYLIST
-
-	if ( playlistName != PLAYLIST_TRAINING && GetPartySize() == 1 && !IsExemptFromTraining() && !IsTrainingCompleted() )
-	{
-		if ( GetCurrentPlaylistVarBool( "full_training_required", true ) )
-			return ePlaylistState.COMPLETED_TRAINING_REQUIRED
-		else
-			return ePlaylistState.TRAINING_REQUIRED
-	}
-
-	if ( file.currentMaxMatchmakingDelayEndTime > 0 )
-		return ePlaylistState.RANKED_MATCH_ABANDON_DELAY
-
-	if ( GetPartySize() > GetMaxTeamSizeForPlaylist( playlistName ) )
-		return ePlaylistState.PARTY_SIZE_OVER
-
-	if ( IsElitePlaylist( playlistName ) && !PartyHasEliteAccess() )
-		return ePlaylistState.ELITE_ACCESS_REQUIRED
-
-	if ( IsRankedPlaylist( playlistName ) )
-	{
-		if ( !PartyHasRankedAccess() )
-			return ePlaylistState.RANKED_LEVEL_REQUIRED
-	}
 
 	return ePlaylistState.AVAILABLE
 }
@@ -1178,70 +1216,36 @@ string function Lobby_GetPlaylistStateString( int playlistState )
 
 void function UpdateReadyButton()
 {
-	bool isLeader = IsPartyLeader()
+	bool qmActive = QuickMatch_IsActive()
+	if ( file.wasQuickMatchActive && !qmActive && !IsConnectingToMatch() && QuickMatch_GetStage() == "idle" && GetConVarBool( "party_readyToSearch" ) )
+	{
+		SetConVarBool( "party_readyToSearch", false )
+		SteamParty_SetLocalState( "", "", false )
+	}
+	file.wasQuickMatchActive = qmActive
 
-	bool isReady               = GetConVarBool( "party_readyToSearch" )
-	string buttonText
-	string buttonDescText
-	float buttonDescFontHeight = 0.0
+	bool isLeader = SteamParty_IsLeader()
+	bool isReady  = qmActive || GetConVarBool( "party_readyToSearch" )
+	string buttonText = isReady ? "#CANCEL" : "#READY"
+	string buttonDescText = qmActive ? QuickMatch_GetStatus() : ""
+	float buttonDescFontHeight = qmActive ? 22.0 : 0.0
 
-		float timeRemaining = 0
-		if ( file.currentMaxMatchmakingDelayEndTime > 0 )
-			timeRemaining = file.currentMaxMatchmakingDelayEndTime - Time()
-
-		if ( timeRemaining > 0 )
-		{
-			buttonText = "#RANKED_ABANDON_PENALTY_PLAY_BUTTON_LABEL"
-			HudElem_SetRuiArg( file.readyButton, "expireTime", Time() + timeRemaining, eRuiArgType.GAMETIME )
-		}
-		else
-		{
-			file.currentMaxMatchmakingDelayEndTime = 0
-			if ( isReady )
-			{
-				buttonText = IsControllerModeActive() ? "#B_BUTTON_CANCEL" : "#CANCEL"
-			}
-			else
-			{
-				buttonText = IsControllerModeActive() ? "#Y_BUTTON_READY" : "#READY"
-			}
-
-			if ( Dev_CommandLineHasParm( "-auto_ezlaunch" ) )
-			{
-				buttonDescText = "-auto_ezlaunch"
-				buttonDescFontHeight = 24
-			}
-
-			HudElem_SetRuiArg( file.readyButton, "expireTime", RUI_BADGAMETIME, eRuiArgType.GAMETIME )
-		}
-
-	HudElem_SetRuiArg( file.readyButton, "isLeader", isLeader ) // TEMP
+	HudElem_SetRuiArg( file.readyButton, "expireTime", RUI_BADGAMETIME, eRuiArgType.GAMETIME )
+	HudElem_SetRuiArg( file.readyButton, "isLeader", isLeader )
 	HudElem_SetRuiArg( file.readyButton, "isReady", isReady )
 	HudElem_SetRuiArg( file.readyButton, "buttonText", Localize( buttonText ) )
 	HudElem_SetRuiArg( file.readyButton, "buttonDescText", buttonDescText )
 	HudElem_SetRuiArg( file.readyButton, "buttonDescFontHeight", buttonDescFontHeight )
 
 	Hud_SetLocked( file.readyButton, !CanActivateReadyButton() )
-
-	if ( !CanActivateReadyButton() )
-	{
-		ToolTipData toolTipData
-		toolTipData.titleText = IsConnectingToMatch() ? "#UNAVAILABLE" : "#READY_UNAVAILABLE"
-		toolTipData.descText = IsConnectingToMatch() ? "#LOADINGPROGRESS_CONNECTING" : Lobby_GetPlaylistStateString( Lobby_GetPlaylistState( GetSelectedPlaylist() ) )
-
-		Hud_SetToolTipData( file.readyButton, toolTipData )
-	}
-	else
-	{
-		Hud_ClearToolTipData( file.readyButton )
-	}
+	Hud_ClearToolTipData( file.readyButton )
 }
 
 
 bool function CanActivateModeButton()
 {
-	bool isReady  = GetConVarBool( "party_readyToSearch" )
-	bool isLeader = IsPartyLeader()
+	bool isReady  = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" )
+	bool isLeader = SteamParty_IsLeader()
 
 	return !isReady && isLeader
 }
@@ -1261,7 +1265,7 @@ void function UpdateModeButton()
 
 	Hud_SetLocked( file.modeButton, !CanActivateModeButton() )
 
-	bool isReady = GetConVarBool( "party_readyToSearch" )
+	bool isReady = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" )
 	Hud_SetEnabled( file.modeButton, !isReady && CanActivateModeButton() )
 	HudElem_SetRuiArg( file.modeButton, "isReady", isReady )
 	HudElem_SetRuiArg( file.gamemodeSelectV2Button, "isReady", isReady )
@@ -1292,9 +1296,9 @@ void function UpdateModeButton()
 		file.wasReady = isReady
 	}
 
-	bool isLeader = IsPartyLeader()
+	bool isLeader = SteamParty_IsLeader()
 
-	string playlistName        = isLeader ? file.selectedPlaylist : GetParty().playlistName
+	string playlistName        = GetSelectedPlaylist()
 	string invalidPlaylistText = isLeader ? "#SELECT_PLAYLIST" : "#PARTY_LEADER_CHOICE"
 
 	string name = GetPlaylistVarString( playlistName, "name", invalidPlaylistText )
@@ -1307,10 +1311,7 @@ void function UpdateModeButton()
 	if ( useGamemodeSelectV2 )
 	{
 		GamemodeSelectV2_UpdateSelectButton( file.gamemodeSelectV2Button, playlistName )
-		HudElem_SetRuiArg( file.gamemodeSelectV2Button, "alwaysShowDesc", true )
-		HudElem_SetRuiArg( file.gamemodeSelectV2Button, "isPartyLeader", isLeader )
-
-		HudElem_SetRuiArg( file.gamemodeSelectV2Button, "modeLockedReason", "" )
+		HudElem_SetRuiArg( file.gamemodeSelectV2Button, "isReady", isReady )
 		Hud_SetLocked( file.gamemodeSelectV2Button, !CanActivateModeButton() )
 	}
 
@@ -1328,18 +1329,20 @@ void function UpdateFillButton()
 	if ( !IsConnected() )
 		return
 
-	bool supportsNoFill = DoesPlaylistSupportNoFillTeams( Lobby_GetSelectedPlaylist() )
+	UpdateFillButtonVisibility()
 
-	if ( GetConVarBool( "match_teamNoFill" ) && !supportsNoFill )
-		SetConVarBool( "match_teamNoFill", false )
+	bool botFill = QuickMatch_GetBotFill()
+	HudElem_SetRuiArg( file.fillButton, "buttonText", botFill ? "BOT FILL: ON" : "BOT FILL: OFF" )
 
-	bool isNoFill = GetConVarBool( "match_teamNoFill" )
-	if ( isNoFill )
-		HudElem_SetRuiArg( file.fillButton, "buttonText", Localize( "#MATCH_TEAM_NO_FILL" ) )
-	else
-		HudElem_SetRuiArg( file.fillButton, "buttonText", Localize( "#MATCH_TEAM_FILL" ) )
+	ToolTipData tooltip
+	tooltip.titleText = "BOT FILL"
+	tooltip.descText = botFill
+		? "Fill open match slots with AI bots if there aren't enough players in queue. Real players can still join and replace bots."
+		: "Humans only. Queue waits for real players and will not spawn AI bots."
+	Hud_SetToolTipData( file.fillButton, tooltip )
 
-	Hud_SetLocked( file.fillButton, !IsPartyLeader() || AreWeMatchmaking() || !supportsNoFill )
+	bool isBusy = QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" ) || AreWeMatchmaking()
+	Hud_SetLocked( file.fillButton, !SteamParty_IsLeader() || isBusy )
 }
 
 
@@ -1348,10 +1351,9 @@ void function FillButton_OnActivate( var button )
 	if ( Hud_IsLocked( button ) )
 		return
 
-	if ( GetConVarBool( "match_teamNoFill" ) )
-		ClientCommand( "match_teamNoFill 0" )
-	else
-		ClientCommand( "match_teamNoFill 1" )
+	QuickMatch_SetBotFill( !QuickMatch_GetBotFill() )
+	EmitUISound( "UI_Menu_Accept" )
+	UpdateFillButton()
 }
 
 
@@ -1360,7 +1362,7 @@ void function ModeButton_OnActivate( var button )
 	if ( Hud_IsLocked( button ) || !CanActivateModeButton() )
 		return
 
-	//ClientCommand( "ViewedModes" )
+	ClientCommand( "ViewedModes" )
 
 	AdvanceMenu( GetMenu( "ModeSelectDialog" ) )
 }
@@ -1373,22 +1375,33 @@ void function GameModeSelectV2Button_OnActivate( var button )
 
 	Hud_SetVisible( file.gamemodeSelectV2Button, false )
 	Hud_SetVisible( file.readyButton, false )
+	Hud_SetVisible( file.fillButton, false )
 
-	//ClientCommand( "ViewedModes" )
-
-	AdvanceMenu( GetMenu( "GamemodeSelectV4Dialog" ) )
+	AdvanceMenu( GetMenu( "GamemodeSelectV2Dialog" ) )
 }
 
 
 void function GameModeSelectV2Button_OnGetFocus( var button )
 {
-	GamemodeSelectV2_PlayVideo( button, file.selectedPlaylist )
+	RuiSetBool( Hud_GetRui( button ), "isFocused", true )
 }
 
 
 void function GameModeSelectV2Button_OnLoseFocus( var button )
 {
-	//
+	RuiSetBool( Hud_GetRui( button ), "isFocused", false )
+}
+
+
+void function RankedBadge_OnGetFocus( var button )
+{
+	RuiSetBool( Hud_GetRui( button ), "isFocused", true )
+}
+
+
+void function RankedBadge_OnLoseFocus( var button )
+{
+	RuiSetBool( Hud_GetRui( button ), "isFocused", false )
 }
 
 
@@ -1396,6 +1409,7 @@ void function Lobby_OnGamemodeSelectV2Close()
 {
 	Hud_SetVisible( file.gamemodeSelectV2Button, true )
 	Hud_SetVisible( file.readyButton, true )
+	UpdateFillButton()
 }
 
 
@@ -1424,30 +1438,20 @@ void function ReadyShortcut_OnActivate( var panel )
 
 void function ReadyButton_OnActivate( var button )
 {
-	if(file.searching) {
-		file.searchCancelled = true
-		file.searching = false
-		return;
-	}
+	if ( Hud_IsLocked( file.readyButton ) || !CanActivateReadyButton() )
+		return
 
-	file.searching = true
-	EmitUISound( "UI_Menu_ReadyUp_1P" )
-	RuiSetBool(Hud_GetRui(Hud_GetChild(file.panel, "SelfButton")), "isReady", true)
-
-	GamemodeButtonSetSearching(true)
-
-	switch( quickplay.quickPlayType )
+	if ( QuickMatch_IsActive() || GetConVarBool( "party_readyToSearch" ) )
 	{
-		case JoinType.ServerJoin:
-			thread JoinMatch( button, "Connecting" )
-			break;
-		case JoinType.QuickPlay:
-			thread JoinMatch( button, "Creating" )
-			break;
-		default:
-			printt("ReadyButton: Unimplemented join type")
-			break;
+		QuickMatch_Cancel()
+		SetConVarBool( "party_readyToSearch", false )
+		SteamParty_SetLocalState( "", "", false )
+		EmitUISound( SOUND_STOP_MATCHMAKING_1P )
+		UpdateReadyButton()
+		return
 	}
+
+	ReadyButtonActivate()
 }
 
 
@@ -1463,15 +1467,32 @@ void function ReadyButtonActivate()
 	if ( Hud_IsLocked( file.readyButton ) || !CanActivateReadyButton() )
 		return
 
-	else
-	{
-		EmitUISound( SOUND_START_MATCHMAKING_1P )
+	EmitUISound( SOUND_START_MATCHMAKING_1P )
+	SetConVarBool( "party_readyToSearch", true )
+	SteamParty_SetLocalState( "", "", true )
 
-		if ( GetConVarBool( "match_teamNoFill" ) && DoesPlaylistSupportNoFillTeams( file.selectedPlaylist ) )
-			StartMatchmakingWithNoFillTeams( file.selectedPlaylist )
-		else
-			StartMatchmakingStandard( file.selectedPlaylist )
+	// Party leader (or solo) launches match:
+	// Firing Range & Training launch directly without searching for public servers!
+	if ( SteamParty_IsLeader() )
+	{
+		string playlist = GetSelectedPlaylist()
+		string defaultMap = Skyhook_GetDefaultMapForPlaylist( playlist )
+		if ( playlist == "survival_firingrange" || playlist == "survival_training" )
+		{
+			string hostTitle = GetPlayerName() + (playlist == "survival_training" ? "'s Training" : "'s Firing Range")
+			int vis = (playlist == "survival_firingrange" || SteamParty_GetMemberCount() > 1) ? 1 : 0
+			CreateServer( hostTitle, "SkyHook Practice", defaultMap, playlist, vis )
+			UpdateReadyButton()
+			return
+		}
+		if ( !QuickMatch_Start( playlist, defaultMap ) )
+		{
+			SetConVarBool( "party_readyToSearch", false )
+			SteamParty_SetLocalState( "", "", false )
+		}
 	}
+
+	UpdateReadyButton()
 }
 
 
@@ -1480,20 +1501,10 @@ void function InviteFriendsButton_OnActivate( var button )
 	if ( Hud_IsLocked( button ) )
 		return
 
-	#if PC_PROG
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText   = "#UNAVAILABLE"
-			dialogData.messageText  = "#ORIGIN_UNDERAGE_ONLINE"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
+	if ( SteamParty_OpenInviteDialog() )
+		return
 
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-	#endif
-
-	thread CreatePartyAndInviteFriends()
+	AdvanceMenu( GetMenu( "SocialMenu" ) )
 }
 
 
@@ -1503,20 +1514,6 @@ void function InviteLastPlayedButton_OnActivate( var button )
 		return
 
 	int scriptID = int( Hud_GetScriptID( button ) )
-
-	#if(PC_PROG)
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText   = "#UNAVAILABLE"
-			dialogData.messageText  = "#ORIGIN_UNDERAGE_ONLINE"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
-
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-	#endif
-
 
 	if ( scriptID == 0 )
 	{
@@ -1564,11 +1561,11 @@ void function InviteLastPlayedButton_OnRightClick( var button )
 
 void function InvitePlayerByUID( string platformUID )
 {
-	array<string> ids
-	ids.append( platformUID )
+	if ( platformUID == "" )
+		return
 
-	printt( " InviteFriend id:", ids[0] )
-	DoInviteToParty( ids )
+	printt( "InvitePlayerByUID (Steam):", platformUID )
+	SteamParty_InviteSteamID( platformUID )
 }
 
 
@@ -1580,19 +1577,23 @@ void function FriendButton_OnActivate( var button )
 		Friend friend
 		friend.status = eFriendStatus.ONLINE_INGAME
 		friend.name = GetPlayerName()
-		friend.hardware = ""
+		friend.hardware = "STEAM"
 		friend.ingame = true
-		friend.id = GetPlayerUID()
+		string localSteamId = GetLocalSteamID()
+		friend.id = localSteamId != "" ? localSteamId : GetPlayerUID()
 
-		Party party = GetParty()
-		friend.presence = Localize( "#PARTY_N_N", party.numClaimedSlots, party.numSlots )
-		friend.inparty = party.numClaimedSlots > 0
+		int partyCount = SteamParty_GetMemberCount()
+		friend.presence = Localize( "#PARTY_N_N", partyCount > 0 ? partyCount : 1, 3 )
+		friend.inparty = partyCount > 1
 
 		InspectFriend( friend )
 	}
 	else
 	{
-		InspectFriend( scriptID == 0 ? file.friendInLeftSpot : file.friendInRightSpot )
+		Friend target = scriptID == 0 ? file.friendInLeftSpot : file.friendInRightSpot
+		if ( target.id == "" )
+			return
+		InspectFriend( target )
 	}
 }
 
@@ -1612,14 +1613,8 @@ void function CreatePartyAndInviteFriends()
 {
 	if ( CanInvite() )
 	{
-		while ( !PartyHasMembers() && !AmIPartyLeader() )
-		{
-			printt( "creating a party in CreatePartyAndInviteFriends" )
-			ClientCommand( "createparty" )
-			WaitFrameOrUntilLevelLoaded()
-		}
-
-		InviteFriends()
+		if ( !SteamParty_OpenInviteDialog() )
+			InviteFriends()
 	}
 	else
 	{
@@ -1656,10 +1651,10 @@ void function OpenLootBoxButton_OnActivate( var button )
 
 void function UpdatePlayPanelGRXDependantElements()
 {
-	//if ( GRX_IsInventoryReady() )
-	UpdateLobbyChallengeMenu()
+	if ( GRX_IsInventoryReady() )
+		UpdateLobbyChallengeMenu()
 
-	//UpdateMiniPromoPinning()
+	UpdateMiniPromoPinning()
 }
 
 
@@ -1702,7 +1697,7 @@ void function UpdateLootBoxButton( var button, array<ItemFlavor> specificPackFla
 	vector themeCol     = <1, 1, 1>
 	vector countTextCol = SrgbToLinear( <255, 78, 29> * 1.0 / 255.0 )
 
-	//if ( GRX_IsInventoryReady() )
+	if ( GRX_IsInventoryReady() )
 	{
 		if ( specificPackFlavs.len() > 0 )
 		{
@@ -1782,19 +1777,10 @@ bool function ChatroomIsVisibleAndNotFocused()
 
 bool function CanInvite()
 {
-	if ( GetParty().amIInThis == false )
+	if ( !IsSteamReady() )
 		return false
 
-	if ( GetParty().numFreeSlots == 0 )
-		return false
-
-	#if DURANGO_PROG
-		return (GetMenuVarBool( "isFullyConnected" ) && GetMenuVarBool( "DURANGO_canInviteFriends" ) && GetMenuVarBool( "DURANGO_isJoinable" ))
-	#elseif PS4_PROG
-		return GetMenuVarBool( "PS4_canInviteFriends" )
-	#elseif PC_PROG
-		return (GetMenuVarBool( "isFullyConnected" ) && GetMenuVarBool( "ORIGIN_isEnabled" ) && GetMenuVarBool( "ORIGIN_isJoinable" ))
-	#endif
+	return SteamParty_GetMemberCount() < 3
 }
 
 
@@ -1850,7 +1836,8 @@ void function OnRemoteMatchInfoUpdated()
 
 var function GetPartyMemberButton( string uid )
 {
-	if ( uid == GetPlayerUID() )
+	string localSteamId = GetLocalSteamID()
+	if ( uid == GetPlayerUID() || (localSteamId != "" && uid == localSteamId) )
 		return file.selfButton
 	else if ( uid == file.friendInLeftSpot.id )
 		return file.friendButton0
@@ -1863,33 +1850,21 @@ var function GetPartyMemberButton( string uid )
 #if DEVELOPER
 void function DEV_PrintPartyInfo()
 {
-	Party party = GetParty()
-	printt( "party.partyType", party.partyType )
-	printt( "party.playlistName", party.playlistName )
-	printt( "party.originatorName", party.originatorName )
-	printt( "party.originatorUID", party.originatorUID )
-	printt( "party.numSlots", party.numSlots )
-	printt( "party.numClaimedSlots", party.numClaimedSlots )
-	printt( "party.numFreeSlots", party.numFreeSlots )
-	printt( "party.timeLeft", party.timeLeft )
-	printt( "party.amIInThis", party.amIInThis )
-	printt( "party.amILeader", party.amILeader )
-	printt( "party.searching", party.searching )
+	int count = SteamParty_GetMemberCount()
+	printt( "SteamParty.inParty", SteamParty_IsInParty() )
+	printt( "SteamParty.isLeader", SteamParty_IsLeader() )
+	printt( "SteamParty.playlist", SteamParty_GetPlaylist() )
+	printt( "SteamParty.memberCount", count )
 
-	foreach ( member in party.members )
+	for ( int i = 0; i < count; i++ )
 	{
-		printt( "\tmember.name", member.name )
-		printt( "\tmember.uid", member.uid )
-		printt( "\tmember.hardware", member.hardware )
-		printt( "\tmember.ready", member.ready )
-
-		CommunityUserInfo ornull userInfo = GetUserInfo( member.hardware, member.uid )
-		if ( userInfo == null )
-			continue
-
-		expect CommunityUserInfo( userInfo )
-
-		DEV_PrintUserInfo( userInfo, "\t\t" )
+		printt( "\tmember.name", SteamParty_GetMemberName( i ) )
+		printt( "\tmember.steamId", SteamParty_GetMemberSteamID( i ) )
+		printt( "\tmember.legend", SteamParty_GetMemberLegend( i ) )
+		printt( "\tmember.skin", SteamParty_GetMemberSkin( i ) )
+		printt( "\tmember.ready", SteamParty_GetMemberReady( i ) )
+		printt( "\tmember.level", SteamParty_GetMemberLevel( i ) )
+		printt( "\tmember.isLeader", SteamParty_GetMemberIsLeader( i ) )
 	}
 }
 
@@ -1937,30 +1912,21 @@ void function AllChallengesButton_OnActivate( var button )
 void function Lobby_UpdatePlayPanelPlaylists()
 {
 	file.playlists = GetVisiblePlaylistNames()
-	Assert( file.playlists.len() > 0 )
+	if ( file.playlists.len() == 0 )
+		file.playlists = [ "survival", "duos", "survival_solos", "custom_tdm", "survival_firingrange", "ranked" ]
 
 	if ( !IsFullyConnected() )
 		return
 
-	if ( AreWeMatchmaking() )
+	if ( QuickMatch_IsActive() )
 		return
 
-	//if ( !file.playlists.contains( file.selectedPlaylist ) )
-	string compareString = "#MATCHMAKING_LOADING"
-	string mmStatus     = GetMyMatchmakingStatus()
-	if ( mmStatus.len() >= compareString.len() && mmStatus.slice( 0, compareString.len() ) == compareString )
-		return
-
-	if ( IsPartyLeader() && GetPartySize() == 1 && !IsExemptFromTraining() && !IsTrainingCompleted() )
-	{
-		Lobby_SetSelectedPlaylist( PLAYLIST_TRAINING )
-	}
-	else if ( !file.playlists.contains( file.selectedPlaylist ) || (file.selectedPlaylist == PLAYLIST_TRAINING) )
+	if ( file.selectedPlaylist == "" )
 	{
 		bool foundDefault = false
 		foreach ( playlist in file.playlists )
 		{
-			if ( GamemodeSelectV2_PlaylistIsDefaultSlot( playlist ) )
+			if ( playlist == "survival" || GamemodeSelectV2_PlaylistIsDefaultSlot( playlist ) )
 			{
 				Lobby_SetSelectedPlaylist( playlist )
 				foundDefault = true
@@ -1979,16 +1945,6 @@ void function Lobby_UpdatePlayPanelPlaylists()
 				break
 			}
 		}
-	}
-
-	if ( PartyHasEliteAccess() )
-	{
-		if ( GetPersistentVar( "shouldForceElitePlaylist" ) )
-			ForceElitePlaylist()
-	}
-	else if ( IsElitePlaylist( file.selectedPlaylist ) )
-	{
-		ForceNonElitePlaylist()
 	}
 }
 
@@ -2066,47 +2022,23 @@ bool function PartyHasRankedAccess()
 	if ( GetCurrentPlaylistVarBool( "ranked_dev_playtest", false ) )
 		return true
 
-	Party party = GetParty()
-	if ( party.members.len() == 0 )
+	int count = SteamParty_GetMemberCount()
+	if ( count <= 0 )
 	{
+		if ( SkyhookStats_IsLoaded() )
+			return SkyhookStats_GetLevel() >= RANKED_LEVEL_REQUIREMENT
 		if ( IsPersistenceAvailable() )
 			return GetAccountLevelForXP( GetPersistentVarAsInt( "xp" ) ) >= RANKED_LEVEL_REQUIREMENT
-		else
+		return false
+	}
+
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( SteamParty_GetMemberLevel( i ) < RANKED_LEVEL_REQUIREMENT )
 			return false
 	}
 
-	bool allPartyMembersMeetRankedLevelRequirement = true
-	bool allPartyMembersHaveNoMatchmakingDelay     = true //
-
-
-	foreach ( member in party.members )
-	{
-		CommunityUserInfo ornull userInfoOrNull = GetUserInfo( member.hardware, member.uid )
-
-		if ( userInfoOrNull != null )
-		{
-			CommunityUserInfo userInfo = expect CommunityUserInfo(userInfoOrNull)
-
-			if ( userInfo.charData[ePlayerStryderCharDataArraySlots.ACCOUNT_LEVEL] < RANKED_LEVEL_REQUIREMENT )
-			{
-				allPartyMembersMeetRankedLevelRequirement = false
-				break
-			}
-
-			if ( Ranked_GetMatchmakingDelayFromCommunityUserInfo( userInfo ) > 0 )
-			{
-				allPartyMembersHaveNoMatchmakingDelay = false
-				break
-			}
-		}
-		else
-		{
-			allPartyMembersMeetRankedLevelRequirement = false
-			break
-		}
-	}
-
-	return allPartyMembersMeetRankedLevelRequirement //
+	return true
 }
 
 
@@ -2510,97 +2442,4 @@ void function Lobby_MovePopupMessage( int tabIndex )
 	}
 
 	Hud_SetX( button, offset )
-}
-
-void function SetGamemodeButtonRUI(string modeNameText, string modeDescText, bool alwaysShowDesc, asset modeImage)
-{
-	RuiSetString( Hud_GetRui( file.gamemodeSelectV2Button ), "modeNameText", modeNameText )
-	RuiSetString( Hud_GetRui( file.gamemodeSelectV2Button ), "modeDescText", modeDescText )
-	RuiSetBool( Hud_GetRui( file.gamemodeSelectV2Button ), "alwaysShowDesc", alwaysShowDesc )
-	RuiSetImage( Hud_GetRui( file.gamemodeSelectV2Button ), "thumbnailImage", modeImage )
-}
-
-void function R5RPlay_SetSelectedPlaylist(string map, asset mapImage, string playlist, string title)
-{
-	quickplay.quickPlayType = JoinType.QuickPlay
-
-	file.g_selectedMap = map
-	file.g_selectedPlaylist = playlist
-
-	SetGamemodeButtonRUI(title, "Not Ready", true, mapImage)
-}
-
-void function R5RPlay_SetSelectedServer(ServerListing server)
-{
-	quickplay.quickPlayType = JoinType.ServerJoin
-
-	file.m_vSelectedServer = server
-	string servername = server.svServerName
-
-	if(server.svServerName.len() > 30)
-		servername = server.svServerName.slice(0, 30) + "..."
-
-	SetGamemodeButtonRUI(servername, "Not Ready", true, GetUIMapAsset(server.svMapName ))
-}
-
-void function GamemodeButtonSetSearching(bool searching)
-{
-	HudElem_SetRuiArg( file.gamemodeSelectV2Button, "isReady", searching )	
-	RuiSetBool( Hud_GetRui(file.gamemodeSelectV2Button), "statusVisible", searching )
-	RuiSetBool( Hud_GetRui(file.gamemodeSelectV2Button), "statusHasText", searching )
-}
-
-void function SetSearchingText(string text)
-{
-	RuiSetString( Hud_GetRui(file.gamemodeSelectV2Button), "statusText", text )
-	RuiSetString( Hud_GetRui(file.gamemodeSelectV2Button), "waitingText", text )
-}
-
-void function JoinMatch( var button, string v )
-{
-	HudElem_SetRuiArg(button, "buttonText", Localize("#CANCEL"))
-
-	for (int i = 0; i < 6; i++)
-	{
-		if(file.searchCancelled)
-			break;
-		
-		SetSearchingText( GetProgressText( v, i ) )
-		wait 0.5
-	}
-
-	if (!file.searchCancelled)
-	{
-		EmitUISound("UI_Menu_Apex_Launch")
-		switch(quickplay.quickPlayType)
-		{
-			#if LISTEN_SERVER
-			case JoinType.QuickPlay:
-				SetSearchingText("Starting Match")
-				wait 2
-				CreateServer(GetUIMapName(file.g_selectedMap), "", file.g_selectedMap, file.g_selectedPlaylist, eServerVisibility.OFFLINE)
-				break;
-			#endif // LISTEN_SERVER
-			case JoinType.ServerJoin:
-				SetSearchingText("Joining Match")
-				wait 2
-				ConnectToListedServer(file.m_vSelectedServer.svServerID)
-				break;
-		}
-	}
-
-	if(file.searchCancelled)
-		EmitUISound("UI_Menu_Deny")
-	
-	file.searchCancelled = false
-	file.searching = false;
-	RuiSetBool(Hud_GetRui(Hud_GetChild(file.panel, "SelfButton")), "isReady", false)
-	HudElem_SetRuiArg(button, "buttonText", Localize("#READY"))
-	SetSearchingText("")
-	GamemodeButtonSetSearching(false)
-}
-
-string function GetProgressText(string v, int n = 0)
-{
-	return v + RepeatString( ".", (n % 3) + 1 )
 }

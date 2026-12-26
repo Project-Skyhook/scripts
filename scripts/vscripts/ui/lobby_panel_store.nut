@@ -513,22 +513,11 @@ void function OnVCButtonActivate( var button )
 	}
 
 	#if PC_PROG
-		if ( !Origin_IsOverlayAvailable() )
+		if ( !Steam_IsOverlayAvailable() )
 		{
 			ConfirmDialogData dialogData
-			dialogData.headerText = ""
-			dialogData.messageText = "#ORIGIN_INGAME_REQUIRED"
-			dialogData.contextImage = $"ui/menu/common/dialog_notice"
-
-			OpenOKDialogFromData( dialogData )
-			return
-		}
-
-		if ( !MeetsAgeRequirements() )
-		{
-			ConfirmDialogData dialogData
-			dialogData.headerText = "#UNAVAILABLE"
-			dialogData.messageText = "#ORIGIN_UNDERAGE_STORE"
+			dialogData.headerText = "Steam Overlay Unavailable"
+			dialogData.messageText = "Enable the Steam Overlay in Steam settings to continue."
 			dialogData.contextImage = $"ui/menu/common/dialog_notice"
 
 			OpenOKDialogFromData( dialogData )

@@ -91,65 +91,26 @@ void function ShSocial_Init()
 #if UI
 FriendsData function GetFriendsData( bool groupByStatus = false )
 {
-	CommunityFriendsWithPresence friendInfo = GetFriendInfoAndPresence()
-
 	FriendsData returnData
-	returnData.isValid = friendInfo.isValid
-
-	#if DEVELOPER
-		if ( file.invalidFriendData )
-			returnData.isValid = false
-
-		if ( file.fillerFriendArray.len() == 0 )
-		{
-			for ( int index = 0; index < file.fillerFriends; index++ )
-			{
-				returnData.isValid = true
-				file.fillerFriendArray.append( Dev_GetFakeFriendData() )
-			}
-		}
-
-		foreach ( fillerFriend in file.fillerFriendArray )
-		{
-			friendInfo.friends.append( fillerFriend )
-		}
-
-	#endif
-
-	if ( !returnData.isValid )
-		return returnData
+	returnData.isValid = IsSteamReady()
 
 	array<Friend> friends
-
-	//printt( "friendInfo:" )
-
-	foreach ( entry in friendInfo.friends )
+	int steamCount = RefreshFriends()
+	for ( int i = 0; i < steamCount; i++ )
 	{
 		Friend friend
-		friend.id = entry.id
-		friend.hardware = entry.hardware
-		friend.name = entry.name
-		friend.presence = entry.presence
-		friend.ingame = entry.ingame
-		friend.inparty = IsInParty( entry.id )
-		friend.away = entry.away
+		string sid = GetFriendSteamID( i )
+		friend.id = sid != "" ? sid : string( i )
+		friend.hardware = "STEAM"
+		friend.name = GetFriendName( i )
+		friend.presence = GetFriendStatus( i )
+		friend.ingame = GetFriendInServer( i ) || GetFriendInParty( i )
+		friend.inparty = IsInParty( friend.id )
+		friend.away = false
+		friend.status = friend.ingame ? eFriendStatus.ONLINE_INGAME : eFriendStatus.ONLINE
 
 		if ( !(friend.name in file.slowScriptLowercaseNameCache) )
 			file.slowScriptLowercaseNameCache[friend.name] <- friend.name.tolower()
-
-		if ( entry.online )
-		{
-			if ( friend.away )
-				friend.status = eFriendStatus.ONLINE_AWAY
-			else if ( friend.ingame )
-				friend.status = eFriendStatus.ONLINE_INGAME
-			else
-				friend.status = eFriendStatus.ONLINE
-		}
-		else
-		{
-			friend.status = eFriendStatus.OFFLINE
-		}
 
 		friends.append( friend )
 	}
@@ -158,6 +119,7 @@ FriendsData function GetFriendsData( bool groupByStatus = false )
 		friends.sort( SortFriendGroupStatus )
 
 	returnData.friends = friends
+	returnData.isValid = true
 
 	return returnData
 }
@@ -167,10 +129,13 @@ FriendsData function GetFriendsData( bool groupByStatus = false )
 #if UI
 bool function IsInParty( string id )
 {
-	Party party = GetParty()
-	foreach (partyMember in party.members)
+	if ( id == "" )
+		return false
+
+	int count = SteamParty_GetMemberCount()
+	for ( int i = 0; i < count; i++ )
 	{
-		if ( partyMember.uid == id )
+		if ( SteamParty_GetMemberSteamID( i ) == id )
 			return true
 	}
 
@@ -182,17 +147,14 @@ bool function IsInParty( string id )
 #if UI
 int function GetOnlineFriendCount( bool filterParty = false )
 {
-	CommunityFriendsWithPresence friendsData = GetFriendInfoAndPresence()
-	if ( !friendsData.isValid )
-		return 0
+	int total = GetFriendCount()
+	if ( !filterParty )
+		return total
 
 	int count = 0
-	foreach ( friend in friendsData.friends )
+	for ( int i = 0; i < total; i++ )
 	{
-		if ( !friend.online )
-			continue
-
-		if ( filterParty && IsInParty( friend.id ) )
+		if ( IsInParty( GetFriendSteamID( i ) ) )
 			continue
 
 		count++
@@ -206,20 +168,14 @@ int function GetOnlineFriendCount( bool filterParty = false )
 #if UI
 int function GetInGameFriendCount( bool filterParty = false )
 {
-	CommunityFriendsWithPresence friendsData = GetFriendInfoAndPresence()
-	if ( !friendsData.isValid )
-		return 0
-
+	int total = GetFriendCount()
 	int count = 0
-	foreach ( friend in friendsData.friends )
+	for ( int i = 0; i < total; i++ )
 	{
-		if ( !friend.online )
+		if ( !GetFriendInServer( i ) && !GetFriendInParty( i ) )
 			continue
 
-		if ( !friend.ingame )
-			continue
-
-		if ( filterParty && IsInParty( friend.id ) )
+		if ( filterParty && IsInParty( GetFriendSteamID( i ) ) )
 			continue
 
 		count++

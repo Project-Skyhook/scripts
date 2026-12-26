@@ -2327,10 +2327,10 @@ bool function CanInviteSquadMate( string uid )
 	if ( !GetCurrentPlaylistVarBool( "enable_squad_invite", true ) )
 		return false
 
-	if ( IsInMyParty( uid ) )
+	if ( uid == "" || IsInMyParty( uid ) )
 		return false
 
-	if ( GetParty().numFreeSlots == 0 )
+	if ( SteamParty_GetMemberCount() >= 3 )
 		return false
 
 	return true
@@ -2338,10 +2338,13 @@ bool function CanInviteSquadMate( string uid )
 
 bool function IsInMyParty( string uid )
 {
-	Party party = GetParty()
-	foreach ( p in party.members )
+	if ( uid == "" )
+		return false
+
+	int count = SteamParty_GetMemberCount()
+	for ( int i = 0; i < count; i++ )
 	{
-		if ( p.uid == uid )
+		if ( SteamParty_GetMemberSteamID( i ) == uid )
 			return true
 	}
 	return false

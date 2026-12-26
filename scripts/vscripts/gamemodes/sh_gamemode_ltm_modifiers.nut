@@ -81,6 +81,17 @@ global struct SavedPlayerLoadout
 	string incapshieldRef = ""
 }
 
+global struct BotModeObjective
+{
+	bool valid = false
+	vector targetPos = <0, 0, 0>
+	int goalType = 9
+	float duration = 2.0
+	int extraButtons = 0
+	string label = ""
+	bool meleeOnly = false
+}
+
 const float HEATWAVE_TRACE_HEIGHT = 1800.0
 const float HEATWAVE_SKYDIVE_HEIGHT = 11000.0
 const string HEATWAVE_DMG_SFX = "flesh_thermite_burn_1p"

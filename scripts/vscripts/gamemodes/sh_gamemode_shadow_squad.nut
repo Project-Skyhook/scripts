@@ -1724,15 +1724,18 @@ void function ShadowClientEffectsEnable( entity player, bool enableFx, bool isVi
 			if ( !IsValid( cockpit ) )
 				return
 
-			int fxHandle = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( SHADOW_SCREEN_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
-			EffectSetIsWithCockpit( fxHandle, true )
-			vector controlPoint = <1,1,1>
-			EffectSetControlPointVector( fxHandle, 1, controlPoint )
+			if ( SHADOW_SCREEN_FX != $"" )
+			{
+				int fxHandle = StartParticleEffectOnEntity( cockpit, GetParticleSystemIndex( SHADOW_SCREEN_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+				EffectSetIsWithCockpit( fxHandle, true )
+				vector controlPoint = <1,1,1>
+				EffectSetControlPointVector( fxHandle, 1, controlPoint )
 
-			//
-			if ( !( playerTeam in file.playerClientFxHandles) )
-				file.playerClientFxHandles[ playerTeam ] <- []
-			file.playerClientFxHandles[playerTeam].append( fxHandle )
+				//
+				if ( !( playerTeam in file.playerClientFxHandles) )
+					file.playerClientFxHandles[ playerTeam ] <- []
+				file.playerClientFxHandles[playerTeam].append( fxHandle )
+			}
 
 			//
 			//
@@ -2430,9 +2433,13 @@ void function OnVictoryCharacterModelSpawned( entity characterModel, ItemFlavor 
 	//
 	//
 	//
-	int FX_BODY = StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_TRAIL ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "CHESTFOCUS" ) )
-	int FX_EYE_L = StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_FORM_EYEGLOW ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "EYE_L" ) )
-	int FX_EYE_R = StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_FORM_EYEGLOW ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "EYE_R" ) )
+	if ( FX_SHADOW_TRAIL != $"" )
+		StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_TRAIL ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "CHESTFOCUS" ) )
+	if ( FX_SHADOW_FORM_EYEGLOW != $"" )
+	{
+		StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_FORM_EYEGLOW ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "EYE_L" ) )
+		StartParticleEffectOnEntity( characterModel, GetParticleSystemIndex( FX_SHADOW_FORM_EYEGLOW ), FX_PATTACH_POINT_FOLLOW, characterModel.LookupAttachment( "EYE_R" ) )
+	}
 
 }
 #endif //

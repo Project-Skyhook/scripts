@@ -136,7 +136,8 @@ void function OnDataCenterButton_Activate( var button )
 void function CancelConnect()
 {
 	MatchmakingCancel()
-	ClientCommand( "party_leave" )
+	QuickMatch_Cancel()
+	SteamParty_Leave()
 
 	if ( GetLobbyType() == "party" )
 		ClientCommand( "CancelPrivateMatchSearch" )
@@ -507,18 +508,13 @@ void function LeaveDialog()
 		{
 			AddDialogButton( dialogData, "#CANCEL_NO" )
 
-			if ( !PartyHasMembers() || AmIPartyLeader() )
+			if ( SteamParty_IsInParty() )
 			{
-				if ( AmIPartyLeader() && PartyHasMembers() )
-					AddDialogButton( dialogData, "#YES_LEAVE_PARTY", LeaveParty )
-				else
-					AddDialogButton( dialogData, "#YES_RETURN_TO_TITLE_MENU", Disconnect )
+				AddDialogButton( dialogData, "#YES_LEAVE_PARTY", LeaveParty )
 			}
 			else
 			{
-				Assert( PartyHasMembers() )
-				Assert( !AmIPartyLeader() )
-				AddDialogButton( dialogData, "#YES_LEAVE_PARTY", LeaveParty )
+				AddDialogButton( dialogData, "#YES_RETURN_TO_TITLE_MENU", Disconnect )
 			}
 		}
 		else
@@ -537,7 +533,7 @@ void function LeavePartyDialog()
 	if ( !IsFullyConnected() )
 		return
 
-	if ( !AmIPartyMember() && !AmIPartyLeader() )
+	if ( !SteamParty_IsInParty() )
 		return
 
 	ConfirmDialogData data
@@ -607,8 +603,9 @@ void function CancelMatchSearch()
 void function Disconnect()
 {
 	StopMatchmaking()
+	QuickMatch_Cancel()
+	SteamParty_Leave()
 	ClientCommand( "disconnect" )
-	ClientCommand( "party_leave" )
 }
 
 
