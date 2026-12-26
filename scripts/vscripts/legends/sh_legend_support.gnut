@@ -1300,7 +1300,7 @@ void function LegendServerCall_Send_Vector( string name, vector value )
 #if SERVER || CLIENT
 // Looks for the far side of the wall in front of pos: how thick is it, and is
 // there room to come out behind it.
-BreachTraceResults function BreachTrace( vector pos, vector dir, vector mins, vector maxs, float maxDepth )
+BreachTraceResults function BreachTrace( vector pos, vector dir, vector mins, vector maxs, float maxDepth, array<entity> ignore )
 {
 	const float MIN_DEPTH = 1.0
 	const float STEP = 8.0
@@ -1308,42 +1308,38 @@ BreachTraceResults function BreachTrace( vector pos, vector dir, vector mins, ve
 	results.result = BREACH_TRACE_RESULT_WALL_TOO_THICK
 	results.endPos = pos
 
-	bool inWall = false
-	for ( float depth = STEP; depth <= maxDepth; depth += STEP )
+	// Match the placement trace, including static and dynamic props.
+	// Allow the hull to clear the far face before measuring the actual depth.
+	int mask = TRACE_MASK_SOLID | TRACE_MASK_SHOT
+	for ( float depth = STEP; depth <= maxDepth + 40.0; depth += STEP )
 	{
 		vector test = pos + dir * depth
-		TraceResults there = TraceHull( test, test + dir, mins, maxs, null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-		if ( there.startSolid || there.allSolid )
-		{
-			inWall = true
+		TraceResults there = TraceHull( test, test + dir, mins, maxs, ignore, mask, TRACE_COLLISION_GROUP_NONE )
+		if ( there.startSolid || there.allSolid || there.fraction < 1.0 )
 			continue
-		}
-		if ( !inWall && depth < STEP * 3.0 )
+
+		// A thin panel can fit entirely between probes. Trace back through
+		// the original hit even if the first sample was already clear.
+		TraceResults back = TraceLine( test, pos - dir, ignore, mask, TRACE_COLLISION_GROUP_NONE )
+		if ( back.startSolid || back.allSolid )
 			continue
-		if ( !inWall )
+		if ( back.fraction >= 1.0 || Distance( back.endPos, pos ) < MIN_DEPTH )
 		{
 			results.result = BREACH_TRACE_RESULT_WALL_TOO_THIN
 			return results
 		}
-
-		// open space: trace back to find the surface
-		TraceResults back = TraceLine( test, test - dir * ( STEP * 4.0 ), null, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-		if ( back.fraction >= 1.0 || back.startSolid )
-			continue
+		if ( Distance( back.endPos, pos ) > maxDepth )
+			return results
 		if ( back.hitSky || !CodeCallback_BreachTraceIsValidPos( back.endPos ) )
 		{
 			results.result = BREACH_TRACE_RESULT_INVALID_END_POINT
 			return results
 		}
-		if ( Distance( back.endPos, pos ) < MIN_DEPTH )
-			continue
 		results.result = BREACH_TRACE_RESULT_SUCCESS
 		results.endPos = back.endPos
 		results.surfaceNormal = back.surfaceNormal
 		return results
 	}
-	if ( !inWall )
-		results.result = BREACH_TRACE_RESULT_FAILURE
 	return results
 }
 

@@ -157,8 +157,6 @@ struct
 }
 file
 
-// BreachTrace is engine-native on client; S3 dedi registers a bridge native.
-
 void function MpWeaponRiotDrill_Init()
 {
 	PrecacheParticleSystem( RIOT_DRILL_FRONT_FX )
@@ -339,6 +337,9 @@ string function RiotDrill_GetExitSoundFX( entity player )
 
 void function RiotDrill_CreateBreachingCharge_System( RiotDrillPlacementInfo placementInfo, entity owner, entity hitEnt )
 {
+	// BSP can supply a valid surface without a networked entity.
+	if ( hitEnt == null && placementInfo.placementResult == eBreachPlacementResult.SUCCESS )
+		hitEnt = GetEntByIndex( 0 )
 	if( placementInfo.placementResult != eBreachPlacementResult.SUCCESS || !IsValid( hitEnt ) )
 	{
 		RestoreRiotDrillAmmo( owner )
@@ -1065,8 +1066,9 @@ void function DeployableBreachChargePlacementThink( entity player )
 
 		currentResult = placementInfo.placementResult
 
-		if ( placementInfo.hide || placementInfo.placementResult == eBreachPlacementResult.FAILED_GENERIC )
+		if ( placementInfo.hide || placementInfo.placementResult == eBreachPlacementResult.FAILED_GENERIC || placementInfo.placementResult == eBreachPlacementResult.FAILED_WALL_TOO_THIN )
 		{
+			RuiSetFloat( file.depthRui, "depth", -1.0 )
 			breachCharge_startProxy.Hide()
 			breachCharge_endProxy.Hide()
 		}
@@ -1226,7 +1228,6 @@ int function RiotDrill_FireProjectile( entity weapon, WeaponPrimaryAttackParams 
 	if ( IsValid( grenade ) )
 	{
 		grenade.proj.savedDir = weaponOwner.GetViewForward()
-		grenade.proj.savedOrigin = grenade.GetOrigin()
 	}
 	#if SERVER
 	if ( IsValid( grenade ) )
@@ -1275,17 +1276,17 @@ void function OnWeaponDeactivate_riot_drill( entity weapon )
 
 void function OnProjectileCollision_weapon_riot_drill( entity projectile, vector pos, vector normal, entity hitEnt, int hitBox, bool isCritical )
 {
-	bool isBounceTarget = ( hitEnt.IsPlayer() || hitEnt.IsNPC() || file.bounceOffSpecialCaseNames.contains( hitEnt.GetScriptName() ) )
+	bool isBounceTarget = IsValid( hitEnt ) && ( hitEnt.IsPlayer() || hitEnt.IsNPC() || file.bounceOffSpecialCaseNames.contains( hitEnt.GetScriptName() ) )
 	// check for entities parented to the target, e.g. Gibraltar Shield
 	// rather not use file.bounceOffSpecialCaseNames for these cases, in order to help future-proof the system
-	entity hitEntParent = hitEnt.GetParent()
+	entity hitEntParent = IsValid( hitEnt ) ? hitEnt.GetParent() : null
 	if ( IsValid( hitEntParent ) )
 		isBounceTarget = isBounceTarget || hitEntParent.IsPlayer() || hitEntParent.IsNPC()
 
 #if SERVER
 	entity ownerPlayer = projectile.GetOwner()
 
-	if ( !hitEnt.IsWorld() )
+	if ( IsValid( hitEnt ) && !hitEnt.IsWorld() )
 	{
 		entity shieldingVortexSphere = Trophy_EntInTrophyTrigger( hitEnt )
 		if ( IsValid( shieldingVortexSphere ) && Trophy_RemoteTryZapProjectile( shieldingVortexSphere, projectile ) )
@@ -1306,21 +1307,19 @@ void function OnProjectileCollision_weapon_riot_drill( entity projectile, vector
 	if ( file.balance_riotDrillProjCollision && projectile.GrenadeHasIgnited() )
 	{
 		vector vel = projectile.GetVelocity()
+		if ( LengthSqr( vel ) < 0.001 )
+			vel = projectile.proj.savedDir
 
 		array<entity> ignoreArray = GetPlayerArray()
 		ignoreArray.extend( GetPlayerDecoyArray() )
 		ignoreArray.append( projectile )
 
-		// work to fix R5DEV-324106
-		// the projectile seems to register a hit off the geo, which can cause strange behavior at hard angles
-		// therefore, need to correct the initial trace point back towards the geo
-		vector traceStart = ( pos - ( normal * 6.0 ) )
-		vector angleOfAttack = Normalize( traceStart - projectile.proj.savedOrigin )
-		traceStart = traceStart - ( angleOfAttack * 5.0 )
-		vector traceEnd	= traceStart + ( vel * 20.0 )
-
-		TraceResults traceResults = TraceLineHighDetail( traceStart, traceEnd, ignoreArray, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE, projectile.GetOwner() )
-		//DebugDrawLine( traceStart, traceEnd, 0, 250, 250, true, 20 ) //green
+		// Retrace across the impact plane from the air side. Velocity is
+		// measured in units per second, not a short trace displacement.
+		vector traceStart = pos + normal * 6.0
+		vector traceEnd = pos - normal * 12.0
+		TraceResults traceResults = TraceLineHighDetail( traceStart, traceEnd, ignoreArray, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE, ownerPlayer )
+		bool onSurface = traceResults.fraction < 1.0 && !traceResults.startSolid && !traceResults.allSolid
 
 		entity potentialTrophy = Trophy_GetTrophyInRangeOfEntity( projectile )
 		if ( IsValid( potentialTrophy ) && Trophy_RemoteTryZapEntity( potentialTrophy, projectile ) )
@@ -1331,30 +1330,12 @@ void function OnProjectileCollision_weapon_riot_drill( entity projectile, vector
 			return
 
 		RiotDrillPlacementInfo placementInfo
-		placementInfo.startOrigin = traceResults.endPos
+		placementInfo.startOrigin = onSurface ? traceResults.endPos : pos
 		placementInfo.startAngles = VectorToAngles( vel )
-		placementInfo.startSurfaceNormal = traceResults.surfaceNormal
-		placementInfo.placementResult = eBreachPlacementResult.SUCCESS
+		placementInfo.startSurfaceNormal = onSurface ? traceResults.surfaceNormal : normal
 		placementInfo.hide = true
-		placementInfo.hitEnt = traceResults.hitEnt
-
-		// potentially change this to use a more flexible version of GetRiotDrillPlacementInfo for consistency?
-		int breachPlacementSuccess = FindEndSpikeLocation( ownerPlayer, placementInfo, false )
-
-		if ( breachPlacementSuccess == eBreachPlacementResult.SUCCESS )
-		{
-			const float INCHES_PER_METER = 100 / 2.54
-			int distance = int( RoundToNearestInt( Distance( placementInfo.startOrigin, placementInfo.endOrigin ) / INCHES_PER_METER ) )
-			{}
-		}
-
-		//fix for R5DEV-321772
-		if ( breachPlacementSuccess == eBreachPlacementResult.FAILED_SAFETY_CATCH )
-		{
-			projectile.e.isDisabled = true
-			return
-		}
-
+		placementInfo.hitEnt = onSurface ? traceResults.hitEnt : hitEnt
+		placementInfo.placementResult = FindEndSpikeLocation( ownerPlayer, placementInfo, ignoreArray )
 		thread RiotDrill_CreateBreachingCharge_System( placementInfo, owner, placementInfo.hitEnt )
 	}
 
@@ -1392,11 +1373,11 @@ RiotDrillPlacementInfo function GetRiotDrillPlacementInfo( entity player, array<
 			testHitEnt = testHitEnt.GetParent()
 	}
 
-	if ( !IsValid( testHitEnt ) )
+	if ( traceResults.fraction == 1.0 || traceResults.hitSky )
 		placementResult = eBreachPlacementResult.FAILED_OUT_OF_RANGE
-	else if ( testHitEnt.IsPlayer() || testHitEnt.IsNPC() || file.bounceOffSpecialCaseNames.contains( testHitEnt.GetScriptName() ) )
+	else if ( IsValid( testHitEnt ) && ( testHitEnt.IsPlayer() || testHitEnt.IsNPC() || file.bounceOffSpecialCaseNames.contains( testHitEnt.GetScriptName() ) ) )
 		placementResult = eBreachPlacementResult.FAILED_SAFETY_CATCH
-	else if ( traceResults.hitEnt.GetPassThroughFlags() != 0 && ( CheckPassThroughDir( traceResults.hitEnt, traceResults.surfaceNormal, traceResults.endPos ) ) )
+	else if ( IsValid( traceResults.hitEnt ) && traceResults.hitEnt.GetPassThroughFlags() != 0 && ( CheckPassThroughDir( traceResults.hitEnt, traceResults.surfaceNormal, traceResults.endPos ) ) )
 	{
 		if ( ignoreEnts.len() == 0 )
 			ignoreEnts = [ traceResults.hitEnt ]
@@ -1414,12 +1395,12 @@ RiotDrillPlacementInfo function GetRiotDrillPlacementInfo( entity player, array<
 	placementInfo.hitEnt = traceResults.hitEnt
 
 	if ( placementInfo.placementResult == eBreachPlacementResult.SUCCESS)
-		placementInfo.placementResult = FindEndSpikeLocation( player, placementInfo, debugDrawTrace )
+		placementInfo.placementResult = FindEndSpikeLocation( player, placementInfo, ignoreArray )
 
 	return placementInfo
 }
 
-int function FindEndSpikeLocation( entity player, RiotDrillPlacementInfo placementInfo, bool debugDrawTrace = false )
+int function FindEndSpikeLocation( entity player, RiotDrillPlacementInfo placementInfo, array<entity> ignore )
 {
 	const vector HULL_TRACE_MIN = <-4, -4, 0>
 	const vector HULL_TRACE_MAX = <4, 4, 32>
@@ -1431,12 +1412,12 @@ int function FindEndSpikeLocation( entity player, RiotDrillPlacementInfo placeme
 
 	if( PlayerHasPassive( player, ePassives.PAS_TAC_UPGRADE_TWO ) ) // upgrade_maggie_drill_depth_and_range
 	{
-		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 728.0 )
+		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 728.0, ignore )
 	}
 	else
 
 	{
-		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 512.0 )
+		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 512.0, ignore )
 	}
 
 	if ( breachTraceTresults.result == BREACH_TRACE_RESULT_SUCCESS )
