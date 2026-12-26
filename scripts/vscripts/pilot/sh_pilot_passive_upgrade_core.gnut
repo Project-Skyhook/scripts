@@ -63,6 +63,7 @@ global function ServerToClient_UpgradeCore_XPAwarded
 global function ServerToClient_UpgradeCore_LeveledUp
 global function ServerToClient_UpgradeCore_AcknowledgeSelection
 global function ServerToClient_UpgradeCore_HarvesterUsed
+global function ServerToClient_UpgradeCore_NearbySquads
 #endif
 
 global enum eUpgradeXPActions
@@ -362,6 +363,7 @@ void function UpgradeCore_RegisterNetworking()
 	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_LeveledUp", "entity" )
 	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_AcknowledgeSelection", "int", 0, UPGRADE_CORE_NUM_UPGRADES )
 	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_HarvesterUsed", "entity", "bool" )
+	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_NearbySquads", "entity", "int", 0, 2 )
 
 	#if CLIENT
 		RegisterNetworkedVariableChangeCallback_int( UPGRADE_CORE_STATE_NETINT, UpgradeCore_OnStateChanged )
@@ -1064,7 +1066,38 @@ void function UpgradeCore_OnPlayerKilled( entity victim, entity attacker, var da
 		UpgradeCore_IncrementXP( enemy, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_finisher", 100 ), eUpgradeXPActions.FINISHER )
 
 	if ( GetPlayerArrayOfTeam_Alive( victim.GetTeam() ).len() == 0 )
+	{
 		UpgradeCore_GrantTeamXp( enemy, GetCurrentPlaylistVarInt( "passive_upgrade_core_xp_squadwipe", 100 ), eUpgradeXPActions.SQUADWIPE )
+		if ( IsAlive( enemy ) && !Bleedout_IsBleedingOut( enemy ) && enemy.HasPassive( ePassives.PAS_SQUADWIPE_SQUAD_COUNT ) )
+			thread UpgradeCore_AnnounceNearbySquads( enemy )
+	}
+}
+
+
+void function UpgradeCore_AnnounceNearbySquads( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+	wait 0.5
+
+	if ( Bleedout_IsBleedingOut( player ) || !player.HasPassive( ePassives.PAS_SQUADWIPE_SQUAD_COUNT ) )
+		return
+
+	float radius = GetCurrentPlaylistVarFloat( "ash_surrounding_squad_count_range", 5905.0 )
+	array<int> teams
+	foreach ( entity other in GetPlayerArrayEx( "any", TEAM_ANY, player.GetTeam(), player.GetOrigin(), radius ) )
+	{
+		int team = other.GetTeam()
+		if ( team <= 1 || !IsEnemyTeam( player.GetTeam(), team ) || !IsAlive( other ) || other.IsObserver() || !other.DoesShareRealms( player ) )
+			continue
+		if ( !teams.contains( team ) )
+			teams.append( team )
+		if ( teams.len() == 2 )
+			break
+	}
+
+	foreach ( entity mate in GetPlayerArrayOfTeam( player.GetTeam() ) )
+		Remote_CallFunction_NonReplay( mate, "ServerToClient_UpgradeCore_NearbySquads", player, teams.len() )
 }
 
 
@@ -1743,6 +1776,18 @@ void function UpgradeCore_HarvesterThink( entity harvester )
 
 	model.Anim_Play( EVO_HARVESTER_ANIM_EMPTY )
 	WaitForever()
+}
+
+
+void function ServerToClient_UpgradeCore_NearbySquads( entity player, int count )
+{
+	if ( !IsValid( player ) )
+		return
+
+	Obituary_Print_Localized( Localize( "#UPGRADE_ALERT_ENEMY_SQUADS_" + count, player.GetPlayerName() ), GetPlayerInfoColor( player ), OBITUARY_COLOR_ENEMY )
+	int aliasID = GetAnyAliasIdForName( "bc_" + GetPlayerVoice( player ) + "_SquadLeft_" + count )
+	if ( aliasID >= 0 )
+		PlayClientDialogueOnEntity( aliasID, 0, player )
 }
 
 
