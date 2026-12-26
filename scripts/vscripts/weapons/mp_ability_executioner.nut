@@ -97,7 +97,6 @@ void function PassiveRevenantRework_OnPassiveChanged( entity player, int passive
 					GivePlayerSettingsMods( player, [ "revenant_bleedout" ] )
 			}
 
-			GiveExtraWeaponMod( player, "revenant_unarmed" )
 			thread ExecutionMonitor_Thread( player )
 		#endif
 	}
@@ -106,7 +105,6 @@ void function PassiveRevenantRework_OnPassiveChanged( entity player, int passive
 	{
 		player.Signal( "EndExecutionerPassive" )
 		#if SERVER
-			TakeExtraWeaponMod( player, "revenant_unarmed" )
 			if( Bleedout_IsBleedingOut( player ) && player.GetPlayerSettingsMods().contains( "revenant_bleedout" ) )
 				TakePlayerSettingsMods( player, [ "revenant_bleedout" ] )
 			if ( player in file.damageLog )

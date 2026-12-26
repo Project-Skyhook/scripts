@@ -36,6 +36,7 @@ WeaponData
 	"zoom_fov"										"70"
 	"zoom_effects"                                  "0"
 
+	"activitymodifier"								"unarmed"
 	"move_speed_modifier"							"1.15"
 
 	// Menu
@@ -129,10 +130,6 @@ WeaponData
 		{
 			"move_speed_modifier" "0.767384"
 			"zoomed_convar_sensitivity_index" "7"
-		}
-		revenant_unarmed
-		{
-			"activitymodifier" "unarmed"
 		}
 		vantage_jet_drive
 		{
