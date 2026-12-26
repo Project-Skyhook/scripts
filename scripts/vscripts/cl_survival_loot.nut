@@ -873,9 +873,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	entity sentinel = Sentinel_GetWeaponForConsumable( player, data.ref )
 	if ( IsValid( sentinel ) )
 	{
-		RuiSetString( rui, "replaceName", "#WPN_SENTINEL_CELLS_HINT" )
+		RuiSetString( rui, "replaceName", Rampage_IsWeapon( sentinel ) ? "#WPN_DRAGON_LMG_THERMITE_HINT" : "#WPN_SENTINEL_CELLS_HINT" )
 		RuiSetImage( rui, "replaceImage", data.hudIcon )
-		RuiSetImage( rui, "attachWeapon1Icon", GetWeaponInfoFileKeyFieldAsset_Global( SENTINEL_CLASS, "hud_icon" ) )
+		RuiSetImage( rui, "attachWeapon1Icon", GetWeaponInfoFileKeyFieldAsset_Global( sentinel.GetWeaponClassName(), "hud_icon" ) )
 		RuiSetBool( rui, "hasReplace", true )
 		RuiSetBool( rui, "hasAttach1", true )
 	}

@@ -69,6 +69,9 @@ void function SURVIVAL_LootDistribution_InitShared()
     AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_low", 4.0 )
     AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_medium", 4.0 )
     AddCustomItemToLootPool( "mp_weapon_lstar", "weapon_high", 5.0 )
+    AddCustomItemToLootPool( "mp_weapon_dragon_lmg", "weapon_low", 3.0 )
+    AddCustomItemToLootPool( "mp_weapon_dragon_lmg", "weapon_medium", 4.0 )
+    AddCustomItemToLootPool( "mp_weapon_dragon_lmg", "weapon_high", 5.0 )
 
     foreach ( string mag in [ "bullets_mag_l4", "highcal_mag_l4", "energy_mag_l4" ] )
     {

@@ -6,17 +6,25 @@ global function OnWeaponActivate_weapon_sentinel
 global function OnWeaponDeactivate_weapon_sentinel
 global function OnWeaponPrimaryAttack_weapon_sentinel
 
-global function Sentinel_IsWeapon
+global function ChargedWeapon_IsSupported
+global function Rampage_IsWeapon
 global function Sentinel_IsEnergized
 global function Sentinel_GetEnergizedFrac
 global function Sentinel_GetEnergizingFrac
 global function Sentinel_GetEnergizeTime
-global function Sentinel_HasConsumable
+global function ChargedWeapon_HasConsumable
 #if CLIENT
 global function Sentinel_GetWeaponForConsumable
 #endif
 
 global const string SENTINEL_CLASS = "mp_weapon_sentinel"
+
+const string RAMPAGE_CLASS = "mp_weapon_dragon_lmg"
+const string RAMPAGE_CONSUMABLE = "mp_weapon_thermite_grenade"
+const asset RAMPAGE_CHARGE_FX_1P = $"P_drg_ignited_amb_FP"
+const asset RAMPAGE_CHARGE_FX_3P = $"P_drg_ignited_amb_3P"
+const asset RAMPAGE_EXHAUST_1P = $"P_Exhaust_drg_ignited_FP"
+const asset RAMPAGE_EXHAUST_3P = $"P_Exhaust_drg_ignited_3P"
 
 const string SENTINEL_ENERGIZED_MOD = "energized"
 const string SENTINEL_TEMPO_ACTIVE_MOD = "marksmans_tempo_active"
@@ -33,7 +41,8 @@ const float SENTINEL_RECHAMBER_READY_FRAC = 50.0 / 63.0
 // The charge's end is kept in the weapon's flags, above the bits the engine uses.
 const int SENTINEL_FLAGS_SHIFT = 3
 const int SENTINEL_FLAGS_ENGINE_MASK = 7
-const float SENTINEL_FLAGS_TIME_SCALE = 10.0
+// Preserve the fractional cost of Rampage shots across repeated updates.
+const float SENTINEL_FLAGS_TIME_SCALE = 100.0
 
 const asset SENTINEL_CHARGE_FX_1P = $"P_wpn_sentinel_charge_FP"
 const asset SENTINEL_CHARGE_FX_3P = $"P_wpn_sentinel_charge_3P"
@@ -51,6 +60,10 @@ struct
 	float energizedDuration
 	float energizedTimePerShot
 	float maxReenergizeFrac
+	float rampageDuration
+	float rampageTimePerShot
+	float rampageChargeTime
+	float rampageMaxFrac
 	float tempoGraceBuildup
 	float tempoGraceActive
 	int tempoRequiredShots
@@ -63,6 +76,10 @@ struct
 
 void function MpWeaponSentinel_Init()
 {
+	PrecacheParticleSystem( RAMPAGE_CHARGE_FX_1P )
+	PrecacheParticleSystem( RAMPAGE_CHARGE_FX_3P )
+	PrecacheParticleSystem( RAMPAGE_EXHAUST_1P )
+	PrecacheParticleSystem( RAMPAGE_EXHAUST_3P )
 	PrecacheParticleSystem( SENTINEL_CHARGE_FX_1P )
 	PrecacheParticleSystem( SENTINEL_CHARGE_FX_3P )
 
@@ -91,6 +108,10 @@ void function Sentinel_LoadSettings()
 		return
 
 	file.settingsLoaded = true
+	file.rampageDuration = GetWeaponInfoFileKeyField_GlobalFloat( RAMPAGE_CLASS, "energized_duration" )
+	file.rampageTimePerShot = GetWeaponInfoFileKeyField_GlobalFloat( RAMPAGE_CLASS, "energized_time_consumed_per_shot" )
+	file.rampageChargeTime = GetWeaponInfoFileKeyField_GlobalFloat( RAMPAGE_CLASS, "energize_activity_time" )
+	file.rampageMaxFrac = GetWeaponInfoFileKeyField_GlobalFloat( RAMPAGE_CLASS, "energized_max_reenergize_frac" )
 	file.energizeTime = GetWeaponInfoFileKeyField_GlobalFloat( SENTINEL_CLASS, "energize_activity_time" )
 	file.energizedDuration = GetWeaponInfoFileKeyField_GlobalFloat( SENTINEL_CLASS, "energized_duration" )
 	file.energizedTimePerShot = GetWeaponInfoFileKeyField_GlobalFloat( SENTINEL_CLASS, "energized_time_consumed_per_shot" )
@@ -101,9 +122,27 @@ void function Sentinel_LoadSettings()
 }
 
 
-bool function Sentinel_IsWeapon( entity weapon )
+bool function Rampage_IsWeapon( entity weapon )
 {
-	return IsValid( weapon ) && weapon.GetWeaponClassName() == SENTINEL_CLASS
+	return IsValid( weapon ) && weapon.GetWeaponClassName() == RAMPAGE_CLASS
+}
+
+
+bool function ChargedWeapon_IsSupported( entity weapon )
+{
+	return IsValid( weapon ) && (weapon.GetWeaponClassName() == SENTINEL_CLASS || Rampage_IsWeapon( weapon ))
+}
+
+
+string function ChargedWeapon_GetConsumable( entity weapon )
+{
+	return Rampage_IsWeapon( weapon ) ? RAMPAGE_CONSUMABLE : SENTINEL_CONSUMABLE
+}
+
+
+float function ChargedWeapon_GetDuration( entity weapon )
+{
+	return Rampage_IsWeapon( weapon ) ? file.rampageDuration : file.energizedDuration
 }
 
 
@@ -123,7 +162,7 @@ float function Sentinel_GetEnergizedEndTime( entity weapon )
 
 bool function Sentinel_IsEnergized( entity weapon )
 {
-	return Sentinel_IsWeapon( weapon ) && weapon.HasMod( SENTINEL_ENERGIZED_MOD )
+	return ChargedWeapon_IsSupported( weapon ) && weapon.HasMod( SENTINEL_ENERGIZED_MOD )
 }
 
 
@@ -133,7 +172,7 @@ float function Sentinel_GetEnergizedFrac( entity weapon )
 		return 0.0
 
 	Sentinel_LoadSettings()
-	return clamp( (Sentinel_GetEnergizedEndTime( weapon ) - Time()) / file.energizedDuration, 0.0, 1.0 )
+	return clamp( (Sentinel_GetEnergizedEndTime( weapon ) - Time()) / ChargedWeapon_GetDuration( weapon ), 0.0, 1.0 )
 }
 
 
@@ -141,6 +180,9 @@ float function Sentinel_GetEnergizedFrac( entity weapon )
 float function Sentinel_GetEnergizeTime( entity weapon )
 {
 	Sentinel_LoadSettings()
+
+	if ( Rampage_IsWeapon( weapon ) )
+		return file.rampageChargeTime
 
 	if ( weapon.IsInCustomActivity() )
 	{
@@ -157,28 +199,37 @@ float function Sentinel_GetEnergizeTime( entity weapon )
 float function Sentinel_GetEnergizingFrac( entity player, entity weapon )
 {
 	float startTime = player.GetPlayerNetTime( SENTINEL_ENERGIZE_START_NETVAR )
-	if ( startTime < 0.0 || !Sentinel_IsWeapon( weapon ) )
+	if ( startTime < 0.0 || !ChargedWeapon_IsSupported( weapon ) )
 		return -1.0
 
 	return clamp( (Time() - startTime) / Sentinel_GetEnergizeTime( weapon ), 0.0, 1.0 )
 }
 
 
-bool function Sentinel_HasConsumable( entity player )
+bool function ChargedWeapon_HasConsumable( entity player, entity weapon )
 {
-	return SURVIVAL_CountItemsInInventory( player, SENTINEL_CONSUMABLE ) > 0
+	return SURVIVAL_CountItemsInInventory( player, ChargedWeapon_GetConsumable( weapon ) ) > 0
 }
 
 
 void function Sentinel_StopChargeEffects( entity weapon )
 {
-	weapon.StopWeaponEffect( SENTINEL_CHARGE_FX_1P, SENTINEL_CHARGE_FX_3P )
+	if ( Rampage_IsWeapon( weapon ) )
+		weapon.StopWeaponEffect( RAMPAGE_CHARGE_FX_1P, RAMPAGE_CHARGE_FX_3P )
+	else
+		weapon.StopWeaponEffect( SENTINEL_CHARGE_FX_1P, SENTINEL_CHARGE_FX_3P )
 }
 
 
 void function Sentinel_StartChargeEffects( entity weapon )
 {
 	Sentinel_StopChargeEffects( weapon )
+
+	if ( Rampage_IsWeapon( weapon ) )
+	{
+		weapon.PlayWeaponEffect( RAMPAGE_CHARGE_FX_1P, RAMPAGE_CHARGE_FX_3P, SENTINEL_CHARGE_FX_ATTACH, true )
+		return
+	}
 
 	// The full-screen scopes would have the glow right in front of the lens.
 	asset effect1p = Sentinel_HasFullscreenScope( weapon ) ? $"" : SENTINEL_CHARGE_FX_1P
@@ -196,15 +247,15 @@ bool function ClientCommand_Sur_ChargeSentinel( entity player, array<string> arg
 		return true
 
 	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	if ( !Sentinel_IsWeapon( weapon ) || weapon.IsReloading() || weapon.IsInCustomActivity() )
+	if ( !ChargedWeapon_IsSupported( weapon ) || weapon.IsReloading() || weapon.IsInCustomActivity() )
 		return true
 
 	// The bolt is still moving.
-	if ( Time() < weapon.GetScriptTime0() )
+	if ( !Rampage_IsWeapon( weapon ) && Time() < weapon.GetScriptTime0() )
 		return true
 
 	Sentinel_LoadSettings()
-	if ( Sentinel_GetEnergizedFrac( weapon ) > file.maxReenergizeFrac || !Sentinel_HasConsumable( player ) )
+	if ( Sentinel_GetEnergizedFrac( weapon ) > (Rampage_IsWeapon( weapon ) ? file.rampageMaxFrac : file.maxReenergizeFrac) || !ChargedWeapon_HasConsumable( player, weapon ) )
 		return true
 
 	thread Sentinel_EnergizeThread( player, weapon )
@@ -220,13 +271,22 @@ void function Sentinel_EnergizeThread( entity player, entity weapon )
 	weapon.EndSignal( "OnDestroy" )
 	weapon.EndSignal( "SentinelDeactivate" )
 
+	bool rampage = Rampage_IsWeapon( weapon )
 	bool animated = weapon.StartCustomActivity( SENTINEL_ENERGIZE_ACTIVITY, WCAF_ISINTERRUPTIBLE )
+	if ( rampage )
+	{
+		if ( !animated )
+			return
+		weapon.EmitWeaponSound_1p3p( "", "weapon_rampage_thermite_charge_3p" )
+	}
 	float endTime = Time() + Sentinel_GetEnergizeTime( weapon )
 	player.SetPlayerNetTime( SENTINEL_ENERGIZE_START_NETVAR, Time() )
 
 	OnThreadEnd(
-		function() : ( player )
+		function() : ( player, weapon, rampage )
 		{
+			if ( rampage && IsValid( weapon ) )
+				weapon.StopWeaponSound( "weapon_rampage_thermite_charge_3p" )
 			if ( IsValid( player ) )
 				player.SetPlayerNetTime( SENTINEL_ENERGIZE_START_NETVAR, -1.0 )
 		}
@@ -244,11 +304,24 @@ void function Sentinel_EnergizeThread( entity player, entity weapon )
 			return
 	}
 
-	if ( !Sentinel_HasConsumable( player ) )
+	if ( !ChargedWeapon_HasConsumable( player, weapon ) )
 		return
 
-	SURVIVAL_RemoveFromPlayerInventory( player, SENTINEL_CONSUMABLE, 1 )
-	Sentinel_SetEnergizedEndTime( weapon, Time() + file.energizedDuration )
+	SURVIVAL_RemoveFromPlayerInventory( player, ChargedWeapon_GetConsumable( weapon ), 1 )
+	if ( rampage )
+	{
+		// The slot can hold a different grenade from the stack just spent.
+		entity grenade = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
+		if ( IsValid( grenade ) && grenade.GetWeaponClassName() == RAMPAGE_CONSUMABLE )
+		{
+			int remaining = SURVIVAL_CountItemsInInventory( player, RAMPAGE_CONSUMABLE )
+			if ( remaining == 0 )
+				player.TakeWeaponByEnt( grenade )
+			else
+				grenade.SetWeaponPrimaryClipCount( minint( remaining, grenade.GetWeaponPrimaryClipCountMax() ) )
+		}
+	}
+	Sentinel_SetEnergizedEndTime( weapon, Time() + ChargedWeapon_GetDuration( weapon ) )
 	if ( !weapon.HasMod( SENTINEL_ENERGIZED_MOD ) )
 		weapon.AddMod( SENTINEL_ENERGIZED_MOD )
 	weapon.SetWeaponChargeFractionForced( 1.0 )
@@ -261,7 +334,7 @@ void function Sentinel_EnergizeThread( entity player, entity weapon )
 
 void function Sentinel_SetEnergizedEndTime( entity weapon, float endTime )
 {
-	int packed = int( max( endTime, 0.0 ) * SENTINEL_FLAGS_TIME_SCALE ) << SENTINEL_FLAGS_SHIFT
+	int packed = int( max( endTime, 0.0 ) * SENTINEL_FLAGS_TIME_SCALE + 0.5 ) << SENTINEL_FLAGS_SHIFT
 	weapon.SetScriptFlags0( packed | (weapon.GetScriptFlags0() & SENTINEL_FLAGS_ENGINE_MASK) )
 }
 
@@ -272,8 +345,22 @@ void function Sentinel_EnergizedThink( entity weapon )
 	weapon.EndSignal( "SentinelEnergizedThink" )
 	weapon.EndSignal( "OnDestroy" )
 
+	bool rampage = Rampage_IsWeapon( weapon )
 	while ( Time() < Sentinel_GetEnergizedEndTime( weapon ) )
+	{
+		if ( rampage )
+			weapon.SetWeaponChargeFractionForced( Sentinel_GetEnergizedFrac( weapon ) )
 		wait 0.1
+	}
+
+	if ( rampage )
+	{
+		weapon.StopWeaponSound( "weapon_rampage_lmg_loop_1p_alt" )
+		weapon.StopWeaponSound( "weapon_rampage_lmg_loop_3p_alt" )
+		entity owner = weapon.GetWeaponOwner()
+		if ( IsValid( owner ) && owner.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+			weapon.EmitWeaponSound_1p3p( "weapon_rampage_lmg_charge_end_1p", "weapon_rampage_lmg_charge_end_3p" )
+	}
 
 	Sentinel_SetEnergizedEndTime( weapon, 0.0 )
 	weapon.RemoveMod( SENTINEL_ENERGIZED_MOD )
@@ -350,6 +437,8 @@ void function OnWeaponActivate_weapon_sentinel( entity weapon )
 	#if SERVER
 		if ( weapon.HasMod( SENTINEL_ENERGIZED_MOD ) )
 		{
+			if ( Rampage_IsWeapon( weapon ) && Sentinel_GetEnergizedEndTime( weapon ) > Time() )
+				weapon.EmitWeaponSound_1p3p( "weapon_rampage_thermite_charge_04_equip", "" )
 			// Clears the charge at once when it ran out or didn't come along to a new weapon.
 			weapon.SetWeaponChargeFractionForced( 1.0 )
 			thread Sentinel_EnergizedThink( weapon )
@@ -360,6 +449,8 @@ void function OnWeaponActivate_weapon_sentinel( entity weapon )
 		Sentinel_StartChargeEffects( weapon )
 
 	#if CLIENT
+		if ( Rampage_IsWeapon( weapon ) )
+			OnWeaponActivate_weapon_basic_bolt( weapon )
 		if ( player.IsPlayer() && player == GetLocalViewPlayer() )
 			thread Sentinel_CrosshairThread( player, weapon )
 	#endif
@@ -376,7 +467,8 @@ void function OnWeaponDeactivate_weapon_sentinel( entity weapon )
 			return
 	#endif
 
-	Sentinel_ClearTempo( weapon )
+	if ( !Rampage_IsWeapon( weapon ) )
+		Sentinel_ClearTempo( weapon )
 }
 
 
@@ -393,15 +485,22 @@ var function OnWeaponPrimaryAttack_weapon_sentinel( entity weapon, WeaponPrimary
 		if ( !InPrediction() )
 			return ammoPerShot
 
-		if ( IsFirstTimePredicted() && weapon.GetWeaponPrimaryClipCount() > ammoPerShot && !Sentinel_HasFullscreenScope( weapon ) )
+		if ( !Rampage_IsWeapon( weapon ) && IsFirstTimePredicted() && weapon.GetWeaponPrimaryClipCount() > ammoPerShot && !Sentinel_HasFullscreenScope( weapon ) )
 			thread Sentinel_BoltDotThread( player, weapon )
 	#endif
 
-	Sentinel_UpdateTempoOnFire( weapon )
+	if ( !Rampage_IsWeapon( weapon ) )
+		Sentinel_UpdateTempoOnFire( weapon )
 
 	#if SERVER
 		if ( weapon.HasMod( SENTINEL_ENERGIZED_MOD ) )
-			Sentinel_SetEnergizedEndTime( weapon, Sentinel_GetEnergizedEndTime( weapon ) - file.energizedTimePerShot )
+		{
+			bool rampage = Rampage_IsWeapon( weapon )
+			if ( rampage )
+				weapon.PlayWeaponEffect( RAMPAGE_EXHAUST_1P, RAMPAGE_EXHAUST_3P, SENTINEL_CHARGE_FX_ATTACH, false )
+			float cost = rampage ? file.rampageTimePerShot : file.energizedTimePerShot
+			Sentinel_SetEnergizedEndTime( weapon, Sentinel_GetEnergizedEndTime( weapon ) - cost )
+		}
 	#endif
 
 	return ammoPerShot
@@ -411,16 +510,16 @@ var function OnWeaponPrimaryAttack_weapon_sentinel( entity weapon, WeaponPrimary
 // -------------------------------------------------- Client ---------------------------------------------------
 
 #if CLIENT
-// The Sentinel this item could charge, if the player carries one.
+// Show the matching weapon on shield cells and Thermite grenades.
 entity function Sentinel_GetWeaponForConsumable( entity player, string ref )
 {
-	if ( ref != SENTINEL_CONSUMABLE )
+	if ( ref != SENTINEL_CONSUMABLE && ref != RAMPAGE_CONSUMABLE )
 		return null
 
 	foreach ( int slot in [ WEAPON_INVENTORY_SLOT_PRIMARY_0, WEAPON_INVENTORY_SLOT_PRIMARY_1 ] )
 	{
 		entity weapon = player.GetNormalWeapon( slot )
-		if ( Sentinel_IsWeapon( weapon ) )
+		if ( ChargedWeapon_IsSupported( weapon ) && ref == ChargedWeapon_GetConsumable( weapon ) )
 			return weapon
 	}
 
@@ -434,20 +533,25 @@ void function Sentinel_TryRequestCharge( entity player )
 		return
 
 	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	if ( !Sentinel_IsWeapon( weapon ) || Bleedout_IsBleedingOut( player ) )
+	if ( !ChargedWeapon_IsSupported( weapon ) || Bleedout_IsBleedingOut( player ) )
 		return
 
 	Sentinel_LoadSettings()
-	if ( Sentinel_GetEnergizedFrac( weapon ) > file.maxReenergizeFrac )
+	if ( Sentinel_GetEnergizedFrac( weapon ) > (Rampage_IsWeapon( weapon ) ? file.rampageMaxFrac : file.maxReenergizeFrac) )
 	{
-		AnnouncementMessageRight( player, Localize( "#WPN_SENTINEL_ENERGIZE_FULL" ) )
+		AnnouncementMessageRight( player, Localize( Rampage_IsWeapon( weapon ) ? "#WPN_DRAGON_LMG_ENERGIZE_FULL" : "#WPN_SENTINEL_ENERGIZE_FULL" ) )
 		return
 	}
 
-	if ( !Sentinel_HasConsumable( player ) )
+	if ( !ChargedWeapon_HasConsumable( player, weapon ) )
 	{
-		AnnouncementMessageRight( player, Localize( "#WPN_SENTINEL_ENERGIZE_CONSUMABLE_REQUIRED", "1", Localize( "#SURVIVAL_PICKUP_HEALTH_COMBO_SMALL" ) ) )
-		Quickchat( player, eCommsAction.INVENTORY_NEED_SHIELDS )
+		if ( Rampage_IsWeapon( weapon ) )
+			AnnouncementMessageRight( player, Localize( "#WPN_DRAGON_LMG_ENERGIZE_CONSUMABLE_REQUIRED", Localize( "#WPN_THERMITE_GRENADE" ) ) )
+		else
+		{
+			AnnouncementMessageRight( player, Localize( "#WPN_SENTINEL_ENERGIZE_CONSUMABLE_REQUIRED", "1", Localize( "#SURVIVAL_PICKUP_HEALTH_COMBO_SMALL" ) ) )
+			Quickchat( player, eCommsAction.INVENTORY_NEED_SHIELDS )
+		}
 		return
 	}
 
@@ -467,7 +571,7 @@ void function Sentinel_CrosshairThread( entity player, entity weapon )
 	var rui = CreateCockpitPostFXRui( SENTINEL_CROSSHAIR_RUI, HUD_Z_BASE )
 	file.crosshairRui = rui
 	RuiSetBool( rui, "isActive", false )
-	RuiSetFloat3( rui, "energizeColor", SrgbToLinear( <134, 255, 221> / 255.0 ) )
+	RuiSetFloat3( rui, "energizeColor", SrgbToLinear( (Rampage_IsWeapon( weapon ) ? <255, 157, 30> : <134, 255, 221>) / 255.0 ) )
 	RuiSetFloat( rui, "offset", 0.05 )
 
 	OnThreadEnd(

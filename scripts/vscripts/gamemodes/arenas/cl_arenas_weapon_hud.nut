@@ -13,6 +13,7 @@ enum eChargeBar
 	NONE,
 	NEMESIS,
 	SENTINEL,
+	RAMPAGE,
 }
 
 enum eSentinelBar
@@ -137,7 +138,7 @@ bool function Arenas_UsesAddedWeaponHud( entity player )
 	foreach ( int slot in [0,1] )
 	{
 		entity weapon = player.GetNormalWeapon( slot )
-		if ( Car_IsWeapon( weapon ) || Nemesis_IsWeapon( weapon ) || Sentinel_IsWeapon( weapon )
+		if ( Car_IsWeapon( weapon ) || Nemesis_IsWeapon( weapon ) || ChargedWeapon_IsSupported( weapon )
 			|| (IsValid( weapon ) && IsAkimboRef( weapon.GetWeaponClassName() )) )
 			return true
 	}
@@ -280,8 +281,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		int charge = eChargeBar.NONE
 		if ( show && Nemesis_IsWeapon( weapon ) )
 			charge = eChargeBar.NEMESIS
-		else if ( show && Sentinel_IsWeapon( weapon ) )
-			charge = eChargeBar.SENTINEL
+		else if ( show && ChargedWeapon_IsSupported( weapon ) )
+			charge = Rampage_IsWeapon( weapon ) ? eChargeBar.RAMPAGE : eChargeBar.SENTINEL
 
 		if ( charge != shownCharge )
 		{
@@ -290,7 +291,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 			if ( chargeRui != null )
 				RuiDestroyNestedIfAlive( rui, "chargedHandle" )
 			chargeRui = null
-			if ( shownCharge == eChargeBar.SENTINEL )
+			if ( shownCharge == eChargeBar.SENTINEL || shownCharge == eChargeBar.RAMPAGE )
 			{
 				RuiSetBool( rui, "showChargeBarBorderColor", false )
 				RuiSetBool( rui, "showChargedAmmoOverride", false )
@@ -300,8 +301,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 
 			if ( charge == eChargeBar.NEMESIS )
 				chargeRui = Arenas_CreateNemesisChargeBar( rui )
-			else if ( charge == eChargeBar.SENTINEL )
-				chargeRui = Arenas_CreateSentinelChargeBar( rui )
+			else if ( charge == eChargeBar.SENTINEL || charge == eChargeBar.RAMPAGE )
+				chargeRui = Arenas_CreateSentinelChargeBar( rui, charge == eChargeBar.RAMPAGE )
 			shownCharge = charge
 			RuiSetBool( rui, "showChargeBar", chargeRui != null )
 		}
@@ -330,16 +331,16 @@ var function Arenas_CreateNemesisChargeBar( var rui )
 	return chargeRui
 }
 
-var function Arenas_CreateSentinelChargeBar( var rui )
+var function Arenas_CreateSentinelChargeBar( var rui, bool rampage )
 {
 	var chargeRui = RuiCreateNested( rui, "chargedHandle", $"ui/weapon_hud_charged.rpak" )
 	if ( chargeRui == null )
 		return null
 
-	RuiSetFloat3( rui, "chargedAmmoOverrideColor", SrgbToLinear( SENTINEL_ENERGIZED_COLOR / 255.0 ) )
+	RuiSetFloat3( rui, "chargedAmmoOverrideColor", SrgbToLinear( (rampage ? <255,157,30> : SENTINEL_ENERGIZED_COLOR) / 255.0 ) )
 	RuiSetImage( rui, "chargedAmmoIconOverride", $"rui/hud/gametype_icons/survival/sur_ammo_sniper_charged" )
-	RuiSetImage( chargeRui, "chargeIcon", $"rui/hud/loot/loot_stim_shield_small" )
-	RuiSetFloat3( chargeRui, "ammoColor", SrgbToLinear( ammoColors["sniper"] ) )
+	RuiSetImage( chargeRui, "chargeIcon", rampage ? $"rui/ordnance_icons/grenade_incendiary" : $"rui/hud/loot/loot_stim_shield_small" )
+	RuiSetFloat3( chargeRui, "ammoColor", SrgbToLinear( ammoColors[rampage ? "highcal" : "sniper"] ) )
 	RuiSetBool( chargeRui, "showChargeBar", true )
 	RuiSetBool( chargeRui, "showChargeBarBorder", true )
 	RuiSetBool( chargeRui, "showChargeIcon", true )
@@ -348,19 +349,20 @@ var function Arenas_CreateSentinelChargeBar( var rui )
 	return chargeRui
 }
 
-// Waiting for a cell, charging with it, and running out after that.
+// Charge state is shared. A weapon change recreates the child with its own consumable.
 void function Arenas_UpdateSentinelChargeBar( var rui, var chargeRui, entity player, entity weapon )
 {
 	// Only the player's own inventory is known here.
-	bool hasCell = player == GetLocalClientPlayer() && Sentinel_HasConsumable( player )
+	bool rampage = Rampage_IsWeapon( weapon )
+	bool available = player == GetLocalClientPlayer() && ChargedWeapon_HasConsumable( player, weapon )
 	float energizingFrac = Sentinel_GetEnergizingFrac( player, weapon )
 	float energizedFrac = Sentinel_GetEnergizedFrac( weapon )
 
-	int state = hasCell ? eSentinelBar.READY : eSentinelBar.NEEDS_CELL
+	int state = available ? eSentinelBar.READY : eSentinelBar.NEEDS_CELL
 	if ( energizingFrac >= 0.0 )
 		state = eSentinelBar.ENERGIZING
 	else if ( Sentinel_IsEnergized( weapon ) )
-		state = hasCell && energizedFrac < SENTINEL_REENERGIZE_HINT_FRAC ? eSentinelBar.RUNNING_OUT : eSentinelBar.ENERGIZED
+		state = available && energizedFrac < (rampage ? 0.25 : SENTINEL_REENERGIZE_HINT_FRAC) ? eSentinelBar.RUNNING_OUT : eSentinelBar.ENERGIZED
 
 	if ( state != file.sentinelBarState )
 	{
@@ -369,12 +371,26 @@ void function Arenas_UpdateSentinelChargeBar( var rui, var chargeRui, entity pla
 		bool energized = state == eSentinelBar.ENERGIZED || state == eSentinelBar.RUNNING_OUT
 		vector barLeft = SrgbToLinear( (energized ? <0,155,146> : <22,110,194>) / 255.0 )
 		vector barRight = SrgbToLinear( (energized ? SENTINEL_ENERGIZED_COLOR : <73,161,245>) / 255.0 )
+		if ( rampage && energized )
+		{
+			barLeft = SrgbToLinear( <255,157,30> / 255.0 )
+			barRight = SrgbToLinear( <255,0,4> / 255.0 )
+		}
 		vector background = SrgbToLinear( <130,130,130> / 255.0 )
 		float saturation = state == eSentinelBar.NEEDS_CELL ? 0.0 : 1.0
 
 		string label = ""
 		string hint = ""
-		if ( state == eSentinelBar.NEEDS_CELL )
+		if ( rampage )
+		{
+			if ( state == eSentinelBar.NEEDS_CELL )
+				hint = Localize( "#WPN_DRAGON_LMG_ENERGIZE_CONSUMABLE_REQUIRED", Localize( "#WPN_THERMITE_GRENADE" ) )
+			else if ( state == eSentinelBar.READY || state == eSentinelBar.RUNNING_OUT )
+				hint = Localize( "#WPN_DRAGON_LMG_ENERGIZE_HINT" )
+			else
+				label = Localize( energizing ? "#WPN_DRAGON_LMG_ENERGIZING_LABEL" : "#WPN_DRAGON_LMG_ENERGIZE_LABEL" )
+		}
+		else if ( state == eSentinelBar.NEEDS_CELL )
 			hint = Localize( "#WPN_SENTINEL_ENERGIZE_CONSUMABLE_REQUIRED", "1", Localize( "#SURVIVAL_PICKUP_HEALTH_COMBO_SMALL" ) )
 		else if ( state == eSentinelBar.READY )
 			hint = Localize( "#WPN_SENTINEL_ENERGIZE_HINT" )
@@ -387,7 +403,7 @@ void function Arenas_UpdateSentinelChargeBar( var rui, var chargeRui, entity pla
 		{
 			RuiSetBool( target, "showChargeBarBorderColor", energized )
 			RuiSetFloat3( target, "chargeBarBorderOverlayColor", barLeft )
-			RuiSetBool( target, "showChargedAmmoIconOverride", energized )
+			RuiSetBool( target, "showChargedAmmoIconOverride", energized && !rampage )
 		}
 		RuiSetBool( rui, "showChargedAmmoOverride", energized )
 
