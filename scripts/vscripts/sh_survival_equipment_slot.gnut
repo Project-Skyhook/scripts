@@ -23,6 +23,7 @@ global function GetAttachmentPointName
 
 global const table<string, asset> emptyAttachmentSlotImages = {
 	barrel                 = $"rui/pilot_loadout/mods/empty_barrel"
+	laser_sight            = $"rui/pilot_loadout/mods/empty_laser_sight"
 	barrel_stabilizer      = $"rui/pilot_loadout/mods/empty_barrel_stabilizer"
 	barrel_flash           = $"rui/pilot_loadout/mods/empty_barrel_stabilizer"
 	grip                   = $"rui/pilot_loadout/mods/empty_stock"
@@ -423,6 +424,8 @@ int function EmptyCommsAction_AttachmentForParent( string equipmentSlot, string 
 		}
 		case "barrel":
 		{
+			if ( GetAttachmentPointStyle( "barrel", weaponData.ref ) == "laser_sight" )
+				return weaponData.lootTags.contains( "smg" ) ? eCommsAction.INVENTORY_NEED_ATTACHMENT_LASERSIGHT_SMG : eCommsAction.INVENTORY_NEED_ATTACHMENT_LASERSIGHT_PISTOL
 			if ( weaponData.lootTags.contains( "pistol" ) )
 				return eCommsAction.INVENTORY_NEED_ATTACHMENT_BARREL_PISTOL
 			else if ( weaponData.lootTags.contains( "smg" ) )

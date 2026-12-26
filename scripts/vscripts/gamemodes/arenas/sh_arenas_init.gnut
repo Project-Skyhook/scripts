@@ -81,18 +81,6 @@ void function Arenas_EnableAddedWeaponAttachments()
 			burst.supportedAttachments.extend( ["barrel", "mag", "sight"] )
 		}
 		bool isCar = weapon == "mp_weapon_car" || weapon == "mp_weapon_car_light"
-		if ( isCar )
-		{
-			foreach ( string suffix in ["", "_whiteset", "_blueset", "_purpleset"] )
-			{
-				string ref = weapon + suffix
-				if ( !SURVIVAL_Loot_IsRefValid( ref ) )
-					continue
-				LootData car = SURVIVAL_Loot_GetLootDataByRef( ref )
-				if ( !car.supportedAttachments.contains( "barrel" ) )
-					car.supportedAttachments.append( "barrel" )
-			}
-		}
 		foreach ( string mod, LootData loot in SURVIVAL_Loot_GetLootDataTable() )
 		{
 			if ( !IsValidAttachment( mod ) )
@@ -124,36 +112,13 @@ void function Arenas_EnableAddedWeaponAttachments()
 				allowed = false
 			if ( isCar && CanAttachmentEquipToAttachPoint( mod, "mag" ) )
 				allowed = nativeMods.contains( mod ) && (attachment.compatibleWeapons.contains( "mp_weapon_r97" ) || attachment.compatibleWeapons.contains( "mp_weapon_hemlok" ))
-			if ( isCar && CanAttachmentEquipToAttachPoint( mod, "barrel" ) )
-				allowed = nativeMods.contains( mod ) && mod.find( "laser_sight_" ) == 0
+			if ( CanAttachmentEquipToAttachPoint( mod, "barrel" ) )
+				continue // Shared loot registration already checked the weapon itself.
 			if ( allowed && !attachment.compatibleWeapons.contains( weapon ) )
 				attachment.compatibleWeapons.append( weapon )
 			else if ( !allowed && attachment.compatibleWeapons.contains( weapon ) )
 				attachment.compatibleWeapons.removebyvalue( weapon )
 		}
-	}
-}
-
-void function Arenas_EnableWingmanLaserSlot()
-{
-	// The installed weapon supports lasers, but its older loot matrix omits
-	// them. Update only this map's Arenas loot records so native inventory,
-	// attachment tooltips and the actual weapon preset agree.
-	foreach ( string ref in ["mp_weapon_wingman", "mp_weapon_wingman_whiteset", "mp_weapon_wingman_blueset", "mp_weapon_wingman_purpleset", "mp_weapon_wingman_gold"] )
-	{
-		if ( !SURVIVAL_Loot_IsRefValid( ref ) )
-			continue
-		LootData weapon = SURVIVAL_Loot_GetLootDataByRef( ref )
-		if ( !weapon.supportedAttachments.contains( "barrel" ) )
-			weapon.supportedAttachments.append( "barrel" )
-	}
-	foreach ( string ref in ["laser_sight_l1", "laser_sight_l2", "laser_sight_l3"] )
-	{
-		if ( !IsValidAttachment( ref ) || !GetWeaponMods_Global( "mp_weapon_wingman" ).contains( ref ) )
-			continue
-		AttachmentData attachment = GetAttachmentData( ref )
-		if ( !attachment.compatibleWeapons.contains( "mp_weapon_wingman" ) )
-			attachment.compatibleWeapons.append( "mp_weapon_wingman" )
 	}
 }
 
@@ -443,8 +408,6 @@ void function Arenas_Init()
 	InitLegendAbilities()
 	Alter_Init()
 	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
-    AddCallback_EntitiesDidLoad( AutopistolFusion_EnableLaserAttachments )
-	AddCallback_EntitiesDidLoad( Arenas_EnableWingmanLaserSlot )
 	AddClientCommandCallback( "DEV_Arenas_GiveWeapon", ClientCommand_DEV_Arenas_GiveWeapon )
 	AddClientCommandCallback( "DEV_Arenas_SetOptic", ClientCommand_DEV_Arenas_SetOptic )
 	Arenas_CarePackageAmmo_Init()
@@ -699,9 +662,6 @@ void function Arenas_Init()
 	InitLegendAbilities()
 	Alter_Init()
 	AddCallback_EntitiesDidLoad( Arenas_EnableAddedWeaponAttachments )
-    AddCallback_EntitiesDidLoad( AutopistolFusion_EnableLaserAttachments )
-	AddCallback_EntitiesDidLoad( Arenas_EnableWingmanLaserSlot )
-	Arenas_LaserSightInit()
 	if ( !IsArenaMode() )
 		AddCallback_OnClientScriptInit( Arenas_WeaponHudInit )
 	if ( IsArenaMode() || GetCurrentPlaylistName() == "survival_arenas_duels" )

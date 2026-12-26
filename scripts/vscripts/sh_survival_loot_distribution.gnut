@@ -55,6 +55,25 @@ void function SURVIVAL_LootDistribution_InitShared()
             currentGroupRef = groupRef
         }
     }
+
+    // The original distribution table predates laser sights.
+    AddCustomItemToLootPool( "laser_sight_l1", "attachment_low", 7.5 )
+    AddCustomItemToLootPool( "laser_sight_l2", "attachment_low", 3.2 )
+    AddCustomItemToLootPool( "laser_sight_l3", "attachment_low", 1.2 )
+    AddCustomItemToLootPool( "laser_sight_l1", "attachment_medium", 6.5 )
+    AddCustomItemToLootPool( "laser_sight_l2", "attachment_medium", 4.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "attachment_medium", 1.2 )
+    AddCustomItemToLootPool( "laser_sight_l1", "attachment_high", 4.0 )
+    AddCustomItemToLootPool( "laser_sight_l2", "attachment_high", 4.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "attachment_high", 1.6 )
+    AddCustomItemToLootPool( "laser_sight_l3", "top_tier_inventory", 6.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "tick_epic_items", 9.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "data_knife_vault", 4.0 )
+    AddCustomItemToLootPool( "laser_sight_l2", "flyer_deathbox_all_blue", 5.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "flyer_deathbox_all_purple", 2.5 )
+    AddCustomItemToLootPool( "laser_sight_l1", "loot_roller_contents_common", 7.0 )
+    AddCustomItemToLootPool( "laser_sight_l2", "loot_roller_contents_rare", 6.0 )
+    AddCustomItemToLootPool( "laser_sight_l3", "loot_roller_contents_epic", 9.0 )
 }
 
 LootDistro function NewLootDistro(string ref, float chance)

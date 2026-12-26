@@ -629,6 +629,11 @@ void function SURVIVAL_Loot_InitShared()
 			if ( aData.compatibleWeapons.contains( data.baseWeapon ) )
 				continue
 
+			// A stabilizer and a laser share one slot. The old matrix predates
+			// lasers and still grants stabilizers to the original SMGs.
+			if ( aData.attachPoint == "barrel" && !GetWeaponMods_Global( data.baseWeapon ).contains( attachmentName ) )
+				continue
+
 			int col = GetDataTableColumnByName( attachmentMatrix, data.baseWeapon )
 
 			// WEAPON FRAMEWORK
@@ -661,6 +666,20 @@ void function SURVIVAL_Loot_InitShared()
 
 	SniperAmmo_AddAttachments( file.attachmentMatrix )
 
+	foreach ( string laser in [ "laser_sight_l1", "laser_sight_l2", "laser_sight_l3" ] )
+	{
+		AttachmentData attachment
+		attachment.ref = laser
+		attachment.attachPoint = "barrel"
+		foreach ( weapon in allWeapons )
+		{
+			if ( weapon.supportedAttachments.contains( "barrel" ) && !attachment.compatibleWeapons.contains( weapon.baseWeapon )
+				&& GetWeaponMods_Global( weapon.baseWeapon ).contains( laser ) )
+				attachment.compatibleWeapons.append( weapon.baseWeapon )
+		}
+		file.attachmentMatrix[laser] <- attachment
+	}
+
 	// Makes custom hopups compatible with vanilla weapons.
 	// Way to check for them is simple enough..
 	foreach(CustomHopupData a in GetCustomHopupArray()){
@@ -680,7 +699,7 @@ void function SURVIVAL_Loot_InitShared()
 
 	foreach ( aData in file.attachmentMatrix )
 	{
-		if ( aData.attachPoint == "barrel" ) //TODO: logic...
+		if ( aData.attachPoint == "barrel" && aData.ref.find( "laser_sight_" ) != 0 )
 		{
 			aData.tagData.attachmentTags.append( eAttachmentTag.BARREL )
 		}

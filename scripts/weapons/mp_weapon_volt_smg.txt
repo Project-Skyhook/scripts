@@ -1,7 +1,7 @@
 #base "_base_smg.txt"
 #base "_base_smg_optics.txt"
 #base "_base_stocks_tactical.txt"
-#base "_base_barrels.txt"
+#base "_base_laser_sights.txt"
 #base "_base_mags_energy.txt"
 
 WeaponData
@@ -368,12 +368,6 @@ WeaponData
 			"low_ammo_fraction" 					"0.3"
 
 			"uses_ammo_pool"						"1"
-		}
-
-		barrel_stabilizer_l4_flash_hider
-		{
-			"fx_muzzle_flash_view"                "P_mflash_pulse_LMG_sup_FP"
-			"fx_muzzle_flash_world"                "P_mflash_pulse_LMG_sup"
 		}
 
 		optic_cq_hcog_classic

@@ -1,13 +1,14 @@
-global function Arenas_LaserSightInit
+global function LaserSightInit
 #if DEVELOPER
-global function Arenas_DebugLaserSight
+global function DebugLaserSight
 #endif
 
-const asset ARENAS_LASER_SIGHT_EFFECT = $"P_arenas_laser_sight"
+const asset LASER_SIGHT_EFFECT = $"P_arenas_laser_sight"
 
 struct
 {
     bool initialized = false
+    vector color = <255,45,13>
     int effect = -1
     entity weapon
     entity viewmodel
@@ -32,13 +33,13 @@ struct
 
 // Native SDK projection accepts real player slots 1..128. Do not use the
 // playlist-sized MAX_PLAYERS script variable as the native entity bound.
-bool function Arenas_IsLaserSightPlayerReady( entity player )
+bool function IsLaserSightPlayerReady( entity player )
 {
     return IsValid( player ) && player.IsPlayer() && IsAlive( player )
         && player.GetEntIndex() >= 1 && player.GetEntIndex() <= 128
 }
 
-bool function Arenas_IsFiniteLaserSightVector( vector value )
+bool function IsFiniteLaserSightVector( vector value )
 {
     // Ordered comparisons reject both NaN and infinity before native FOV
     // projection. Attachment angles can be NaN during a same-entity model swap.
@@ -48,28 +49,24 @@ bool function Arenas_IsFiniteLaserSightVector( vector value )
         && value.z >= FLT_LOWEST && value.z <= FLT_MAX
 }
 
-int function Arenas_GetLaserSightAttachment( entity weapon, entity viewmodel )
+int function GetLaserSightAttachment( entity viewmodel )
 {
-    if ( weapon.GetWeaponClassName() == WPN_AKIMBO_P2020 || weapon.GetWeaponClassName() == "mp_weapon_wingman_akimbo" )
-    {
-        // The rendered model is authoritative while replicated mode and model
-        // changes arrive separately. Native single P2020 lacks this emitter.
-        int laserAttachment = viewmodel.LookupAttachment( "vfx_lasersight" )
-        if ( laserAttachment > 0 )
-            return laserAttachment
-    }
+    // The rendered model may change before the replicated weapon mode.
+    int laserAttachment = viewmodel.LookupAttachment( "vfx_lasersight" )
+    if ( laserAttachment > 0 )
+        return laserAttachment
     return viewmodel.LookupAttachment( "muzzle_flash" )
 }
 
-bool function Arenas_IsLaserSightContextCurrent( entity player, entity weapon, entity viewmodel, asset model, int attachment, int hand, int mode )
+bool function IsLaserSightContextCurrent( entity player, entity weapon, entity viewmodel, asset model, int attachment, int hand, int mode )
 {
     if ( AutopistolFusion_IsLaserSuppressed( weapon, viewmodel ) )
         return false
-    if ( !Arenas_IsLaserSightPlayerReady( player ) || GetLocalViewPlayer() != player
+    if ( !IsLaserSightPlayerReady( player ) || GetLocalViewPlayer() != player
         || !IsValid( weapon ) || weapon.GetWeaponOwner() != player
         || player.GetActiveWeapon( hand ) != weapon || !IsValid( viewmodel )
         || weapon.GetWeaponViewmodel() != viewmodel || viewmodel.GetModelName() != model
-        || Arenas_GetLaserSightAttachment( weapon, viewmodel ) != attachment )
+        || GetLaserSightAttachment( viewmodel ) != attachment )
         return false
     if ( IsAkimboRef( weapon.GetWeaponClassName() )
         && (mode < 0 || mode > 1 || weapon.GetScriptInt0() != mode) )
@@ -84,31 +81,47 @@ bool function Arenas_IsLaserSightContextCurrent( entity player, entity weapon, e
     return true
 }
 
-void function Arenas_LaserSightInit()
+void function LaserSightInit()
 {
     if ( file.initialized )
         return
     file.initialized = true
-    RegisterSignal( "Arenas_RestartLaserSightThread" )
-    PrecacheParticleSystem( ARENAS_LASER_SIGHT_EFFECT )
-    AddCallback_EntitiesDidLoad( Arenas_LaserSightEntitiesLoaded )
+    UpdateLaserSightColor()
+    AddCallback_OnSettingsUpdated( UpdateLaserSightColor )
+    RegisterSignal( "RestartLaserSightThread" )
+    PrecacheParticleSystem( LASER_SIGHT_EFFECT )
+    AddCallback_EntitiesDidLoad( LaserSightEntitiesLoaded )
 }
 
-void function Arenas_LaserSightEntitiesLoaded()
+void function UpdateLaserSightColor()
 {
-    Signal( clGlobal.signalDummy, "Arenas_RestartLaserSightThread" )
-    thread Arenas_StartLaserSightThreads()
+    array<string> rgb = split( strip( GetConVarString( "laserSightColor" ) ), " " )
+    file.color = <255,45,13>
+    if ( rgb.len() == 3 )
+        file.color = <ClampInt( rgb[0].tointeger(), 0, 255 ), ClampInt( rgb[1].tointeger(), 0, 255 ), ClampInt( rgb[2].tointeger(), 0, 255 )>
+
+    foreach ( effect in [ file.effect, akimboMateLaserFile.effect ] )
+    {
+        if ( effect != -1 && EffectDoesExist( effect ) )
+            EffectSetControlPointVector( effect, 7, file.color )
+    }
 }
 
-void function Arenas_StartLaserSightThreads()
+void function LaserSightEntitiesLoaded()
 {
-    EndSignal( clGlobal.signalDummy, "Arenas_RestartLaserSightThread" )
+    Signal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    thread StartLaserSightThreads()
+}
+
+void function StartLaserSightThreads()
+{
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
     WaitFrame()
-    thread Arenas_LaserSightThink()
-    thread Arenas_AkimboMateLaserSightThink()
+    thread LaserSightThink()
+    thread AkimboMateLaserSightThink()
 }
 
-void function Arenas_StopLaserSight()
+void function StopLaserSight()
 {
     if ( file.effect != -1 )
         EffectUnbindViewModelTrace( file.effect )
@@ -123,23 +136,23 @@ void function Arenas_StopLaserSight()
     file.nativeBound = false
 }
 
-void function Arenas_LaserSightThink()
+void function LaserSightThink()
 {
-    EndSignal( clGlobal.signalDummy, "Arenas_RestartLaserSightThread" )
-    OnThreadEnd( Arenas_StopLaserSight )
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    OnThreadEnd( StopLaserSight )
     while ( true )
     {
         WaitFrame()
         if ( file.effect != -1 && !EffectDoesExist( file.effect ) )
-            Arenas_StopLaserSight()
+            StopLaserSight()
         entity player = GetLocalViewPlayer()
         entity weapon
-        bool show = Arenas_IsLaserSightPlayerReady( player )
+        bool show = IsLaserSightPlayerReady( player )
         if ( show )
         {
             weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
             show = IsValid( weapon ) && !weapon.IsWeaponMelee()
-                && (weapon == player.GetNormalWeapon( 0 ) || weapon == player.GetNormalWeapon( 1 ))
+                && (weapon == player.GetNormalWeapon( 0 ) || weapon == player.GetNormalWeapon( 1 ) || weapon == player.GetNormalWeapon( SLING_WEAPON_SLOT ))
                 && !weapon.IsWeaponAdsButtonPressed() && !weapon.IsDiscarding() && !weapon.IsReloading()
                 && weapon.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
                 && !player.Player_IsFreefalling() && !player.IsThirdPersonShoulderModeOn()
@@ -150,36 +163,36 @@ void function Arenas_LaserSightThink()
             show = mods.contains( "laser_sight_l1" ) || mods.contains( "laser_sight_l2" ) || mods.contains( "laser_sight_l3" )
         }
         if ( !show || weapon != file.weapon )
-            Arenas_StopLaserSight()
+            StopLaserSight()
         if ( !show )
             continue
         entity viewmodel = weapon.GetWeaponViewmodel()
         if ( !IsValid( viewmodel ) )
         {
-            Arenas_StopLaserSight()
+            StopLaserSight()
             continue
         }
-        int attachment = Arenas_GetLaserSightAttachment( weapon, viewmodel )
+        int attachment = GetLaserSightAttachment( viewmodel )
         if ( attachment <= 0 )
         {
-            Arenas_StopLaserSight()
+            StopLaserSight()
             continue
         }
         asset model = viewmodel.GetModelName()
         int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
-        if ( model == $"" || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+        if ( model == $"" || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
         {
-            Arenas_StopLaserSight()
+            StopLaserSight()
             continue
         }
         if ( viewmodel != file.viewmodel || model != file.model
             || attachment != file.attachment || mode != file.mode )
-            Arenas_StopLaserSight()
+            StopLaserSight()
         vector muzzle = viewmodel.GetAttachmentOrigin( attachment )
-        if ( !Arenas_IsFiniteLaserSightVector( muzzle )
-            || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+        if ( !IsFiniteLaserSightVector( muzzle )
+            || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
         {
-            Arenas_StopLaserSight()
+            StopLaserSight()
             continue
         }
         if ( file.effect == -1 )
@@ -189,7 +202,7 @@ void function Arenas_LaserSightThink()
             // leaves the beam behind the gun during movement. This graph is
             // a viewmodel effect, so its remaining position CPs use the same
             // native inverse FOV conversion as the following attachment.
-            file.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( ARENAS_LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
+            file.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
             file.weapon = weapon
             file.viewmodel = viewmodel
             file.model = model
@@ -208,44 +221,44 @@ void function Arenas_LaserSightThink()
             // while native creation is pending. Once bound, the attachment
             // updater owns both positional endpoints in the rendered frame.
             vector angles = viewmodel.GetAttachmentAngles( attachment )
-            if ( !Arenas_IsFiniteLaserSightVector( angles )
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+            if ( !IsFiniteLaserSightVector( angles )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
             {
-                Arenas_StopLaserSight()
+                StopLaserSight()
                 continue
             }
             vector ahead = muzzle + AnglesToForward( angles )
-            if ( !Arenas_IsFiniteLaserSightVector( ahead ) )
+            if ( !IsFiniteLaserSightVector( ahead ) )
             {
-                Arenas_StopLaserSight()
+                StopLaserSight()
                 continue
             }
             vector worldMuzzle = ViewModelToWorldPosition( player.GetEntIndex(), muzzle )
             vector worldAhead = ViewModelToWorldPosition( player.GetEntIndex(), ahead )
             vector worldDirection = worldAhead - worldMuzzle
             float worldDirectionLengthSqr = worldDirection.LengthSqr()
-            if ( !Arenas_IsFiniteLaserSightVector( worldDirection )
+            if ( !IsFiniteLaserSightVector( worldDirection )
                 || !(worldDirectionLengthSqr > FLT_EPSILON && worldDirectionLengthSqr <= FLT_MAX) )
             {
-                Arenas_StopLaserSight()
+                StopLaserSight()
                 continue
             }
             worldDirection.Normalize()
             TraceResults trace = TraceLine( worldMuzzle, worldMuzzle + 1000.0 * worldDirection, player, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
-            if ( !Arenas_IsFiniteLaserSightVector( trace.endPos )
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+            if ( !IsFiniteLaserSightVector( trace.endPos )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
             {
-                Arenas_StopLaserSight()
+                StopLaserSight()
                 continue
             }
             vector viewmodelHit = WorldToViewModelPosition( player.GetEntIndex(), trace.endPos )
             vector direction = viewmodelHit - muzzle
             float hitDistanceSqr = (trace.endPos - worldMuzzle).LengthSqr()
-            if ( !Arenas_IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
+            if ( !IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
                 || !(hitDistanceSqr <= FLT_MAX)
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
             {
-                Arenas_StopLaserSight()
+                StopLaserSight()
                 continue
             }
             float beamLength = min( direction.Length(), beamCap )
@@ -257,7 +270,7 @@ void function Arenas_LaserSightThink()
             // turn it back into a frame-old, explicitly positioned point.
             EffectSetControlPointVector( file.effect, 1, muzzle + direction * beamLength )
             EffectSetControlPointVector( file.effect, 2, viewmodelHit )
-            EffectSetControlPointVector( file.effect, 7, <255,45,13> )
+            EffectSetControlPointVector( file.effect, 7, file.color )
             EffectSetControlPointVector( file.effect, 10, <1.0 - clamp((hitDistanceSqr - 2000.0) / 1500.0, 0.0, 1.0),0,0> )
             EffectSetControlPointVector( file.effect, 11, <beamLength,0,0> )
         }
@@ -265,7 +278,7 @@ void function Arenas_LaserSightThink()
 }
 
 
-void function Arenas_StopAkimboMateLaserSight()
+void function StopAkimboMateLaserSight()
 {
     if ( akimboMateLaserFile.effect != -1 )
         EffectUnbindViewModelTrace( akimboMateLaserFile.effect )
@@ -280,19 +293,19 @@ void function Arenas_StopAkimboMateLaserSight()
     akimboMateLaserFile.nativeBound = false
 }
 
-void function Arenas_AkimboMateLaserSightThink()
+void function AkimboMateLaserSightThink()
 {
-    EndSignal( clGlobal.signalDummy, "Arenas_RestartLaserSightThread" )
-    OnThreadEnd( Arenas_StopAkimboMateLaserSight )
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    OnThreadEnd( StopAkimboMateLaserSight )
     while ( true )
     {
         WaitFrame()
         if ( akimboMateLaserFile.effect != -1 && !EffectDoesExist( akimboMateLaserFile.effect ) )
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
         entity player = GetLocalViewPlayer()
         entity main
         entity weapon
-        bool show = Arenas_IsLaserSightPlayerReady( player )
+        bool show = IsLaserSightPlayerReady( player )
         if ( show )
         {
             main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
@@ -320,7 +333,7 @@ void function Arenas_AkimboMateLaserSightThink()
             show = mods.contains( "laser_sight_l1" ) || mods.contains( "laser_sight_l2" ) || mods.contains( "laser_sight_l3" )
         }
         if ( !show || weapon != akimboMateLaserFile.weapon )
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
         if ( !show )
             continue
         entity viewmodel = weapon.GetWeaponViewmodel()
@@ -328,35 +341,35 @@ void function Arenas_AkimboMateLaserSightThink()
         {
             // Never attach a duplicate beam if the two native viewmodel
             // lookups alias before the second replicated hand is ready.
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
             continue
         }
-        int attachment = Arenas_GetLaserSightAttachment( weapon, viewmodel )
+        int attachment = GetLaserSightAttachment( viewmodel )
         if ( attachment <= 0 )
         {
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
             continue
         }
         asset model = viewmodel.GetModelName()
         int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
-        if ( model == $"" || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+        if ( model == $"" || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
         {
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
             continue
         }
         if ( viewmodel != akimboMateLaserFile.viewmodel || model != akimboMateLaserFile.model
             || attachment != akimboMateLaserFile.attachment || mode != akimboMateLaserFile.mode )
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
         vector muzzle = viewmodel.GetAttachmentOrigin( attachment )
-        if ( !Arenas_IsFiniteLaserSightVector( muzzle )
-            || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+        if ( !IsFiniteLaserSightVector( muzzle )
+            || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
         {
-            Arenas_StopAkimboMateLaserSight()
+            StopAkimboMateLaserSight()
             continue
         }
         if ( akimboMateLaserFile.effect == -1 )
         {
-            akimboMateLaserFile.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( ARENAS_LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
+            akimboMateLaserFile.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
             akimboMateLaserFile.weapon = weapon
             akimboMateLaserFile.viewmodel = viewmodel
             akimboMateLaserFile.model = model
@@ -370,44 +383,44 @@ void function Arenas_AkimboMateLaserSightThink()
             if ( wasBound && akimboMateLaserFile.nativeBound )
                 continue
             vector angles = viewmodel.GetAttachmentAngles( attachment )
-            if ( !Arenas_IsFiniteLaserSightVector( angles )
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+            if ( !IsFiniteLaserSightVector( angles )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
             {
-                Arenas_StopAkimboMateLaserSight()
+                StopAkimboMateLaserSight()
                 continue
             }
             vector ahead = muzzle + AnglesToForward( angles )
-            if ( !Arenas_IsFiniteLaserSightVector( ahead ) )
+            if ( !IsFiniteLaserSightVector( ahead ) )
             {
-                Arenas_StopAkimboMateLaserSight()
+                StopAkimboMateLaserSight()
                 continue
             }
             vector worldMuzzle = ViewModelToWorldPosition( player.GetEntIndex(), muzzle )
             vector worldAhead = ViewModelToWorldPosition( player.GetEntIndex(), ahead )
             vector worldDirection = worldAhead - worldMuzzle
             float worldDirectionLengthSqr = worldDirection.LengthSqr()
-            if ( !Arenas_IsFiniteLaserSightVector( worldDirection )
+            if ( !IsFiniteLaserSightVector( worldDirection )
                 || !(worldDirectionLengthSqr > FLT_EPSILON && worldDirectionLengthSqr <= FLT_MAX) )
             {
-                Arenas_StopAkimboMateLaserSight()
+                StopAkimboMateLaserSight()
                 continue
             }
             worldDirection.Normalize()
             TraceResults trace = TraceLine( worldMuzzle, worldMuzzle + 1000.0 * worldDirection, player, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
-            if ( !Arenas_IsFiniteLaserSightVector( trace.endPos )
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+            if ( !IsFiniteLaserSightVector( trace.endPos )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
             {
-                Arenas_StopAkimboMateLaserSight()
+                StopAkimboMateLaserSight()
                 continue
             }
             vector viewmodelHit = WorldToViewModelPosition( player.GetEntIndex(), trace.endPos )
             vector direction = viewmodelHit - muzzle
             float hitDistanceSqr = (trace.endPos - worldMuzzle).LengthSqr()
-            if ( !Arenas_IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
+            if ( !IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
                 || !(hitDistanceSqr <= FLT_MAX)
-                || !Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
             {
-                Arenas_StopAkimboMateLaserSight()
+                StopAkimboMateLaserSight()
                 continue
             }
             float beamLength = min( direction.Length(), 35.0 )
@@ -417,7 +430,7 @@ void function Arenas_AkimboMateLaserSightThink()
                 direction = <0,0,0>
             EffectSetControlPointVector( akimboMateLaserFile.effect, 1, muzzle + direction * beamLength )
             EffectSetControlPointVector( akimboMateLaserFile.effect, 2, viewmodelHit )
-            EffectSetControlPointVector( akimboMateLaserFile.effect, 7, <255,45,13> )
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 7, file.color )
             EffectSetControlPointVector( akimboMateLaserFile.effect, 10, <1.0 - clamp((hitDistanceSqr - 2000.0) / 1500.0, 0.0, 1.0),0,0> )
             EffectSetControlPointVector( akimboMateLaserFile.effect, 11, <beamLength,0,0> )
         }
@@ -425,32 +438,32 @@ void function Arenas_AkimboMateLaserSightThink()
 }
 
 #if DEVELOPER
-void function Arenas_DebugLaserSight()
+void function DebugLaserSight()
 {
     entity player = GetLocalViewPlayer()
-    printt( "ARENAS_LASER_HANDLE", file.effect, file.effect != -1 && EffectDoesExist( file.effect ), GetParticleSystemIndex( ARENAS_LASER_SIGHT_EFFECT ), "nativeBound", file.nativeBound )
-    if ( !Arenas_IsLaserSightPlayerReady( player ) )
+    printt( "LASER_HANDLE", file.effect, file.effect != -1 && EffectDoesExist( file.effect ), GetParticleSystemIndex( LASER_SIGHT_EFFECT ), "nativeBound", file.nativeBound )
+    if ( !IsLaserSightPlayerReady( player ) )
         return
     entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
     if ( !IsValid( weapon ) )
         return
-    printt( "ARENAS_LASER_ELIGIBILITY", weapon.GetWeaponClassName(), weapon.GetMods().join( " " ), IsAlive( player ), weapon.IsWeaponAdsButtonPressed(), player.Player_IsFreefalling(), player.IsThirdPersonShoulderModeOn() )
+    printt( "LASER_ELIGIBILITY", weapon.GetWeaponClassName(), weapon.GetMods().join( " " ), IsAlive( player ), weapon.IsWeaponAdsButtonPressed(), player.Player_IsFreefalling(), player.IsThirdPersonShoulderModeOn() )
     entity viewmodel = weapon.GetWeaponViewmodel()
     if ( !IsValid( viewmodel ) )
         return
-    int attachment = Arenas_GetLaserSightAttachment( weapon, viewmodel )
+    int attachment = GetLaserSightAttachment( viewmodel )
     asset model = viewmodel.GetModelName()
     int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
     if ( attachment > 0 && model != $""
-        && Arenas_IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+        && IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
     {
         vector rawMuzzle = viewmodel.GetAttachmentOrigin( attachment )
-        if ( !Arenas_IsFiniteLaserSightVector( rawMuzzle ) )
+        if ( !IsFiniteLaserSightVector( rawMuzzle ) )
         {
-            printt( "ARENAS_LASER_ATTACHMENT_NOT_READY", attachment )
+            printt( "LASER_ATTACHMENT_NOT_READY", attachment )
             return
         }
-        printt( "ARENAS_LASER_PROJECTION", rawMuzzle, ViewModelToWorldPosition( player.GetEntIndex(), rawMuzzle ), "activity", weapon.GetWeaponActivity(), "reloading", weapon.IsReloading() )
+        printt( "LASER_PROJECTION", rawMuzzle, ViewModelToWorldPosition( player.GetEntIndex(), rawMuzzle ), "activity", weapon.GetWeaponActivity(), "reloading", weapon.IsReloading() )
     }
 }
 #endif

@@ -690,19 +690,19 @@ void function TDM_GunGameInit()
 	//	SUB MACHINE GUNS
 	
 	//	Alternator SMG
-	GunGameWeapon Alternator = { weapon = "mp_weapon_alternator_smg", mods = [ "optic_cq_hcog_classic", "bullets_mag_l3", "barrel_stabilizer_l4_flash_hider", "stock_tactical_l3" ], ... }
+	GunGameWeapon Alternator = { weapon = "mp_weapon_alternator_smg", mods = [ "optic_cq_hcog_classic", "bullets_mag_l3", "laser_sight_l3", "stock_tactical_l3" ], ... }
 	file.weapons.append( Alternator )
 	
 	//	Volt SMG
-	GunGameWeapon Volt = { weapon = "mp_weapon_volt_smg", mods = [ "optic_cq_hcog_classic", "energy_mag_l3", "barrel_stabilizer_l4_flash_hider", "stock_tactical_l3" ],... }
+	GunGameWeapon Volt = { weapon = "mp_weapon_volt_smg", mods = [ "optic_cq_hcog_classic", "energy_mag_l3", "laser_sight_l3", "stock_tactical_l3" ],... }
 	file.weapons.append( Volt )
 		
 	//	R99
-	GunGameWeapon R99 = { weapon = "mp_weapon_r97", mods = [ "optic_cq_hcog_classic", "bullets_mag_l3", "barrel_stabilizer_l4_flash_hider", "stock_tactical_l3" ],... }
+	GunGameWeapon R99 = { weapon = "mp_weapon_r97", mods = [ "optic_cq_hcog_classic", "bullets_mag_l3", "laser_sight_l3", "stock_tactical_l3" ],... }
 	file.weapons.append( R99 )
 	
 	//	Prowler Burst  PDW
-	GunGameWeapon prwler = { weapon = "mp_weapon_pdw", mods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "hopup_selectfire", "stock_tactical_l3" ],... }
+	GunGameWeapon prwler = { weapon = "mp_weapon_pdw", mods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "hopup_selectfire", "stock_tactical_l3", "laser_sight_l3" ],... }
 	file.weapons.append( prwler )
 	
 	
@@ -779,15 +779,15 @@ void function TDM_GunGameInit()
 	//	PISTOLS
 	
 	//	RE-45 AUTO
-	GunGameWeapon Re45 = { weapon = "mp_weapon_autopistol", mods = [ "optic_cq_holosight_variable", "bullets_mag_l3", "barrel_stabilizer_l4_flash_hider" ], ... }
+	GunGameWeapon Re45 = { weapon = "mp_weapon_autopistol", mods = [ "optic_cq_holosight_variable", "bullets_mag_l3", "laser_sight_l3" ], ... }
 	file.weapons.append( Re45 )
 	
 	//	P2020
-	GunGameWeapon P2020 = { weapon = "mp_weapon_semipistol", mods = [ "optic_cq_threat", "bullets_mag_l3", "hopup_unshielded_dmg" ], ... }
+	GunGameWeapon P2020 = { weapon = "mp_weapon_semipistol", mods = [ "optic_cq_threat", "bullets_mag_l3", "hopup_unshielded_dmg", "laser_sight_l3" ], ... }
 	file.weapons.append( P2020 )
 	
 	//	Wingman
-	GunGameWeapon Wingman = { weapon = "mp_weapon_wingman", mods = [ "optic_cq_hcog_classic", "highcal_mag_l3" ], ... }
+	GunGameWeapon Wingman = { weapon = "mp_weapon_wingman", mods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "laser_sight_l3" ], ... }
 	file.weapons.append( Wingman )
 	
 	

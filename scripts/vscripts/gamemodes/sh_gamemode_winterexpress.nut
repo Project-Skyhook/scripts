@@ -113,9 +113,9 @@ void function WinterExpress_InitClasses()
 	WinterExpressClassDef c1
 	c1.name = "Skirmisher"
 	c1.primary = "mp_weapon_r97"
-	c1.primaryMods = [ "optic_cq_threat", "bullets_mag_l3", "barrel_stabilizer_l3", "stock_tactical_l3" ]
+	c1.primaryMods = [ "optic_cq_threat", "bullets_mag_l3", "laser_sight_l3", "stock_tactical_l3" ]
 	c1.secondary = "mp_weapon_wingman"
-	c1.secondaryMods = [ "optic_cq_hcog_classic", "highcal_mag_l3" ]
+	c1.secondaryMods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "laser_sight_l3" ]
 	c1.armorRef = "armor_pickup_lv3"
 	c1.helmetRef = "helmet_pickup_lv3"
 	file.classes.append( c1 )
@@ -135,7 +135,7 @@ void function WinterExpress_InitClasses()
 	c3.primary = "mp_weapon_g2"
 	c3.primaryMods = [ "optic_ranged_hcog", "bullets_mag_l3", "barrel_stabilizer_l3", "stock_sniper_l3" ]
 	c3.secondary = "mp_weapon_pdw"
-	c3.secondaryMods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "stock_tactical_l3" ]
+	c3.secondaryMods = [ "optic_cq_hcog_classic", "highcal_mag_l3", "stock_tactical_l3", "laser_sight_l3" ]
 	c3.armorRef = "armor_pickup_lv3"
 	c3.helmetRef = "helmet_pickup_lv3"
 	file.classes.append( c3 )

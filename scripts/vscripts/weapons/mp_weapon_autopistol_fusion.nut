@@ -9,7 +9,6 @@ global function OnWeaponPrimaryAttack_weapon_autopistol_fusion
 global function OnWeaponReload_weapon_autopistol_fusion
 global function OnWeaponPrimaryAttack_weapon_wingman_akimbo
 global function AutopistolFusion_WeaponDataTable
-global function AutopistolFusion_EnableLaserAttachments
 
 global const string AKIMBO_WINGMAN = "mp_weapon_wingman_akimbo"
 global const string AUTOPISTOL_FUSION = "mp_weapon_autopistol_fusion"
@@ -19,24 +18,6 @@ var function AutopistolFusion_WeaponDataTable( string ref )
     return GetDataTable( ref == AKIMBO_WINGMAN || ref == AUTOPISTOL_FUSION
         ? $"datatable/arenas/retail_pistols/weapon_data.rpak"
         : $"datatable/arenas/arenas_weapon_data.rpak" )
-}
-
-void function AutopistolFusion_EnableLaserAttachments()
-{
-    foreach ( string weapon in [AKIMBO_WINGMAN, AUTOPISTOL_FUSION] )
-    {
-        if ( !SURVIVAL_Loot_IsRefValid( weapon ) )
-            continue
-        array<string> nativeMods = GetWeaponMods_Global( weapon )
-        foreach ( string ref in ["laser_sight_l1", "laser_sight_l2", "laser_sight_l3"] )
-        {
-            if ( !IsValidAttachment( ref ) || !nativeMods.contains( ref ) )
-                continue
-            AttachmentData data = GetAttachmentData( ref )
-            if ( !data.compatibleWeapons.contains( weapon ) )
-                data.compatibleWeapons.append( weapon )
-        }
-    }
 }
 
 struct

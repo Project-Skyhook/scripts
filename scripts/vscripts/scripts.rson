@@ -655,6 +655,7 @@ Scripts:
 	client/objects/cl_drone_crypto.nut
 
 	client/rui/cl_weapon_status.gnut
+	client/cl_laser_sight.nut
 
 	client/_cl_model_viewer.nut
 	client/cl_passives.gnut
@@ -1051,7 +1052,6 @@ Scripts:
 	gamemodes/arenas/cl_gamemode_arenas.nut
 	gamemodes/arenas/cl_arenas_weapon_hud.nut
 	gamemodes/arenas/cl_arenas_player_hud.gnut
-	gamemodes/arenas/cl_arenas_laser_sight.nut
 	gamemodes/arenas/sh_arena_duels_locations.gnut
 	gamemodes/arenas/sh_arena_duels.gnut
 	gamemodes/arenas/cl_arenas_damage_healthbar.gnut

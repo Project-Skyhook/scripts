@@ -4862,8 +4862,10 @@ string function GetAttachmentPointStyle( string attachmentPoint, string weaponNa
 			break
 
 		case "barrel":
+			if ( SURVIVAL_Loot_IsRefValid( weaponName ) && IsValidAttachment( "laser_sight_l1" )
+				&& GetAttachmentData( "laser_sight_l1" ).compatibleWeapons.contains( SURVIVAL_Loot_GetLootDataByRef( weaponName ).baseWeapon ) )
+				return "laser_sight"
 			return "barrel_stabilizer"
-			break
 
 		case "mag":
 			LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( weaponName )

@@ -458,9 +458,20 @@
 		InheritProperties		SettingBasicButton
 		navUp					SwitchChatMessages [!$GAMECONSOLE]
 		navUp					SwchChatSpeechToText [$GAMECONSOLE]
+		navDown					BtnLaserColorMenu
 
 		pin_to_sibling			SwitchChatMessages [!$GAMECONSOLE]
 		pin_to_sibling			SwchChatSpeechToText [$GAMECONSOLE]
+		pin_corner_to_sibling	TOP_LEFT
+		pin_to_sibling_corner	BOTTOM_LEFT
+	}
+
+	BtnLaserColorMenu
+	{
+		ControlName				RuiButton
+		InheritProperties		SettingBasicButton
+		navUp					BtnAimColorMenu
+		pin_to_sibling			BtnAimColorMenu
 		pin_corner_to_sibling	TOP_LEFT
 		pin_to_sibling_corner	BOTTOM_LEFT
 	}
@@ -476,8 +487,8 @@
 		visible					1
 		enabled 				0
 
-        pin_to_sibling			BtnAimColorMenu
+        pin_to_sibling			BtnLaserColorMenu
         pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
 	}
 }

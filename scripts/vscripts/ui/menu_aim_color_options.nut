@@ -1,4 +1,5 @@
 global function InitAimColorOptionsMenu
+global function OpenLaserColorOptions
 
 struct
 {
@@ -23,6 +24,8 @@ struct
 	]
 
 	string previousColor = ""
+	string colorSetting = "reticle_color"
+	vector savedSliderValues
 } file
 
 
@@ -87,9 +90,20 @@ void function InitAimColorOptionsMenu( var newMenuArg )
 }
 
 
+void function OpenLaserColorOptions( var button )
+{
+	file.colorSetting = "laserSightColor"
+	AdvanceMenu( file.menu )
+}
+
+
 void function OnAimColorOptionsMenu_Open()
 {
-	file.previousColor = strip( GetConVarString( "reticle_color" ) )
+	bool laser = file.colorSetting == "laserSightColor"
+	Hud_SetText( Hud_GetChild( file.menu, "Title" ), laser ? "#HUD_LASER_SIGHT" : "CUSTOM RETICLE" )
+	Hud_SetText( Hud_GetChild( file.menu, "TargetDescription" ), laser ? "#HUD_LASER_SIGHT_DESC" : "The color of the reticle when aiming through a sight." )
+	file.savedSliderValues = GetComponentColor()
+	file.previousColor = strip( GetConVarString( file.colorSetting ) )
 
 	vector color = GetCurrentColor()
 	SetComponentConVars( color )
@@ -99,6 +113,12 @@ void function OnAimColorOptionsMenu_Open()
 
 void function OnAimColorOptionsMenu_Close()
 {
+	if ( file.colorSetting == "laserSightColor" )
+	{
+		// The editor shares its three slider bindings with the reticle menu.
+		SetComponentConVars( file.savedSliderValues )
+		file.colorSetting = "reticle_color"
+	}
 	SavePlayerSettings()
 }
 
@@ -131,7 +151,7 @@ vector function ParseSavedColor( string savedColor, vector fallback )
 
 vector function GetCurrentColor()
 {
-	string savedColor = strip( GetConVarString( "reticle_color" ) )
+	string savedColor = strip( GetConVarString( file.colorSetting ) )
 	if ( savedColor == "" )
 		return GetDefaultColor()
 
@@ -141,9 +161,11 @@ vector function GetCurrentColor()
 
 void function SetComponentConVars( vector color )
 {
+	file.updatingControls = true
 	SetConVarInt( "reticle_color_r", ClampInt( int( color.x ), 0, 255 ) )
 	SetConVarInt( "reticle_color_g", ClampInt( int( color.y ), 0, 255 ) )
 	SetConVarInt( "reticle_color_b", ClampInt( int( color.z ), 0, 255 ) )
+	file.updatingControls = false
 }
 
 
@@ -166,8 +188,9 @@ void function WriteColor( vector color )
 	>
 
 	SetComponentConVars( color )
-	SetConVarInt( "reticle_color_mode", 1 )
-	SetConVarString( "reticle_color", format( "%i %i %i", int( color.x ), int( color.y ), int( color.z ) ) )
+	if ( file.colorSetting == "reticle_color" )
+		SetConVarInt( "reticle_color_mode", 1 )
+	SetConVarString( file.colorSetting, format( "%i %i %i", int( color.x ), int( color.y ), int( color.z ) ) )
 	UpdateEditorControls( color )
 }
 
@@ -183,7 +206,7 @@ void function UpdateEditorControls( vector color )
 	SetElementColor( file.previousSwatch, ParseSavedColor( file.previousColor, GetDefaultColor() ) )
 	SetElementColor( file.defaultSwatch, GetDefaultColor() )
 
-	bool usesDefault = strip( GetConVarString( "reticle_color" ) ) == ""
+	bool usesDefault = strip( GetConVarString( file.colorSetting ) ) == ""
 	Hud_SetText( file.currentRGB, usesDefault
 		? format( "CURRENT  GAME DEFAULT  (%i  %i  %i)", int( color.x ), int( color.y ), int( color.z ) )
 		: format( "CURRENT  %i  %i  %i", int( color.x ), int( color.y ), int( color.z ) ) )
@@ -226,8 +249,9 @@ void function OnPaletteButtonClicked( var button )
 
 void function OnDefaultButtonClicked( var button )
 {
-	SetConVarString( "reticle_color", "" )
-	SetConVarInt( "reticle_color_mode", 0 )
+	SetConVarString( file.colorSetting, "" )
+	if ( file.colorSetting == "reticle_color" )
+		SetConVarInt( "reticle_color_mode", 0 )
 	vector defaultColor = GetDefaultColor()
 	SetComponentConVars( defaultColor )
 	UpdateEditorControls( defaultColor )
@@ -236,8 +260,9 @@ void function OnDefaultButtonClicked( var button )
 
 void function OnPreviousButtonClicked( var button )
 {
-	SetConVarString( "reticle_color", file.previousColor )
-	SetConVarInt( "reticle_color_mode", file.previousColor == "" ? 0 : 1 )
+	SetConVarString( file.colorSetting, file.previousColor )
+	if ( file.colorSetting == "reticle_color" )
+		SetConVarInt( "reticle_color_mode", file.previousColor == "" ? 0 : 1 )
 	vector previousColor = ParseSavedColor( file.previousColor, GetDefaultColor() )
 	SetComponentConVars( previousColor )
 	UpdateEditorControls( previousColor )
