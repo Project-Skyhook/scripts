@@ -546,12 +546,22 @@ void function CL_SniperRecon_UI_Thread( entity owner )
 	owner.EndSignal( "OnDeath" )
 	owner.EndSignal( "EndSniperRecon_UI" )
 
+	entity scopeWeapon = owner.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( scopeWeapon ) )
+		return
+
 	file.scopeRui = CreateFullscreenRui( $"ui/vantage_sniper_info.rpak" )
 	bool playedStartSound = false
+	// The offhand scope does not apply the primary weapon's near-focus settings.
+	bool applyScopeFocus = scopeWeapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME
+	if ( applyScopeFocus )
+		DoF_SetNearDepth( scopeWeapon.GetWeaponSettingFloat( eWeaponVar.dof_zoom_nearDepthStart ), scopeWeapon.GetWeaponSettingFloat( eWeaponVar.dof_zoom_nearDepthEnd ) )
 
 	OnThreadEnd(
-		function() : ( owner )
+		function() : ( applyScopeFocus )
 		{
+			if ( applyScopeFocus )
+				DoF_SetNearDepthToDefault()
 			if ( file.scopeRui != null )
 			{
 				RuiSetGameTime( file.scopeRui, "endTime", Time() )
@@ -573,8 +583,8 @@ void function CL_SniperRecon_UI_Thread( entity owner )
 		}
 		//float cornerScale = SNIPER_RECON_TRACKING_FOV/owner.GetFOV()
 		entity activeWeapon = owner.GetActiveWeapon( eActiveInventorySlot.mainHand )
-		if ( !activeWeapon )
-			continue
+		if ( !IsValid( activeWeapon ) || activeWeapon != scopeWeapon )
+			break
 
 		float reconInfoFOV = GetReconInfoFOV( activeWeapon )
 
