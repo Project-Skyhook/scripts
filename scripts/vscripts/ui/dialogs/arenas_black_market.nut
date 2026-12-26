@@ -234,7 +234,7 @@ void function BlackMarket_BindItem( var panel, var button, int index )
 	}
 	LootData item = SURVIVAL_Loot_GetLootDataByIndex( file.lootIndices[row] )
 	bool weapon = item.lootType == eLootType.MAINWEAPON
-	string title = item.lootType == eLootType.AMMO ? "" : item.pickupString
+	string title = item.lootType == eLootType.AMMO ? format( "%d", file.counts[row] ) : item.pickupString
 	if ( weapon && file.counts[row] > 1 )
 		title = format( "%s   x%d", Localize( title ), file.counts[row] )
 	RuiSetString( rui, "buttonText", title )

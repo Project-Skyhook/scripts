@@ -1549,6 +1549,9 @@ void function BlackMarket_TakeListing( entity player, entity market, BlackMarket
 	if ( listing.fromBin )
 		binContents.remove( binSlot )
 	int taken = IsValid( item ) ? maxint( 1, previousCount - item.GetClipCount() ) : previousCount
+	// A weapon clip can contain the full-ammo marker. It is one item taken.
+	if ( data.lootType == eLootType.MAINWEAPON )
+		taken = 1
 	DoBlackMarketPostPickupLogic( player, market, data, taken, pickupFlags )
 	EmitSoundOnEntity( market, "Loba_Ultimate_BlackMarket_WarpOut" )
 	EmitSoundAtPosition( TEAM_UNASSIGNED, origin, "Loba_Ultimate_BlackMarket_WarpIn", market )
