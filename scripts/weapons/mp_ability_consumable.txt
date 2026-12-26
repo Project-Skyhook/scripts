@@ -105,6 +105,7 @@ WeaponData
 	{
 		ultimate_battery_fast_charge
 		{
+			"raise_time"		"*0.5"
 			"charge_time"		"*0.5"
 		}
 

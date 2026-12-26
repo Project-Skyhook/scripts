@@ -444,9 +444,8 @@ void function OnWeaponActivate_Consumable( entity weapon )
 	else
 		weapon.SetWeaponSkin( 0 )
 
-	weapon.SetMods( [ modName ] )
-
-
+	// The progress bar reads the duration here, before the raise callback.
+	Consumable_SetUseMods( weapon, weaponOwner, modName )
 
 	int consumableType  = file.modNameToConsumableType[ modName ]
 	ConsumableInfo info = file.consumableTypeToInfo[ consumableType ]
@@ -562,6 +561,14 @@ void function OnWeaponDeactivate_Consumable( entity weapon )
 }
 
 
+void function Consumable_SetUseMods( entity weapon, entity player, string modName )
+{
+	weapon.SetMods( [ modName ] )
+	if ( modName == "ultimate_battery" && PlayerHasPassive( player, ePassives.PAS_BATTERY_POWERED ) && PlayerHasPassive( player, ePassives.PAS_ULT_UPGRADE_ONE ) )
+		weapon.AddMod( "ultimate_battery_fast_charge" )
+}
+
+
 void function OnWeaponRaise_Consumable( entity weapon )
 {
 	string modName
@@ -588,16 +595,9 @@ void function OnWeaponRaise_Consumable( entity weapon )
 	else
 		weapon.SetWeaponSkin( 0 )
 
-	weapon.SetMods( [ modName ] )
-
-	if ( file.consumableTypeToInfo[ consumableType ].ultimateAmount > 0 )
-	{
-		if ( ShouldPlayUltimateSuperchargedFX( weaponOwner ) )
-			weapon.AddMod( "ultimate_battery_supercharged_fx" )
-
-		if ( PlayerHasPassive( weaponOwner, ePassives.PAS_BATTERY_POWERED ) && PlayerHasPassive( weaponOwner, ePassives.PAS_ULT_UPGRADE_ONE ) )
-			weapon.AddMod( "ultimate_battery_fast_charge" )
-	}
+	Consumable_SetUseMods( weapon, weaponOwner, modName )
+	if ( file.consumableTypeToInfo[ consumableType ].ultimateAmount > 0 && ShouldPlayUltimateSuperchargedFX( weaponOwner ) )
+		weapon.AddMod( "ultimate_battery_supercharged_fx" )
 }
 
 
@@ -1359,18 +1359,21 @@ int function EntityHealResource_GetRemainingTotal( entity player )
 void function UltimatePackUse( entity player, ConsumableInfo info )
 {
 	entity ultimateAbility = player.GetOffhandWeapon( OFFHAND_INVENTORY )
+	if ( !IsValid( ultimateAbility ) )
+		return
+
 	int ammo = ultimateAbility.GetWeaponPrimaryClipCount()
 	int maxAmmo = ultimateAbility.GetWeaponPrimaryClipCountMax()
-	ammo += int( maxAmmo * (info.ultimateAmount/100) )
-
-	if( ammo < maxAmmo )
-		ultimateAbility.SetWeaponPrimaryClipCount( ammo )
-	else
-		ultimateAbility.SetWeaponPrimaryClipCount( maxAmmo )
-	// Gives Wattson full ult on ult accel
-	if( PlayerHasPassive( player, ePassives.PAS_BATTERY_POWERED )) {
-		ultimateAbility.SetWeaponPrimaryClipCount( maxAmmo )
+	int gain = int( maxAmmo * (info.ultimateAmount / 100.0) )
+	if ( PlayerHasPassive( player, ePassives.PAS_BATTERY_POWERED ) )
+		gain = maxAmmo
+	else if ( PlayerHasPassive( player, ePassives.PAS_ULT_ACCEL_CHARGE ) )
+	{
+		// Round the upgraded fraction so 66.6 percent of 240 grants four full shots.
+		float percent = GetCurrentPlaylistVarFloat( "upgrade_ult_accel_charge_frac", 66.6 )
+		gain = int( maxAmmo * clamp( percent / 100.0, 0.0, 1.0 ) + 0.5 )
 	}
+	ultimateAbility.SetWeaponPrimaryClipCount( minint( ammo + gain, maxAmmo ) )
 }
 
 void function ClientCallback_SetNextHealModType(string nextModName)

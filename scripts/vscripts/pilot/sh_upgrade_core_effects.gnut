@@ -160,6 +160,9 @@ bool function UpgradeCoreEffects_IsOnShieldedZipline( entity player )
 ///////////////////////////////////////////////////////////////////////
 void function UpgradeCoreEffects_OnPlayerDamaged( entity victim, var damageInfo )
 {
+	if ( victim.HasPassive( ePassives.PAS_EXPLOSIVE_DAMAGE_RESIST ) && IsBitFlagSet( DamageInfo_GetCustomDamageType( damageInfo ), DF_EXPLOSION ) )
+		DamageInfo_ScaleDamage( damageInfo, 0.5 )
+
 	if ( UpgradeCoreEffects_IsOnShieldedZipline( victim ) )
 		DamageInfo_ScaleDamage( damageInfo, SHIELDED_ZIPLINE_DAMAGE_SCALE )
 
