@@ -308,15 +308,7 @@ void function SpaceElevator_PropDeploy( entity owner, vector origin, vector angl
 			if ( IsValid( loopAG ) )
 				loopAG.Destroy()
 
-			foreach ( fx in newtSpaceElevatorFXArray )
-			{
-				if ( IsValid( fx ) )
-				{
-					EffectStop( fx )
-					fx.Destroy()
-				}
-			}
-			newtSpaceElevatorFXArray.clear()
+			CleanupFXArray( newtSpaceElevatorFXArray, true, false )
 
 			if ( IsValid_ThisFrame( elevatorProp ) )
 				elevatorProp.Destroy()
