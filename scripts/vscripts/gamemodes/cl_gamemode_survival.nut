@@ -688,6 +688,8 @@ void function InitSurvivalHealthBar()
 		return
 
 	SURVIVAL_PopulatePlayerInfoRui( player, file.pilotRui )
+	if ( IsValid( player ) && player == GetLocalViewPlayer() )
+		UpdateTempshieldHud( player )
 }
 
 

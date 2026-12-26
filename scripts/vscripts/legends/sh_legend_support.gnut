@@ -353,8 +353,7 @@ global function AddCallback_DestroyPlayerPassiveRui
 global function AddCallback_ClientOnPlayerConnectionStateChanged
 global function AddCallback_MinimapEntShouldCreateCheck_Targetname
 global function WeaponRuiUpdateMastery
-global function SetCustomPlayerInfoOvershieldChargingState
-global function SetUnitFrameOvershieldChargingState
+global function UpdateTempshieldHud
 #endif
 
 #if SERVER || CLIENT
@@ -1924,12 +1923,49 @@ void function WeaponRuiUpdateMastery( entity player, entity weapon )
 {
 }
 
-void function SetCustomPlayerInfoOvershieldChargingState( entity player, bool state )
+// The status effect is fractional. Both health bars expect whole points.
+void function UpdateTempshieldHud( entity player )
 {
+	bool localView = player == GetLocalViewPlayer() && GetSurvivalPlayerHudRui() != null
+	bool teammate = PlayerHasUnitFrame( player ) && GetUnitFrameAssetForGameMode() == $"ui/unitframe_survival_v3.rpak"
+	if ( !localView && !teammate )
+		return
+
+	bool active = LegendFlag_Get( player, eLegendFlag.TEMP_SHIELD )
+	int points = active ? GetTempshieldHealth( player ) : 0
+	bool charging = active && GetArcFlashState( player ) == eArcFlashState.CHARGE
+	if ( localView )
+	{
+		var rui = GetSurvivalPlayerHudRui()
+		RuiSetInt( rui, "playerOvershield", points )
+		RuiSetBool( rui, "playerOvershieldCharging", charging )
+	}
+	if ( teammate )
+	{
+		var frame = GetUnitFrame( player ).rui
+		RuiSetInt( frame, "overshield", points )
+		RuiSetBool( frame, "overshieldCharging", charging )
+	}
 }
 
-void function SetUnitFrameOvershieldChargingState( entity player, bool state )
+void function OnTempshieldChanged( entity player, bool active )
 {
+	player.Signal( "StopTempshieldHud" )
+	if ( active )
+		thread TrackTempshieldHud( player )
+	else
+		UpdateTempshieldHud( player )
+}
+
+void function TrackTempshieldHud( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "StopTempshieldHud" )
+	while ( true )
+	{
+		UpdateTempshieldHud( player )
+		wait 0.05
+	}
 }
 #endif
 
@@ -1973,6 +2009,8 @@ void function LegendsLate_Init()
 	#if CLIENT
 		RegisterNetworkedVariableChangeCallback_int( SKYWARD_STATE_NETVAR, OnSkywardStateChanged )
 		RegisterNetworkedVariableChangeCallback_int( LEGEND_FLAGS_NETVAR, OnLegendFlagsChanged )
+		RegisterSignal( "StopTempshieldHud" )
+		LegendFlag_AddChangedCallback( eLegendFlag.TEMP_SHIELD, OnTempshieldChanged )
 		LegendFlag_AddChangedCallback( eLegendFlag.JET_DRIVE, OnJetDriveActiveChanged )
 	#endif
 }

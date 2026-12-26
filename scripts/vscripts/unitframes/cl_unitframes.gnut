@@ -263,6 +263,7 @@ void function SetUnitFrameDataFromOwner( var rui, entity ent, bool forceUpdate =
 		// Equipment can arrive before the frame, including when joining mid-round.
 		if ( standardFrame )
 		{
+			UpdateTempshieldHud( ent )
 			foreach ( slot in [ "armor", "helmet" ] )
 			{
 				EquipmentSlot es = Survival_GetEquipmentSlotDataByRef( slot )

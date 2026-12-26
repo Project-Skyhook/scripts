@@ -1240,8 +1240,6 @@ void function SingleTargetRui_Thread(  entity player, entity target )
 				RuiSetFloat( rui, "healTimeDuration", GetArcFlashDuration( player, state ) )
 			}
 
-			SetUnitFrameOvershieldChargingState( target, state == eArcFlashState.CHARGE )
-
 			if ( !isOutOfRange )
 				{}
 			else
@@ -1250,8 +1248,6 @@ void function SingleTargetRui_Thread(  entity player, entity target )
 		else
 		{
 			RuiSetInt( rui, "activeState", eArcFlashState.NONE )
-
-			SetUnitFrameOvershieldChargingState( target, false )
 
 			if ( !isOutOfRange )
 				{}
@@ -1344,28 +1340,24 @@ void function ArcFlash_ShieldsRepairingThread( entity player )
 	{
 		int fxID = GetParticleSystemIndex( FX_TEMPSHIELD_1P )
 		entity cockpit = player.GetCockpit()
-		if ( !IsValid(cockpit) )
-			return
-		fxHandle = StartParticleEffectOnEntity( cockpit, fxID, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
-		EffectSetIsWithCockpit( fxHandle, true )
-		EffectSetControlPointVector( fxHandle, 1, TEMPSHIELD_COLOR )
+		if ( IsValid( cockpit ) )
+		{
+			fxHandle = StartParticleEffectOnEntity( cockpit, fxID, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
+			EffectSetIsWithCockpit( fxHandle, true )
+			EffectSetControlPointVector( fxHandle, 1, TEMPSHIELD_COLOR )
+		}
 	}
 
 	OnThreadEnd(
 		function() : ( player, fxHandle, state )
 		{
-			if ( IsValid(player) )
-			{
-				SetCustomPlayerInfoOvershieldChargingState( player, false )
-			}
-
 			RuiDestroyIfAlive( file.shieldsRepairingRui )
 			file.shieldsRepairingRui = null
 
 			if ( EffectDoesExist( fxHandle ) )
 				EffectStop( fxHandle, false, true )
 
-			if ( state == eArcFlashState.DECAY && !LegendFlag_Get( player, eLegendFlag.TEMP_SHIELD ) )
+			if ( IsValid( player ) && state == eArcFlashState.DECAY && !LegendFlag_Get( player, eLegendFlag.TEMP_SHIELD ) )
 				AddPlayerHint( 4.0, 0.5, $"", "#HINT_CONDUIT_SHIELDS_DEPLETED" )
 		}
 	)
@@ -1378,8 +1370,6 @@ void function ArcFlash_ShieldsRepairingThread( entity player )
 	{
 		RuiSetInt( file.shieldsRepairingRui, "state", state )
 		RuiSetFloat( file.shieldsRepairingRui, "timeTotal", GetArcFlashDuration( player, state ) )
-
-		SetCustomPlayerInfoOvershieldChargingState( player, state == eArcFlashState.CHARGE )
 
 		WaitFrame()
 		state = GetArcFlashState( player )
