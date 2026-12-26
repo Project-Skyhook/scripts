@@ -96,7 +96,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide                    94
         tall                    108
         xpos                    114
-        ypos                    110
+        ypos                    -110
         zpos                    20
         navUp                   UpgradeChoice0
         navDown                 Helmet
@@ -116,7 +116,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         wide                    94
         tall                    108
         xpos                    12
-        ypos                    110
+        ypos                    -110
         zpos                    20
         navUp                   UpgradeChoice1
         navDown                 Helmet
