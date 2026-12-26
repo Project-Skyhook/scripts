@@ -11,6 +11,8 @@ const int GM_TAB_LTM    = 1
 const int GM_TAB_ARENAS = 2
 const int GM_TAB_CUSTOM = 3
 
+const array<string> GM_ARENA_PLAYLISTS = [ "survival_arenas", "survival_arenas_solo", "survival_arenas_duels" ]
+
 struct GmRotationState
 {
 	string mapKey
@@ -162,6 +164,19 @@ GmRotationState function Gm_GetRotationState( string playlistName )
 			"mp_rr_olympus"
 		]
 		durationSec = 86400
+	}
+	else if ( GM_ARENA_PLAYLISTS.contains( p ) )
+	{
+		pool = GetLobbyMapList( p )
+		if ( pool.len() == 0 )
+		{
+			st.mapKey = ""
+			st.mapDisplay = "No maps available"
+			st.mapAsset = $"rui/menu/maps/map_not_found_big_icon"
+			return st
+		}
+		durationSec = 900
+		slotOffset = GM_ARENA_PLAYLISTS.find( p )
 	}
 	else if ( p == "custom_tdm" || p == "tdm_gg" || p == "tdm_gg_double" || p == "custom_ctf" )
 	{
@@ -375,6 +390,25 @@ GmModeEntry function Gm_GetModeInfo( string playlistName )
 		e.meta = "TRIOS  ·  SHADOW RESPAWNS"
 		e.desc = "Fallen squadmates return as wall-running Shadows while a Legend lives."
 		e.accentType = 2
+	}
+	else if ( GM_ARENA_PLAYLISTS.contains( playlistName ) )
+	{
+		if ( playlistName == "survival_arenas_duels" )
+		{
+			e.title = "ARENA DUELS"
+			e.meta = "1V1  ·  MATCHED LOADOUTS"
+			e.desc = "Face a new opponent each round with the same weapons."
+			e.accentType = 4
+		}
+		else
+		{
+			bool solo = playlistName == "survival_arenas_solo"
+			e.title = solo ? "ARENAS 1V1" : "ARENAS 3V3"
+			e.meta = solo ? "1V1  ·  BUY PHASE" : "3V3  ·  BUY PHASE"
+			e.desc = "Buy weapons and abilities before each round."
+			e.accentType = solo ? 1 : 5
+		}
+		e.fullLabel = e.title
 	}
 	else if ( playlistName == "survival_firingrange" )
 	{
@@ -632,6 +666,10 @@ void function OnOpenModeSelectDialog()
 		file.activeMixSub = curPl
 		file.activeTab = GM_TAB_PUBLIC
 	}
+	else if ( GM_ARENA_PLAYLISTS.contains( curPl ) )
+	{
+		file.activeTab = GM_TAB_ARENAS
+	}
 	else if ( curPl == "survival_three_strikes" || curPl == "survival_straight_shot" || curPl == "winter_express" || curPl == "shadow_royale" )
 	{
 		file.activeTab = GM_TAB_LTM
@@ -689,6 +727,16 @@ void function Gm_UpdateLiveRotationVisuals()
 			var rt = Hud_GetRui( file.subTiles[3 + i] )
 			RuiSetImage( rt, "tileImage", mr.mapAsset )
 			RuiSetString( rt, "subText", mixPfx[i] + mr.mapDisplay )
+		}
+	}
+	else if ( file.activeTab == GM_TAB_ARENAS )
+	{
+		foreach ( i, playlist in GM_ARENA_PLAYLISTS )
+		{
+			GmModeEntry info = Gm_GetModeInfo( playlist )
+			var card = Hud_GetRui( file.arenaCards[i] )
+			RuiSetImage( card, "mapImage", info.mapImage )
+			RuiSetString( card, "mapText", info.mapName )
 		}
 	}
 	else if ( file.activeTab == GM_TAB_LTM )
@@ -881,39 +929,17 @@ void function Gm_RenderTab()
 	}
 	else if ( file.activeTab == GM_TAB_ARENAS )
 	{
-		RuiSetString( file.frameRui, "titleText", "ARENAS  -  COMING SOON" )
+		RuiSetString( file.frameRui, "titleText", "ARENAS" )
 		RuiSetInt( file.frameRui, "layoutMode", 1 )
-		RuiSetString( file.frameRui, "col0Hdr", "3V3 ARENAS" )
-		RuiSetString( file.frameRui, "col1Hdr", "COMPETITIVE ARENAS" )
-		RuiSetString( file.frameRui, "col2Hdr", "ARENAS EVENT" )
+		RuiSetString( file.frameRui, "col0Hdr", "TEAM PLAY" )
+		RuiSetString( file.frameRui, "col1Hdr", "HEAD TO HEAD" )
+		RuiSetString( file.frameRui, "col2Hdr", "ROTATING OPPONENTS" )
 		RuiSetString( file.frameRui, "col3Hdr", "" )
 
-		array<asset> arenaMaps = [
-			$"rui/menu/skyhook_maps/mp_rr_arena_phase_runner",
-			$"rui/menu/skyhook_maps/mp_rr_party_crasher",
-			$"rui/menu/skyhook_maps/mp_rr_arena_composite"
-		]
-		array<string> arenaTitles = [ "ARENAS (3V3)", "RANKED ARENAS", "ARENAS FLASH EVENT" ]
-		array<string> arenaMapNames = [ "Phase Runner", "Party Crasher", "Overflow" ]
-		array<string> arenaMeta = [ "3V3  ·  BUY PHASE", "COMPETITIVE  ·  3V3", "ROTATING MAPS" ]
-		array<string> arenaDescs = [
-			"Round-based 3v3 tactical combat with weapon economy and buy phases.",
-			"Climb the Arenas competitive ladder in high-stakes 3v3 rounds.",
-			"Rotating Arena maps with special loadouts and sudden-death overtime."
-		]
-		array<int> arenaAccents = [ 5, 1, 4 ]
-
-		for ( int i = 0; i < 3; i++ )
+		foreach ( i, playlist in GM_ARENA_PLAYLISTS )
 		{
-			GmModeEntry a
-			a.playlist = ""
-			a.title = arenaTitles[i]
-			a.mapName = arenaMapNames[i]
-			a.meta = arenaMeta[i]
-			a.desc = arenaDescs[i]
-			a.mapImage = arenaMaps[i]
-			a.accentType = arenaAccents[i]
-			Gm_SetCardData( file.arenaCards[i], a, false, true, false )
+			GmModeEntry info = Gm_GetModeInfo( playlist )
+			Gm_SetCardData( file.arenaCards[i], info, selPl == playlist, false, false )
 		}
 	}
 	else // GM_TAB_CUSTOM
@@ -1011,8 +1037,13 @@ void function OnGmPracticeCard_Click( var button )
 
 void function OnGmArenaCard_Click( var button )
 {
-	// Coming soon! Play subtle locked feedback sound
-	EmitUISound( "menu_deny" )
+	string playlist = GM_ARENA_PLAYLISTS[int( Hud_GetScriptID( button ) )]
+	if ( GetLobbyMapList( playlist ).len() == 0 )
+	{
+		EmitUISound( "menu_deny" )
+		return
+	}
+	Gm_CommitPlaylist( playlist )
 }
 
 void function OnGmCustomCard_Click( var button )
