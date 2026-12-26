@@ -1969,7 +1969,6 @@ void function LegendsLate_Init()
 	legendsC.initialized = true
 
 	RegisterSignal( "JetDrive_End" )
-	RegisterSignal( "JetDrive_Begin" )
 	RegisterSignal( SIGNAL_WAYPOINT_DESTROY )
 	RegisterNetworkedVariable( SKYWARD_STATE_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_INT, eSkywardState.NONE )
 	RegisterNetworkedVariable( LEGEND_FLAGS_NETVAR, SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, 0 )
@@ -2420,7 +2419,6 @@ void function Player_CancelOffhandWeapon( entity player, int slot )
 
 void function JetDrive_Run( entity player, float speed, float accel, vector goal, entity target, vector offset, float timeOut )
 {
-	player.Signal( "JetDrive_End" )
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "OnDeath" )
 	player.EndSignal( "BleedOut_OnStartDying" )
@@ -2429,21 +2427,22 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 	legendsC.jetDriveActive[ player ] <- true
 	LegendFlag_Set( player, eLegendFlag.JET_DRIVE, true )
 	CodeCallback_OnJetDriveStart( player )
-	thread JetDrive_DoubleJumpThink( player, timeOut )
 
 	OnThreadEnd( function() : ( player )
 	{
+		if ( player in legendsC.jetDriveJump )
+			delete legendsC.jetDriveJump[ player ]
 		if ( player in legendsC.jetDriveActive )
-			delete legendsC.jetDriveActive[ player ]
-		if ( IsValid( player ) )
-			LegendFlag_Set( player, eLegendFlag.JET_DRIVE, false )
+			JetDrive_StopThrust( player )
 	} )
 
 	float startTime = Time()
 	vector startPos = player.GetOrigin()
 	vector startDir = Normalize( goal + offset - startPos )
 	float startDist = max( 1.0, Distance( startPos, goal + offset ) )
-	float currentSpeed = max( speed * 0.4, DotProduct( player.GetVelocity(), startDir ) )
+	float currentSpeed = clamp( DotProduct( player.GetVelocity(), startDir ), JET_DRIVE_PATH_SPEED_MIN, speed )
+	float jumpUntil = 0.0
+	vector flightDir = FlattenNormalizeVec( startDir )
 	vector lastPos = startPos
 	float blockedSince = -1.0
 	float lastTime = startTime
@@ -2458,12 +2457,42 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 		vector toAim = aim - pos
 		float dist = Length( toAim )
 
-		if ( dist < max( 40.0, currentSpeed * 0.1 ) || DotProduct( toAim, startDir ) <= 0 )
-			return
+		if ( jumpUntil == 0.0 && dist <= JET_DRIVE_PATH_POINT_PROX && player in legendsC.jetDriveJump )
+		{
+			const float WINDOW_TIME = 0.6
+			jumpUntil = Time() + WINDOW_TIME
+			CodeCallback_OnJetDriveWindowBegin( player, jumpUntil )
+			Remote_CallFunction_NonReplay( player, "ServerToClient_JetDriveWindow", WINDOW_TIME )
+		}
 
 		if ( Time() - startTime > 0.2 && (player.IsInputCommandPressed( IN_DUCK ) || player.IsInputCommandPressed( IN_DUCKTOGGLE )) )
 		{
 			CodeCallback_OnJetDriveDuckCancel( player )
+			return
+		}
+
+		if ( jumpUntil > Time() && player.IsInputCommandPressed( IN_JUMP ) )
+		{
+			JetDrive_DoubleJump( player, flightDir )
+			return
+		}
+
+		if ( dist <= 4.0 || DotProduct( toAim, startDir ) <= 0 )
+		{
+			player.SetVelocity( startDir * JET_DRIVE_PATH_SPEED_MIN )
+			// Release the weapons at arrival, retaining only the remaining jump window.
+			JetDrive_StopThrust( player )
+			while ( Time() < jumpUntil && !player.IsOnGround() && !player.IsPhaseShifted() )
+			{
+				if ( player.IsInputCommandPressed( IN_DUCK ) || player.IsInputCommandPressed( IN_DUCKTOGGLE ) )
+					break
+				if ( player.IsInputCommandPressed( IN_JUMP ) )
+				{
+					JetDrive_DoubleJump( player, flightDir )
+					break
+				}
+				WaitFrame()
+			}
 			return
 		}
 
@@ -2482,7 +2511,12 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 			blockedSince = -1.0
 		}
 
-		currentSpeed = min( speed, currentSpeed + accel * (Time() - lastTime) )
+		// Brake over the last five metres. Keep enough speed to reach a moving Echo.
+		float brakeFrac = min( 1.0, dist / JET_DRIVE_PATH_DECEL_DIST )
+		float minSpeedSq = JET_DRIVE_PATH_SPEED_MIN * JET_DRIVE_PATH_SPEED_MIN
+		float speedLimit = sqrt( minSpeedSq + (speed * speed - minSpeedSq) * brakeFrac )
+		speedLimit = min( speedLimit, dist / max( 0.001, FrameTime() ) )
+		currentSpeed = min( speedLimit, currentSpeed + accel * (Time() - lastTime) )
 		lastPos = pos
 		lastTime = Time()
 		player.SetVelocity( toAim * (currentSpeed / dist) )
@@ -2490,41 +2524,21 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 	}
 }
 
-// One extra jump in any direction, during the flight and shortly after it.
-void function JetDrive_DoubleJumpThink( entity player, float timeOut )
+void function JetDrive_StopThrust( entity player )
 {
-	const float EXTRA_TIME = 0.6
-	player.Signal( "JetDrive_Begin" )
-	player.EndSignal( "JetDrive_Begin" )
-	player.EndSignal( "OnDestroy" )
-	player.EndSignal( "OnDeath" )
-	player.EndSignal( "BleedOut_OnStartDying" )
+	delete legendsC.jetDriveActive[ player ]
+	if ( IsValid( player ) )
+		LegendFlag_Set( player, eLegendFlag.JET_DRIVE, false )
+}
 
-	wait 0.15
-	Remote_CallFunction_NonReplay( player, "ServerToClient_JetDriveWindow", min( 10.0, timeOut + EXTRA_TIME ) )
-
-	float endedAt = -1.0
-	while ( true )
-	{
-		if ( JetDrive_IsActive( player ) )
-			endedAt = Time()
-		else if ( Time() - endedAt > EXTRA_TIME || player.IsOnGround() )
-			return
-
-		if ( player.IsInputCommandPressed( IN_JUMP ) && player in legendsC.jetDriveJump )
-			break
-		WaitFrame()
-	}
-
+void function JetDrive_DoubleJump( entity player, vector flightDir )
+{
 	JetDriveJump jump = legendsC.jetDriveJump[ player ]
-	vector flightDir = FlattenNormalizeVec( player.GetVelocity() )
-	JetDrive_ForceEnd( player )
-
-	vector dir = player.GetViewForward() * player.GetInputAxisForward() + player.GetViewRight() * player.GetInputAxisRight()
+	vector dir = FlattenNormalizeVec( player.GetViewForward() ) * player.GetInputAxisForward() + player.GetViewRight() * player.GetInputAxisRight()
 	dir.z = 0
 	if ( Length( dir ) < 0.1 )
-		dir = flightDir
-	dir = Normalize( dir )
+		dir = Length( flightDir ) > 0.1 ? flightDir : player.GetViewForward()
+	dir = FlattenNormalizeVec( dir )
 	float speed = jump.velocity.x
 	if ( DotProduct( dir, flightDir ) < 0 )
 		speed *= jump.backFrac

@@ -77,11 +77,11 @@ const float JET_DRIVE_DEPLOY_WEAPONS_TIME = 0.5
 const bool JET_DRIVE_PATH_TRAVEL_VERSION = true
 const float JET_DRIVE_PATH_ACCEL = 40 * METERS_TO_INCHES
 const float JET_DRIVE_PATH_SPEED = 20 * METERS_TO_INCHES
-const float JET_DRIVE_PATH_SPEED_MIN = 2 * METERS_TO_INCHES
+global const float JET_DRIVE_PATH_SPEED_MIN = 2 * METERS_TO_INCHES
 const float JET_DRIVE_PATH_DECEL_FRAC = 0.2
 
-const float JET_DRIVE_PATH_DECEL_DIST = 5 * METERS_TO_INCHES
-const float JET_DRIVE_PATH_POINT_PROX = 3 * METERS_TO_INCHES
+global const float JET_DRIVE_PATH_DECEL_DIST = 5 * METERS_TO_INCHES
+global const float JET_DRIVE_PATH_POINT_PROX = 3 * METERS_TO_INCHES
 
 const vector JET_DRIVE_DOUBLE_JUMP_VEL = < 13 * METERS_TO_INCHES, 0, 10 * METERS_TO_INCHES > // <Forwards, (no side), and Up>
 const float JET_DRIVE_DOUBLE_JUMP_BACK_VEL_FRAC = 0.5 //The amount the double jump velocity is cut down when jumping back the way you came.
@@ -218,11 +218,14 @@ void function OnWeaponActivate_companion_launch( entity weapon )
 
 	int companionState = player.GetPlayerNetInt( VANTAGE_COMPANION_STATE_NETINT )
 
-	if ( companionState == eCompanionState.PERCHED )
-	{
+	// The offhand selects its attack sequence before the primary attack callback.
 	#if CLIENT
-		if ( InPrediction() )
-	#endif // CLIENT
+	if ( InPrediction() && IsFirstTimePredicted() )
+	#endif
+	{
+		if ( player.IsInputCommandHeld( IN_OFFHAND1 ) )
+			AddLaunchingMod( player, weapon )
+		else if ( companionState == eCompanionState.PERCHED )
 			weapon.AddMod( FROM_PERCHED_MOD )
 	}
 
@@ -271,12 +274,6 @@ var function OnWeaponPrimaryAttack_companion_launch( entity weapon, WeaponPrimar
 	{
 		if ( currAmmo >= ammoReq )
 		{
-			RemoveAllTacMods( weapon )
-			#if CLIENT
-				if ( InPrediction() )
-			#endif // CLIENT
-				AddLaunchingMod( player, weapon ) //weapon.AddMod( IS_LAUNCHING_MOD )
-
 			if ( JET_DRIVE_DEBUG_DRAW_FLOW_PRINTS )
 				printt( "--VANTAGE TAC: PRIMATK PRE LAUNCH" )
 
@@ -331,10 +328,11 @@ var function OnWeaponPrimaryAttack_companion_launch( entity weapon, WeaponPrimar
 		{
 		#endif // CLIENT
 			file.cachedOrderPos[player] <- VantageCompanion_FindAndDisplayOrderPos( player )
-			if ( companionState != eCompanionState.PERCHED )
+			RemoveAllTacMods( weapon )
+			if ( companionState == eCompanionState.PERCHED )
+				weapon.AddMod( FROM_PERCHED_MOD )
+			else
 			{
-				RemoveAllTacMods( weapon )
-
 				entity companionEnt = VantageCompanion_GetEnt( player )
 				vector toEcho = FlattenNormalizeVec(companionEnt.GetOrigin() - player.GetOrigin())
 				vector toEchoLeft = CrossProduct(toEcho, UP_VECTOR )
@@ -599,25 +597,14 @@ void function CheckForHoldInput_Thread( entity player, entity weapon )
 	player.EndSignal( "OnDestroy" )
 	player.EndSignal( "VantageLaunched_Signal" )
 
-	//#if CLIENT
-	//	if ( InPrediction() )
-	//#endif // CLIENT
-	//	weapon.AddMod( IS_LAUNCHING_MOD )
+	weapon.EndSignal( "OnDestroy" )
+	weapon.EndSignal( "Vantage_RemoveAllTacMods" )
 
 	file.isButtonHeld[player] <- true
 
 	OnThreadEnd(
-		function() : ( player, weapon  )
+		function() : ( player )
 		{
-			//int playerLaunchState = VantageCompanion_GetPlayerLaunchState( player )
-			//if ( playerLaunchState != ePlayerLaunchState.NONE )
-			//{
-			//	#if CLIENT
-			//	if ( InPrediction() )
-			//	#endif // CLIENT
-			//		weapon.RemoveMod( IS_LAUNCHING_MOD )
-			//}
-
 			file.isButtonHeld[player] = false
 		}
 	)
@@ -630,6 +617,18 @@ void function CheckForHoldInput_Thread( entity player, entity weapon )
 			return
 		}
 		WaitFrame()
+	}
+
+	// A tap released during the draw should still whistle or toss Echo.
+	#if CLIENT
+	if ( InPrediction() && IsFirstTimePredicted() )
+	#endif
+	if ( VantageCompanion_GetPlayerLaunchState( player ) == ePlayerLaunchState.NONE )
+	{
+		weapon.RemoveMod( IS_LAUNCHING_MOD )
+		weapon.RemoveMod( IS_LAUNCHING_ONEHAND_MOD )
+		if ( player.GetPlayerNetInt( VANTAGE_COMPANION_STATE_NETINT ) == eCompanionState.PERCHED && !weapon.HasMod( FROM_PERCHED_MOD ) )
+			weapon.AddMod( FROM_PERCHED_MOD )
 	}
 }
 
@@ -780,19 +779,21 @@ void function JetDrive_Thread( entity player, entity companion, vector goal, boo
 
 	vector offset = (FlattenNormalizeVec( playerToCompanionPos ) * LAUNCH_TARGET_FWD_OFFSET) +  <0.0, 0.0, LAUNCH_TARGET_UP_OFFSET>
 
-	float approxTravelDistance      = Length( playerToCompanionPos )
+	float approxTravelDistance = Length( playerToCompanionPos + offset )
 
 	float travelSpeed = GetCurrentPlaylistVarFloat( "vantage_tactical_speed", JET_DRIVE_PATH_SPEED )
-	float timeOut = 2* approxTravelDistance / travelSpeed
-	timeOut = Round( timeOut, 1)
+	// Allow for acceleration and braking even on short launches.
+	float timeOut = approxTravelDistance / travelSpeed + 2.0 * travelSpeed / JET_DRIVE_PATH_ACCEL
 
-	JetDrive_Begin( player, travelSpeed, JET_DRIVE_PATH_ACCEL, goal, fromPerch ? null : companion, offset, timeOut )
+	JetDrive_ForceEnd( player )
 
 	if ( PlayerHasPassive( player, ePassives.PAS_TAC_UPGRADE_ONE ) ) // upgrade_vantage_tac_jump
 		JetDrive_EnableDoubleJump( player, JET_DRIVE_DOUBLE_JUMP_VEL_UPGRADE, JET_DRIVE_DOUBLE_JUMP_BACK_VEL_FRAC_UPGRADE, JET_DRIVE_DOUBLE_JUMP_1P, JET_DRIVE_DOUBLE_JUMP_3P )
 	else
 
 		JetDrive_EnableDoubleJump( player, JET_DRIVE_DOUBLE_JUMP_VEL, JET_DRIVE_DOUBLE_JUMP_BACK_VEL_FRAC, JET_DRIVE_DOUBLE_JUMP_1P, JET_DRIVE_DOUBLE_JUMP_3P )
+
+	JetDrive_Begin( player, travelSpeed, JET_DRIVE_PATH_ACCEL, goal, fromPerch ? null : companion, offset, timeOut )
 
 	array<entity> jumpJetFXs
 
@@ -1079,8 +1080,7 @@ void function CodeCallback_OnJetDrivePlayerStuck( entity player, float fracCompl
 void function CodeCallback_OnJetDriveDoubleJump( entity player )
 {
 	#if CLIENT
-		HidePlayerHint( JET_DRIVE_DOUBLE_JUMP_HINT_STRING )
-		StopSoundOnEntity( player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
+		player.Signal( "JetDrive_End" )
 	#endif
 	StopSoundOnEntity( player, JET_DRIVE_LAUNCH_END_1P )
 
@@ -1099,12 +1099,7 @@ void function CodeCallback_OnJetDriveWindowBegin( entity player, float windowTim
 	#if CLIENT
 		if ( player == GetLocalViewPlayer() )
 		{
-			if ( player == GetLocalViewPlayer() )
-				EmitSoundOnEntity( player, JET_DRIVE_LAUNCH_END_1P )
-
-			float time = windowTimeOut - Time()
 			thread PlayJetDriveDoubleJumpWindowSound( player, windowTimeOut )
-			AddPlayerHint( time, 0, $"", JET_DRIVE_DOUBLE_JUMP_HINT_STRING )
 		}
 	#endif
 }
@@ -1142,11 +1137,8 @@ void function JetDriveClientThread( entity player )
 				EffectStop( screenFXHandle, false, true )
 			}
 
-			HidePlayerHint( JET_DRIVE_DOUBLE_JUMP_HINT_STRING )
-
 			if ( IsValid ( player ) )
 			{
-				StopSoundOnEntity( player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
 				StopSoundOnEntity( player, JET_DRIVE_LAUNCH_1P )
 
 				if ( player == GetLocalViewPlayer() )
@@ -1180,19 +1172,27 @@ void function PlayJetDriveDoubleJumpWindowSound(  entity player, float timeout )
 	if ( !IsValid(player) )
 		return
 
-	if ( true )
-	{
-		EmitSoundOnEntity(player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
+	player.Signal( "JetDrive_End" )
+	player.EndSignal( "JetDrive_End" )
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
 
-		OnThreadEnd(
-			function() : ( player)
-			{
-				if ( IsValid(player) )
-					StopSoundOnEntity( player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
-			}
-		)
-		while ( Time() < timeout )
-			WaitFrame()
+	AddPlayerHint( timeout - Time(), 0, $"", JET_DRIVE_DOUBLE_JUMP_HINT_STRING )
+	EmitSoundOnEntity( player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
+	OnThreadEnd(
+		function() : ( player )
+		{
+			HidePlayerHint( JET_DRIVE_DOUBLE_JUMP_HINT_STRING )
+			if ( IsValid( player ) )
+				StopSoundOnEntity( player, JET_DRIVE_JUMP_WINDOW_SOUND_1P )
+		}
+	)
+
+	while ( Time() < timeout && !player.IsOnGround() && !player.IsPhaseShifted() )
+	{
+		if ( player.IsInputCommandPressed( IN_DUCK ) || player.IsInputCommandPressed( IN_DUCKTOGGLE ) )
+			break
+		WaitFrame()
 	}
 }
 #endif
