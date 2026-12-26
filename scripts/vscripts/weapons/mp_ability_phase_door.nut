@@ -441,6 +441,14 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 	// Probe one step at a time. Reversing from a distant trace endpoint
 	// can select a second wall instead of the first usable opening.
 	float probe = propExit
+	float skippedDepth = 0.0
+	#if CLIENT
+		// Only the server can check navigation. Replay its search on this face
+		// so the exit preview uses the same surface as the authoritative shot.
+		if ( IsValid( file.checkedWeapon ) && file.checkedWeapon == file.placementDepthRuiWeapon && Time() - file.checkedTime < 0.25 &&
+			DistanceSqr( entrance.endPos, file.checkedSurface ) < 64.0 && DotProduct( placement.entranceNormal, file.checkedNormal ) > 0.99 )
+			skippedDepth = file.checkedDepth - 4.0
+	#endif
 	while ( probe < reach )
 	{
 		probe = min( probe + PHASE_DOOR_SOLID_SAMPLE_STEP, reach )
@@ -455,12 +463,26 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 			vector normal = Normalize( back.surfaceNormal )
 			if ( depth > 1.0 && DotProduct( normal, forward ) > 0.0 && Distance( back.endPos, outward.endPos ) >= PHASE_DOOR_SOLID_SAMPLE_STEP )
 			{
+				if ( depth <= skippedDepth )
+					continue
 				placement.wallDepth = depth
 				if ( depth > PHASE_DOOR_WALL_THICKNESS_MAX )
 					return placement
 				placement.failure = "INVALID EXIT"
 				if ( PhaseDoor_CheckInvalidEnt( back.hitEnt ) || DotProduct( normal, placement.entranceNormal ) > 0.70710677 )
 					return placement
+				#if SERVER
+					// World brushes can enclose a walkable void behind the first skin.
+					// Continue along the shot until we cross the outside face.
+					vector candidate = PhaseDoor_GetPlayerExitOrigin( owner, back.endPos + normal * PHASE_DOOR_SURFACE_OFFSET, normal )
+					TraceResults landing = TraceHull( candidate, candidate - <0,0,6000>, owner.GetBoundingMins(), owner.GetBoundingMaxs(), owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+					if ( !landing.startSolid && landing.fraction < 1.0 && PhaseDoor_IsSealedLanding( owner, landing.endPos ) )
+					{
+						skippedDepth = depth + 0.5
+						placement.failure = "UNSAFE EXIT"
+						continue
+					}
+				#endif
 				placement.exitOrigin = back.endPos
 				placement.exitNormal = normal
 				placement.exitParent = back.hitEnt
@@ -622,6 +644,24 @@ float function PhaseDoor_HullDistance( entity player, vector offset, vector norm
 	return DotProduct( offset + support, normal )
 }
 
+#if SERVER
+bool function PhaseDoor_IsSealedLanding( entity player, vector feet )
+{
+	// Look on this storey only. Unmeshed areas still use the hull and blocker checks.
+	vector ornull walkable = NavMesh_ClampPointForHullWithExtents( feet, HULL_HUMAN, <256,256,24> )
+	if ( walkable == null )
+		return false
+	expect vector( walkable )
+	if ( DistanceSqr( feet, walkable ) < 16.0 )
+		return false
+
+	// Allow a step up. A player or a movable obstacle is not a wall.
+	vector mins = player.GetBoundingMins() + <0,0,18>
+	TraceResults path = TraceHull( feet, walkable, mins, player.GetBoundingMaxs(), player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+	return (path.startSolid || path.allSolid || path.fraction < 1.0) && IsValid( path.hitEnt ) && path.hitEnt.IsWorld()
+}
+#endif
+
 bool function PhaseDoor_IsPlayableExit( entity player, vector origin )
 {
 	// An open point in a hollow terrain mesh is not a playable destination.
@@ -632,6 +672,8 @@ bool function PhaseDoor_IsPlayableExit( entity player, vector origin )
 	if ( !PhaseDoor_IsPlayerExitClear( player, floor.endPos + <0,0,1> ) )
 		return PhaseDoor_RejectExit( "LANDING_HULL" )
 	#if SERVER
+		if ( PhaseDoor_IsSealedLanding( player, floor.endPos ) )
+			return PhaseDoor_RejectExit( "SEALED_LANDING" )
 		// Check the exit and fall segment against authored gameplay blockers.
 		// TraceLine ignores triggers, so collision clearance alone misses these.
 		array<string> blockedClasses = [ "trigger_hurt", "trigger_out_of_bounds", "trigger_networked_out_of_bounds", "trigger_no_object_placement", "trigger_no_object_placement_special", "trigger_networked_block_all_op" ]
