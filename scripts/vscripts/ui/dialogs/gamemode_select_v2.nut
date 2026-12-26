@@ -514,7 +514,6 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	var menu = GetMenu( "GamemodeSelectV2Dialog" )
 	file.menu = menu
 	file.frameRui = Hud_GetRui( Hud_GetChild( menu, "GmSelectFrame" ) )
-	RuiSetImage( Hud_GetRui( Hud_GetChild( menu, "Logo" ) ), "basicImage", $"rui/menu/lobby/logo" )
 
 	SetDialog( menu, true )
 	SetClearBlur( menu, false )

@@ -81,22 +81,9 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 		TabsBg
 		{
 			ControlName				RuiPanel
-			xpos					0
-			ypos					0
-			zpos					10
-			wide					f0
-			tall					84
-			visible					1
-			enabled					1
-			rui						"ui/tabs_background.rpak"
-		}
-
-		Logo
-		{
-			ControlName				RuiPanel
 			InheritProperties		Logo
-			zpos					14
-			pin_to_sibling			TabsBg
+			zpos					10
+			pin_to_sibling			ScreenFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT
 		}
