@@ -138,6 +138,7 @@ global enum eLootType
 	#endif
 	RESOURCE
 	GADGET
+	EVO_PICKUP
 
 	_count
 }
@@ -307,6 +308,8 @@ void function SURVIVAL_Loot_All_InitShared()
 	// Shield cores replace every other body shield.
 	if ( UpgradeCore_IsEnabled() )
 		file.disabledRefs.extend( split( UPGRADE_CORE_REPLACED_ARMOR, " " ) )
+	else
+		file.disabledRefs.extend( [ "mp_pickup_xp_cache", "mp_pickup_xp_cache_large", "mp_pickup_xp_cache_dynamic" ] )
 
 	// All loot is registered in every mode. The modes only decide what may spawn.
 
@@ -329,6 +332,14 @@ void function SURVIVAL_Loot_All_InitShared()
 	SURVIVAL_Loot_RegFromDataTable( GetDataTable( SNIPER_AMMO_LOOT_DATATABLE ), true )
 	#if SERVER || CLIENT
 		SniperAmmo_AddToLootPools()
+		if ( UpgradeCore_IsEnabled() )
+		{
+			AddCustomItemToLootPool( "mp_pickup_xp_cache", "loot_roller_contents_rare", 4.0 )
+			AddCustomItemToLootPool( "mp_pickup_xp_cache_large", "tick_epic_items", 6.0 )
+			AddCustomItemToLootPool( "mp_pickup_xp_cache_dynamic", "data_knife_vault", 5.0 )
+			foreach ( group in [ "care_package_1_l", "care_package_2_l", "care_package_3_l" ] )
+				AddCustomItemToLootPool( "mp_pickup_xp_cache_dynamic", group, 3.0 )
+		}
 	#endif
 
 	foreach ( asset datatable in ADDED_WEAPON_LOOT_DATATABLES )
@@ -378,6 +389,23 @@ void function SURVIVAL_Loot_All_InitShared()
 	file.lootIndexToString.append( reviveShield.ref )
 	file.lootData[ reviveShield.ref ] <- reviveShield
 	file.disabledRefs.append( reviveShield.ref )
+
+	// Keep the same indices in every VM. Gold retains its equipment perk.
+	foreach ( tier in [ 0, 1, 2, 3, 5 ] )
+	{
+		LootData armor = clone file.lootData[ "armor_pickup_lv" + ClampInt( tier, 1, 3 ) ]
+		armor.ref = "armor_pickup_lv" + tier + "_evolving"
+		armor.baseWeapon = armor.ref
+		armor.tier = tier
+		armor.pickupString = "#SURVIVAL_PICKUP_ARMOR_EVOLVING"
+		armor.desc = "#SURVIVAL_PICKUP_ARMOR_EVOLVING_HINT"
+		armor.minInWorld = -1.0
+		armor.index = file.lootIndexToString.len()
+		file.lootIndexToString.append( armor.ref )
+		file.lootData[ armor.ref ] <- armor
+		if ( !EvolvingArmor_IsEnabled() )
+			file.disabledRefs.append( armor.ref )
+	}
 
 	file.initialized = true
 }
@@ -1079,6 +1107,9 @@ int function SURVIVAL_Loot_GetLootTypeFromString( string lootTypeString )
 		case "resource":
 			return eLootType.RESOURCE
 
+		case "evo_pickup":
+			return eLootType.EVO_PICKUP
+
 		case "gadget":
 			return eLootType.GADGET
 
@@ -1201,6 +1232,9 @@ vector function GetFXRarityColorForTier( int tier )
 
 		case eLootTier.LEGENDARY:
 			return LOOT_COLOR_LEGENDARY
+
+		case eLootTier.HEIRLOOM:
+			return LOOT_COLOR_HEIRLOOM
 
 		default:
 			return <255, 255, 255>

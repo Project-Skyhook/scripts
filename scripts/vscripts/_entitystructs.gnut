@@ -356,6 +356,7 @@ global struct ServerEntityStruct
 	EHIScriptStruct ehiss
 	bool isBusy = false
 	string lootRef
+	int evoDamage = 0
 	int __itemFlavorNetworkId
 	int spawnSource
 	string sourceWeaponClassname

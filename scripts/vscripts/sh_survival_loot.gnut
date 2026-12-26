@@ -917,6 +917,7 @@ string function SURVIVAL_Loot_GetDetailTypeStringFromRef( string ref )
 			return ""
 		case eLootType.GADGET:
 			return "#GADGET_SLOT"
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 			return "#ITEM_TYPE_SPECIAL"
 		case eLootType.RESOURCE:
@@ -950,6 +951,7 @@ string function SURVIVAL_Loot_GetGeneralTypeStringFromType( int lootType )
 			return "#SURVIVAL_ATTACHMENT"
 		case eLootType.CUSTOMPICKUP:
 			return "Nope"
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 			return "#SURVIVAL_SPECIAL"
 		case eLootType.RESOURCE:
@@ -3013,6 +3015,12 @@ void function ServerCallback_AttachedMod( int wIdx, int mIdx )
 #if SERVER
 void function Inventory_SetPlayerEquipment( entity player, string itemRef, string equipmentSlot, int propertyValue = 0 )
 {
+	if ( equipmentSlot == "armor" )
+	{
+		itemRef = EvolvingArmor_GetRef( itemRef )
+		EvolvingArmor_SetDamage( player, 0 )
+	}
+
 	string currentEquip = Inventory_GetPlayerEquipment( player, equipmentSlot )
 
 	if ( SURVIVAL_Loot_IsRefValid( currentEquip ) )
@@ -3516,6 +3524,7 @@ int function GetPriorityForLootType( LootData lootData )
 
 		case eLootType.ORDNANCE:
 		case eLootType.HEALTH:
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 		case eLootType.CUSTOMPICKUP:
 		case eLootType.GADGET:

@@ -1461,7 +1461,11 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 			UpdateDpadHud( player )
 		}
 		if ( equipSlot == "armor" )
+		{
 			UpgradeCore_SetArmorRui( file.pilotRui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
+			if ( EvolvingArmor_IsEnabled() )
+				UpgradeCore_UpdateXpRui( file.pilotRui, player )
+		}
 
 		#if(false)
 
@@ -1469,6 +1473,11 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 #endif
 
 		UpdateActiveLootPings()
+	}
+	else if ( equipSlot == "armor" && EvolvingArmor_IsEnabled() && PlayerHasUnitFrame( player ) )
+	{
+		UpgradeCore_SetArmorRui( GetUnitFrame( player ).rui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
+		UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
 	}
 
 	if ( player == GetLocalClientPlayer() )

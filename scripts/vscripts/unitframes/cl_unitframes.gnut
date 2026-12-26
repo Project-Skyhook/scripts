@@ -256,12 +256,13 @@ void function SetUnitFrameDataFromOwner( var rui, entity ent, bool forceUpdate =
 
 	RuiSetBool( rui, "isVisible", true )
 
-	if ( UpgradeCore_IsEnabled() )
+	if ( UpgradeCore_IsEnabled() || EvolvingArmor_IsEnabled() )
 	{
 		UpgradeCore_InitPlayerRui( rui )
 		UpgradeCore_SetArmorRui( rui, ent, EquipmentSlot_GetEquippedLootDataForSlot( ent, "armor" ) )
 		UpgradeCore_UpdateXpRui( rui, ent )
-		UpgradeCore_RefreshExtraShields( ent )
+		if ( UpgradeCore_IsEnabled() )
+			UpgradeCore_RefreshExtraShields( ent )
 	}
 
 	#if MP_PVEMODE

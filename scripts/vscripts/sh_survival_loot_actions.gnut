@@ -191,6 +191,15 @@ bool function TryPickupItem( int action, entity pickup, entity player, int picku
 		case eLootType.DATAKNIFE:
 			pickedUp = DataKnifePickUp_Use( pickup, player, pickupFlags )
 			break
+		case eLootType.EVO_PICKUP:
+			int xp = UpgradeCore_GetCacheXP( player, data.ref )
+			if ( xp <= 0 )
+				return false
+
+			#if SERVER
+				UpgradeCore_IncrementXP( player, xp, eUpgradeXPActions.XPCACHE )
+			#endif
+			return true
 		case eLootType.RESOURCE:
 			pickedUp = PickupResource( pickup, player, pickupFlags, deathBox )
 			//printt("eLT AMMO", pickedUp)
@@ -615,6 +624,7 @@ bool function EquipEquipment( entity pickup, entity player, string equipSlot, en
 
 		if ( oldEquipData.lootType == eLootType.ARMOR  )
 		{
+			drop.e.evoDamage = EvolvingArmor_GetDamage( player )
 			if ( GetCurrentPlaylistVarInt( "survival_shields", 1 ) == 1 )
 			{
 				drop.SetSurvivalProperty( oldShields )
@@ -645,6 +655,8 @@ bool function EquipEquipment( entity pickup, entity player, string equipSlot, en
 		propertyValue = player.GetShieldHealth()
 
 	SURVIVAL_GivePlayerEquipment( player, newEquip, propertyValue )
+	if ( newEquipData.lootType == eLootType.ARMOR )
+		EvolvingArmor_SetDamage( player, pickup.e.evoDamage )
 #endif
 
 	return true

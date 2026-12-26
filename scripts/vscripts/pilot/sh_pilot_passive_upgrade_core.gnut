@@ -3,6 +3,8 @@
 
 global function ShPassiveUpgradeCore_Init
 global function UpgradeCore_IsEnabled
+global function EvolvingArmor_IsEnabled
+global function EvolvingArmor_GetRef
 global function UpgradeCore_ArmorTiedToUpgrades
 global function UpgradeCore_IsEquipmentArmorCore
 global function UpgradeCore_RegisterUpgradesForCharacter
@@ -21,6 +23,7 @@ global function UpgradeCore_GetTierForShieldAmount
 global function UpgradeCore_GetUpgradesForPlayer
 global function UpgradeCore_GetSelectedUpgrades
 global function UpgradeCore_GetXpRequiredForNextLevel
+global function UpgradeCore_GetCacheXP
 global function UpgradeCore_GetCurrentLevelChoices
 global function UpgradeCore_GetUnspentUpgradePoints
 global function UpgradeCore_IsUpgradeSelected
@@ -36,6 +39,8 @@ global function UpgradeCore_IncrementXP
 global function UpgradeCore_GrantTeamXp
 global function UpgradeCore_SetLevel
 global function UpgradeCore_PlayerDealtDamage
+global function EvolvingArmor_GetDamage
+global function EvolvingArmor_SetDamage
 global function UpgradeCore_OnBannerPickup
 global function UpgradeCore_OnTeammateRespawned
 global function UpgradeCore_OnBeaconScanned
@@ -75,6 +80,7 @@ global enum eUpgradeXPActions
 	UNDERDOGBONUS,
 	DAMAGE,
 	MODESTARTXP,
+	XPCACHE,
 	COUNT
 }
 
@@ -161,6 +167,7 @@ struct
 {
 	table< string, array<UpgradeCoreChoice> > characterUpgrades
 	bool networkingRegistered = false
+	bool evolvingArmorRegistered = false
 	array<int> xpThresholds
 
 	#if SERVER
@@ -192,6 +199,22 @@ struct
 bool function UpgradeCore_IsEnabled()
 {
 	return GetCurrentPlaylistVarBool( "passive_upgrade_core_enabled", false )
+}
+
+
+// Damage belongs to the shield in legacy playlists. Core playlists keep EVO on the player.
+bool function EvolvingArmor_IsEnabled()
+{
+	return !UpgradeCore_IsEnabled() && GetCurrentPlaylistVarBool( "evolving_armor_enabled", false )
+}
+
+
+string function EvolvingArmor_GetRef( string ref )
+{
+	if ( EvolvingArmor_IsEnabled() && ( ref == "armor_pickup_lv1" || ref == "armor_pickup_lv2" || ref == "armor_pickup_lv3" ) )
+		return ref + "_evolving"
+
+	return ref
 }
 
 
@@ -315,12 +338,23 @@ int function UpgradeCore_GetArmorTierForLevel( int level )
 #if SERVER || CLIENT
 void function UpgradeCore_RegisterNetworking()
 {
-	if ( !UpgradeCore_IsEnabled() )
+	if ( !UpgradeCore_IsEnabled() && !EvolvingArmor_IsEnabled() )
 		return
 
-	ExtraShields_RegisterNetworking()
+	if ( UpgradeCore_IsEnabled() )
+		ExtraShields_RegisterNetworking()
 
+	// Only one progression system owns this field in a match.
 	RegisterNetworkedVariable( UPGRADE_CORE_STATE_NETINT, SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, 0 )
+	if ( EvolvingArmor_IsEnabled() )
+	{
+		file.evolvingArmorRegistered = true
+		#if CLIENT
+			RegisterNetworkedVariableChangeCallback_int( UPGRADE_CORE_STATE_NETINT, EvolvingArmor_OnDamageChanged )
+		#endif
+		return
+	}
+
 	RegisterNetworkedVariable( UPGRADE_CORE_HARVESTER_TIME_NETTIME, SNDC_GLOBAL, SNVT_TIME, -1 )
 
 	Remote_RegisterClientFunction( "ServerToClient_UpgradeCore_XPAwarded", "int", 0, eUpgradeXPActions.COUNT, "int", 0, 4096, "bool", "entity" )
@@ -340,6 +374,38 @@ void function UpgradeCore_RegisterNetworking()
 ///////////////////////////////////////////////////////////////////////
 // Shared state
 ///////////////////////////////////////////////////////////////////////
+bool function EvolvingArmor_IsShield( string ref )
+{
+	return ref == "armor_pickup_lv0_evolving" || ref == "armor_pickup_lv1_evolving" || ref == "armor_pickup_lv2_evolving" || ref == "armor_pickup_lv3_evolving" || ref == "armor_pickup_lv5_evolving"
+}
+
+
+int function EvolvingArmor_GetRequirement( LootData data )
+{
+	if ( !EvolvingArmor_IsShield( data.ref ) )
+		return 0
+
+	switch ( data.tier )
+	{
+		case 0:
+		case 1:
+			return GetCurrentPlaylistVarInt( "evolving_armor_damage_requirement_tier1", 100 )
+		case 2:
+			return GetCurrentPlaylistVarInt( "evolving_armor_damage_requirement_tier2", 300 )
+		case 3:
+			return GetCurrentPlaylistVarInt( "evolving_armor_damage_requirement_tier3", 500 )
+	}
+
+	return 0
+}
+
+
+int function EvolvingArmor_GetDamage( entity player )
+{
+	return file.evolvingArmorRegistered ? player.GetPlayerNetInt( UPGRADE_CORE_STATE_NETINT ) : 0
+}
+
+
 bool function UpgradeCore_CanReadPlayer( entity player )
 {
 	return file.networkingRegistered && IsValid( player ) && player.IsPlayer()
@@ -427,6 +493,37 @@ int function UpgradeCore_GetTierForShieldAmount( int amount )
 
 
 // The XP at the start and end of the level being worked on, or nothing at the max level.
+int function UpgradeCore_GetCacheXP( entity player, string ref )
+{
+	if ( !UpgradeCore_IsEnabled() || !UpgradeCore_CanReadPlayer( player ) || !IsAlive( player ) )
+		return 0
+
+	array<int> required = UpgradeCore_GetXpRequiredForNextLevel( player )
+	if ( required.len() == 0 )
+		return 0
+
+	int xp = 0
+	switch ( ref )
+	{
+		case "mp_pickup_xp_cache":
+			xp = GetCurrentPlaylistVarInt( "passive_upgrade_xp_xpcache_small", 150 )
+			break
+		case "mp_pickup_xp_cache_large":
+			xp = GetCurrentPlaylistVarInt( "passive_upgrade_xp_xpcache_large", 500 )
+			break
+		case "mp_pickup_xp_cache_dynamic":
+			xp = GetCurrentPlaylistVarInt( "passive_upgrade_xp_min_val_dynamic_xpcache", 450 )
+			// Preserve progress within the current level.
+			if ( GetCurrentPlaylistVarBool( "passive_upgrade_core_xp_xpcache_dynamicaward_enabled", true ) )
+				xp = maxint( xp, required[1] - required[0] )
+			break
+	}
+
+	int remaining = file.xpThresholds[ file.xpThresholds.len() - 1 ] - UpgradeCore_GetState( player, eUpgradeCoreState.XP )
+	return minint( xp, remaining )
+}
+
+
 array<int> function UpgradeCore_GetXpRequiredForNextLevel( entity player )
 {
 	int level = UpgradeCore_GetPlayerLevel( player )
@@ -816,10 +913,48 @@ void function UpgradeCore_OnGameStart()
 }
 
 
+void function EvolvingArmor_SetDamage( entity player, int amount )
+{
+	if ( file.evolvingArmorRegistered )
+		player.SetPlayerNetInt( UPGRADE_CORE_STATE_NETINT, maxint( amount, 0 ) )
+}
+
+
+void function EvolvingArmor_ApplyDamage( entity player, int damage )
+{
+	LootData armor = EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" )
+	int required = EvolvingArmor_GetRequirement( armor )
+	if ( required <= 0 || damage <= 0 || !IsAlive( player ) )
+		return
+
+	int progress = EvolvingArmor_GetDamage( player ) + damage
+	while ( required > 0 && progress >= required )
+	{
+		progress -= required
+		int tier = armor.tier == 3 ? 5 : armor.tier + 1
+		string ref = "armor_pickup_lv" + tier + "_evolving"
+		Inventory_SetPlayerEquipment( player, ref, "armor", player.GetShieldHealth() )
+		armor = SURVIVAL_Loot_GetLootDataByRef( ref )
+		required = EvolvingArmor_GetRequirement( armor )
+	}
+
+	EvolvingArmor_SetDamage( player, required > 0 ? progress : 0 )
+}
+
+
 void function UpgradeCore_PlayerDealtDamage( entity attacker, entity victim, float damage )
 {
-	if ( !UpgradeCore_IsEnabled() || !IsValid( attacker ) || !attacker.IsPlayer() || attacker.GetTeam() == victim.GetTeam() || Bleedout_IsBleedingOut( victim ) )
+	if ( !file.evolvingArmorRegistered && !UpgradeCore_IsEnabled() )
 		return
+
+	if ( !IsValid( attacker ) || !attacker.IsPlayer() || attacker.GetTeam() == victim.GetTeam() || Bleedout_IsBleedingOut( victim ) )
+		return
+
+	if ( file.evolvingArmorRegistered )
+	{
+		EvolvingArmor_ApplyDamage( attacker, int( damage ) )
+		return
+	}
 
 	if ( !( victim in file.damageRecords ) )
 	{
@@ -1193,6 +1328,8 @@ string function UpgradeCore_GetActionText( int action, entity target )
 			return Localize( "#LEGEND_UPGRADE_XP_ACTION_BANNERPICKUP" )
 		case eUpgradeXPActions.BEACONSCAN:
 			return Localize( "#LEGEND_UPGRADE_XP_ACTION_BEACONSCAN" )
+		case eUpgradeXPActions.XPCACHE:
+			return Localize( "#LEGEND_UPGRADE_XP_ACTION_XPCACHE" )
 		case eUpgradeXPActions.XPSTATION:
 			return Localize( "#LEGEND_UPGRADE_XP_ACTION_XPSTATION" )
 		case eUpgradeXPActions.FINISHER:
@@ -1272,6 +1409,18 @@ void function UpgradeCore_ShowLevelUp( entity player )
 }
 
 
+void function EvolvingArmor_OnDamageChanged( entity player, int old, int new, bool actuallyChanged )
+{
+	if ( !IsValid( player ) )
+		return
+
+	if ( player == GetLocalViewPlayer() )
+		UpgradeCore_UpdateXpRui( GetSurvivalPlayerHudRui(), player )
+	else if ( PlayerHasUnitFrame( player ) )
+		UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
+}
+
+
 void function UpgradeCore_OnStateChanged( entity player, int old, int new, bool actuallyChanged )
 {
 	UpgradeCore_RefreshPlayerRuis( player )
@@ -1313,6 +1462,19 @@ void function UpgradeCore_RefreshPlayerRuis( entity player )
 
 void function UpgradeCore_UpdateXpRui( var rui, entity player )
 {
+	if ( file.evolvingArmorRegistered && rui != null && IsValid( player ) )
+	{
+		LootData armor = EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" )
+		int target = EvolvingArmor_GetRequirement( armor )
+		RuiSetBool( rui, "showProgressMeter", target > 0 )
+		RuiSetBool( rui, "showProgressBar", target > 0 )
+		RuiSetInt( rui, "progressCurrent", EvolvingArmor_GetDamage( player ) )
+		RuiSetInt( rui, "progressTarget", target )
+		RuiSetInt( rui, "currentRating", minint( armor.tier, 4 ) )
+		RuiSetInt( rui, "currentTierColor", armor.tier )
+		return
+	}
+
 	if ( rui == null || !UpgradeCore_CanReadPlayer( player ) )
 		return
 
@@ -1358,7 +1520,7 @@ void function UpgradeCore_SetArmorRui( var rui, entity player, LootData data, bo
 	int playerTier = UpgradeCore_GetPlayerArmorTier( player )
 
 	RuiSetInt( rui, "armorShieldCapacity", UpgradeCore_GetShieldCapacityForPlayer( player, data ) )
-	RuiSetBool( rui, "isEvolvingShield", isCore )
+	RuiSetBool( rui, "isEvolvingShield", isCore || EvolvingArmor_IsShield( data.ref ) )
 
 	if ( hasTierOverride )
 		RuiSetInt( rui, "armorTierBarOverride", isCore ? playerTier : -1 )
@@ -1370,6 +1532,8 @@ void function UpgradeCore_SetArmorRui( var rui, entity player, LootData data, bo
 // For the frames in the inventory, which are redrawn every frame while it is open.
 void function UpgradeCore_UpdateInventoryRui( var rui, entity player )
 {
+	if ( file.evolvingArmorRegistered )
+		UpgradeCore_UpdateXpRui( rui, player )
 	if ( !UpgradeCore_IsEnabled() )
 		return
 

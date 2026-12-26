@@ -70,6 +70,7 @@ void function SpawnLootInDropPod( entity dropPod, string ref, int lootI, int loo
     string pos
     switch(data.lootType)
     {
+        case eLootType.EVO_PICKUP:
         case eLootType.MAINWEAPON:
             pos = "TOP"
             break

@@ -47,7 +47,9 @@ var function OnWeaponPrimaryAttack_care_package_medic( entity weapon, WeaponPrim
 		if ( ownerPlayer.HasPassive( ePassives.PAS_ULT_UPGRADE_ONE ) && !( ownerPlayer in file.usedGoldPackage ) )
 		{
 			file.usedGoldPackage[ ownerPlayer ] <- true
-			smartContents = GOLD_PACKAGE_CONTENTS
+			smartContents = clone GOLD_PACKAGE_CONTENTS
+			if ( UpgradeCore_IsEnabled() )
+				smartContents.append( "mp_pickup_xp_cache_dynamic" )
 		}
 
 		thread CreateCarePackageAirdrop(

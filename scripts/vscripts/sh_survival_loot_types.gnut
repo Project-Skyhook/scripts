@@ -133,6 +133,12 @@ void function SURVIVAL_LootTypes_InitShared()
 	lt.backpackAction = eLootAction.USE
 
 
+	lt = RegisterLootType( eLootType.EVO_PICKUP )
+	lt.equipmentSlot = ""
+	lt.backpackAction = eLootAction.NONE
+	lt.groundActionFunc = GroundAction_ForEvoCache
+	lt.groundAltActionFunc = GroundAltAction_None
+
 	lt = RegisterLootType( eLootType.RESOURCE )
 	lt.equipmentSlot = ""
 	lt.equipmentAction = eLootAction.EQUIP
@@ -178,6 +184,19 @@ LootActionStruct function GroundLongAction_ForBackpackItem( entity player, LootR
 	if ( SURVIVAL_AddToPlayerInventory( player, lootRef.lootData.ref, 1, false ) == 0 )
 		as.action = eLootAction.PICKUP
 
+	return as
+}
+
+LootActionStruct function GroundAction_ForEvoCache( entity player, LootRef lootRef )
+{
+	LootActionStruct as
+	if ( UpgradeCore_GetCacheXP( player, lootRef.lootData.ref ) > 0 )
+		as.action = eLootAction.USE
+	else
+	{
+		as.action = eLootAction.NONE
+		as.displayString = "#LEGEND_UPGRADE_MAX_LEVEL"
+	}
 	return as
 }
 
