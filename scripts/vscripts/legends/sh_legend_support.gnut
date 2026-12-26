@@ -2338,7 +2338,7 @@ void function Skyward_BeginDeploy( entity valk )
 	if ( valk in legendsC.skywardRig && IsValid( legendsC.skywardRig[ valk ] ) )
 		return
 	vector origin = valk.GetOrigin()
-	entity rig = CreateScriptMover_NEW( "valk_skyward_rig", origin, <0, valk.GetAngles().y, 0> )
+	entity rig = CreateScriptMover_NEW( "valk_skyward_rig", origin, <0, valk.Player_GetWorldViewAngles().y, 0> )
 	CopyRealmsFromTo( valk, rig )
 	valk.SetParent( rig, "REF", false )
 	rig.NonPhysicsMoveTo( origin + <0, 0, SKYWARD_HOVER_HEIGHT>, 0.6, 0.2, 0.2 )

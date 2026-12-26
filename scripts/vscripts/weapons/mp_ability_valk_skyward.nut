@@ -292,8 +292,10 @@ void function OnWeaponActivate_ability_valk_skyward( entity weapon )
 	//owner.Player_DeploySkywardLaunch( 20, 2.0 )
 
 	#if SERVER
+		// Parenting changes the world angles reported by the player.
+		vector facing = owner.Player_GetWorldViewAngles()
 		Skyward_BeginDeploy( owner )
-		thread ValkUlt_DeployToPeakStateForValk( owner, weapon )
+		thread ValkUlt_DeployToPeakStateForValk( owner, weapon, facing )
 	#endif
 	CodeCallback_PlayerSkywardDeployBegin( owner )
 
@@ -389,7 +391,7 @@ var function OnWeaponPrimaryAttack_ability_valk_skyward( entity weapon, WeaponPr
 
 // ONE state thread; in its post OTE we have a waitsignal to wait for launch and handle the differences for launch in there
 #if SERVER
-void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
+void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon, vector oldFacing )
 {
 	SkywardEndSignals( valk )
 
@@ -429,9 +431,7 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 
 	// ==================== Set 3rd person settings ================//
 	{
-		vector oldFacing = valk.Player_GetWorldViewAngles()
 		valk.SetTrackEntity( valk )
-		valk.SetTrackEntityShouldViewAnglesFollowTrackedEntity( true )
 		valk.SetTrackEntityPitchLookMode( "orbit" )
 		valk.SetTrackEntityYawLookMode( "orbit" )
 		valk.SetTrackEntityDistanceMode( "scriptOffset" )
@@ -442,7 +442,6 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 		valk.SetTrackEntityOffsetDistance( 120.0 )
 		valk.SetTrackEntityOffsetHeight( 35 )
 		valk.SetTrackEntityShouldViewAnglesFollowTrackedEntity( true )
-		valk.SnapEyeAngles( oldFacing )
 	}
 	// =================== Disable stuff ====================== //
 
@@ -474,6 +473,7 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 	{
 		// because this thread has a loop with 0.2s waits built in it has to run in parallel
 		thread ValkUlt_DeployStateJetwashVFXAndSFX( valk )
+		thread ValkUlt_DeployAnimation( valk, oldFacing )
 	}
 
 	array<entity> launchEffects
@@ -491,6 +491,9 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 	OnThreadEnd(
 		function() : ( valk, e, launchEffects )
 		{
+			if ( IsValid( valk ) && valk.Anim_IsActive() )
+				valk.Anim_Stop()
+
 			foreach ( fx in launchEffects )
 			{
 				if ( IsValid( fx ) )
@@ -500,10 +503,6 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 			// --- some cleanup in case we get to thread end before we launched; otherwise this is done below ---
 			if ( !e["launched"] )
 			{
-				// Stop hover animation (disabled - Anim_Play locks movement)
-				// if ( valk.Anim_IsActive() )
-				// 	valk.Anim_Stop()
-
 				// Let client know we canceled
 				Remote_CallFunction_NonReplay( valk, "ServerToClient_ValkUltCanceled", valk )
 
@@ -597,6 +596,8 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 		StatusEffect_StopAllOfType( valk, eStatusEffect.skyward_embark )
 	}
 
+	ValkUlt_PlayAnimation( valk, "valkyrie_ultimate_launch" )
+
 	// --- update 3rd person view parameters ---
 	valk.SetTrackEntityMinYaw( -180 )
 	valk.SetTrackEntityMaxYaw( 180 )
@@ -655,6 +656,7 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon )
 
 	// ============= wait for slow ascent =============
 	wait(slowUpTime)
+	ValkUlt_PlayAnimation( valk, "valkyrie_ultimate_launchFast" )
 
 	// ============= do blastoff sounds, big shake, big VFX =============
 	EmitSoundOnEntityToEnemies( valk, "Valk_Ultimate_BlastOff_3P", myTeam )
@@ -907,8 +909,27 @@ void function ValkUlt_AddKeybinds( entity valk )
 }
 #endif
 
-// Keep doing jetwash VFX and SFX loop on valk while she's in deploy state
 #if SERVER
+void function ValkUlt_PlayAnimation( entity valk, string sequence )
+{
+	// The mover controls the flight path throughout deploy and both launch stages.
+	valk.Anim_Play( sequence )
+	valk.Anim_DisableUpdatePosition()
+}
+
+void function ValkUlt_DeployAnimation( entity valk, vector facing )
+{
+	EndSignal( valk, "OnSkywardDeployStateEnd", "OnDestroy" )
+	ValkUlt_PlayAnimation( valk, "valkyrie_ultimate_deploy" )
+	// The orbit camera resets during the weapon's deploy time.
+	const float DEPLOY_TIME = 0.15
+	wait DEPLOY_TIME
+	valk.SnapEyeAngles( facing )
+	wait (SKYWARD_WAIT_TIME_BEFORE_LAUNCH - DEPLOY_TIME)
+	ValkUlt_PlayAnimation( valk, "valkyrie_ultimate_hover" )
+}
+
+// Keep doing jetwash VFX and SFX loop on valk while she's in deploy state
 void function ValkUlt_DeployStateJetwashVFXAndSFX( entity valk )
 {
 	// this comes from DeployToPeakState; this way, we inherit its end conditions
@@ -1272,15 +1293,6 @@ void function ValkUlt_LaunchPlayerUpward( entity player )
 {
 	if ( !IsValid( player ) )
 		return
-
-	// NOTE: Anim_Play() locks player movement, so launch animation is disabled
-	// The launch animation is handled by first-person view and VFX instead
-	// if ( player.Anim_HasSequence( "valkyrie_ultimate_launch" ) )
-	// {
-	// 	player.Anim_Stop() // Stop the hover animation
-	// 	player.Anim_Play( "valkyrie_ultimate_launch" )
-	// 	player.Anim_DisableUpdatePosition()
-	// }
 
 	// Get launch parameters
 	table<string, float> launchParams = Helper_GetLaunchParams( player )
