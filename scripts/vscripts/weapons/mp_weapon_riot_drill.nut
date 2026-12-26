@@ -337,10 +337,13 @@ string function RiotDrill_GetExitSoundFX( entity player )
 
 void function RiotDrill_CreateBreachingCharge_System( RiotDrillPlacementInfo placementInfo, entity owner, entity hitEnt )
 {
-	// BSP can supply a valid surface without a networked entity.
-	if ( hitEnt == null && placementInfo.placementResult == eBreachPlacementResult.SUCCESS )
+	// FindEndSpikeLocation uses the entry point when the playlist allows
+	// a thick wall. Keep that result so the exit decal stays disabled.
+	bool thickWall = file.balance_riotDrillAllowThick && placementInfo.placementResult == eBreachPlacementResult.FAILED_WALL_TOO_THICK
+	bool canAttach = placementInfo.placementResult == eBreachPlacementResult.SUCCESS || thickWall
+	if ( hitEnt == null && canAttach )
 		hitEnt = GetEntByIndex( 0 )
-	if( placementInfo.placementResult != eBreachPlacementResult.SUCCESS || !IsValid( hitEnt ) )
+	if ( !canAttach || !IsValid( hitEnt ) )
 	{
 		RestoreRiotDrillAmmo( owner )
 		return

@@ -1319,12 +1319,16 @@ BreachTraceResults function BreachTrace( vector pos, vector dir, vector mins, ve
 		TraceResults back = TraceLine( test, pos - dir, ignore, mask, TRACE_COLLISION_GROUP_NONE )
 		if ( back.startSolid || back.allSolid )
 			continue
-		if ( back.fraction >= 1.0 || Distance( back.endPos, pos ) < MIN_DEPTH )
+		// A double-sided world triangle can have a real exit less than a unit
+		// behind the entry. Require a measured far face in the drill direction.
+		float depthAlongRay = DotProduct( back.endPos - pos, dir )
+		bool worldFace = IsValid( back.hitEnt ) && back.hitEnt.IsWorld() && DotProduct( back.surfaceNormal, dir ) > 0.0
+		if ( back.fraction >= 1.0 || depthAlongRay <= 0.0 || ( depthAlongRay < MIN_DEPTH && !worldFace ) )
 		{
 			results.result = BREACH_TRACE_RESULT_WALL_TOO_THIN
 			return results
 		}
-		if ( Distance( back.endPos, pos ) > maxDepth )
+		if ( depthAlongRay > maxDepth )
 			return results
 		if ( back.hitSky || !CodeCallback_BreachTraceIsValidPos( back.endPos ) )
 		{
