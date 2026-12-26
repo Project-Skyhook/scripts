@@ -2305,6 +2305,7 @@ global const vector AMMO_LARGE_COLOR 		= <84, 155, 131> / 255.0
 global const vector AMMO_SNIPER_COLOR 		= <75, 62, 156> / 255.0
 
 global const vector AMMO_LEGENDARY_COLOR 	= <255, 215, 30> / 255.0
+global const vector AMMO_HEIRLOOM_COLOR 	= <216, 0, 73> / 255.0
 
 global const table<string, vector> ammoColors = {
 	bullet = AMMO_SMALL_COLOR

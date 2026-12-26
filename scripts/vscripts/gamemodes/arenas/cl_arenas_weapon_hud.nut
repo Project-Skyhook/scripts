@@ -727,7 +727,7 @@ vector function Arenas_WeaponHudColor( entity weapon )
 	// S9 care-package weapons use their red special-ammo presentation even
 	// when no normal ammo ref exists. Keep gold rarity separate from ammo.
 	if ( data.tier == eLootTier.HEIRLOOM )
-		return SrgbToLinear( <216,0,73> / 255.0 )
+		return SrgbToLinear( AMMO_HEIRLOOM_COLOR )
 	return SrgbToLinear( data.ammoType in ammoColors ? ammoColors[data.ammoType] : <0.5,0.5,0.5> )
 }
 

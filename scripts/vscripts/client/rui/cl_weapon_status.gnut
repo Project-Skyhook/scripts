@@ -440,21 +440,21 @@ void function UpdateRUIWeaponData( entity player, var rui, entity weapon, int ta
 
 			vector ammoColor  = SrgbToLinear( <0.5, 0.5, 0.5> )
 			asset ammoIcon = weaponData.fakeAmmoIcon == $"" ? $"rui/hud/gametype_icons/survival/sur_ammo_unique" : weaponData.fakeAmmoIcon
-			bool isLegendary = weaponData.tier >= 4
-
-			if ( weaponData.ammoType != "" )
+			if ( weaponData.tier == eLootTier.HEIRLOOM )
+			{
+				ammoColor = SrgbToLinear( AMMO_HEIRLOOM_COLOR )
+			}
+			else if ( weaponData.ammoType != "" )
 			{
 				LootData ammoData = SURVIVAL_Loot_GetLootDataByRef( weaponData.ammoType )
-				if ( weaponData.ammoType in ammoColors && weaponData.tier < 4 )
+				if ( weaponData.ammoType in ammoColors )
 					ammoColor = SrgbToLinear( ammoColors[weaponData.ammoType] )
-				else if ( weaponData.tier == 4)
-					ammoColor = SrgbToLinear( AMMO_LEGENDARY_COLOR )
 
 				if ( ammoData.hudIcon != $"" )
 					ammoIcon = ammoData.hudIcon
 			}
 
-			if ( isLegendary )
+			if ( weaponData.tier == eLootTier.LEGENDARY )
 			{
 				ammoColor = SrgbToLinear( AMMO_LEGENDARY_COLOR )
 			}
