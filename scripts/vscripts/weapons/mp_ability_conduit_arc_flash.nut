@@ -264,6 +264,7 @@ void function OnWeaponActivate_ability_conduit_arc_flash( entity weapon )
 		{
 			file.shouldConsumeAmmoOnDeactivate[ player ] <- false
 
+			player.Signal( "ArcFlashCompleted" )
 			thread CheckTarget_thread( player, weapon )
 		}
 	#endif
@@ -343,7 +344,17 @@ void function CheckTarget_thread( entity player , entity weapon )
 
 			if ( timeElapsed >= 4.0  )
 			{
-				Weapon_Holster( weapon )
+				// A self cast must finish before the charge forces a teammate throw.
+				if ( player.GetActiveWeapon( eActiveInventorySlot.altHand ) == weapon )
+				{
+					if ( weapon.StartCustomActivity( "ACT_VM_HOLSTER", WCAF_NONE ) )
+					{
+						while ( weapon.IsInCustomActivity() && weapon.GetWeaponActivity() == ACT_VM_HOLSTER )
+							WaitFrame()
+					}
+					if ( player.GetActiveWeapon( eActiveInventorySlot.altHand ) == weapon )
+						player.ClearOffhand( eActiveInventorySlot.altHand )
+				}
 				return
 			}
 		}
