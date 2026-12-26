@@ -235,7 +235,6 @@ WeaponData
 		upgrade_tac_one
 		{
 			"projectile_launch_speed" "1930"
-			"grenade_angle_dependant_throw_max_speed_angle" "60"
 			"projectile_launch_pitch_offset" "10"
 		}
 

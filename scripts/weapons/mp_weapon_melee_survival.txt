@@ -124,7 +124,6 @@ WeaponData
 			"zoom_effects" "1"
 			"zoom_fov" "60"
 			"ads_move_speed_scale" "1.498500"
-			"heartbeat_sensor_size" "84"
 		}
 		seer_heartbeat_sensor_active
 		{
