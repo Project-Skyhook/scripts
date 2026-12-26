@@ -339,6 +339,7 @@ void function SetupSec_QuickCheats()
 	SetupDevToggle( "God Mode", "script EnableDemigod( gp()[0] )", "script DisableDemigod( gp()[0] )", "god_mode", "CHEAT", "Prevents your legend from taking lethal damage (Demigod mode)." )
 	SetupDevToggle( "NoClip", "noclip", "noclip", "noclip", "CHEAT", "Fly freely through walls and geometry with collision disabled." )
 	SetupDevToggle( "Infinite Ammo", "infinite_ammo", "infinite_ammo", "infinite_ammo", "CHEAT", "Unlimited reserve and magazine ammo for all weapons." )
+	SetupDevCommandEx( "Give Current Ammo", "script DEV_GiveCurrentAmmo( gp()[0] )", "CHEAT", "Adds one stack of reserve ammo for the active gun or refills its built-in stockpile." )
 	SetupDevCommandEx( "Recharge Abilities", "recharge", "CHEAT", "Instantly recharges Tactical and Ultimate abilities to 100%." )
 	if ( UpgradeCore_IsEnabled() )
 	{
