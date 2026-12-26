@@ -3,6 +3,7 @@ global function ShQuickchat_Init
 global function AddCallback_OnQuickchatEvent
 global function Quickchat
 global function QuickchatToLivingAndDead
+global function HandlePingCommsAction
 global function HandleBroadcastCommsAction
 global function ServerToClient_BroadcastCommsActionToTeam
 global function GetChatTitleColorForPlayer
@@ -571,7 +572,12 @@ void function ServerToClient_BroadcastCommsActionToTeam( entity player, int comm
 	HandleBroadcastCommsAction( player, commsAction, subjectEnt, subjectPos, commsFlags )
 }
 
-void function HandleBroadcastCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags, int squadSize = 0 )
+void function HandleBroadcastCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags )
+{
+	HandlePingCommsAction( player, commsAction, subjectEnt, subjectPos, commsFlags, 0 )
+}
+
+void function HandlePingCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags, int squadSize )
 {
 	if ( !file.quickchatInitialized )
 		return
