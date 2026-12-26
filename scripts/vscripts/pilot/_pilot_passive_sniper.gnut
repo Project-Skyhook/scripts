@@ -197,6 +197,17 @@ void function OnVantagePing( entity player, entity wp, entity pingEnt, int pingT
 	if ( player.IsPlayer() && pingEnt.IsPlayer() )
 		AddAssistingPlayerToVictim( player, pingEnt )
 
+	// Only the scout receives the scope target. Snapshot its squad size for the team.
+	int squadSize = 0
+	if ( SniperRecon_IsTracking( player ) && SniperRecon_GetBestTarget( player ) == pingEnt )
+	{
+		if ( pingEnt.IsPlayer() )
+			squadSize = GetPlayerArrayOfTeam_Alive( pingEnt.GetTeam() ).len()
+		else if ( pingEnt.IsNPC() && pingEnt.GetClassName() == "npc_dummie" )
+			squadSize = 1
+	}
+	Waypoint_SetQuantityForWaypoint( wp, squadSize )
+
 	bool shouldDoRangedTracking = GetCurrentPlaylistVarBool( "vantage_passive_ranged_tracking", false )
 	if ( shouldDoRangedTracking )
 		thread DoRangedTracking( player, pingEnt )

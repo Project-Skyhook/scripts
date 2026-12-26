@@ -957,6 +957,17 @@ bool function DoubleTapEnemyPingEnabled()
 
 vector s_lastPingDownViewVector = <0, 0, 0>
 float s_doubleTapTimer = -60.0
+entity function GetScopedEnemyForPing( entity player )
+{
+	if ( PlayerHasPassive( player, ePassives.PAS_VANTAGE ) && SniperRecon_IsTracking( player ) )
+	{
+		entity target = SniperRecon_GetBestTarget( player )
+		if ( IsValid( target ) && target.IsPlayer() && IsAlive( target ) && IsEnemyTeam( player.GetTeam(), target.GetTeam() ) )
+			return target
+	}
+	return null
+}
+
 void function OnPingDown( entity player )
 {
 	if ( GetConVarBool( "sv_cheats" ) && InputIsButtonDown( BUTTON_TRIGGER_LEFT ) && InputIsButtonDown( BUTTON_STICK_LEFT ) )
@@ -979,7 +990,9 @@ void function OnPingDown( entity player )
 	// Enemy spotted:
 	entity spottedEnemy = null
 	{
-		entity aaTarget = GetAimAssistCurrentTarget()
+		entity aaTarget = GetScopedEnemyForPing( player )
+		if ( !IsValid( aaTarget ) )
+			aaTarget = GetAimAssistCurrentTarget()
 		if ( IsValid( aaTarget ) )
 		{
 			PingCommandExecuteEnemySpotted( aaTarget, -1 )
@@ -1408,6 +1421,16 @@ void function Ping_HandleSpecificPingCommand( entity player, string pingType )
 
 	// if we pressed a button to do a specific trace, just close out the comms menu
 	CommsMenu_Shutdown( false )
+
+	if ( pingTypeEnum == ePingType.ENEMY_GENERAL )
+	{
+		entity enemy = GetScopedEnemyForPing( player )
+		if ( IsValid( enemy ) )
+		{
+			PingCommandExecuteEnemySpotted( enemy, -1 )
+			return
+		}
+	}
 
 	PingTraceResults tr = DoPingTrace( player )
 	if ( tr.success )
@@ -2855,7 +2878,8 @@ string function Ping_GetPromptForPing( entity player, entity wp, int pingType )
 void function OnPingCreatedByAnyPlayer_VocalizeNewPing( entity pingingPlayer, int pingType, entity pingedEnt, vector pingLoc, entity wayPoint )
 {
 	int commsAction = GetCommsActionForPing( pingingPlayer, pingType, pingedEnt )
-	HandleBroadcastCommsAction( pingingPlayer, commsAction, pingedEnt, pingLoc, eCommsFlags.NONE )
+	int squadSize = pingType == ePingType.ENEMY_SPECIFIC ? wayPoint.GetWaypointInt( INT_INDEX_PING_COMMON_QUANTITY ) : 0
+	HandleBroadcastCommsAction( pingingPlayer, commsAction, pingedEnt, pingLoc, eCommsFlags.NONE, squadSize )
 }
 
 int function GetPingLootCommsAction( entity ent )

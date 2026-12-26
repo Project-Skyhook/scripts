@@ -571,7 +571,7 @@ void function ServerToClient_BroadcastCommsActionToTeam( entity player, int comm
 	HandleBroadcastCommsAction( player, commsAction, subjectEnt, subjectPos, commsFlags )
 }
 
-void function HandleBroadcastCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags )
+void function HandleBroadcastCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags, int squadSize = 0 )
 {
 	if ( !file.quickchatInitialized )
 		return
@@ -608,12 +608,32 @@ void function HandleBroadcastCommsAction( entity player, int commsAction, entity
 		array<string> subjectNames = GetSubjectNamesForCommsAction( commsAction, subjectEnt )
 		vector subjectColor        = GetSubjectColorForCommsAction( subjectEnt )
 		string subjectTier         = GetSubjectLootTierForCommsAction( subjectEnt )
+		string countText = ""
+		if ( squadSize > 0 && commsAction == eCommsAction.PING_ENEMY_SPOTTED_SPECIFIC && IsValid( subjectEnt ) )
+		{
+			int tier
+			if ( subjectEnt.IsPlayer() )
+			{
+				ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( subjectEnt ), Loadout_CharacterClass() )
+				subjectNames = [ ItemFlavor_GetShortName( character ) ]
+				tier = EquipmentSlot_GetEquipmentTier( subjectEnt, "armor" )
+			}
+			else
+			{
+				subjectNames = [ "#SURVIVAL_TRAINING_DUMMIE_NAME" ]
+				tier = UpgradeCore_GetTierForShieldAmount( subjectEnt.GetShieldHealthMax() )
+			}
+			chatText = "#PING_VANTAGE_ENEMY_SPOTTED"
+			subjectTier = string( tier )
+			subjectColor = GetKeyColor( COLORID_TEXT_LOOT_TIER0, tier )
+			countText = string( squadSize )
+		}
 
 		if ( !PlayerIsPingMuted( player ) )
 		{
 			foreach ( string subjectName in subjectNames )
 			{
-				Obituary_Print_Localized( Localize( chatText, playerName, Localize( subjectName ), subjectTier ), playerColor, subjectColor, <255, 255, 255>, <0, 0, 0>, 0.5 )
+				Obituary_Print_Localized( Localize( chatText, playerName, Localize( subjectName ), subjectTier, countText ), playerColor, subjectColor, <255, 255, 255>, <0, 0, 0>, 0.5 )
 			}
 		}
 	}
