@@ -41,6 +41,7 @@ void function MpAbilitySharedSilence_Init()
 	// Stock Silence's client screen threads also end on this signal, but the
 	// target only registers it in the server player initializer.
 	RegisterSignal( "CleanUpPlayerAbilities" )
+	RegisterSignal( "Interrupted" )
 	file.effectDurationRev = GetWeaponInfoFileKeyField_GlobalFloat( "mp_ability_silence", "revenant_silence_effect_duration" )
 
 	var interrupted_disables_heal = GetWeaponInfoFileKeyField_Global( "mp_ability_silence", "interrupted_disables_heal" )
@@ -68,7 +69,6 @@ void function MpAbilitySharedSilence_Init()
 #if SERVER
 	Bleedout_AddCallback_OnPlayerStartBleedout( OnPlayerStartBleedout_Silence )
 	RegisterSignal( "StopSilence")
-	RegisterSignal( "Interrupted" )
 
 	file.abilitiesToCancel =
 	[
