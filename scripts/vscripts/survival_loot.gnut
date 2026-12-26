@@ -1754,9 +1754,9 @@ entity function SpawnGenericLoot( string ref, vector origin, vector angles, int 
 
 	entity loot = CreateEntity( "prop_survival" )
 	loot.SetOrigin( origin )
-	// Both static pickups store their mesh axes as Y-up, with no idle sequence.
 	bool isCore = UpgradeCore_IsEquipmentArmorCore( ref )
-	if ( isCore || data.lootType == eLootType.EVO_PICKUP )
+	// Only the cache still uses Y-up. The shield core has a working reference pose.
+	if ( data.lootType == eLootType.EVO_PICKUP )
 		angles = AnglesCompose( angles, <0, 90, 90> )
 	loot.SetAngles( angles )
 
