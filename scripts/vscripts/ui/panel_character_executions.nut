@@ -1,7 +1,14 @@
 global function InitCharacterExecutionsPanel
 
+struct ExecutionPreview
+{
+	asset video
+	string title
+}
+
 struct
 {
+	table<asset, ExecutionPreview> previews
 	var                    panel
 	var                    headerRui
 	var                    listPanel
@@ -14,6 +21,25 @@ struct
 
 void function InitCharacterExecutionsPanel( var panel )
 {
+	// Several legends share a gameplay execution. Their preview belongs to the selected character.
+	AddExecutionPreview( $"settings/itemflav/character/alter.rpak", "#ALTER_EXECUTION_DEFAULT_PREVIEW", $"media/character_executions/alter_execution_default" )
+	AddExecutionPreview( $"settings/itemflav/character/ash.rpak", "#ASH_EXECUTION_DEFAULT_PREVIEW", $"media/character_executions/ash_execution_default" )
+	AddExecutionPreview( $"settings/itemflav/character/ballistic.rpak", "#BALLISTIC_EXECUTION_HOMINGKNOCKOUT_PREVIEW", $"media/character_executions/ballistic_execution_homingknockout" )
+	AddExecutionPreview( $"settings/itemflav/character/catalyst.rpak", "#CATALYST_EXECUTION_CHOKING_PREVIEW", $"media/character_executions/catalyst_execution_choking" )
+	AddExecutionPreview( $"settings/itemflav/character/conduit.rpak", "#CONDUIT_EXECUTION_DEFAULT_PREVIEW", $"media/character_executions/conduit_execution_default" )
+	AddExecutionPreview( $"settings/itemflav/character/fuse.rpak", "#FINISHER_042", $"media/character_executions/Fuse_headbutt" )
+	AddExecutionPreview( $"settings/itemflav/character/horizon.rpak", "#FINISHER_041", $"media/character_executions/horizon_execution_repulsorpush" )
+	AddExecutionPreview( $"settings/itemflav/character/loba.rpak", "#LOBA_EXECUTION_STOMP_PREVIEW", $"media/character_executions/Loba_execution_stomp" )
+	AddExecutionPreview( $"settings/itemflav/character/madmaggie.rpak", "#MADMAGGIE_EXECUTION_DEFAULT_PREVIEW", $"media/character_executions/madmaggie_execution_default" )
+	AddExecutionPreview( $"settings/itemflav/character/newcastle.rpak", "#NEWCASTLE_EXECUTION_HERO_PREVIEW", $"media/character_executions/newcastle_execution_hero" )
+	AddExecutionPreview( $"settings/itemflav/character/rampart.rpak", "#FINISHER_036", $"media/character_executions/rampart_execution_begging" )
+	AddExecutionPreview( $"settings/itemflav/character/revenant.rpak", "#FINISHER_029", $"media/character_executions/revenant_execution_default" )
+	AddExecutionPreview( $"settings/itemflav/character/seer.rpak", "#FINISHER_047", $"media/character_executions/Seer_roundhouse" )
+	AddExecutionPreview( $"settings/itemflav/character/valkyrie.rpak", "#FINISHER_045", $"media/character_executions/valk_finisher_takeoff" )
+	AddExecutionPreview( $"settings/itemflav/character/vantage.rpak", "#VANTAGE_EXECUTION_BOOST_PREVIEW", $"media/character_executions/vantage_execution_boost" )
+	AddExecutionPreview( $"settings/itemflav/character_execution/mirage/hologram.rpak", "#FINISHER_023", $"media/character_executions/mirage_execution_joker" )
+	AddExecutionPreview( $"settings/itemflav/character_execution/bangalore/prototype2.rpak", "#character_execution_bangalore_prototype1_NAME", $"media/character_executions/bangalore_execution_weapon_steal" )
+
 	file.panel = panel
 	file.listPanel = Hud_GetChild( panel, "CharacterExecutionList" )
 	file.headerRui = Hud_GetRui( Hud_GetChild( panel, "Header" ) )
@@ -83,7 +109,7 @@ void function CharacterExecutionsPanel_Update( var panel )
 		foreach ( int flavIdx, ItemFlavor flav in file.characterExecutionList )
 		{
 			var button = Hud_GetChild( scrollPanel, "GridButton" + flavIdx )
-			CustomizeButton_UpdateAndMarkForUpdating( button, [entry], flav, PreviewCharacterExecution, CanEquipCanBuyCharacterItemCheck )
+			CustomizeButton_UpdateAndMarkForUpdating( button, [entry], flav, PreviewCharacterExecution, CanEquipCanBuyCharacterItemCheck, false, UpdateExecutionPreviewButton )
 		}
 
 		RuiSetString( file.headerRui, "collected", CustomizeMenus_GetCollectedString( entry, file.characterExecutionList, false ) )
@@ -102,9 +128,41 @@ void function CharacterExecutionsPanel_OnFocusChanged( var panel, var oldFocus, 
 }
 
 
+void function AddExecutionPreview( asset key, string title, asset video )
+{
+	ExecutionPreview preview
+	preview.title = title
+	preview.video = video
+	file.previews[key] <- preview
+}
+
+
+asset function ExecutionPreviewKey( ItemFlavor flav )
+{
+	asset key = ItemFlavor_GetAsset( flav )
+	if ( key == $"settings/itemflav/character_execution/dummie/default.rpak" )
+		return ItemFlavor_GetAsset( GetTopLevelCustomizeContext() )
+
+	return key
+}
+
+
+void function UpdateExecutionPreviewButton( ItemFlavor flav, var rui )
+{
+	asset key = ExecutionPreviewKey( flav )
+	if ( key in file.previews )
+	{
+		RuiSetString( rui, "buttonText", Localize( file.previews[key].title ) )
+		if ( key != ItemFlavor_GetAsset( flav ) )
+			RuiSetInt( rui, "quality", eQuality.COMMON )
+	}
+}
+
+
 void function PreviewCharacterExecution( ItemFlavor flav )
 {
-	asset desiredVideo = CharacterExecution_GetExecutionVideo( flav )
+	asset key = ExecutionPreviewKey( flav )
+	asset desiredVideo = key in file.previews ? file.previews[key].video : CharacterExecution_GetExecutionVideo( flav )
 
 	if ( file.currentVideo != desiredVideo ) // don't restart video if it is already playing
 	{
