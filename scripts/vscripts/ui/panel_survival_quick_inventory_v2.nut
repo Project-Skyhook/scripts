@@ -315,6 +315,9 @@ void function SurvivalQuickInventory_OnUpdate()
 	if ( IsLobby() )
 		return
 
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+		RunClientScript( "UICallback_UpdateInventoryUpgrade", Hud_GetChild( file.mainInventoryPanel, "UpgradeChoice" + i ) )
+
 	foreach ( button in file.equipmentButtons )
 	{
 		Hud_ClearToolTipData( button )
@@ -400,8 +403,16 @@ void function OnEquipmentCommand( var button, string command )
 }
 
 
+void function OnInventoryUpgradeClick( var button )
+{
+	if ( IsFullyConnected() && !Hud_IsLocked( button ) )
+		RunClientScript( "UpgradeCore_SelectOption", int( Hud_GetScriptID( button ) ) )
+}
+
 void function InitMainInventoryPanel( var panel )
 {
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+		Hud_AddEventHandler( Hud_GetChild( panel, "UpgradeChoice" + i ), UIE_CLICK, OnInventoryUpgradeClick )
 	array<var> buttons = GetElementsByClassname( GetParentMenu( panel ), "SurvivalEquipment" )
 	foreach ( button in buttons )
 	{

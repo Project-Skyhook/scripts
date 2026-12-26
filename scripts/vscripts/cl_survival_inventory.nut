@@ -35,6 +35,7 @@ global function UICallback_OnInventoryButtonAltAction
 global function UICallback_PingInventoryItem
 
 global function UICallback_UpdateEquipmentButton
+global function UICallback_UpdateInventoryUpgrade
 global function UICallback_OnEquipmentButtonAction
 global function UICallback_OnEquipmentButtonAltAction
 global function UICallback_PingEquipmentItem
@@ -839,6 +840,37 @@ int function GetCommsActionForBackpackItem( var button, int position )
 	//
 
 	return eCommsAction.BLANK
+}
+
+
+void function UICallback_UpdateInventoryUpgrade( var button )
+{
+	entity player = GetLocalClientPlayer()
+	int index = int( Hud_GetScriptID( button ) )
+	array<UpgradeCoreChoice> choices = UpgradeCore_GetUpgradesForPlayer( player )
+	bool show = UpgradeCore_IsEnabled() && IsAlive( player ) && player == GetLocalViewPlayer() && index < choices.len()
+	Hud_SetVisible( button, show )
+	if ( !show )
+		return
+
+	UpgradeCoreChoice choice = choices[index]
+	int level = index / UPGRADE_CORE_UPGRADES_PER_LEVEL + 1
+	bool selected = UpgradeCore_IsUpgradeSelected( player, index )
+	bool available = UpgradeCore_IsUpgradeSelectable( player, index )
+	Hud_SetLocked( button, !available )
+	Hud_SetSelected( button, selected )
+
+	var rui = Hud_GetRui( button )
+	RuiSetImage( rui, "iconImage", choice.icon )
+	RuiSetInt( rui, "lootTier", available || selected ? UpgradeCore_GetArmorTierForLevel( level ) : 0 )
+	RuiSetInt( rui, "count", 0 )
+	RuiSetString( rui, "passiveText", selected ? "#EQUIPPED_LOOT_REWARD" : "" )
+
+	ToolTipData tip
+	tip.titleText = Localize( "#HUD_LEVEL_N", string( level + 1 ) ) + "  " + Localize( choice.title )
+	tip.descText = Localize( choice.desc ) + "\n" + Localize( selected ? "#EQUIPPED_LOOT_REWARD" : (available ? "#SELECT" : "#LOCKED") )
+	tip.tooltipStyle = eTooltipStyle.DEFAULT
+	Hud_SetToolTipData( button, tip )
 }
 
 

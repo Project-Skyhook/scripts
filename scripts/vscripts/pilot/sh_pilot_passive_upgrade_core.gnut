@@ -27,6 +27,7 @@ global function UpgradeCore_GetCacheXP
 global function UpgradeCore_GetCurrentLevelChoices
 global function UpgradeCore_GetUnspentUpgradePoints
 global function UpgradeCore_IsUpgradeSelected
+global function UpgradeCore_IsUpgradeSelectable
 global function UpgradeCore_IsLevelMaxLevel
 global function UpgradeCore_GetShieldCapacityForPlayer
 global function UpgradeCore_GetRefForDroppedArmor
@@ -443,7 +444,12 @@ int function UpgradeCore_GetPlayerLevel( entity player )
 	if ( !UpgradeCore_CanReadPlayer( player ) )
 		return 0
 
-	int xp = UpgradeCore_GetState( player, eUpgradeCoreState.XP )
+	return UpgradeCore_LevelForXp( UpgradeCore_GetState( player, eUpgradeCoreState.XP ) )
+}
+
+
+int function UpgradeCore_LevelForXp( int xp )
+{
 	int level = 0
 	foreach ( threshold in file.xpThresholds )
 	{
@@ -1431,7 +1437,8 @@ void function UpgradeCore_OnStateChanged( entity player, int old, int new, bool 
 		return
 
 	int oldUpgrades = UpgradeCore_ExtractState( old, eUpgradeCoreState.SELECTED_UPGRADES )
-	if ( oldUpgrades != UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) )
+	int oldLevel = UpgradeCore_LevelForXp( UpgradeCore_ExtractState( old, eUpgradeCoreState.XP ) )
+	if ( oldLevel != UpgradeCore_GetPlayerLevel( player ) || oldUpgrades != UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) )
 	{
 		UpgradeSelectionMenu_UpdateChoices( player )
 		ResetInventoryMenu( player )

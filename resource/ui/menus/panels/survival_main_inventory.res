@@ -13,6 +13,86 @@ Resource/UI/menus/panels/survival_main_inventory.res
         proportionalToParent    1
     }
 
+    UpgradeChoice0
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+        scriptID                "0"
+        visible                 0
+        wide                    94
+        tall                    108
+        xpos                    114
+        ypos                    0
+        zpos                    20
+        navUp                   MainWeapon0
+        navDown                 UpgradeChoice2
+        navLeft                 UpgradeChoice0
+        navRight                UpgradeChoice1
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    UpgradeChoice1
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+        scriptID                "1"
+        visible                 0
+        wide                    94
+        tall                    108
+        xpos                    12
+        ypos                    0
+        zpos                    20
+        navUp                   MainWeapon0
+        navDown                 UpgradeChoice3
+        navLeft                 UpgradeChoice0
+        navRight                GridButton0x0
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    UpgradeChoice2
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+        scriptID                "2"
+        visible                 0
+        wide                    94
+        tall                    108
+        xpos                    114
+        ypos                    110
+        zpos                    20
+        navUp                   UpgradeChoice0
+        navDown                 Helmet
+        navLeft                 UpgradeChoice2
+        navRight                UpgradeChoice3
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    UpgradeChoice3
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+        scriptID                "3"
+        visible                 0
+        wide                    94
+        tall                    108
+        xpos                    12
+        ypos                    110
+        zpos                    20
+        navUp                   UpgradeChoice1
+        navDown                 Helmet
+        navLeft                 UpgradeChoice2
+        navRight                GridButton1x0
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
     Helmet
     {
         ControlName             RuiButton
@@ -31,6 +111,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         navUp                   GridButton1x1
         navRight                Armor
+        navLeft                 UpgradeChoice3
 
         pin_to_sibling          Armor
         pin_corner_to_sibling   RIGHT
@@ -151,6 +232,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         navUp                   MainWeapon0_Barrel
         navDown                 GridButton0x0
         navRight                MainWeapon1
+        navLeft                 UpgradeChoice1
 
         rightClickEvents        1
 
