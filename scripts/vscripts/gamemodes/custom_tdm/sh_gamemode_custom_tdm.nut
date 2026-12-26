@@ -602,12 +602,14 @@ void function Sh_CustomTDM_Init()
                 NewLocationSettings(
                     "Phase Runner",
                     [
-                        NewLocPair(<-2000, 0, 512>, <0, 0, 0>),
-                        NewLocPair(<2000, 0, 512>, <0, 180, 0>),
-                        NewLocPair(<0, -2000, 512>, <0, 90, 0>),
-                        NewLocPair(<0, 2000, 512>, <0, -90, 0>)
+                        NewLocPair(<19960, 17560, -808>, <0, 0, 0>),
+                        NewLocPair(<32336, 17496, -824>, <0, 180, 0>),
+                        NewLocPair(<24456, 15376, -1012>, <0, 45, 0>),
+                        NewLocPair(<27776, 15375, -1012>, <0, 135, 0>),
+                        NewLocPair(<24711, 20720, -1108>, <0, -45, 0>),
+                        NewLocPair(<27513, 20717, -1108>, <0, -135, 0>)
                     ],
-                    <0, 0, 1500>
+                    <0, 0, 2200>
                 )
             )
             break

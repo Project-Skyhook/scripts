@@ -539,7 +539,7 @@ LocPair function _GetVotingLocation()
         case "mp_rr_party_crasher":
             return NewLocPair(<575, 1280, 760>, <0, 0, 0>)
         case "mp_rr_arena_phase_runner":
-            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
+            return NewLocPair(<26112, 17800, -300>, <0, 90, 0>)
         case "mp_rr_arena_empty":
             return NewLocPair(<0, 0, 128>, <0, 0, 0>)
         case "mp_rr_olympus":

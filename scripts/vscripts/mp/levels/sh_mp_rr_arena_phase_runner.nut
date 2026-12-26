@@ -19,7 +19,7 @@ void function ShInit_PhaseRunner()
 {
 	SetVictorySequencePlatformModel( $"mdl/dev/empty_model.rmdl", < 0, 0, -10 >, < 0, 0, 0 > )
 	#if CLIENT
-		SetVictorySequenceLocation( < 0, 0, 512 >, < 0, 0, 0 > )
+		SetVictorySequenceLocation( < 26112, 17800, -1310 >, < 0, 0, 0 > )
 	#endif
 }
 
