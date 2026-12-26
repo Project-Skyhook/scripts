@@ -227,6 +227,18 @@ WeaponData
 	Mods
 	{
 		// S3 compatibility: server transfers paid native stockpile into clip.
+		upgrade_core_tac_cooldown_reduction
+		{
+			"regen_ammo_refill_rate" "*1.2"
+		}
+
+		upgrade_tac_one
+		{
+			"projectile_launch_speed" "1930"
+			"grenade_angle_dependant_throw_max_speed_angle" "60"
+			"projectile_launch_pitch_offset" "10"
+		}
+
 		arenas_tac_max_cooldown
 		{
 			"regen_ammo_refill_rate" "0.0"

@@ -515,7 +515,7 @@ void function PlacementProxyThread( entity weapon, entity player )
 	proxy.kv.renderamt = 1
 	DeployableModelHighlight( proxy )
 
-	float lootGrabDist = GetBlackMarketNearbyLootRadius()
+	float lootGrabDist = GetBlackMarketNearbyLootRadius( player )
 
 	proxy.e.clientMinimapScale = lootGrabDist / 16384.0
 
@@ -583,7 +583,7 @@ void function BlackMarketDeployThread( entity owner, PlacementInfo placementInfo
 	vector origin = placementInfo.origin
 	vector angles = placementInfo.angles
 
-	float lootGrabDist = GetBlackMarketNearbyLootRadius()
+	float lootGrabDist = GetBlackMarketNearbyLootRadius( owner )
 
 	int maxConcurrentBlackMarketCount = GetCurrentPlaylistVarInt( "loba_ultimate_max_concurrent", 1 )
 	while ( owner.e.activeUltimateTraps.len() > (maxConcurrentBlackMarketCount - 1) )
@@ -852,14 +852,14 @@ int function DoBlackMarketPrePickupLogic( entity player, entity blackMarket, ent
 		return blackMarketFailure
 	}
 
-	if ( Distance( blackMarket.GetOrigin(), lootEnt.GetOrigin() ) > GetBlackMarketNearbyLootRadius() )
+	if ( Distance( blackMarket.GetOrigin(), lootEnt.GetOrigin() ) > GetBlackMarketNearbyLootRadius( blackMarket.GetOwner() ) )
 	{
 		PIN_PlayerAbility( player, "mp_ability_black_market", ABILITY_TYPE.ULTIMATE, null, {loot_success = false, reason = "too_far"} )
 		return blackMarketFailure
 	}
 
 	if ( !IsBitFlagSet( pickupFlags, PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA )
-		&& GetBlackMarketUseCount( blackMarket, player ) >= GetBlackMarketUseLimit() )
+		&& GetBlackMarketUseCount( blackMarket, player ) >= GetBlackMarketUseLimit( player ) )
 	{
 		PIN_PlayerAbility( player, "mp_ability_black_market", ABILITY_TYPE.ULTIMATE, null, {loot_success = false, reason = "at_quota"} )
 		return blackMarketFailure
@@ -881,7 +881,7 @@ void function DoBlackMarketPostPickupLogic( entity player, entity blackMarket, L
 	Assert( useCount > 0 || IsBitFlagSet( pickupFlags, PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA ) )
 	if ( useCount > 0 )
 	{
-		int maxUseCount = GetBlackMarketUseLimit()
+		int maxUseCount = GetBlackMarketUseLimit( player )
 		if ( !IsBitFlagSet( pickupFlags, PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA ) )
 		{
 			// This bumps GetBlackMarketUseCount
@@ -1044,7 +1044,7 @@ bool function ClientCallback_OpenBlackMarket( entity player, array<string> args 
 			if ( !IsValid( user ) || (user != player && user.GetTeam() != player.GetTeam()) )
 				continue
 			foreach ( int index, LootData item in data.lootFlavs )
-				BlackMarket_SendEvent( player, grabber.GetEncodedEHandle(), user.GetEncodedEHandle(), index + 1, item.index, data.lootCounts[index], GetBlackMarketUseLimit() )
+				BlackMarket_SendEvent( player, grabber.GetEncodedEHandle(), user.GetEncodedEHandle(), index + 1, item.index, data.lootCounts[index], GetBlackMarketUseLimit( user ) )
 		}
 	}
 	BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_OPEN, grabber.GetEncodedEHandle() )
@@ -1321,17 +1321,28 @@ void function PROTO_PulseMinimapRui( entity ent, var rui, string argName )
 
 
 #if SERVER || CLIENT || UI
-float function GetBlackMarketNearbyLootRadius()
+float function GetBlackMarketNearbyLootRadius( entity owner = null )
 {
-	return GetCurrentPlaylistVarFloat( "loba_ultimate_nearby_loot_radius", 4500.0 )
+	float radius = GetCurrentPlaylistVarFloat( "loba_ultimate_nearby_loot_radius", 4500.0 )
+	#if SERVER || CLIENT
+		if ( IsValid( owner ) && owner.IsPlayer() && PlayerHasPassive( owner, ePassives.PAS_ULT_UPGRADE_TWO ) )
+			radius *= GetCurrentPlaylistVarFloat( "loba_ultimate_upgraded_range_multiplier", 1.25 )
+	#endif
+	return radius
 }
 
-int function GetBlackMarketUseLimit()
+int function GetBlackMarketUseLimit( entity player )
 {
 	if ( GetCurrentPlaylistVarBool( "survival_infinite_ammo", false ) )
 		return 99
 
-	return GetCurrentPlaylistVarInt( "loba_ultimate_use_limit", 2 )
+	int limit = GetCurrentPlaylistVarInt( "loba_ultimate_use_limit", 2 )
+	#if SERVER || CLIENT
+		if ( IsValid( player ) && PlayerHasPassive( player, ePassives.PAS_LOBA_EYE_FOR_QUALITY )
+			&& PlayerHasPassive( player, ePassives.PAS_ULT_UPGRADE_ONE ) )
+			limit++
+	#endif
+	return limit
 }
 #endif
 
@@ -1412,7 +1423,7 @@ bool function BlackMarket_CanAccess( entity player, entity market )
 
 bool function BlackMarket_IsNearbySource( entity player, entity market, entity source )
 {
-	float radius = GetBlackMarketNearbyLootRadius()
+	float radius = GetBlackMarketNearbyLootRadius( market.GetOwner() )
 	return IsValid( source ) && source.DoesShareRealms( player )
 		&& DistanceSqr( source.GetOrigin(), market.GetOrigin() ) <= radius * radius
 }
@@ -1465,7 +1476,7 @@ void function BlackMarket_SendPage( entity player, entity market, int requestedP
 	currentPage.number = maxint( 0, minint( requestedPage, (items.len() - 1) / rows ) )
 	int start = currentPage.number * rows
 	int stop = minint( items.len(), start + rows )
-	int remaining = maxint( 0, GetBlackMarketUseLimit() - GetBlackMarketUseCount( market, player ) )
+	int remaining = maxint( 0, GetBlackMarketUseLimit( player ) - GetBlackMarketUseCount( market, player ) )
 	int page = stop > start ? currentPage.number : BLACK_MARKET_EMPTY_PAGE
 	if ( player.GetTeam() == market.GetTeam() )
 		page = page | BLACK_MARKET_OWN_TEAM_PAGE_FLAG
@@ -1596,7 +1607,7 @@ void function MarketPage( int page, int remaining, bool hasNext )
 	bool ownTeam = IsBitFlagSet( page, BLACK_MARKET_OWN_TEAM_PAGE_FLAG )
 	page = page & BLACK_MARKET_EMPTY_PAGE
 	bool hasItems = page != BLACK_MARKET_EMPTY_PAGE
-	RunUIScript( "UI_BlackMarketPage", hasItems ? page : 0, remaining, GetBlackMarketUseLimit(), hasNext, hasItems, ownTeam, player.GetPlayerName(), portrait, background )
+	RunUIScript( "UI_BlackMarketPage", hasItems ? page : 0, remaining, GetBlackMarketUseLimit( player ), hasNext, hasItems, ownTeam, player.GetPlayerName(), portrait, background )
 }
 
 void function MarketItem( int row, int lootIndex, int count )

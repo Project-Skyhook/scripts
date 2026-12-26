@@ -1566,6 +1566,8 @@ entity function GetCurrentTranslocationProjectile( entity owner, entity weapon )
 float function GetLobaTacticalEstimatedMaxDistance( entity owner )
 {
 	float result = RUI_MAX_RANGE
+	if ( IsValid( owner ) && PlayerHasPassive( owner, ePassives.PAS_TAC_UPGRADE_ONE ) )
+		result += RUI_MAX_RANGE_UPGRADED_AMOUNT
 	return GetCurrentPlaylistVarFloat( "loba_tactical_estimated_max_distance", result )
 }
 #endif
