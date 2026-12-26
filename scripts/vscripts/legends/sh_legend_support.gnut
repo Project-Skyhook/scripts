@@ -1971,6 +1971,7 @@ const string LEGEND_FLAGS_NETVAR = "legendFlags"
 
 struct JetDriveJump
 {
+	float pressedTime = -1.0
 	vector velocity
 	float backFrac
 	string sound1p
@@ -2448,6 +2449,12 @@ void function Player_CancelOffhandWeapon( entity player, int slot )
 	Weapon_Holster( player.GetOffhandWeapon( slot ) )
 }
 
+void function JetDrive_QueueJump( entity player )
+{
+	if ( player in legendsC.jetDriveJump )
+		legendsC.jetDriveJump[ player ].pressedTime = Time()
+}
+
 void function JetDrive_Run( entity player, float speed, float accel, vector goal, entity target, vector offset, float timeOut )
 {
 	player.EndSignal( "OnDestroy" )
@@ -2458,9 +2465,12 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 	legendsC.jetDriveActive[ player ] <- true
 	LegendFlag_Set( player, eLegendFlag.JET_DRIVE, true )
 	CodeCallback_OnJetDriveStart( player )
+	AddButtonPressedPlayerInputCallback( player, IN_JUMP, JetDrive_QueueJump )
 
 	OnThreadEnd( function() : ( player )
 	{
+		if ( IsValid( player ) )
+			RemoveButtonPressedPlayerInputCallback( player, IN_JUMP, JetDrive_QueueJump )
 		if ( player in legendsC.jetDriveJump )
 			delete legendsC.jetDriveJump[ player ]
 		if ( player in legendsC.jetDriveActive )
@@ -2502,7 +2512,9 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 			return
 		}
 
-		if ( jumpUntil > Time() && player.IsInputCommandPressed( IN_JUMP ) )
+		// A press just before the arrival cue can fall between two server frames.
+		const float JUMP_BUFFER = 0.15
+		if ( jumpUntil > Time() && Time() - legendsC.jetDriveJump[ player ].pressedTime <= JUMP_BUFFER )
 		{
 			JetDrive_DoubleJump( player, flightDir )
 			return
@@ -2517,7 +2529,7 @@ void function JetDrive_Run( entity player, float speed, float accel, vector goal
 			{
 				if ( player.IsInputCommandPressed( IN_DUCK ) || player.IsInputCommandPressed( IN_DUCKTOGGLE ) )
 					break
-				if ( player.IsInputCommandPressed( IN_JUMP ) )
+				if ( Time() - legendsC.jetDriveJump[ player ].pressedTime <= JUMP_BUFFER )
 				{
 					JetDrive_DoubleJump( player, flightDir )
 					break
