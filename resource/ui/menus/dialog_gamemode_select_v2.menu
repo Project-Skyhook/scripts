@@ -77,7 +77,6 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			}
 		}
 
-		// Native Apex Top Tab Bar (exact same RUI & slanted tabs as LobbyMenu)
 		TabsBg
 		{
 			ControlName				RuiPanel
@@ -88,105 +87,56 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			pin_to_sibling_corner	TOP_LEFT
 		}
 
-		// 4 Centered Native Slanted Apex Lobby Tabs (284x84, 80px diagonal interlock, x=512..1408)
 		GmTab0
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				0
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-512
-			ypos					0
+			xpos					-380
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "PUBLIC MATCH" isInactive 0 }
 			pin_to_sibling			TabsBg
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP
 		}
 
 		GmTab1
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				1
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-716
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "LTM & EVENTS" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab0
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		GmTab2
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				2
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-920
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "ARENAS" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab1
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		GmTab3
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				3
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-1124
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "PRIVATE" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab2
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		// 4 Tall Showcase Mode Cards (386x650, y=212) — PUBLIC MATCH cols 0..2 + LTM cols 0..3

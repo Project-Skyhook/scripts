@@ -535,7 +535,7 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	{
 		Hud_AddEventHandler( btn, UIE_CLICK, OnGmTopTab_Click )
 		RuiSetString( Hud_GetRui( btn ), "buttonText", tabLabels[idx] )
-		RuiSetBool( Hud_GetRui( btn ), "isInactive", false )
+		RuiSetInt( Hud_GetRui( btn ), "subTabActive", -1 )
 	}
 
 	file.modeCards = [
@@ -757,13 +757,15 @@ void function Gm_RenderTab()
 	RuiSetString( file.frameRui, "activeModeLabel", selInfo.fullLabel )
 	RuiSetString( file.frameRui, "activeMapLabel", selInfo.mapName )
 
-	// Update native Apex slanted top tabs
+	int tabWidth = 0
 	foreach ( tabBtn in file.tabButtons )
 	{
 		int tid = int( Hud_GetScriptID( tabBtn ) )
 		Hud_SetSelected( tabBtn, tid == file.activeTab )
-		RuiSetBool( Hud_GetRui( tabBtn ), "isInactive", false )
+		tabWidth += Hud_GetWidth( tabBtn )
 	}
+	Hud_SetX( file.tabButtons[0], -tabWidth / 2 )
+	RuiSetInt( Hud_GetRui( Hud_GetChild( file.menu, "TabsBg" ) ), "totalWidth", int( tabWidth * 1080.0 / GetScreenSize().height ) )
 
 	// Hide everything first
 	foreach ( b in file.modeCards )     Gm_HideBtn( b )
