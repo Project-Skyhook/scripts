@@ -461,8 +461,13 @@ void function OnWeaponActivate_weapon_ferro_wall( entity weapon )
 	}
 
 	#if CLIENT
-		if( IsValid( ownerPlayer ) && ownerPlayer == GetLocalViewPlayer() && weapon.GetWeaponSettingEnum( eWeaponVar.fire_mode, eWeaponFireMode ) == eWeaponFireMode.offhandHybrid )
+		int deployMethod = GetPlaylistVarInt( GetCurrentPlaylistName(), "ferro_wall_deploy_type", eFerroWallDeployType.DEPLOY_OBJECT_PLACEMENT )
+		if ( IsValid( ownerPlayer ) && ownerPlayer == GetLocalViewPlayer() && deployMethod == eFerroWallDeployType.DEPLOY_OBJECT_PLACEMENT
+				&& ( !InPrediction() || IsFirstTimePredicted() ) )
+		{
+			weapon.Signal( KILL_CLIENT_THREAD_SIGNAL )
 			thread WeaponActive_Client( ownerPlayer, weapon )
+		}
 	#endif
 	#if SERVER
 		weapon.w.wasFired = false
@@ -475,7 +480,7 @@ void function OnWeaponDeactivate_weapon_ferro_wall( entity weapon )
 	Assert( ownerPlayer.IsPlayer() )
 
 	#if CLIENT
-		if( ownerPlayer == GetLocalViewPlayer() )
+		if ( ownerPlayer == GetLocalViewPlayer() && ( !InPrediction() || IsFirstTimePredicted() ) )
 			weapon.Signal( KILL_CLIENT_THREAD_SIGNAL )
 	#endif
 
@@ -512,44 +517,38 @@ var function OnWeaponPrimaryAttack_weapon_ferro_wall( entity weapon, WeaponPrima
 	return FerroWallAttack_Common( weapon, attackParams )
 }
 
+vector ornull function FerroWallGround( entity ownerPlayer, array<entity> ignoreArray )
+{
+	vector eye = ownerPlayer.EyePosition()
+	vector aim = FlattenNormalizeVec( ownerPlayer.GetViewVector() )
+	TraceResults fwdTrace = TraceLine( eye, eye + aim * FERRO_WALL_DEFAULT_FWD_DISTANCE, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+	TraceResults ground = TraceLine( fwdTrace.endPos, fwdTrace.endPos - <0, 0, 400>, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+	if ( ground.fraction == 1.0 || ground.startSolid )
+		return null
+
+	return ground.endPos
+}
+
 var function FerroWallAttack_Common( entity weapon, WeaponPrimaryAttackParams attackParams )
 {
 	entity ownerPlayer = weapon.GetWeaponOwner()
 	Assert( ownerPlayer.IsPlayer() )
 
 	vector targetOrigin
-	entity targetParent
-	vector startAngles = ZERO_VECTOR
-	vector ownerOrigin = ownerPlayer.EyePosition()
-	//int deployMethod = GetPlaylistVarInt( GetCurrentPlaylistName(), "ferro_wall_deploy_type", eFerroWallDeployType.DEPLOY_PROJECTILE )
 	int deployMethod = GetPlaylistVarInt( GetCurrentPlaylistName(), "ferro_wall_deploy_type", eFerroWallDeployType.DEPLOY_OBJECT_PLACEMENT )
 	if( deployMethod == eFerroWallDeployType.DEPLOY_OBJECT_PLACEMENT )
 	{
-
-		entity placementParent = Weapon_GetPlacementParent( weapon )
-		array<entity> ignoreArray = GetFerroWallIgnoreArray()
-		if( Weapon_PlacementIsValid( weapon ) && ( !IsValid( placementParent ) || !ignoreArray.contains( placementParent ) ) )
+		vector ornull ground = FerroWallGround( ownerPlayer, GetFerroWallIgnoreArray() )
+		if ( ground == null )
 		{
-			targetOrigin = Weapon_GetPlacementOrigin( weapon )
-			printt("Ferrofluid targetorigin hasvalidspot" + Weapon_GetPlacementOrigin( weapon ))
+			#if CLIENT
+				EmitSoundOnEntity( ownerPlayer, "Survival_UI_Ability_NotReady" )
+			#endif
+			return 0
 		}
-		else
-		{
-			TraceResults fwdTrace = TraceLine( ownerOrigin, ownerOrigin + FlattenNormalizeVec( ownerPlayer.GetViewVector() ) * FERRO_WALL_DEFAULT_FWD_DISTANCE, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-			TraceResults downTrace = TraceLine( fwdTrace.endPos, fwdTrace.endPos + < 0, 0, -400 >, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-			if( downTrace.fraction == 1.0 )
-			{
-				#if CLIENT
-					AddPlayerHint( 1, 0.0, $"", "#WPN_FERRO_WALL_WARNING_NO_GROUND" )
-					EmitSoundOnEntity( ownerPlayer, "Survival_UI_Ability_NotReady" )
-				#endif
-				return 0
-			}
-			targetOrigin = downTrace.endPos
-			printt("Ferrofluid targetorigin hasnotvalidspot" + targetOrigin )
-		}
+		targetOrigin = expect vector( ground )
 
-		vector angles = < 0, startAngles.y, 0 >
+		vector angles = ZERO_VECTOR
 		#if SERVER
 			int type = GetPlaylistVarInt( GetCurrentPlaylistName(), "ferro_wall_type", eFerroWallOrientation.FORWARD )
 			if( type == eFerroWallOrientation.FORWARD )
@@ -2145,78 +2144,55 @@ void function WeaponActive_Client( entity ownerPlayer, entity weapon )
 	EndSignal( weapon, KILL_CLIENT_THREAD_SIGNAL )
 	EndSignal( weapon, "OnDestroy" )
 	EndSignal( ownerPlayer, "OnDestroy" )
+	EndSignal( ownerPlayer, "OnDeath" )
 
-	wait 0.2
-
-	array< entity > proxies
-	int maxCharges = GetWallLength( ownerPlayer )
-	for( int i = 0; i < maxCharges; i++ )
+	array<entity> proxies
+	string[1] displayedHint = [""]
+	OnThreadEnd( void function() : ( proxies, displayedHint )
 	{
-		entity proxy = FerroWallCreatePlacementProxy( FERRO_WALL_MODEL_AR )
-		proxy.EnableRenderAlways()
-		proxy.Show()
+		foreach ( entity proxy in proxies )
+		{
+			if ( IsValid( proxy ) )
+				proxy.Destroy()
+		}
+		if ( displayedHint[0] != "" )
+			HidePlayerHint( displayedHint[0] )
+	} )
 
+	int segmentCount = GetWallLength( ownerPlayer )
+	for ( int i = 0; i < segmentCount; i++ )
+	{
+		entity proxy = CreateClientSidePropDynamic( ZERO_VECTOR, ZERO_VECTOR, FERRO_WALL_MODEL_AR )
+		proxy.EnableRenderAlways()
+		proxy.kv.rendermode = 3
+		proxy.kv.renderamt = 1
+		DeployableModelHighlight( proxy )
+		proxy.Hide()
 		proxies.append( proxy )
 	}
 
-	OnThreadEnd(
-		function () : ( ownerPlayer, maxCharges, proxies )
-		{
-			for( int i = 0; i < maxCharges; i++ )
-			{
-				if ( IsValid( proxies[ i ] ) )
-				{
-					proxies[ i ].Destroy()
-				}
-			}
-		}
-	)
-
-	int lastCharges = 0
-	bool lastGroundValid = true
-	while( true )
+	while ( true )
 	{
+		foreach ( entity proxy in proxies )
+			proxy.Hide()
 
-		for( int i = 0; i < maxCharges; i++ )
-		{
-			proxies[ i ].Hide()
-		}
-
-		vector targetOrigin
-		entity targetParent
-		vector startAngles = ZERO_VECTOR
-		vector ownerOrigin = ownerPlayer.EyePosition()
-		entity placementParent = Weapon_GetPlacementParent( weapon )
 		array<entity> ignoreArray = GetFerroWallIgnoreArray()
-		if( Weapon_PlacementIsValid( weapon ) && ( !IsValid( placementParent ) || !ignoreArray.contains( placementParent ) ) )
+		vector ornull ground = FerroWallGround( ownerPlayer, ignoreArray )
+		string hint = "#WPN_FERRO_WALL_WARNING_NO_GROUND"
+		if ( ground != null )
 		{
-			targetOrigin = Weapon_GetPlacementOrigin( weapon )
+			CreatePlacementWall( proxies, ignoreArray, expect vector( ground ), ownerPlayer.GetViewForward() )
+			hint = "#HUD_ULTIMATE_DEPLOY_HINT"
 		}
-		else
+		if ( displayedHint[0] != hint )
 		{
-			TraceResults fwdTrace = TraceLine( ownerOrigin, ownerOrigin + FlattenNormalizeVec( ownerPlayer.GetViewVector() ) * FERRO_WALL_DEFAULT_FWD_DISTANCE, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-			TraceResults downTrace = TraceLine( fwdTrace.endPos, fwdTrace.endPos + < 0, 0, -400 >, ignoreArray, TRACE_MASK_NPCSOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
-			if( downTrace.fraction == 1.0 )
-			{
-				WaitFrame()
-				continue
-			}
-			targetOrigin = downTrace.endPos
+			if ( displayedHint[0] != "" )
+				HidePlayerHint( displayedHint[0] )
+			AddPlayerHint( 60.0, 0, $"", hint )
+			displayedHint[0] = hint
 		}
-		CreatePlacementWall( proxies, ignoreArray, targetOrigin, ownerPlayer.GetViewForward() )
 		WaitFrame()
 	}
-}
-
-entity function FerroWallCreatePlacementProxy( asset modelName )
-{
-	entity proxy = CreateClientSidePropDynamic( <0, 0, 0>, <0, 0, 0>, modelName )
-	proxy.EnableRenderAlways()
-	proxy.kv.rendermode = 2
-	proxy.kv.renderamt = 175
-	proxy.Hide()
-
-	return proxy
 }
 
 void function CreatePlacementWall( array< entity > proxies, array< entity > ignoreArray, vector pos, vector dir, float initalStep = FERRO_WALL_STEP_INIT )

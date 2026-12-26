@@ -40,7 +40,6 @@
 	"OnWeaponDeactivate" "OnWeaponDeactivate_weapon_ferro_wall"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"OnWeaponChargeEnd" "OnWeaponChargeEnd_weapon_ferro_wall"
-	"OnWeaponActivate" "OnWeaponActivate_weapon_ferro_wall"
 	"OnCreateClientOnlyModel" "OnCreateClientOnlyModel_weapon_ferro_wall"
 	"OnProjectileCollision" "OnProjectileCollision_weapon_ferro_wall"
 	"GetProjectileVelocity" "GetProjectileVelocity_weapon_ferro_wall"

@@ -482,9 +482,6 @@ global function GetAmmoColorByType
 global function SortByScore
 global function CleanupFXArray
 global function Weapon_IsActivated
-global function Weapon_GetPlacementParent
-global function Weapon_PlacementIsValid
-global function Weapon_GetPlacementOrigin
 global const int DF_SOUR = 0
 global const float DOT_45DEGREE = 0.707106781187
 global const string HIGHLIGHT_NOVA_BLACKHOLE_THREAT = "nova_blackhole_threat"
@@ -2990,23 +2987,6 @@ void function CleanupFXArray( array<int> fxHandleArray, bool doRemoveAllParticle
 bool function Weapon_IsActivated( entity weapon )
 {
 	return IsValid( weapon ) && !AreAbilitiesSilenced( weapon.GetWeaponOwner() )
-}
-
-// The engine cannot look for a place to put things, so the abilities use the
-// ground in front of the player.
-entity function Weapon_GetPlacementParent( entity weapon )
-{
-	return null
-}
-
-bool function Weapon_PlacementIsValid( entity weapon )
-{
-	return false
-}
-
-vector function Weapon_GetPlacementOrigin( entity weapon )
-{
-	return weapon.GetWeaponOwner().GetOrigin()
 }
 #endif
 
