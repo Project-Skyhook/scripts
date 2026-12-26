@@ -6,6 +6,7 @@ global function ShCharacterAbilities_LevelInit
 
 
 #if SERVER || CLIENT || UI
+global function CharacterClass_HasTacticalAbility
 global function CharacterClass_GetTacticalAbility
 global function CharacterClass_GetUltimateAbility
 global function CharacterClass_HasUltimateAbility
@@ -169,6 +170,11 @@ bool function CharacterClass_IsOriginalRevenant( ItemFlavor character )
 
 
 #if SERVER || CLIENT || UI
+bool function CharacterClass_HasTacticalAbility( ItemFlavor character )
+{
+	return character in fileLevel.characterTacAbilityMap
+}
+
 ItemFlavor function CharacterClass_GetTacticalAbility( ItemFlavor character )
 {
 	Assert( ItemFlavor_GetType( character ) == eItemType.character )

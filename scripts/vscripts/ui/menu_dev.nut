@@ -307,7 +307,7 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSecParm( "Helmets", "HELMETS", SetupSurvivalLootSafe, "helmet", true ) )
 			secs.append( MakeSecParm( "Bags",    "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
 			secs.append( MakeSecParm( "Shields", "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
-			secs.append( MakeSecParm( "Meds",    "MEDS, AMMO & ORDNANCE", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife", true ) )
+			secs.append( MakeSecParm( "Meds",    "MEDS, AMMO, ORDNANCE & EVO CACHES", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife evo_pickup", true ) )
 			secs.append( MakeSecParm( "Survival Items", "SURVIVAL ITEMS & COPYCAT KITS", SetupSurvivalLootSafe, "gadget", true ) )
 			break
 
@@ -340,6 +340,13 @@ void function SetupSec_QuickCheats()
 	SetupDevToggle( "NoClip", "noclip", "noclip", "noclip", "CHEAT", "Fly freely through walls and geometry with collision disabled." )
 	SetupDevToggle( "Infinite Ammo", "infinite_ammo", "infinite_ammo", "infinite_ammo", "CHEAT", "Unlimited reserve and magazine ammo for all weapons." )
 	SetupDevCommandEx( "Recharge Abilities", "recharge", "CHEAT", "Instantly recharges Tactical and Ultimate abilities to 100%." )
+	if ( UpgradeCore_IsEnabled() )
+	{
+		SetupDevCommand( "Give 450 EVO", "script UpgradeCore_IncrementXP( gp()[0], 450, eUpgradeXPActions.DAMAGE )" )
+		for ( int level = 0; level <= UPGRADE_CORE_TOTAL_LEVELS; level++ )
+			SetupDevCommand( "Set EVO Level " + (level + 1), "script UpgradeCore_SetLevel( gp()[0], " + level + " )" )
+		SetupDevCommand( "Spawn EVO Harvester", "script UpgradeCore_SpawnHarvester( gp()[0].GetOrigin() + gp()[0].GetForwardVector() * 96 )" )
+	}
 }
 
 void function SetupSec_QuickCamera()
@@ -731,7 +738,7 @@ void function SetupDefaultDevCommandsMP()
 		SetupDevMenu( "Survival Helmets", SetDevMenu_SurvivalLoot, "helmet" )
 		SetupDevMenu( "Survival Backpacks", SetDevMenu_SurvivalLoot, "backpack" )
 		SetupDevMenu( "Survival Knockdown Shields", SetDevMenu_SurvivalLoot, "incapshield" )
-		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife" )
+		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife evo_pickup" )
 	}
 	SetupDevMenu( "Abilities", SetDevMenu_Abilities )
 	SetupDevMenu( "Respawn Player(s)", SetDevMenu_RespawnPlayers )
