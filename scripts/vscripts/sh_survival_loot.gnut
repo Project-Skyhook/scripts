@@ -1287,7 +1287,7 @@ int function SURVIVAL_GetCountToFillStack( entity player, string ref )
 		if ( invItem.type != type )
 			continue
 
-		if ( invItem.count == slotCount )
+		if ( invItem.count >= slotCount )
 			continue
 
 		int diff = slotCount - invItem.count
@@ -1528,7 +1528,7 @@ bool function CanUseStackablePropSurvival( entity player, entity prop )
 		if ( invItem.type != itemType )
 			continue
 
-		if ( invItem.count == data.inventorySlotCount )
+		if ( invItem.count >= SURVIVAL_GetInventorySlotCountForPlayer( player, data ) )
 			continue
 
 
@@ -2410,7 +2410,7 @@ bool function SURVIVAL_IsLootAnUpgrade( entity player, entity lootItem, LootData
 				return weapons.len() < 2
 
 			case eLootType.AMMO:
-				return IsAmmoInUse( player, lootData.ref ) && SURVIVAL_CountItemsInInventory( player, lootData.ref ) < lootData.inventorySlotCount
+				return IsAmmoInUse( player, lootData.ref ) && SURVIVAL_CountItemsInInventory( player, lootData.ref ) < SURVIVAL_GetInventorySlotCountForPlayer( player, lootData )
 		}
 	}
 
@@ -4111,6 +4111,10 @@ int function SURVIVAL_GetInventorySlotCountForPlayer( entity player, LootData da
 
 	// Fuse carries one more grenade in each stack
 	if ( data.lootType == eLootType.ORDNANCE && PlayerHasPassive( player, ePassives.PAS_FUSE ) )
+		result++
+	else if ( data.lootType == eLootType.AMMO && PlayerHasPassive( player, ePassives.PAS_LARGE_AMMO_STACKS ) )
+		result += result / 3
+	else if ( data.ref == "health_pickup_combo_large" && result <= 2 && PlayerHasPassive( player, ePassives.PAS_BATTERY_STACK ) )
 		result++
 
 	return result

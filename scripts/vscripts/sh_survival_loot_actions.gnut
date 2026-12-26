@@ -351,7 +351,7 @@ bool function PickupAmmo( entity ammoPickup, entity player, int pickupFlags = 0,
 
 	//printt("PickupAmmo", autopickup, SURVIVAL_GetCountToFillStack( player, data.ref ), data.inventorySlotCount)
 
-	if ( autopickup && SURVIVAL_GetCountToFillStack( player, data.ref ) == data.inventorySlotCount )
+	if ( autopickup && SURVIVAL_GetCountToFillStack( player, data.ref ) == SURVIVAL_GetInventorySlotCountForPlayer( player, data ) )
 		return false
 
 	int pickupCount = ammoPickup.GetClipCount()
@@ -506,7 +506,7 @@ bool function PickupBackpackItem( entity pickup, entity player, int pickupFlags 
 	string ref = data.ref
 	string netInt = data.netInt
 
-	if ( (pickupFlags & PICKUP_FLAG_AUTO) && SURVIVAL_GetCountToFillStack( player, data.ref ) == data.inventorySlotCount )
+	if ( (pickupFlags & PICKUP_FLAG_AUTO) && SURVIVAL_GetCountToFillStack( player, data.ref ) == SURVIVAL_GetInventorySlotCountForPlayer( player, data ) )
 		return false
 
 	int pickupCount = pickup.GetClipCount()

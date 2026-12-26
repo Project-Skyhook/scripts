@@ -456,6 +456,10 @@ playlists
 			{
 				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
 				passive_upgrade_core_enabled                   1
+				health_pickup_combo_large_dt_override_inventorySlotCount 2
+				bullet_dt_override_inventorySlotCount          60
+				highcal_dt_override_inventorySlotCount         60
+				special_dt_override_inventorySlotCount         60
 				survival_gadget_slot_enabled                     1
 				// EVO needed for each level.
 				passive_upgrade_core_xp_thresholds             "450 1350 2000"
@@ -508,6 +512,10 @@ playlists
 			{
 				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
 				passive_upgrade_core_enabled                   1
+				health_pickup_combo_large_dt_override_inventorySlotCount 2
+				bullet_dt_override_inventorySlotCount          60
+				highcal_dt_override_inventorySlotCount         60
+				special_dt_override_inventorySlotCount         60
 				survival_gadget_slot_enabled                     1
 				// EVO needed for each level.
 				passive_upgrade_core_xp_thresholds             "450 1350 2000"
@@ -587,6 +595,10 @@ playlists
 			{
 				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
 				passive_upgrade_core_enabled                   1
+				health_pickup_combo_large_dt_override_inventorySlotCount 2
+				bullet_dt_override_inventorySlotCount          60
+				highcal_dt_override_inventorySlotCount         60
+				special_dt_override_inventorySlotCount         60
 				survival_gadget_slot_enabled                     1
 				// EVO needed for each level.
 				passive_upgrade_core_xp_thresholds             "400 1100 1700"

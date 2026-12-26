@@ -31,11 +31,61 @@ void function UpgradeCoreEffects_Init()
 		AddCallback_OnClientDisconnected( UpgradeCoreEffects_OnPlayerDisconnected )
 		AddDamageCallback( "player", UpgradeCoreEffects_OnPlayerDamaged )
 		AddCallback_OnPassiveChanged( ePassives.PAS_FASTER_TAC_WINDUP, UpgradeCoreEffects_OnFasterTacWindupChanged )
+		AddCallback_OnPassiveChanged( ePassives.PAS_BATTERY_STACK, UpgradeCoreEffects_OnStackSizeChanged )
+		AddCallback_OnPassiveChanged( ePassives.PAS_LARGE_AMMO_STACKS, UpgradeCoreEffects_OnStackSizeChanged )
 	#endif
 }
 
 
 #if SERVER
+void function UpgradeCoreEffects_OnStackSizeChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	if ( !IsAlive( player ) )
+		return
+
+	array<ConsumableInventoryItem> inventory = SURVIVAL_GetPlayerInventory( player )
+	table<string, int> excess
+	if ( !nowHas )
+	{
+		// A legend swap can leave several stacks above the ordinary limit.
+		foreach ( item in inventory )
+		{
+			if ( item.type == SURVIVAL_Loot_GetLootDataTable().len() )
+				continue
+
+			LootData data = SURVIVAL_Loot_GetLootDataByIndex( item.type )
+			if ( passive == ePassives.PAS_BATTERY_STACK ? data.ref != "health_pickup_combo_large" : data.lootType != eLootType.AMMO )
+				continue
+
+			int limit = SURVIVAL_GetInventorySlotCountForPlayer( player, data )
+			if ( item.count <= limit )
+				continue
+			if ( !(data.ref in excess) )
+				excess[data.ref] <- 0
+			excess[data.ref] += item.count - limit
+			item.count = limit
+		}
+	}
+
+	SURVIVAL_ConsolidateInventoryItems( player, inventory )
+	SetPlayerInventory( player, inventory )
+
+	// Refill partial stacks and use available slots before dropping the remainder.
+	foreach ( ref, count in excess )
+	{
+		int leftover = count - SURVIVAL_AddToPlayerInventory( player, ref, count )
+		if ( leftover <= 0 )
+			continue
+		PlayerThrowLoot( player, ref, <0, 0, 0>, leftover )
+		if ( passive == ePassives.PAS_LARGE_AMMO_STACKS )
+		{
+			int pool = AmmoType_GetTypeFromRef( ref )
+			player.AmmoPool_SetCount( pool, maxint( 0, player.AmmoPool_GetCount( pool ) - leftover ) )
+		}
+	}
+}
+
+
 void function UpgradeCoreEffects_OnPlayerDisconnected( entity player )
 {
 	if ( player in file.lastZoneTime )
