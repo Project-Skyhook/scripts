@@ -31,7 +31,7 @@ const asset PHASE_DOOR_ROPE_TRAVEL_FX = $"P_alter_tac_portal_warp_rope"
 const asset PHASE_DOOR_EXIT_FX = $"P_alter_tac_portal_warp"
 
 const float PHASE_DOOR_PLACEMENT_DISTANCE_MAX = 1750.0
-const float PHASE_DOOR_WALL_THICKNESS_MAX = 20.0 * METERS_TO_INCHES
+const float PHASE_DOOR_WALL_THICKNESS_MAX = 30.0 * METERS_TO_INCHES
 const float PHASE_DOOR_SOLID_SAMPLE_STEP = 42.0
 const float PHASE_DOOR_LONG_TRACE = 5905.5146
 const float PHASE_DOOR_SURFACE_OFFSET = 1.0
@@ -150,6 +150,11 @@ void function MpAbilityPhaseDoor_Init()
 	PrecacheParticleSystem( PHASE_DOOR_ROPE_TRAVEL_FX )
 	PrecacheParticleSystem( PHASE_DOOR_SPAWN_FX )
 	PrecacheParticleSystem( PHASE_DOOR_EXIT_FX )
+	#if CLIENT
+		PrecacheParticleSystem( $"P_alter_tac_portal_preview" )
+		PrecacheParticleSystem( $"P_alter_tac_portal_preview_exit" )
+		PrecacheParticleSystem( $"P_arenas_laser_sight" )
+	#endif
 	PrecacheParticleSystem( $"P_alter_tac_muzzleflash" )
 	PrecacheParticleSystem( $"P_alter_tac_muzzleflash_3P" )
 	PrecacheParticleSystem( $"P_alter_tac_muzzle_idle" )
@@ -427,22 +432,20 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 		placement.failure = "TOO DEEP"
 		return placement
 	}
-	vector cursor = entrance.endPos + forward * (propExit + PHASE_DOOR_SOLID_SAMPLE_STEP)
-	vector end = cursor + forward * PHASE_DOOR_LONG_TRACE
+	float reach = PHASE_DOOR_WALL_THICKNESS_MAX + PHASE_DOOR_SOLID_SAMPLE_STEP
 	bool found = false
 	placement.failure = "TOO DEEP"
-	for ( int i = 0; i < 30; i++ )
+	// Probe one step at a time. Reversing from a distant trace endpoint
+	// can select a second wall instead of the first usable opening.
+	float probe = propExit
+	while ( probe < reach )
 	{
-		if ( Distance( cursor, entrance.endPos ) > PHASE_DOOR_WALL_THICKNESS_MAX + PHASE_DOOR_SOLID_SAMPLE_STEP )
-			break
-		TraceResults outward = TraceLine( cursor, end, owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( outward.allSolid )
-		{
-			cursor += forward * PHASE_DOOR_SOLID_SAMPLE_STEP
+		probe = min( probe + PHASE_DOOR_SOLID_SAMPLE_STEP, reach )
+		vector cursor = entrance.endPos + forward * probe
+		TraceResults outward = TraceLine( cursor, cursor + forward * PHASE_DOOR_SOLID_SAMPLE_STEP, owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		if ( outward.startSolid || outward.allSolid )
 			continue
-		}
-		// End the reverse trace outside the entrance plane, not exactly on it.
-		TraceResults back = TraceLine( outward.endPos - forward * 0.1, entrance.endPos - forward, owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		TraceResults back = TraceLine( cursor, entrance.endPos - forward, owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
 		if ( back.fraction < 1.0 && !back.startSolid && !back.allSolid && !back.hitSky )
 		{
 			float depth = Distance( entrance.endPos, back.endPos )
@@ -467,7 +470,6 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 				break
 			}
 		}
-		cursor = outward.endPos + forward * PHASE_DOOR_SOLID_SAMPLE_STEP
 	}
 	if ( !found )
 		return placement
@@ -479,22 +481,25 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 	placement.failure = "ENTRANCE BLOCKED"
 	if ( !PhaseDoor_IsPlayerExitClear( owner, placement.entrancePlayerOrigin ) )
 	{
-		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.entranceOrigin, placement.entranceNormal )
+		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.entranceOrigin, placement.entranceNormal, placement.entranceParent )
 		if ( corrected == null ) return placement
 		expect vector( corrected )
 		placement.entranceOrigin = corrected
 		placement.entrancePlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, corrected, placement.entranceNormal )
-		if ( !PhaseDoor_IsPlayerExitClear( owner, placement.entrancePlayerOrigin ) ) return placement
 	}
 	placement.failure = "EXIT BLOCKED"
 	if ( !PhaseDoor_IsPlayerExitClear( owner, placement.exitPlayerOrigin ) )
 	{
-		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.exitOrigin, placement.exitNormal )
+		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.exitOrigin, placement.exitNormal, placement.exitParent )
 		if ( corrected == null ) return placement
 		expect vector( corrected )
 		placement.exitOrigin = corrected
 		placement.exitPlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, corrected, placement.exitNormal )
-		if ( !PhaseDoor_IsPlayerExitClear( owner, placement.exitPlayerOrigin ) ) return placement
+	}
+	if ( Distance( placement.entranceOrigin, placement.exitOrigin ) > PHASE_DOOR_WALL_THICKNESS_MAX + 2.0 * PHASE_DOOR_SURFACE_OFFSET )
+	{
+		placement.failure = "TOO DEEP"
+		return placement
 	}
 	placement.failure = "UNSAFE EXIT"
 	if ( !PhaseDoor_IsPlayableExit( owner, placement.exitPlayerOrigin ) || !PhaseDoor_IsPlayableExit( owner, placement.entrancePlayerOrigin ) )
@@ -543,54 +548,29 @@ float function PhaseDoor_GetPropExitDistance( entity surface, vector start, vect
 	return max( 0.0, exitDistance )
 }
 
-vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, vector normal )
+vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, vector normal, entity surface )
 {
-	// ExitValidation uses a 32-unit cube swept down/up by 48 units to
-	// fit the opening near a floor or ceiling, rather than rejecting outright.
-	vector mins = <-16,-16,-16>
-	vector maxs = <16,16,16>
-	if ( fabs( normal.z ) <= 0.70610678 )
+	// Slide along this face only. A clear hull on the far side of a
+	// corner is not a usable correction for this portal.
+	vector angles = VectorToAngles( normal )
+	vector up = AnglesToUp( angles )
+	vector right = AnglesToRight( angles )
+	foreach ( float distance in [ 16.0, 32.0, 48.0 ] )
 	{
-		for ( int bump = 0; bump < 4; bump++ )
+		foreach ( vector axis in [ up, -up, right, -right ] )
 		{
-			vector downStart = origin + normal * 16.0
-			TraceResults down = TraceHull( downStart, downStart - <0,0,48>, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-			if ( down.startSolid || down.allSolid )
-			{
-				// A shallow surface protrusion may overlap the initial box.
-				// Advance on this side only; never search through the wall.
-				TraceResults outward = TraceLine( origin, origin + normal * 16.0, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-				if ( outward.startSolid || outward.allSolid || outward.fraction < 1.0 ) return null
-				origin += normal * 16.0
+			vector probe = origin + axis * distance
+			TraceResults side = TraceLine( origin, probe, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+			if ( side.startSolid || side.allSolid || side.fraction < 1.0 )
 				continue
-			}
-			float capped = min( down.fraction, 0.5 )
-			vector base = downStart - <0,0,48> * capped
-			TraceResults up = TraceHull( base, base + <0,0,48>, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-			if ( !up.startSolid && !up.allSolid && 1.0 - down.fraction <= up.fraction )
-			{
-				origin.z += up.fraction * 48.0 - 24.0 - capped * 48.0
-				return origin
-			}
-			origin += normal * 16.0
+			TraceResults face = TraceLine( probe, probe - normal * 3.0, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+			if ( face.startSolid || face.allSolid || face.fraction == 1.0 || face.hitSky || face.hitEnt != surface || DotProduct( face.surfaceNormal, normal ) < 0.99 )
+				continue
+			vector corrected = face.endPos + normal * PHASE_DOOR_SURFACE_OFFSET
+			vector target = PhaseDoor_GetPlayerExitOrigin( player, corrected, normal )
+			if ( PhaseDoor_IsPlayerExitClear( player, target ) && PhaseDoor_IsPlayerBeyondSurface( player, target, corrected, normal ) )
+				return corrected
 		}
-		return null
-	}
-	float sign = normal.z > 0.70610678 ? 1.0 : -1.0
-	for ( int nudge = 0; nudge < 3; nudge++ )
-	{
-		TraceResults box = TraceHull( origin + <0,0,48> * sign, origin + <0,0,16> * sign, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( box.startSolid || box.allSolid )
-		{
-			if ( LengthSqr( <normal.x,normal.y,0> ) < 0.001 ) return null
-			origin += Normalize( <normal.x,normal.y,0> ) * 16.0
-			continue
-		}
-		if ( box.fraction >= 1.0 ) return origin
-		TraceResults reverse = TraceHull( box.endPos + <0,0,16> * sign, box.endPos + <0,0,48> * sign, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		TraceResults sight = TraceLine( origin, box.endPos, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( reverse.startSolid || reverse.allSolid || reverse.fraction < 1.0 || sight.startSolid || sight.allSolid || sight.fraction < 1.0 ) return null
-		return box.endPos - <0,0,16> * sign
 	}
 	return null
 }
@@ -601,7 +581,11 @@ vector function PhaseDoor_GetPlayerExitOrigin( entity player, vector portalOrigi
 {
 	bool ceiling = normal.z < -0.70610678
 	bool wall = fabs( normal.z ) <= 0.70610678
-	return portalOrigin + normal * (ceiling ? 97.0 : 25.0) - (wall ? <0,0,32> : ZERO_VECTOR)
+	vector offset = wall ? <0,0,-32> : ZERO_VECTOR
+	// The fixed 25-unit clearance leaves a corner of the hull on the
+	// entrance side of sloping faces. Use the same plane as teleportation.
+	float extent = 1.0 - PhaseDoor_HullDistance( player, offset, normal )
+	return portalOrigin + normal * max( ceiling ? 97.0 : 25.0, extent ) + offset
 }
 
 bool function PhaseDoor_IsPlayerExitClear( entity player, vector origin )
@@ -620,6 +604,11 @@ bool function PhaseDoor_IsPlayerExitClear( entity player, vector origin )
 
 bool function PhaseDoor_IsPlayerBeyondSurface( entity player, vector origin, vector surface, vector normal )
 {
+	return PhaseDoor_HullDistance( player, origin - surface, normal ) >= 0.5
+}
+
+float function PhaseDoor_HullDistance( entity player, vector offset, vector normal )
+{
 	vector mins = player.GetBoundingMins()
 	vector maxs = player.GetBoundingMaxs()
 	// The entire hull must be on the destination side, including oblique exits.
@@ -627,7 +616,7 @@ bool function PhaseDoor_IsPlayerBeyondSurface( entity player, vector origin, vec
 	if ( normal.x < 0.0 ) support.x = maxs.x
 	if ( normal.y < 0.0 ) support.y = maxs.y
 	if ( normal.z < 0.0 ) support.z = maxs.z
-	return DotProduct( origin + support - surface, normal ) >= 0.5
+	return DotProduct( offset + support, normal )
 }
 
 bool function PhaseDoor_IsPlayableExit( entity player, vector origin )
@@ -1123,18 +1112,92 @@ void function PhaseDoor_TeleportPlayer( entity trigger, entity player, bool from
 #endif
 
 #if CLIENT
+struct PhaseDoorPreview
+{
+	int entrance = -1
+	int exit = -1
+	int beam = -1
+	entity viewmodel
+}
+
+void function PhaseDoor_StopPreview( int handle )
+{
+	if ( handle != -1 && EffectDoesExist( handle ) )
+		EffectStop( handle, true, false )
+}
+
+int function PhaseDoor_MovePreview( int handle, asset effect, vector origin, vector normal, vector color )
+{
+	vector angles = VectorToAngles( normal )
+	angles = RotateAnglesAboutAxis( angles, AnglesToUp( angles ), 90.0 ) + <0,0,90>
+	if ( handle == -1 || !EffectDoesExist( handle ) )
+		handle = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( effect ), origin, angles )
+	if ( handle != -1 && EffectDoesExist( handle ) )
+	{
+		EffectSetControlPointVector( handle, 0, origin )
+		EffectSetControlPointAngles( handle, 0, angles )
+		EffectSetControlPointVector( handle, 3, color )
+	}
+	return handle
+}
+
+void function PhaseDoor_UpdatePreview( PhaseDoorPreview preview, entity weapon, entity owner, PhaseDoorPlacementInfo placement, vector color )
+{
+	bool inRange = placement.failure != "TOO FAR" && LengthSqr( placement.entranceNormal ) > 0.99
+	if ( inRange )
+		preview.entrance = PhaseDoor_MovePreview( preview.entrance, $"P_alter_tac_portal_preview", placement.entranceOrigin, placement.entranceNormal, color )
+	else
+	{
+		PhaseDoor_StopPreview( preview.entrance )
+		preview.entrance = -1
+	}
+	if ( placement.success )
+		preview.exit = PhaseDoor_MovePreview( preview.exit, $"P_alter_tac_portal_preview_exit", placement.exitOrigin, placement.exitNormal, color )
+	else
+	{
+		PhaseDoor_StopPreview( preview.exit )
+		preview.exit = -1
+	}
+
+	entity viewmodel = weapon.GetWeaponViewmodel()
+	int attachment = IsValid( viewmodel ) ? viewmodel.LookupAttachment( "muzzle_flash" ) : -1
+	if ( !inRange || viewmodel != preview.viewmodel || attachment <= 0 )
+	{
+		PhaseDoor_StopPreview( preview.beam )
+		preview.beam = -1
+		preview.viewmodel = viewmodel
+	}
+	if ( inRange && attachment > 0 )
+	{
+		if ( preview.beam == -1 || !EffectDoesExist( preview.beam ) )
+			preview.beam = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( $"P_arenas_laser_sight" ), FX_PATTACH_POINT_FOLLOW, attachment )
+		if ( preview.beam != -1 && EffectDoesExist( preview.beam ) )
+		{
+			vector hit = WorldToViewModelPosition( owner.GetEntIndex(), placement.entranceOrigin )
+			EffectSetControlPointVector( preview.beam, 1, hit )
+			EffectSetControlPointVector( preview.beam, 2, hit )
+			EffectSetControlPointVector( preview.beam, 7, color )
+			EffectSetControlPointVector( preview.beam, 11, <Distance( hit, viewmodel.GetAttachmentOrigin( attachment ) ),0,0> )
+		}
+	}
+}
+
 void function PhaseDoor_ManagePlacementDepthRui( entity weapon, entity owner )
 {
 	weapon.EndSignal( "OnDestroy", PHASE_DOOR_STOP_PLACEMENT_RUI_SIGNAL )
 	owner.EndSignal( "OnDestroy", "OnDeath" )
 
 	var rui = CreateFullscreenRui( $"ui/alter_depth_meter.rpak" )
+	PhaseDoorPreview preview
 	file.placementDepthRui = rui
 	file.placementDepthRuiWeapon = weapon
 
 	OnThreadEnd(
-		function() : ( weapon, rui )
+		function() : ( weapon, rui, preview )
 		{
+			PhaseDoor_StopPreview( preview.entrance )
+			PhaseDoor_StopPreview( preview.exit )
+			PhaseDoor_StopPreview( preview.beam )
 			RuiDestroyIfAlive( rui )
 			if ( file.placementDepthRui == rui )
 			{
@@ -1146,7 +1209,7 @@ void function PhaseDoor_ManagePlacementDepthRui( entity weapon, entity owner )
 
 	while ( IsValid( weapon ) && IsValid( owner ) && owner == GetLocalViewPlayer() )
 	{
-		PhaseDoor_UpdatePlacementDepthRui( rui, owner )
+		PhaseDoor_UpdatePlacementDepthRui( rui, owner, weapon, preview )
 		WaitFrame()
 	}
 }
@@ -1162,7 +1225,7 @@ void function ServerCallback_PhaseDoorPlacement( entity weapon, int failure, flo
 	file.checkedRope = rope
 }
 
-void function PhaseDoor_UpdatePlacementDepthRui( var rui, entity owner )
+void function PhaseDoor_UpdatePlacementDepthRui( var rui, entity owner, entity weapon, PhaseDoorPreview preview )
 {
 	const vector COLOR_DEPTH_INVALID = <252, 60, 45>
 
@@ -1190,7 +1253,8 @@ void function PhaseDoor_UpdatePlacementDepthRui( var rui, entity owner )
 	else if ( placement.failure == "CHECKING EXIT" )
 		color = <160,160,160>
 	// A measured wall with a blocked player exit keeps its real thickness;
-	// red already indicates invalid placement. Do not replace it with 20m.
+	// red already indicates invalid placement.
+	PhaseDoor_UpdatePreview( preview, weapon, owner, placement, color )
 
 	RuiSetFloat( rui, "depth", depth )
 	RuiSetFloat3( rui, "infoTextColorRGB", color / 255.0 )
