@@ -317,6 +317,7 @@ void function SurvivalQuickInventory_OnUpdate()
 
 	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
 		RunClientScript( "UICallback_UpdateInventoryUpgrade", Hud_GetChild( file.mainInventoryPanel, "UpgradeChoice" + i ) )
+	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ), Hud_GetChild( file.mainInventoryPanel, "SlingName" ) )
 
 	foreach ( button in file.equipmentButtons )
 	{
@@ -409,8 +410,22 @@ void function OnInventoryUpgradeClick( var button )
 		RunClientScript( "UpgradeCore_SelectOption", int( Hud_GetScriptID( button ) ) )
 }
 
+void function OnSlingClick( var button )
+{
+	if ( IsFullyConnected() )
+		RunClientScript( "UICallback_SwapSling", false )
+}
+
+void function OnSlingClickRight( var button )
+{
+	if ( IsFullyConnected() )
+		RunClientScript( "UICallback_SwapSling", true )
+}
+
 void function InitMainInventoryPanel( var panel )
 {
+	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICK, OnSlingClick )
+	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICKRIGHT, OnSlingClickRight )
 	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
 		Hud_AddEventHandler( Hud_GetChild( panel, "UpgradeChoice" + i ), UIE_CLICK, OnInventoryUpgradeClick )
 	array<var> buttons = GetElementsByClassname( GetParentMenu( panel ), "SurvivalEquipment" )

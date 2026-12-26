@@ -13,6 +13,40 @@ Resource/UI/menus/panels/survival_main_inventory.res
         proportionalToParent    1
     }
 
+    SlingWeapon
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+        visible                 0
+        rightClickEvents        1
+        wide                    94
+        tall                    120
+        xpos                    12
+        ypos                    0
+        zpos                    20
+        navUp                   MainWeapon1
+        navDown                 GadgetSlot
+        navLeft                 MainWeapon1
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   LEFT
+        pin_to_sibling_corner   RIGHT
+    }
+
+    SlingName
+    {
+        ControlName             Label
+        visible                 0
+        enabled                 0
+        wide                    206
+        tall                    32
+        textAlignment           west
+        xpos                    0
+        ypos                    0
+        pin_to_sibling          SlingWeapon
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   BOTTOM_LEFT
+    }
+
     UpgradeChoice0
     {
         ControlName             RuiButton
@@ -429,6 +463,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         navUp                   MainWeapon1_Barrel
         navDown                 GridButton0x0
         navLeft                 MainWeapon0
+        navRight                SlingWeapon
 
         xpos                    40
         ypos                    -80

@@ -36,6 +36,8 @@ global function UICallback_PingInventoryItem
 
 global function UICallback_UpdateEquipmentButton
 global function UICallback_UpdateInventoryUpgrade
+global function UICallback_UpdateSling
+global function UICallback_SwapSling
 global function UICallback_OnEquipmentButtonAction
 global function UICallback_OnEquipmentButtonAltAction
 global function UICallback_PingEquipmentItem
@@ -840,6 +842,54 @@ int function GetCommsActionForBackpackItem( var button, int position )
 	//
 
 	return eCommsAction.BLANK
+}
+
+
+void function UICallback_UpdateSling( var button, var label )
+{
+	entity player = GetLocalClientPlayer()
+	bool show = IsAlive( player ) && player == GetLocalViewPlayer() && DoesPlayerHaveWeaponSling( player )
+	Hud_SetVisible( button, show )
+	Hud_SetVisible( label, show )
+	if ( !show )
+		return
+
+	entity weapon = GetPlayerSlingWeapon( player )
+	bool inUlt = IsBallisticUltActive( player )
+	asset icon = $"rui/hud/legend_upgrades/upgrade_ballistic_sling"
+	string title = Localize( "#SLING_EMPTY" )
+	int tier = eLootTier.NONE
+	if ( IsValid( weapon ) )
+	{
+		LootData data = SURVIVAL_Loot_GetLootDataByRef( weapon.GetWeaponClassName() )
+		icon = data.hudIcon
+		title = Localize( "#PAS_WEAPON_SLING" ) + "  " + Localize( data.pickupString )
+		tier = inUlt ? eLootTier.LEGENDARY : SURVIVAL_GetLootDataFromWeapon( weapon ).tier
+	}
+
+	Hud_SetText( label, title )
+	Hud_SetLocked( button, inUlt )
+	var rui = Hud_GetRui( button )
+	RuiSetImage( rui, "iconImage", icon )
+	RuiSetInt( rui, "lootTier", tier )
+
+	ToolTipData tip
+	tip.titleText = title
+	tip.descText = Localize( "#PAS_WEAPON_SLING_DESC" )
+	tip.tooltipStyle = eTooltipStyle.DEFAULT
+	if ( !inUlt )
+	{
+		tip.actionHint1 = Localize( "#LOOT_SWAP", Localize( "#MENU_WEAPON_SLOT_CONSOLE0" ) )
+		tip.actionHint2 = Localize( "%[X_BUTTON|MOUSE2]%" ) + " " + Localize( "#PROMPT_SWAP" ) + " - " + Localize( "#MENU_WEAPON_SLOT_CONSOLE1" )
+	}
+	Hud_SetToolTipData( button, tip )
+}
+
+void function UICallback_SwapSling( bool secondSlot )
+{
+	entity player = GetLocalClientPlayer()
+	if ( IsAlive( player ) && player == GetLocalViewPlayer() && DoesPlayerHaveWeaponSling( player ) && !IsBallisticUltActive( player ) )
+		LegendServerCall_Send_Int( "ClientCallback_Sur_SlingToMainWeaponSlot", secondSlot ? WEAPON_INVENTORY_SLOT_PRIMARY_1 : WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 }
 
 

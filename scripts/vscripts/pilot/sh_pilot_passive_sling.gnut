@@ -55,8 +55,6 @@ void function ShPassiveSling_Init()
 			AddCallback_OnPassiveChanged( ePassives.PAS_TAC_UPGRADE_THREE, PassiveSlingUpgrade_OnPassiveChanged )
 			AddCallback_OnPassiveChanged( ePassives.PAS_MOD_UPGRADE_ONLY, PassiveSlingUpgrade_OnPassiveChanged )
 
-			//UpgradeCore_AddCallback_OnPlayerLevelUp( Callback_Sling_PlayerLeveledUp )
-
 	#endif
 
 	#if CLIENT
@@ -156,12 +154,12 @@ string function GetSlingWeaponRefForPlayerUpgradeLevel( entity player, string ba
 
 	if( PlayerHasPassive( player, ePassives.PAS_PAS_UPGRADE_ONE ) )
  	{
-		int curLevel = UpgradeCore_GetPlayerLevel( player )
+		int curLevel = UpgradeCore_GetSelectedUpgrades( player ).len()
 	 	if( curLevel >= 2 && SURVIVAL_Loot_IsRefValid( baseWeaponRef + WEAPON_LOCKEDSET_SUFFIX_PURPLESET ) )
 	 	{
 			retString = baseWeaponRef + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
 	 	}
-	 	else if( curLevel == 1 )
+		else if( curLevel == 1 && SURVIVAL_Loot_IsRefValid( baseWeaponRef + WEAPON_LOCKEDSET_SUFFIX_BLUESET ) )
 	 	{
 			retString = baseWeaponRef + WEAPON_LOCKEDSET_SUFFIX_BLUESET
 	 	}
@@ -379,44 +377,12 @@ void function OnClientConnectionRestored( entity player )
 
 void function PassiveSlingUpgrade_OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
 {
-	if( !DoesPlayerHaveWeaponSling( player ) )
+	if ( !nowHas || !DoesPlayerHaveWeaponSling( player ) || !PlayerHasPassive( player, ePassives.PAS_PAS_UPGRADE_ONE ) || IsBallisticUltActive( player ) )
 		return
 
-	if ( !PlayerHasPassive( player, ePassives.PAS_PAS_UPGRADE_ONE ) )
-		return
-
-	if( nowHas )
-	{
-		if ( !IsPlayerWeaponSlingEmpty( player ) )
-		{
-			bool playerIsHoldingSling = IsPlayerHoldingSlingWeapon( player )
-
-			string weaponRefToGive = GetStoredPreSlingWeaponRefForPlayer( player )
-			entity slingWeapon = GetPlayerSlingWeapon( player )
-			if( weaponRefToGive == "" )
-				SetStoredPreSlingWeaponRefForPlayer( player, slingWeapon.GetWeaponClassName() )
-
-			player.TakeWeaponByEntNow( slingWeapon )
-
-			GivePlayerSlingWeaponByRef( player, GetStoredPreSlingWeaponRefForPlayer( player ), playerIsHoldingSling )
-		}
-	}
-}
-
-void function Callback_Sling_PlayerLeveledUp( entity player, int newLevel )
-{
-	if( !DoesPlayerHaveWeaponSling( player ) )
-		return
-
-	if ( PlayerHasPassive( player, ePassives.PAS_PAS_UPGRADE_ONE ) )
-	{
-		bool holdingSlingWeapon = IsPlayerHoldingSlingWeapon( player )
-		if ( !IsPlayerWeaponSlingEmpty( player ) )
-		{
-			player.TakeWeaponByEntNow( GetPlayerSlingWeapon( player ) )
-			GivePlayerSlingWeaponByRef( player, GetStoredPreSlingWeaponRefForPlayer( player ), holdingSlingWeapon )
-		}
-	}
+	entity weapon = GetPlayerSlingWeapon( player )
+	if ( IsValid( weapon ) )
+		GivePlayerSlingWeaponByRef( player, weapon.GetWeaponClassName(), IsPlayerHoldingSlingWeapon( player ), weapon.GetWeaponPrimaryClipCount() )
 }
 
 #endif //SERVER
@@ -496,13 +462,18 @@ void function TrackSlingRui( entity player )
 	player.EndSignal( "OnDeath", "OnDestroy" )
 
 	entity cachedSlingWeapon = GetPlayerSlingWeapon( player )
+	bool cachedUlt = IsBallisticUltActive( player )
 	while ( file.slingPassiveRui != null && IsValid( player ) )
 	{
 		entity slingWeapon = GetPlayerSlingWeapon( player )
-		if ( slingWeapon != cachedSlingWeapon )
+		bool inUlt = IsBallisticUltActive( player )
+		if ( slingWeapon != cachedSlingWeapon || inUlt != cachedUlt )
 		{
 			UpdateSlingPassiveRui( player )
 			cachedSlingWeapon = slingWeapon
+			cachedUlt = inUlt
+			if ( player == GetLocalClientPlayer() && Survival_IsInventoryOpen() )
+				ServerCallback_RefreshInventory()
 		}
 
 		WaitFrame()
@@ -517,6 +488,9 @@ void function UpdateSlingPassiveRui( entity player )
 	}
 
 	entity slingWeapon = GetPlayerSlingWeapon( player )
+	bool inUlt = IsBallisticUltActive( player )
+	RuiSetBool( file.slingPassiveRui, "isInUlt", inUlt )
+	RuiSetFloat( file.slingPassiveRui, "imageSaturation", IsValid( slingWeapon ) ? 1.0 : 0.0 )
 
 	if ( IsValid( slingWeapon ) )
 	{
@@ -528,17 +502,7 @@ void function UpdateSlingPassiveRui( entity player )
 		vector weaponIconColor = < 1.0, 1.0, 1.0 >
 		vector backgroundColor =  < 0.5, 0.5, 0.5 >
 
-		if( false )
-		{
-			ammoTypeRef = AmmoType_GetRefFromIndex( slingWeapon.GetWeaponAmmoPoolType() )
-
-			LootData ammoData = SURVIVAL_Loot_GetLootDataByRef( ammoTypeRef )
-			ammoColor = GetAmmoColorByType( ammoTypeRef )
-			ammoIcon = ammoData.hudIcon
-			backgroundColor = ammoColor
-		}
-
-		if( SURVIVAL_Loot_IsRefValid( ammoTypeRef ) && true)
+		if ( SURVIVAL_Loot_IsRefValid( ammoTypeRef ) )
 		{
 			LootData ammoData = SURVIVAL_Loot_GetLootDataByRef( ammoTypeRef )
 			ammoIcon = ammoData.hudIcon
@@ -552,13 +516,12 @@ void function UpdateSlingPassiveRui( entity player )
 			backgroundColor = ammoColor
 		}
 
-		if ( data.tier > 2 )
+		if ( inUlt || data.tier > 2 )
 		{
-			ammoColor = SrgbToLinear( <1, 0.91765, 0.15294> )
-			backgroundColor = <1, 0.91765, 0.15294>
+			ammoColor = <1, 0.91765, 0.15294>
+			backgroundColor = SrgbToLinear( ammoColor )
 		}
 
-		RuiSetBool( file.slingPassiveRui, "isInUlt", IsBallisticUltActive( player ) )
 		RuiSetImage( file.slingPassiveRui, "weaponIcon", data.hudIcon )
 		RuiSetFloat3( file.slingPassiveRui, "ammoColor", SrgbToLinear( ammoColor ) )
 		RuiSetFloat3( file.slingPassiveRui, "weaponIconColor", weaponIconColor )
@@ -590,7 +553,7 @@ void function UpdateSlingPassiveRui( entity player )
 		RuiSetImage( file.slingPassiveRui, "weaponIcon", $"" )
 		RuiSetFloat3( file.slingPassiveRui, "ammoColor", ( < 1.0, 1.0, 1.0 > ) )
 		RuiSetImage( file.slingPassiveRui, "ammoIcon", $"rui/hud/gametype_icons/survival/sur_ammo_blank" )
-		RuiSetFloat( file.slingPassiveRui, "imageSaturation", 0.0 )
+		RuiSetFloat3( file.slingPassiveRui, "backgroundColor", <0.5, 0.5, 0.5> )
 
 		RuiSetFloat( file.slingPassiveRui, "stockAmmoFrac", 0.0 )
 		RuiSetFloat( file.slingPassiveRui, "clipAmmoFrac", 0.0 )
@@ -600,8 +563,7 @@ void function UpdateSlingPassiveRui( entity player )
 		RuiSetBool( file.slingPassiveRui, "isMastered", false )
 	}
 
-	if( SURVIVAL_GetPrimaryWeapons( player ).len() <= 0 )
-		RuiSetBool( file.slingPassiveRui, "hasMainWeapon", false )
+	RuiSetBool( file.slingPassiveRui, "hasMainWeapon", SURVIVAL_GetPrimaryWeapons( player ).len() > 0 )
 
 	RuiSetBool( file.slingPassiveRui, "hasSlingWeapon", !IsPlayerWeaponSlingEmpty( player ) )
 
