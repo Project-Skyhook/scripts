@@ -1087,6 +1087,8 @@ void function CodeCallback_OnJetDriveDoubleJump( entity player )
 	StopSoundOnEntity( player, JET_DRIVE_LAUNCH_END_1P )
 
 	#if SERVER
+		// Scripted thrust bypasses the movement event that starts the double jump.
+		player.Anim_PlayGesture( "ACT_MP_DOUBLEJUMP", -1.0, -1.0, 0.0 )
 		thread DoubleJump_Thread( player , 10 )
 	#endif
 }
