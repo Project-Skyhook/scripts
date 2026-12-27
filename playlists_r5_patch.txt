@@ -1558,6 +1558,7 @@ playlists
 				mp_rr_olympus                                  1
 				mp_rr_olympus_tt                               1
 				mp_rr_tropic_island                            1
+				mp_rr_tropic_island_mu2                        1
 				mp_rr_aqueduct                                 1
 				mp_rr_arena_composite                          1
 				mp_rr_arena_habitat                            1
@@ -1654,6 +1655,7 @@ playlists
 				mp_rr_olympus                                  1
 				mp_rr_olympus_tt                               1
 				mp_rr_tropic_island                            1
+				mp_rr_tropic_island_mu2                        1
 				mp_rr_aqueduct                                 1
 				mp_rr_arena_composite                          1
 				mp_rr_arena_habitat                            1

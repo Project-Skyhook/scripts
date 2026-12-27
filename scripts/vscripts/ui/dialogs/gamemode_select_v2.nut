@@ -123,6 +123,7 @@ string function Gm_GetDisplayNameForMapKey( string mapKey )
 	if ( mapKey == "mp_rr_olympus" )                  return "Olympus"
 	if ( mapKey == "mp_rr_olympus_tt" )               return "Olympus Fight Night"
 	if ( mapKey == "mp_rr_tropic_island" )            return "Storm Point"
+	if ( mapKey == "mp_rr_tropic_island_mu2" )        return "Storm Point (MU2)"
 	if ( mapKey == "mp_rr_aqueduct" )                 return "Overflow"
 	if ( mapKey == "mp_rr_party_crasher" )            return "Party Crasher"
 	if ( mapKey == "mp_rr_arena_phase_runner" )       return "Phase Runner"

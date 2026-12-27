@@ -61,6 +61,7 @@ global table<string, string> MapNames = {
 	[ "mp_rr_olympus" ] = "Olympus",
 	[ "mp_rr_olympus_tt" ] = "Olympus Town Takeover",
 	[ "mp_rr_tropic_island" ] = "Storm Point",
+	[ "mp_rr_tropic_island_mu2" ] = "Storm Point (MU2)",
 	[ "mp_lobby" ] = "Lobby"
 }
 
