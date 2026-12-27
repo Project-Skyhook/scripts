@@ -1,4 +1,10 @@
 global function ServerCallback_Skyhook_CacheLastMatch
+global function ServerCallback_Skyhook_CacheSquadMember
+
+struct
+{
+	string squadRows = ""
+} file
 
 string function SkyhookClient_EscapeJson( string s )
 {
@@ -40,6 +46,29 @@ string function SkyhookClient_GetLegendRef( entity player )
 	return "character_wraith"
 }
 
+void function ServerCallback_Skyhook_CacheSquadMember( bool first, entity m, int mKills, int mDamage, int mSurv, int mRev, int mResp, int uidHigh, int uidLow )
+{
+	if ( first )
+		file.squadRows = ""
+	if ( !IsValid( m ) )
+		return
+
+	string uid = (uidHigh == 0 && uidLow == 0) ? "" : format( "%08d%09d", uidHigh, uidLow )
+	string mChar = SkyhookClient_GetCharacterGuid( m )
+	if ( file.squadRows != "" )
+		file.squadRows += ","
+	file.squadRows += "{"
+	file.squadRows += "\"name\":\"" + SkyhookClient_EscapeJson( m.GetPlayerName() ) + "\","
+	file.squadRows += "\"character_guid\":\"" + SkyhookClient_EscapeJson( mChar ) + "\","
+	file.squadRows += "\"platform_uid\":\"" + uid + "\","
+	file.squadRows += "\"kills\":" + mKills + ","
+	file.squadRows += "\"damage\":" + mDamage + ","
+	file.squadRows += "\"survival_sec\":" + mSurv + ","
+	file.squadRows += "\"revives\":" + mRev + ","
+	file.squadRows += "\"respawns\":" + mResp
+	file.squadRows += "}"
+}
+
 void function ServerCallback_Skyhook_CacheLastMatch( int packedPlacement, int packedCombat, int damage, int packedSupport, int survivalSec, int prevXP, int xpEarned, int prevRP, int newRP )
 {
 	entity player = GetLocalClientPlayer()
@@ -58,6 +87,7 @@ void function ServerCallback_Skyhook_CacheLastMatch( int packedPlacement, int pa
 	int assists      = (packedCombat >> 16) & 255
 	int revives      = packedSupport & 255
 	int respawns     = (packedSupport >> 8) & 255
+	int deaths       = packedSupport >> 18
 	bool won         = ((packedSupport >> 16) & 1) != 0
 	bool isRanked    = ((packedSupport >> 17) & 1) != 0
 
@@ -111,36 +141,8 @@ void function ServerCallback_Skyhook_CacheLastMatch( int packedPlacement, int pa
 	xpMatchJson += "]"
 	xpCountJson += "]"
 
-	array<entity> teamMembers = [ player ]
-	foreach ( entity mate in GetPlayerArrayOfTeam( player.GetTeam() ) )
-	{
-		if ( IsValid( mate ) && mate != player && teamMembers.len() < 3 )
-			teamMembers.append( mate )
-	}
-
-	string squadJson = "["
-	for ( int k = 0; k < teamMembers.len(); k++ )
-	{
-		entity m = teamMembers[k]
-		int mKills = (m == player) ? kills : m.GetPlayerNetInt( "kills" )
-		int mDamage = (m == player) ? damage : 0
-		int mRev = (m == player) ? revives : 0
-		int mResp = (m == player) ? respawns : 0
-		string mChar = SkyhookClient_GetCharacterGuid( m )
-		if ( k > 0 )
-			squadJson += ","
-		squadJson += "{"
-		squadJson += "\"name\":\"" + SkyhookClient_EscapeJson( m.GetPlayerName() ) + "\","
-		squadJson += "\"character_guid\":\"" + SkyhookClient_EscapeJson( mChar ) + "\","
-		squadJson += "\"platform_uid\":\"\","
-		squadJson += "\"kills\":" + mKills + ","
-		squadJson += "\"damage\":" + mDamage + ","
-		squadJson += "\"survival_sec\":" + survivalSec + ","
-		squadJson += "\"revives\":" + mRev + ","
-		squadJson += "\"respawns\":" + mResp
-		squadJson += "}"
-	}
-	squadJson += "]"
+	string squadJson = "[" + file.squadRows + "]"
+	file.squadRows = ""
 
 	string summaryJson = "{"
 	summaryJson += "\"source\":\"client\","
@@ -156,6 +158,7 @@ void function ServerCallback_Skyhook_CacheLastMatch( int packedPlacement, int pa
 	summaryJson += "\"total_players\":" + totalPlayers + ","
 	summaryJson += "\"won\":" + (won ? "true" : "false") + ","
 	summaryJson += "\"kills\":" + kills + ","
+	summaryJson += "\"deaths\":" + deaths + ","
 	summaryJson += "\"assists\":" + assists + ","
 	summaryJson += "\"knockdowns\":" + knockdowns + ","
 	summaryJson += "\"damage\":" + damage + ","

@@ -1542,6 +1542,12 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 				mKills = m.GetPlayerNetInt( "kills" )
 			}
 
+			// Send the same ordered rows as the host cache. Steam IDs do not fit in a script int.
+			int uidHigh = mUid == "" ? 0 : mUid.slice( 0, 8 ).tointeger()
+			int uidLow = mUid == "" ? 0 : mUid.slice( 8 ).tointeger()
+			Remote_CallFunction_NonReplay( p, "ServerCallback_Skyhook_CacheSquadMember",
+				k == 0, m, mKills, mDamage, mSurv, mRev, mResp, uidHigh, uidLow )
+
 			if ( k > 0 )
 				squadJson += ","
 			squadJson += "{"
@@ -1607,7 +1613,7 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 
 		SkyhookStats_RecordLastMatchJson( summaryJson )
 
-		// Pack all post-game fields cleanly into 9 bounded int args for remote clients
+		// Pack personal stats into nine bounded integer arguments.
 		int cPlace   = SkyhookPersistence_ClampInt( placement, 1, 64 )
 		int cSquads  = SkyhookPersistence_ClampInt( totalSquads, 1, 64 )
 		int cPlayers = SkyhookPersistence_ClampInt( totalPlayers, 1, 64 )
@@ -1619,7 +1625,7 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 
 		int packedPlacement = cPlace | (cSquads << 8) | (cPlayers << 16)
 		int packedCombat    = cKills | (cDooms << 8) | (cAssists << 16)
-		int packedSupport   = cRev | (cResp << 8) | ((won ? 1 : 0) << 16) | ((isRanked ? 1 : 0) << 17)
+		int packedSupport   = cRev | (cResp << 8) | ((won ? 1 : 0) << 16) | ((isRanked ? 1 : 0) << 17) | (SkyhookPersistence_ClampInt( tr.deaths, 0, 8191 ) << 18)
 
 		Remote_CallFunction_NonReplay( p, "ServerCallback_Skyhook_CacheLastMatch",
 			packedPlacement,

@@ -500,6 +500,7 @@ void function RemoteFunctions_Init_Begin()
 	Remote_RegisterClientFunction( "ServerCallback_SyncedMeleeDone" )
 
 	Remote_RegisterClientFunction( "ServerCallback_SetWeaponPreviewState", "bool" )
+	Remote_RegisterClientFunction( "ServerCallback_Skyhook_CacheSquadMember", "bool", "entity", "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, 99999999, "int", 0, 999999999 )
 	Remote_RegisterClientFunction( "ServerCallback_Skyhook_CacheLastMatch", "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, 50000, "int", 0, INT_MAX, "int", 0, 10000, "int", 0, 10000000, "int", 0, 50000, "int", 0, 1000000, "int", 0, 1000000 )
 
 	if ( !IsLobby() )
