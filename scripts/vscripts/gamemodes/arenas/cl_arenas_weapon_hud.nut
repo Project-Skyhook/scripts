@@ -340,7 +340,6 @@ var function Arenas_CreateSentinelChargeBar( var rui, bool rampage )
 	RuiSetFloat3( rui, "chargedAmmoOverrideColor", SrgbToLinear( (rampage ? <255,157,30> : SENTINEL_ENERGIZED_COLOR) / 255.0 ) )
 	RuiSetImage( rui, "chargedAmmoIconOverride", $"rui/hud/gametype_icons/survival/sur_ammo_sniper_charged" )
 	RuiSetImage( chargeRui, "chargeIcon", rampage ? $"rui/ordnance_icons/grenade_incendiary" : $"rui/hud/loot/loot_stim_shield_small" )
-	RuiSetFloat3( chargeRui, "ammoColor", SrgbToLinear( ammoColors[rampage ? "highcal" : "sniper"] ) )
 	RuiSetBool( chargeRui, "showChargeBar", true )
 	RuiSetBool( chargeRui, "showChargeBarBorder", true )
 	RuiSetBool( chargeRui, "showChargeIcon", true )
@@ -407,6 +406,7 @@ void function Arenas_UpdateSentinelChargeBar( var rui, var chargeRui, entity pla
 		}
 		RuiSetBool( rui, "showChargedAmmoOverride", energized )
 
+		RuiSetFloat3( chargeRui, "ammoColor", rampage && energized ? barLeft : SrgbToLinear( ammoColors[rampage ? "highcal" : "sniper"] ) )
 		RuiSetString( chargeRui, "chargeBarTextLeft", label )
 		RuiSetString( chargeRui, "chargeBarTextLeftLong", hint )
 		RuiSetBool( chargeRui, "showChargeProgressBar", energizing || energized )
