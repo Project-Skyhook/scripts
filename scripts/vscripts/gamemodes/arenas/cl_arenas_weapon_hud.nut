@@ -468,6 +468,9 @@ void function Arenas_ClearWeaponHud( var rui, entity player )
 	RuiSetBool( rui, "isWeaponAmped", false )
 	RuiSetBool( rui, "sightDisabled", false )
 	RuiSetImage( rui, "hudIcon", $"" )
+	RuiSetImage( rui, "hudOverrideIcon", $"" )
+	RuiSetBool( rui, "useHudOverrideIcon", false )
+	RuiSetBool( rui, "hideInfiniteAmmoSymbol", false )
 	RuiSetImage( rui, "ammoIcon", $"rui/hud/gametype_icons/survival/sur_ammo_blank" )
 	foreach ( string name in ["maxMagAmmo", "maxAmmo", "clipAmmoFrac", "remainingAmmoFrac", "lifetimeShots", "ammoRegenRate"] )
 		RuiSetFloat( rui, name, 0.0 )
@@ -492,9 +495,15 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	string weaponClass = weapon.GetWeaponClassName()
 	bool isMobileSheila = weaponClass == MOBILE_HMG_WEAPON_NAME
 	bool isSheila = isMobileSheila || weaponClass == MOUNTED_TURRET_WEAPON_NAME
-	bool isAbility = UsesAbilityWeaponHud( weapon )
+	bool isSniperUlt = weaponClass == SNIPERULT_WEAPON_NAME
+	// Only change the displayed tabs. The player's primary slots stay equipped.
+	if ( UsesAbilityWeaponHud( weapon ) )
+	{
+		primary = isSniperUlt ? null : weapon
+		secondary = isSniperUlt ? weapon : null
+	}
 	int selectedTab = -1
-	if ( isAbility || weapon == primary )
+	if ( weapon == primary )
 		selectedTab = 0
 	else if ( weapon == secondary )
 		selectedTab = 1
@@ -509,10 +518,10 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	file.debugWeaponTabSelected = selectedTab
 	file.debugWeaponName = Arenas_WeaponHudName( weapon )
 #endif
-	RuiSetString( rui, "weaponNameTab0", Arenas_WeaponHudName( isAbility ? weapon : primary ) )
-	RuiSetString( rui, "weaponNameTab1", Arenas_WeaponHudName( isAbility ? null : secondary ) )
-	RuiSetFloat3( rui, "ammoColorTab0", Arenas_WeaponHudColor( isAbility ? weapon : primary ) )
-	RuiSetFloat3( rui, "ammoColorTab1", Arenas_WeaponHudColor( isAbility ? null : secondary ) )
+	RuiSetString( rui, "weaponNameTab0", Arenas_WeaponHudName( primary ) )
+	RuiSetString( rui, "weaponNameTab1", Arenas_WeaponHudName( secondary ) )
+	RuiSetFloat3( rui, "ammoColorTab0", Arenas_WeaponHudColor( primary ) )
+	RuiSetFloat3( rui, "ammoColorTab1", Arenas_WeaponHudColor( secondary ) )
 	RuiSetFloat3( rui, "ammoColor", ammoColor )
 	RuiSetBool( rui, "sightDisabled", Akimbo_IsWeapon( weapon ) && weapon.GetScriptInt0() == 0 )
 	RuiSetBool( rui, "ammoPoolVisible", weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
@@ -528,6 +537,9 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiTrackFloat( rui, "reviveEndTime", player, RUI_TRACK_SCRIPT_NETWORK_VAR, GetNetworkedVariableIndex( "reviveEndTime" ) )
 	asset hudIcon = isSheila ? $"rui/weapon_icons/weapon_rampart_turret" : Akimbo_GetHudIcon( weapon )
 	RuiSetImage( rui, "hudIcon", hudIcon )
+	RuiSetImage( rui, "hudOverrideIcon", isSniperUlt ? $"rui/weapon_icons/r5/weapon_vantage_sentinel" : $"" )
+	RuiSetBool( rui, "useHudOverrideIcon", isSniperUlt )
+	RuiSetBool( rui, "hideInfiniteAmmoSymbol", isSniperUlt )
 
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
 	int weaponTier = isSheila ? eLootTier.EPIC : data.tier
@@ -542,7 +554,9 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiSetFloat3( rui, "ammoGlowColor", locked || isSheila ? rarityColor : ammoColor )
 	RuiSetInt( rui, "attachmentLockPips", locked && weaponTier < 5 ? weaponTier : 0 )
 	asset ammoIcon = data.fakeAmmoIcon
-	if ( isSheila )
+	if ( isSniperUlt )
+		ammoIcon = $"rui/hud/gametype_icons/survival/sur_ammo_sniper_charged"
+	else if ( isSheila )
 		ammoIcon = $"rui/hud/gametype_icons/survival/sur_ammo_rampart_hmg"
 	else if ( Car_IsWeapon( weapon ) )
 		ammoIcon = SURVIVAL_Loot_GetLootDataByRef( Car_GetActiveAmmoRef( weapon ) ).hudIcon
@@ -727,6 +741,8 @@ vector function Arenas_WeaponHudColor( entity weapon )
 	if ( !IsValid( weapon ) )
 		return <0,0,0>
 	string weaponClass = weapon.GetWeaponClassName()
+	if ( weaponClass == SNIPERULT_WEAPON_NAME )
+		return <0.1, 0.35, 1.0>
 	if ( weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME )
 		return SrgbToLinear( GetKeyColor( COLORID_FRAME_LOOT_TIER0 + eLootTier.EPIC ) / 255.0 )
 	if ( Car_IsWeapon( weapon ) )
