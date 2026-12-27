@@ -49,6 +49,8 @@ void function SURVIVAL_LootDistribution_InitShared()
 
             LootDistro ld = NewLootDistro(entryRef, entryDistribution)
             distributions.push(ld)
+            if ( entryRef == "mp_weapon_sniper" )
+                distributions.push( NewLootDistro( "mp_weapon_bow", entryDistribution ) )
         }
         if(groupRef != "") //Found a group header, accumulate anything so far into the previous group 
         {

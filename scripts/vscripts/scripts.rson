@@ -874,6 +874,7 @@ Scripts:
 	weapons/mp_weapon_car.nut
 	weapons/mp_weapon_nemesis.nut
 	weapons/mp_weapon_3030.nut
+	weapons/mp_weapon_bow.nut
 	weapons/sh_silence.gnut
 	weapons/mp_ability_silence.nut
 	weapons/mp_ability_revenant_death_totem.nut

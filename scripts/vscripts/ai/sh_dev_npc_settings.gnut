@@ -122,6 +122,7 @@ void function SetupWeapons()
 	SetupDevCommand( "Marksman: G7 Scout", "give mp_weapon_g2" )
 	SetupDevCommand( "Marksman: Triple Take", "give mp_weapon_doubletake" )
 	SetupDevCommand( "Marksman: 30-30 Repeater", "give mp_weapon_3030" )
+	SetupDevCommand( "Marksman: Bocek Compound Bow", "give mp_weapon_bow" )
 
 	// Shotguns
 	SetupDevCommand( "Shotgun: EVA-8 Auto", "give mp_weapon_shotgun" )
