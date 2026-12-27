@@ -233,6 +233,7 @@ void function OnGRXStateChanged()
 	array<var> alwaysEnabled = [
 		GetPanel( "CharactersPanel" ),
 		GetPanel( "ArmoryPanel" ),
+		GetPanel( "MeleePanel" ),
 		GetPanel( "ServerBrowserPanel" ),
 	]
 

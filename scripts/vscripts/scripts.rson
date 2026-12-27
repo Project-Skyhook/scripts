@@ -750,6 +750,7 @@ Scripts:
 	ui/lobby_panel_play.nut
 	ui/lobby_panel_characters.nut
 	ui/lobby_panel_armory.nut
+	ui/lobby_panel_melee.nut
 	ui/menu_weapon_mastery.nut
 
 	ui/lobby_panel_store.nut
