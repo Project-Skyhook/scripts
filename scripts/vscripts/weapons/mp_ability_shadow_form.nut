@@ -1215,17 +1215,31 @@ void function ShadowForm_TimerThink( entity player )
 {
 	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "ShadowForm_EndShadowScreenFx" )
 
-	var rui = CreateFullscreenRui( $"ui/shadow_form_time_bar.rpak", HUD_Z_BASE )
+	// Leave a margin above the bar without moving the compass or other HUD elements.
+	UISize screen = GetScreenSize()
+	var topology = RuiTopology_CreatePlane( <0, screen.height * 0.01, 0>, <screen.width, 0, 0>, <0, screen.height, 0>, false )
+	var rui = RuiCreate( $"ui/shadow_form_time_bar.rpak", topology, RUI_DRAW_POSTEFFECTS, HUD_Z_BASE )
 	OnThreadEnd(
-		function() : ( rui )
+		function() : ( rui, topology )
 		{
 			RuiDestroyIfAlive( rui )
+			RuiTopology_Destroy( topology )
 		}
 	)
 
+	UISize resolution = GetCurrentVirtualScreenSize( true )
+	RuiSetResolution( rui, float( resolution.width ), float( resolution.height ) )
 	RuiTrackFloat( rui, "timeRemaining", player, RUI_TRACK_STATUS_EFFECT_TIME_REMAINING, eStatusEffect.shadow_form )
 	while ( player == GetLocalViewPlayer() && IsInForgedShadows( player ) )
 	{
+		UISize current = GetScreenSize()
+		if ( current.width != screen.width || current.height != screen.height )
+		{
+			screen = current
+			RuiTopology_UpdatePos( topology, <0, screen.height * 0.01, 0>, <screen.width, 0, 0>, <0, screen.height, 0> )
+			resolution = GetCurrentVirtualScreenSize( true )
+			RuiSetResolution( rui, float( resolution.width ), float( resolution.height ) )
+		}
 		MpAbilityShadowForm_PopulateRui( player, rui )
 		WaitFrame()
 	}
