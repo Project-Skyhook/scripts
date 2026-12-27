@@ -17,7 +17,7 @@
         ypos                    96
         columns                 1
         rows                    12
-        buttonSpacing           6
+        buttonSpacing           10
         scrollbarSpacing        6
         scrollbarOnLeft         0
         visible                 1
@@ -28,7 +28,7 @@
         {
             rui                     "ui/generic_item_button.rpak"
             clipRui                 1
-            wide                    440
+            wide                    350
             tall                    50
             cursorVelocityModifier  0.7
             rightClickEvents        1
@@ -37,6 +37,18 @@
             sound_accept            ""
             sound_deny              ""
         }
+    }
+
+    FistsImage
+    {
+        ControlName             RuiPanel
+        xpos                    0
+        ypos                    0
+        wide                    960
+        tall                    540
+        visible                 0
+        enabled                 0
+        rui                     "ui/rtk_image.rpak"
     }
 
     ModelRotateMouseCapture

@@ -685,6 +685,7 @@ Scripts:
 [
 	ui/ui_vscript.gnut
 	ui/ui_utility.gnut
+	ui/rtk_panel.nut
 	ui/combo_buttons.nut
 	ui/_tabs.nut
 	ui/_footer.nut
