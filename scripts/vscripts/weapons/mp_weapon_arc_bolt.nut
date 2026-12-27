@@ -7,8 +7,6 @@ global function OnWeaponTossReleaseAnimEvent_arc_bolt
 global function OnProjectileCollision_arc_bolt
 
 #if SERVER
-global function CodeCallback_OnTetherRemoveApex
-
 global function ArcBolt_IsBoltPlanted
 #elseif CLIENT
 global function ArcBolt_ServerToClient_NewTetherAdded
@@ -59,7 +57,6 @@ const asset ARC_BOLT_TETHER_ANCHOR = $"mdl/weapons_r5/misc_ash_glaive/ash_glaive
 
 // ORGANIZATION AND DEBUG
 const string SIGNAL_TETHER_CREATED = "ArcBolt_TetherCreated"
-const string SIGNAL_TETHER_REMOVED = "ArcBolt_TetherRemoved"
 const string SIGNAL_KILL_CRAWL_FX = "ArcBolt_ArcEffectCreated"
 
 const bool DEBUG_CONNECT_POINT 	= false  // false/true Debug view of octodad points
@@ -127,7 +124,6 @@ struct boltState
 struct
 {
 	#if SERVER
-		table<entity, entity>    ownerToBoltTable
 		table<entity, boltState> boltStateTable
 
 		bool  hasSettingsData
@@ -195,7 +191,6 @@ void function MpWeaponArcBolt_Init()
 	file.tetherRadiusSqr                = file.tetherRadius * file.tetherRadius
 
 	RegisterSignal( SIGNAL_TETHER_CREATED )
-	RegisterSignal( SIGNAL_TETHER_REMOVED )
 	RegisterSignal( SIGNAL_KILL_CRAWL_FX )
 
 	Remote_RegisterClientFunction( FUNCNAME_NEW_TETHER, "int", INT_MIN, INT_MAX, "entity" )
@@ -331,8 +326,6 @@ entity function CreateBolt( entity owner, entity weapon, WeaponFireBoltParams fi
 	#if SERVER
 		if ( IsValid( bolt ) )
 		{
-			file.ownerToBoltTable[ owner ] <- bolt
-
 			boltState state
 			state.type            = isPlanted ? eBoltType.PLANTED : eBoltType.PROJECTILE
 			file.boltStateTable[ bolt ] <- state
@@ -352,12 +345,12 @@ void function OnProjectileCollision_arc_bolt( entity projectile, vector pos, vec
 			return
 
 		entity owner = projectile.GetOwner()
-		if ( IsValid( owner ) && hitEnt == owner )
+		if ( !IsValid( owner ) || hitEnt == owner )
 			return
 
 		if ( hitEnt.IsPlayer() || hitEnt.IsNPC() && (!hitEnt.IsNonCombatAI() || hitEnt.GetClassName() == "npc_dummie" ) )
 		{
-			if ( IsEnemyTeam( hitEnt.GetTeam(), projectile.GetTeam() ) && owner in file.ownerToBoltTable )
+			if ( IsEnemyTeam( hitEnt.GetTeam(), projectile.GetTeam() ) )
 			{
 				hitEnt.TakeDamage( file.shockDamage, owner, projectile, { origin = projectile.GetOrigin(), damageSourceId = eDamageSourceId.mp_weapon_arc_bolt } )
 				return
@@ -408,6 +401,7 @@ bool function PlantBolt( DeployableCollisionParams collisionParams, entity owner
 	}
 
 	file.boltStateTable[ newBolt ].timeBeforePlanted = projectile.GetTimeSinceSpawning()
+	file.boltStateTable[ newBolt ].tetheredEntities.extend( file.boltStateTable[ projectile ].tetheredEntities )
 
 	if( PlayerHasPassive( owner, ePassives.PAS_TAC_UPGRADE_ONE ) ) //upgrade_ash_longer_tac_duration
 	{
@@ -423,7 +417,7 @@ bool function PlantBolt( DeployableCollisionParams collisionParams, entity owner
 void function UpgradedBoltEndingSoundBeep_Thread( entity owner, entity newBolt )
 {
 	EndSignal( newBolt, "OnDestroy" )
-	wait GetBoltLifetime( owner ) - ARC_BOLT_LIFETIME_NOTI_TIME_UPGRADE
+	wait max( 0.0, GetBoltLifetime( owner ) - ARC_BOLT_LIFETIME_NOTI_TIME_UPGRADE )
 	while ( true )
 	{
 		EmitSoundOnEntity( newBolt, ARC_BOLT_SOUND_END_WARNING_UPGRADE )
@@ -490,15 +484,16 @@ void function Bolt_Thread( entity bolt, entity owner, float lifetime, float acti
 	}
 
 	OnThreadEnd(
-		function() : ( bolt, boltFxArray, traceBlocker, owner )
+		function() : ( bolt, boltFxArray, traceBlocker )
 		{
-			if ( owner in file.ownerToBoltTable )
-				delete file.ownerToBoltTable[ owner ]
-
 			foreach ( fx in boltFxArray )
 			{
 				if ( IsValid( fx ) )
+				{
 					EffectStop( fx )
+					if ( IsValid( fx ) )
+						fx.Destroy()
+				}
 			}
 
 			if ( IsValid( traceBlocker ) )
@@ -507,8 +502,7 @@ void function Bolt_Thread( entity bolt, entity owner, float lifetime, float acti
 			if ( IsValid( bolt ) )
 			{
 
-				if( PlayerHasPassive( owner, ePassives.PAS_TAC_UPGRADE_ONE ) ) //upgrade_ash_longer_tac_duration
-					StopSoundOnEntity( bolt, ARC_BOLT_SOUND_TRAP_LOOP_UPGRADE )
+				StopSoundOnEntity( bolt, ARC_BOLT_SOUND_TRAP_LOOP_UPGRADE )
 
 				StopSoundOnEntity( bolt, ARC_BOLT_SOUND_PROJECTILE_LOOP )
 				StopSoundOnEntity( bolt, ARC_BOLT_SOUND_TRAP_LOOP )
@@ -526,23 +520,14 @@ void function Bolt_Thread( entity bolt, entity owner, float lifetime, float acti
 	if ( !IsValid( bolt ) || !(bolt in file.boltStateTable) )
 		return
 
-	entity radiusFxEnt
 	if ( !boltIsPlanted )
 	{
 		// These effects should be moved to the client (since we're doing some traces) but there's no great way to do that at the moment
 		// There's an initial projectile created on the client, but that gets deleted and replaced once the server projectile is created
 		// ClientCodeCallback_OnPredictedEntityRemove doesn't work anymore, and ClientCodeCallback_OnEntityCreation doesn't get called for the bolt
 		// If need be, we could try creating a lightweight entity on the server and parenting it to the bolt, and have the client play FX on that
-		CreateArcFX( bolt )
+		CreateArcFX( bolt, boltFxArray )
 	}
-
-	OnThreadEnd(
-		function() : ( radiusFxEnt )
-		{
-			if ( IsValid( radiusFxEnt ) )
-				radiusFxEnt.Destroy()
-		}
-	)
 
 	float startTime = Time()
 	if ( boltIsPlanted )
@@ -604,17 +589,17 @@ void function Bolt_Thread( entity bolt, entity owner, float lifetime, float acti
 	}
 }
 
-void function CreateArcFX( entity bolt )
+void function CreateArcFX( entity bolt, array<entity> boltFxArray )
 {
 	vector boltForward = bolt.GetForwardVector()
 
-	thread ArcConnect_Thread( bolt, <boltForward.x * 0.5, boltForward.y * 0.5, 0> + <0, 0, -1.0>, <30, 0, 0> )
-	thread ArcConnect_Thread( bolt, bolt.GetRightVector(), <30, 0, 0> )
-	thread ArcConnect_Thread( bolt, -bolt.GetRightVector(), <30, 0, 0> )
-	thread ArcConnect_Thread( bolt, bolt.GetUpVector(), <30, 0, 0> )
+	thread ArcConnect_Thread( bolt, boltFxArray, <boltForward.x * 0.5, boltForward.y * 0.5, 0> + <0, 0, -1.0>, <30, 0, 0> )
+	thread ArcConnect_Thread( bolt, boltFxArray, bolt.GetRightVector(), <30, 0, 0> )
+	thread ArcConnect_Thread( bolt, boltFxArray, -bolt.GetRightVector(), <30, 0, 0> )
+	thread ArcConnect_Thread( bolt, boltFxArray, bolt.GetUpVector(), <30, 0, 0> )
 }
 
-void function ArcConnect_Thread( entity bolt, vector dir, vector maxAngleDeviations )
+void function ArcConnect_Thread( entity bolt, array<entity> boltFxArray, vector dir, vector maxAngleDeviations )
 {
 	EndSignal( bolt, "OnDestroy" )
 
@@ -632,11 +617,13 @@ void function ArcConnect_Thread( entity bolt, vector dir, vector maxAngleDeviati
 
 		int crawlFxId     = GetParticleSystemIndex( ARC_BOLT_PROJECTILE_CRAWL_FX )
 		entity crawlFxEnt = StartParticleEffectOnEntity_ReturnEntity( bolt, crawlFxId, FX_PATTACH_POINT_FOLLOW, bolt.LookupAttachment( "ORIGIN" ) )
+		boltFxArray.append( crawlFxEnt )
 		EffectSetControlPointVector( crawlFxEnt, 1, arcPos )
 
 		wait RandomFloatRange( 0.4, 0.8 )
 
-		if ( IsValid ( crawlFxEnt ) )
+		boltFxArray.removebyvalue( crawlFxEnt )
+		if ( IsValid( crawlFxEnt ) )
 			crawlFxEnt.Destroy()
 	}
 }
@@ -697,21 +684,22 @@ void function OnDamaged_Shock_Thread( entity victim, var damageInfo )
 		return
 	}
 
-	if ( victim.IsNPC() )
-	{
-		if ( victim.IsNonCombatAI() && victim.GetClassName() != "npc_dummie" )
-		{
-			DamageInfo_SetDamage( damageInfo, 0 )
-			return
-		}
-
-		EMP_DamagedPlayerOrNPC( victim, damageInfo )
-	}
-	else if ( !victim.IsPlayer() )
+	if ( !victim.IsPlayer() && !( victim.IsNPC() && ( !victim.IsNonCombatAI() || victim.GetClassName() == "npc_dummie" ) ) )
 	{
 		DamageInfo_SetDamage( damageInfo, 0 )
 		return
 	}
+
+	// RadiusDamage runs every frame. A lasting snare can catch several targets once each.
+	if ( !(inflictor in file.boltStateTable) || file.boltStateTable[ inflictor ].tetheredEntities.contains( victim ) )
+	{
+		DamageInfo_SetDamage( damageInfo, 0 )
+		return
+	}
+
+	file.boltStateTable[ inflictor ].tetheredEntities.append( victim )
+	if ( victim.IsNPC() )
+		EMP_DamagedPlayerOrNPC( victim, damageInfo )
 
 	thread CreateTether_Thread( attacker, victim, inflictor )
 }
@@ -831,8 +819,9 @@ void function CreateTether_Thread( entity attacker, entity victim, entity inflic
 		ropeFxArray.append( rope1pFxEnt )
 	}
 
-	// Create the "gameplay" tether
-	int tetherId = 1//victim.AddEntityUpdatedTether( tetherEnt, TETHER_HEALTH_BASE, file.healthDrainPerSec, TETHER_HEALTH_DRAIN_DELAY, TETHER_HEALTH_DRAIN_CUTOFF_PCT, file.tetherStretchDamageScale, file.tetherVelocityDamageScale, file.tetherRadius, "", "", "" )
+	// The client tracks this anchor. Native Titan tether IDs belong to a different system.
+	int tetherId = tetherEnt.GetEncodedEHandle()
+	EndSignal( tetherEnt, "OnDestroy" )
 	if ( victim.IsPlayer() )
 		Remote_CallFunction_Replay( victim, FUNCNAME_NEW_TETHER, tetherId, tetherEnt )
 
@@ -847,10 +836,8 @@ void function CreateTether_Thread( entity attacker, entity victim, entity inflic
 		}
 	}
 
-	float startTime = Time()
-
 	OnThreadEnd(
-		function() : ( victim, owner, tetherId, ropeConnector1p, tetherFxArray, ropeFxArray, tetherEnt, wp, startTime )
+		function() : ( victim, owner, tetherId, ropeConnector1p, tetherFxArray, ropeFxArray, tetherEnt, wp )
 		{
 
 			if ( IsValid( tetherEnt ) )
@@ -868,22 +855,24 @@ void function CreateTether_Thread( entity attacker, entity victim, entity inflic
 				if ( IsValid( owner ) && Distance2DSqr( owner.GetOrigin(), tetherEnt.GetOrigin() ) > ARC_BOLT_SOUND_FEEDBACK_FALLOUT_DISTANCE_SQR )
 					EmitSoundOnEntityOnlyToPlayer( tetherEnt, owner, ARC_BOLT_SOUND_DAMAGE_BREAK_FEEDBACK )
 
+				tetherEnt.Hide()
 				thread DestroyAfterDelay( tetherEnt, 2.0 )
 			}
 
-			if ( IsValid( victim ) )
+			if ( IsValid( victim ) && victim.IsPlayer() )
 			{
-				if ( victim.IsPlayer() )
-					SetCanDoDamageCallout( victim, true )
-
-				if ( victim.IsValidTetherID( tetherId ) )
-					victim.RemoveTether( tetherId )
+				Remote_CallFunction_Replay( victim, FUNCNAME_REMOVED_TETHER, tetherId )
+				SetCanDoDamageCallout( victim, true )
 			}
 
 			foreach ( fx in tetherFxArray )
 			{
 				if ( IsValid( fx ) )
+				{
 					EffectStop( fx )
+					if ( IsValid( fx ) )
+						fx.Destroy()
+				}
 			}
 
 			foreach ( rope in ropeFxArray )
@@ -897,9 +886,6 @@ void function CreateTether_Thread( entity attacker, entity victim, entity inflic
 
 			if ( IsValid( wp ) )
 				wp.Destroy()
-
-			float timeElapsed = Time() - startTime
-			printt( "Tether removed, time elapsed: " + timeElapsed )
 		}
 	)
 
@@ -923,40 +909,16 @@ void function CreateTether_Thread( entity attacker, entity victim, entity inflic
 			EmitSoundOnEntityOnlyToPlayer( tetherEnt, owner, ARC_BOLT_SOUND_TETHER_LOOP_FEEDBACK )
 	}
 
-	thread TrackTetherHealthForAudio_Thread( victim, owner, tetherEnt, tetherId )
-
-	if( PlayerHasPassive( attacker, ePassives.PAS_TAC_UPGRADE_ONE ) ) //upgrade_ash_longer_tac_duration
-	{
-		thread TetherTimeOut( attacker, victim )
-	}
-	else
-
-	{
+	float duration = GetBoltLifetime( attacker )
+	if ( !PlayerHasPassive( attacker, ePassives.PAS_TAC_UPGRADE_ONE ) )
 		CleanUpBolt( inflictor )
-		thread TetherTimeOut( attacker, victim )
-	}
 
-	//TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_ASH_ENEMY_TETHERED, victim, tetherEnt.GetOrigin(), victim.GetTeam(), victim )
-
-	while ( true )
+	float endTime = Time() + duration
+	while ( Time() < endTime )
 	{
-		table tetherData    = WaitSignal( victim, SIGNAL_TETHER_REMOVED )
-
-		if ( !victim.IsValidTetherID( tetherId ) )
-			return
+		tetherEnt.SetSoundCodeControllerValue( (endTime - Time()) / duration )
+		WaitFrame()
 	}
-}
-
-void function TetherTimeOut( entity attacker, entity victim )
-{
-	if( !IsValid( attacker ) )
-		return
-
-	wait( GetBoltLifetime( attacker ) )
-
-	if( !IsValid( victim ) )
-		return
-	victim.Signal( SIGNAL_TETHER_REMOVED )
 }
 
 void function TetherAnchor_PlantOnFirstCollision( entity physicsEnt )
@@ -999,30 +961,6 @@ void function TetherAnchor_PlantOnFirstCollision( entity physicsEnt )
 	}
 }
 
-void function TrackTetherHealthForAudio_Thread( entity victim, entity tetherPlayer, entity tetherEnt, int tetherId )
-{
-	EndSignal( tetherEnt, "OnDestroy" )
-	EndSignal( victim, "OnDestroy" )
-
-	float prevTetherHealth = 10.0
-
-	wait 0.2
-
-	float nextSoundTime = Time()
-	while( true )
-	{
-		if ( !victim.IsValidTetherID( tetherId ) )
-			return
-
-		float curTetherHealth = 10.0
-		float healthDiff = prevTetherHealth - curTetherHealth
-
-		tetherEnt.SetSoundCodeControllerValue( curTetherHealth / TETHER_HEALTH_BASE )
-
-		prevTetherHealth = 10.0
-		WaitFrame()
-	}
-}
 #endif
 
 #if CLIENT
@@ -1030,7 +968,7 @@ void function ArcBolt_ServerToClient_NewTetherAdded( int tetherID, entity tether
 {
 	entity player = GetLocalViewPlayer()
 
-	if ( IsValid( player ) && IsValid( tetherEnt ) )
+	if ( IsValid( player ) && IsValid( tetherEnt ) && !file.affectedTethers.contains( tetherID ) )
 	{
 		file.affectedTethers.append( tetherID )
 		Signal( player, SIGNAL_TETHER_CREATED )
@@ -1042,13 +980,16 @@ void function ArcBolt_ServerToClient_NewTetherAdded( int tetherID, entity tether
 
 void function TetherScreenEffects_Thread( entity player, int tetherID, entity tetherEnt )
 {
-	EndSignal( player, "OnDeath", "OnDestroy")
+	EndSignal( player, "OnDeath", "OnDestroy" )
+	EndSignal( tetherEnt, "OnDestroy" )
 	int tetheredScreenFx = StartParticleEffectOnEntity( player, GetParticleSystemIndex( ARC_BOLT_TETHER_SCREEN_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
 
 	OnThreadEnd(
-		function() : ( tetheredScreenFx )
+		function() : ( tetheredScreenFx, tetherID )
 		{
-			EffectStop( tetheredScreenFx, true, true )
+			ArcBolt_ServerToClient_TetherRemoved( tetherID )
+			if ( EffectDoesExist( tetheredScreenFx ) )
+				EffectStop( tetheredScreenFx, true, true )
 		}
 	)
 
@@ -1056,7 +997,7 @@ void function TetherScreenEffects_Thread( entity player, int tetherID, entity te
 
 	while ( true )
 	{
-		if ( !file.affectedTethers.contains( tetherID ) || !IsValid( tetherEnt ) )
+		if ( !file.affectedTethers.contains( tetherID ) || !EffectDoesExist( tetheredScreenFx ) )
 			return
 
 		float dist = DistanceSqr( player.GetOrigin(), tetherEnt.GetOrigin() )
@@ -1074,36 +1015,27 @@ void function TetherDirectionalEffect_Thread( entity player, int tetherID, entit
 	EndSignal( player, "OnDeath", "OnDestroy")
 	EndSignal( tetherEnt, "OnDestroy" )
 
-	while ( file.affectedTethers.len() > 2 )
+	while ( file.affectedTethers.len() > 2 && file.affectedTethers[0] != tetherID && file.affectedTethers[1] != tetherID )
 	{
+		if ( !file.affectedTethers.contains( tetherID ) )
+			return
 		WaitFrame()
 	}
+	if ( !file.affectedTethers.contains( tetherID ) )
+		return
 
 	int tetherDirectionalIndicator = StartParticleEffectOnEntity( player, GetParticleSystemIndex( ARC_BOLT_TETHER_INDICATOR_FX ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
 
 	OnThreadEnd(
 		function() : ( tetherDirectionalIndicator )
 		{
-			EffectStop( tetherDirectionalIndicator, true, true )
+			if ( EffectDoesExist( tetherDirectionalIndicator ) )
+				EffectStop( tetherDirectionalIndicator, true, true )
 		}
 	)
 
-	float i = 0
-	while ( true )
+	while ( file.affectedTethers.contains( tetherID ) && EffectDoesExist( tetherDirectionalIndicator ) )
 	{
-		bool tetherIsAttached = false
-		foreach ( tether in file.affectedTethers )
-		{
-			if ( tether == tetherID )
-			{
-				tetherIsAttached = true
-				break
-			}
-		}
-
-		if ( !tetherIsAttached || !EffectDoesExist( tetherDirectionalIndicator ) )
-			return
-
 		vector playerToTether = tetherEnt.GetOrigin() - player.GetOrigin()
 
 		vector playerToTetherAngles = VectorToAngles( FlattenVec( playerToTether ) )
@@ -1130,7 +1062,8 @@ void function TetherDirectionalEffect_Thread( entity player, int tetherID, entit
 
 void function ArcBolt_ServerToClient_TetherRemoved( int tetherID )
 {
-	file.affectedTethers.removebyvalue( tetherID )
+	if ( file.affectedTethers.contains( tetherID ) )
+		file.affectedTethers.removebyvalue( tetherID )
 }
 
 void function OnWaypointCreated( entity wp )
@@ -1196,18 +1129,6 @@ void function ManagePlantedBoltThreatIndicator_Thread( entity bolt )
 #endif
 
 #if SERVER
-void function CodeCallback_OnTetherRemoveApex( entity victim, int removedTetherID )
-{
-	// I could send the removed tether ID with this signal, but if two tethers die at the same time then WaitSignal in the tether threads only receive 1
-	// Checking victim.IsValidTetherID() works reliably, even with multiple tethers attached to the same person being removed at the same time
-	// R5DEV-309620 was opened to look into the signal issue.
-	Signal( victim, SIGNAL_TETHER_REMOVED )
-	if ( victim.IsPlayer() )
-	{
-		Remote_CallFunction_Replay( victim, FUNCNAME_REMOVED_TETHER, removedTetherID )
-	}
-}
-
 entity function CreateProjectileBoltThreatIndicator( entity bolt, int type, entity owner )
 {
 	if ( type == eBoltType.PROJECTILE )
