@@ -865,6 +865,7 @@ global struct ServerWeaponStruct
 	// Legends added after Season 3
 	bool fromWall
 	array<string> modsToRemoveOnDrop
+	int activeRiotDrills = 0
 	array<entity> valkAlliesWaitingForLaunch
 	array<entity> valkLaunchedTeammates
 	array<WeaponMissileMultipleTargetData> valkTac_targetData

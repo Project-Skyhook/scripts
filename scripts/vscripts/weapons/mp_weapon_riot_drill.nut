@@ -289,6 +289,15 @@ float function RiotDrill_GetRadius( entity player )
 	return result
 }
 
+float function RiotDrill_GetMaxThickness( entity player )
+{
+	float depth = file.balance_riotDrillMaxThickness
+	if ( PlayerHasPassive( player, ePassives.PAS_TAC_UPGRADE_TWO ) )
+		depth *= 728.0 / WALL_THICKNESS_MAX
+
+	return depth
+}
+
 float function RiotDrill_GetLength( entity player )
 {
 	float result = file.balance_riotDrillLength
@@ -335,7 +344,7 @@ string function RiotDrill_GetExitSoundFX( entity player )
 ////// CORE BREACH FUNCTIONS ////////
 /////////////////////////////////////
 
-void function RiotDrill_CreateBreachingCharge_System( RiotDrillPlacementInfo placementInfo, entity owner, entity hitEnt )
+void function RiotDrill_CreateBreachingCharge_System( RiotDrillPlacementInfo placementInfo, entity owner, entity hitEnt, entity instantWeapon = null )
 {
 	// FindEndSpikeLocation uses the entry point when the playlist allows
 	// a thick wall. Keep that result so the exit decal stays disabled.
@@ -436,15 +445,22 @@ void function RiotDrill_CreateBreachingCharge_System( RiotDrillPlacementInfo pla
 	if ( !file.balance_riotDrillAfterDeath )
 		EndSignal( owner, "OnDeath", "OnDestroy" )
 
-	OnThreadEnd(
-		function() : ( initialFX, fbs, owner )
-		{
+	// Instant placement pauses recharge until the last attached drill ends.
+	if ( IsValid( instantWeapon ) )
+	{
+		instantWeapon.w.activeRiotDrills++
+		if ( instantWeapon.w.activeRiotDrills == 1 )
+			instantWeapon.AddMod( "ability_in_effect_regen_paused" )
+	}
 
-			if ( IsValid( owner ) )
+	OnThreadEnd(
+		function() : ( initialFX, fbs, instantWeapon )
+		{
+			if ( IsValid( instantWeapon ) )
 			{
-				entity weapon = owner.GetOffhandWeapon( OFFHAND_TACTICAL )
-				if ( IsValid( weapon ) && weapon.HasMod( "ability_in_effect_regen_paused" ) )
-					weapon.RemoveMod( "ability_in_effect_regen_paused" )
+				instantWeapon.w.activeRiotDrills--
+				if ( instantWeapon.w.activeRiotDrills == 0 && instantWeapon.HasMod( "ability_in_effect_regen_paused" ) )
+					instantWeapon.RemoveMod( "ability_in_effect_regen_paused" )
 			}
 
 			if ( IsValid (fbs.riotDrillEnd) )
@@ -878,7 +894,7 @@ void function ClientCallback_DrillError_On( entity player )
 		return
 
 	entity weapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
-	if ( IsValid( weapon ) && !weapon.HasMod( "drill_error" ) )
+	if ( IsValid( weapon ) && weapon.GetWeaponClassName() == "mp_weapon_riot_drill" && !weapon.HasMod( "drill_error" ) )
 		weapon.AddMod( "drill_error" )
 }
 
@@ -888,7 +904,7 @@ void function ClientCallback_DrillError_Off( entity player )
 		return
 
 	entity weapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
-	if ( IsValid( weapon ) && weapon.HasMod( "drill_error" ) )
+	if ( IsValid( weapon ) && weapon.GetWeaponClassName() == "mp_weapon_riot_drill" && weapon.HasMod( "drill_error" ) )
 		weapon.RemoveMod( "drill_error" )
 }
 
@@ -1078,7 +1094,7 @@ void function DeployableBreachChargePlacementThink( entity player )
 		else
 		{
 			float distance = Distance( placementInfo.startOrigin, placementInfo.endOrigin )
-			float distanceFrac = distance / file.balance_riotDrillMaxThickness
+			float distanceFrac = distance / RiotDrill_GetMaxThickness( player )
 			vector color = GetTriLerpColor( distanceFrac, COLOR_DEPTH_END, COLOR_DEPTH_MID, COLOR_DEPTH_START, 0.6, 0.3 )
 
 			if ( placementInfo.placementResult == eBreachPlacementResult.FAILED_OUT_OF_RANGE
@@ -1190,8 +1206,7 @@ var function OnWeaponTossReleaseAnimEvent_weapon_riot_drill( entity weapon, Weap
 			if ( placementInfo.placementResult != eBreachPlacementResult.FAILED_OUT_OF_RANGE )
 			{
 				// create the fissure charge immediately, regardless of where the projectile is
-				thread RiotDrill_CreateBreachingCharge_System( placementInfo, player, placementInfo.hitEnt )
-				weapon.AddMod( "ability_in_effect_regen_paused" )
+				thread RiotDrill_CreateBreachingCharge_System( placementInfo, player, placementInfo.hitEnt, weapon )
 			}
 			else
 			{
@@ -1411,17 +1426,7 @@ int function FindEndSpikeLocation( entity player, RiotDrillPlacementInfo placeme
 	vector pos                             = placementInfo.startOrigin
 	vector forward                         = AnglesToForward( placementInfo.startAngles )
 
-	BreachTraceResults breachTraceTresults
-
-	if( PlayerHasPassive( player, ePassives.PAS_TAC_UPGRADE_TWO ) ) // upgrade_maggie_drill_depth_and_range
-	{
-		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 728.0, ignore )
-	}
-	else
-
-	{
-		breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, 512.0, ignore )
-	}
+	BreachTraceResults breachTraceTresults = BreachTrace( pos, forward, HULL_TRACE_MIN, HULL_TRACE_MAX, RiotDrill_GetMaxThickness( player ), ignore )
 
 	if ( breachTraceTresults.result == BREACH_TRACE_RESULT_SUCCESS )
 	{
