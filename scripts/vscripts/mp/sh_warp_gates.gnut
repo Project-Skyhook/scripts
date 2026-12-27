@@ -125,6 +125,7 @@ void function ShWarpGates_Init()
 	Remote_RegisterClientFunction( "ServerCallback_PlayPhaseGateSoundSuite" )
 
 	RegisterSignal( "WarpGates_PlayerExitPortal" )
+	RegisterSignal( "ForceEndPhaseTunnel" )
 }
 
 

@@ -65,21 +65,37 @@ void function DashPlayer(entity player, float chargeTime)
 	return
 
 	vector yes
-	if(player.GetInputAxisForward() || player.GetInputAxisRight()) yes = Normalize(player.GetInputAxisForward() * player.GetViewForward() + player.GetInputAxisRight() * player.GetViewRight())
-	else yes = Normalize(player.GetVelocity())
+	if(player.GetInputAxisForward() || player.GetInputAxisRight())
+		yes = player.GetInputAxisForward() * player.GetViewForward() + player.GetInputAxisRight() * player.GetViewRight()
+	else
+		yes = player.GetVelocity()
 
-	TraceResults result = TraceLine(player.GetOrigin(), player.GetOrigin() + 600 * yes, [player], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_PLAYER)
-	// mover.NonPhysicsMoveTo(result.endPos, chargeTime, 0, 0)
-	vector originalPos = player.GetOrigin()
-
-	player.SetOrigin(result.endPos)
-	if(PutEntityInSafeSpot( player, null, null, player.GetOrigin(), player.GetOrigin() ))
+	if ( LengthSqr( yes ) < 1.0 )
 	{
-		player.SetVelocity(player.GetVelocity() + 800 * yes)
+		vector fwd = player.GetViewForward()
+		yes = <fwd.x, fwd.y, 0.0>
+		if ( LengthSqr( yes ) < 0.001 )
+			yes = <1.0, 0.0, 0.0>
+	}
+	yes = Normalize( yes )
+
+	vector originalPos = player.GetOrigin()
+	vector mins = player.GetPlayerMins()
+	vector maxs = player.GetPlayerMaxs()
+
+	TraceResults result = TraceHull( originalPos, originalPos + 600.0 * yes, mins, maxs, [player], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+	if ( !result.startSolid )
+	{
+		vector destPos = result.endPos
+		if ( result.fraction < 1.0 && DistanceSqr( originalPos, destPos ) > 4.0 )
+			destPos = destPos - yes * 2.0
+
+		player.SetOrigin( destPos )
+		player.SetVelocity( player.GetVelocity() + 800 * yes )
 	}
 	else
 	{
-		player.SetOrigin(originalPos)
+		player.SetVelocity( player.GetVelocity() + 800 * yes )
 	}
 
 	// wait chargeTime

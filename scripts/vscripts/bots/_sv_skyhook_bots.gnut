@@ -305,7 +305,7 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 
 	array<vector> candidates = SkyhookBots_BuildSafePOIDropSpots()
 
-	// Score actual reachable POIs along the dropship flight corridor (strictly inside island bounds, <= 11,500u off-path!)
+	// Score actual reachable POIs across the ENTIRE dropship glide envelope (strictly in-bounds, <= 18,500u off-path!)
 	array<vector> reachablePOIs
 	array<float> reachableT
 	if ( file.hasDropshipPath && candidates.len() > 0 )
@@ -314,20 +314,20 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 		{
 			float t = SkyhookBots_ProjectOntoDropshipPath( poi )
 			float perpDist = SkyhookBots_DistToDropshipPath2D( poi )
-			if ( t >= 0.16 && t <= 0.84 && perpDist <= 11500.0 )
+			if ( t >= 0.08 && t <= 0.92 && perpDist <= 18500.0 )
 			{
 				reachablePOIs.append( poi )
 				reachableT.append( t )
 			}
 		}
-		// Relax slightly only if the flight path was unusually extreme
+		// Fallback only if flight path was unusually extreme
 		if ( reachablePOIs.len() == 0 )
 		{
 			foreach ( vector poi in candidates )
 			{
 				float t = SkyhookBots_ProjectOntoDropshipPath( poi )
 				float perpDist = SkyhookBots_DistToDropshipPath2D( poi )
-				if ( t >= 0.12 && t <= 0.88 && perpDist <= 15000.0 )
+				if ( t >= 0.05 && t <= 0.95 && perpDist <= 24000.0 )
 				{
 					reachablePOIs.append( poi )
 					reachableT.append( t )
@@ -340,26 +340,29 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 	{
 		int bestIdx = RandomInt( reachablePOIs.len() )
 		float bestScore = -999999.0
-		int sampleCount = minint( reachablePOIs.len(), 16 )
 
-		for ( int s = 0; s < sampleCount; ++s )
+		// Evaluate EVERY reachable POI deterministically so squads spread evenly across all map POIs
+		// instead of piling onto the same 3-4 central locations under the dropship!
+		for ( int idx = 0; idx < reachablePOIs.len(); ++idx )
 		{
-			int idx = RandomInt( reachablePOIs.len() )
 			vector cand = reachablePOIs[ idx ]
-			float candT = reachableT[ idx ]
 			float perp = SkyhookBots_DistToDropshipPath2D( cand )
 
-			int squadsHere = 0
+			int squadsSamePOI = 0
+			int squadsNearby = 0
 			foreach ( int otherTeam, BotSquadDropPlan otherPlan in file.squadDropPlans )
 			{
-				if ( otherPlan.assigned && Distance2D( cand, otherPlan.poiOrigin ) < 3200.0 )
-					squadsHere++
+				if ( !otherPlan.assigned )
+					continue
+				float d = Distance2D( cand, otherPlan.poiOrigin )
+				if ( d < 4800.0 )
+					squadsSamePOI++
+				else if ( d < 9500.0 )
+					squadsNearby++
 			}
 
-			// Spread across real POIs & favor closer-to-corridor drops so bots touch down fast and accurately!
-			float score = RandomFloatRange( 0.0, 32.0 ) - squadsHere * 20.0 - (perp / 1200.0)
-			if ( candT < 0.20 || candT > 0.80 )
-				score -= 8.0
+			// Strongly favor unclaimed POIs across the entire map, with only tiny distance preference
+			float score = RandomFloatRange( 0.0, 16.0 ) - squadsSamePOI * 95.0 - squadsNearby * 28.0 - (perp / 6500.0)
 			if ( score > bestScore )
 			{
 				bestScore = score
@@ -368,8 +371,8 @@ BotSquadDropPlan function SkyhookBots_GetOrAssignSquadDropPlan( int team )
 		}
 
 		plan.poiOrigin = reachablePOIs[ bestIdx ]
-		float leadT = clamp( SkyhookBots_DistToDropshipPath2D( plan.poiOrigin ) / 115000.0, 0.02, 0.08 )
-		plan.jumpProgressT = clamp( reachableT[ bestIdx ] - leadT, 0.14, 0.84 )
+		float leadT = clamp( SkyhookBots_DistToDropshipPath2D( plan.poiOrigin ) / 105000.0, 0.02, 0.11 )
+		plan.jumpProgressT = clamp( reachableT[ bestIdx ] - leadT, 0.06, 0.90 )
 	}
 	else if ( candidates.len() > 0 )
 	{
@@ -797,7 +800,7 @@ void function SkyhookBots_ThinkThread()
 
 	while ( true )
 	{
-		wait 0.15
+		wait 0.10
 
 		if ( !SkyhookBot_IsEnabled() )
 			continue
@@ -832,7 +835,7 @@ void function SkyhookBots_ThinkThread()
 			SkyhookBots_RefreshDynamicMobility( now )
 		}
 
-		// 2. Gather living bot list and process in time-sliced batches (up to 12 bots per cycle)
+		// 2. Gather living bot list and process in time-sliced batches (up to 20 bots per 0.10s cycle -> 0.30s latency at 60 bots!)
 		array<entity> bots
 		foreach ( entity p in GetPlayerArray() )
 		{
@@ -843,7 +846,7 @@ void function SkyhookBots_ThinkThread()
 		if ( bots.len() == 0 )
 			continue
 
-		int batchCount = minint( bots.len(), 12 )
+		int batchCount = minint( bots.len(), 20 )
 		for ( int b = 0; b < batchCount; ++b )
 		{
 			entity bot = bots[ botCursor % bots.len() ]
@@ -877,10 +880,19 @@ void function SkyhookBots_UpdateSingleBot( entity bot, float now )
 			if ( !Flag( "PlaneDrop_Respawn_SetUseCallback" ) )
 				return
 
-			// Only a bot Jumpmaster (or solo bot) initiates the squad's jump;
-			// if a human teammate is Jumpmaster, ride with them!
+			// Only a bot Jumpmaster (or solo bot, or bot whose Jumpmaster already left the plane)
+			// initiates a jump; if a human teammate Jumpmaster is still aboard, ride with them!
 			array<entity> mates = GetPlayerArrayOfTeam_Alive( bot.GetTeam() )
-			bool isJumpmaster = bot.GetPlayerNetBool( "isJumpmaster" ) || mates.len() <= 1
+			bool hasOtherJumpmasterInPlane = false
+			foreach ( entity mate in mates )
+			{
+				if ( IsValid( mate ) && mate != bot && mate.GetPlayerNetBool( "playerInPlane" ) && mate.GetPlayerNetBool( "isJumpmaster" ) )
+				{
+					hasOtherJumpmasterInPlane = true
+					break
+				}
+			}
+			bool isJumpmaster = bot.GetPlayerNetBool( "isJumpmaster" ) || mates.len() <= 1 || !hasOtherJumpmasterInPlane
 			if ( !isJumpmaster )
 				return
 
@@ -1254,7 +1266,7 @@ bool function SkyhookBots_TryHeal( entity bot, BotScriptState st, int currentGoa
 	st.nextHealTime = now + 4.8
 	vector holdPos = st.hasHealCover ? st.healCoverPos : bot.GetOrigin()
 	SkyhookBot_SetDebugLabel( entIdx, "Healing (Safe)" )
-	SkyhookBot_SetOrder( entIdx, BOT_GOAL_HEAL, holdPos, 3.2, IN_DUCK )
+	SkyhookBot_SetOrder( entIdx, BOT_GOAL_HEAL, holdPos, 1.8, IN_DUCK )
 	return true
 }
 
@@ -1373,31 +1385,172 @@ void function SkyhookBots_TryUseAbilities( entity bot, BotScriptState st, int cu
 {
 	float diff = SkyhookBot_GetDifficulty()
 	int entIdx = bot.GetEntIndex()
+	int hp = bot.GetHealth()
+	int sh = bot.GetShieldHealth()
+	int maxSh = bot.GetShieldHealthMax()
+	bool cracked = (sh <= 15 && maxSh >= 50) || (hp < 65)
+	bool inCombat = (currentGoal == BOT_GOAL_COMBAT)
+	bool hasLOS = SkyhookBot_HasTargetLOS( entIdx )
+	bool inCover = SkyhookBot_IsInCover( entIdx )
+	int tgtIdx = SkyhookBot_GetTargetEntIndex( entIdx )
+	entity tgt = (tgtIdx > 0) ? GetEntByIndex( tgtIdx ) : null
+	float tgtDist = (IsValid( tgt ) && IsAlive( tgt )) ? Distance( bot.GetOrigin(), tgt.GetOrigin() ) : 99999.0
 
-	// Tactical (IN_OFFHAND1) using S21 AutoPlayer_ShouldUseTechnicalAbility
+	// Legend-Specific Tactical Brain (OFFHAND_TACTICAL / IN_OFFHAND1)
 	if ( now >= st.nextAbilityTime )
 	{
-		if ( AutoPlayer_ShouldUseTechnicalAbility( bot ) && RandomFloat( 1.0 ) < (0.30 + diff * 0.60) )
+		entity tac = bot.GetOffhandWeapon( OFFHAND_TACTICAL )
+		bool tacReady = IsValid( tac ) && tac.GetWeaponPrimaryClipCountMax() > 0 &&
+			(tac.GetWeaponPrimaryClipCount() >= tac.GetWeaponPrimaryClipCountMax())
+		bool fireTac = false
+		float nextCd = 2.0
+
+		if ( tacReady )
 		{
-			SkyhookBot_PressButton( entIdx, IN_OFFHAND1, 0.2 )
-			st.nextAbilityTime = now + 7.5
+			string tacName = tac.GetWeaponClassName()
+			if ( tacName == "mp_ability_phase_walk" )
+			{
+				// Wraith: Phase out when cracked under active fire to escape cleanly to cover
+				if ( inCombat && cracked && hasLOS )
+				{
+					fireTac = true
+					nextCd = 10.0
+				}
+			}
+			else if ( tacName == "mp_weapon_bubble_bunker" )
+			{
+				// Gibraltar: Drop Dome when cracked in the open OR right before sticking a revive!
+				if ( (inCombat && cracked && !inCover) || currentGoal == BOT_GOAL_REVIVE )
+				{
+					fireTac = true
+					nextCd = 14.0
+				}
+			}
+			else if ( tacName == "mp_weapon_grenade_smoke" )
+			{
+				// Bangalore: Pop Smoke when cracked in the open or covering a revive
+				if ( (inCombat && cracked && hasLOS && !inCover) || currentGoal == BOT_GOAL_REVIVE )
+				{
+					fireTac = true
+					nextCd = 10.0
+				}
+			}
+			else if ( tacName == "mp_weapon_deployable_medic" )
+			{
+				// Lifeline: Drop D.O.C. behind cover when missing health and not actively exposed
+				if ( hp < 78 && (!hasLOS || inCover || currentGoal == BOT_GOAL_HEAL) )
+				{
+					fireTac = true
+					nextCd = 14.0
+				}
+			}
+			else if ( tacName == "mp_ability_area_sonar_scan" )
+			{
+				// Bloodhound: Scan right when an enemy breaks LOS behind cover nearby!
+				if ( inCombat && !hasLOS && tgtDist < 1500.0 )
+				{
+					fireTac = true
+					nextCd = 9.0
+				}
+			}
+			else if ( tacName == "mp_ability_stim" )
+			{
+				// Octane: Stim when rotating, pushing, or strafing (never self-damage below 55 HP!)
+				if ( hp > 55 && (currentGoal == BOT_GOAL_RING_ROTATE || (inCombat && tgtDist > 300.0 && tgtDist < 1200.0)) )
+				{
+					fireTac = true
+					nextCd = 5.5
+				}
+			}
+			else if ( tacName == "mp_ability_holopilot" )
+			{
+				// Mirage: Send decoy before peeking or when cracked in combat
+				if ( inCombat && (cracked || (!hasLOS && tgtDist < 1200.0)) )
+				{
+					fireTac = true
+					nextCd = 9.0
+				}
+			}
+			else if ( tacName == "mp_weapon_dirty_bomb" || tacName == "mp_weapon_tesla_trap" )
+			{
+				// Caustic / Wattson: Drop gas trap / fence when holding cover or fighting close indoors
+				if ( inCombat && (inCover || tgtDist < 550.0) )
+				{
+					fireTac = true
+					nextCd = 9.5
+				}
+			}
+			else if ( tacName == "mp_ability_grapple" )
+			{
+				// Pathfinder: Grapple when escaping while cracked or closing mid-range gap
+				if ( inCombat && (cracked || (tgtDist > 550.0 && tgtDist < 1200.0 && hp + sh > 120)) )
+				{
+					fireTac = true
+					nextCd = 9.0
+				}
+			}
+			else if ( AutoPlayer_ShouldUseTechnicalAbility( bot ) && RandomFloat( 1.0 ) < (0.35 + diff * 0.55) )
+			{
+				// Fallback (TDM 3-dash, Crypto drone, etc.)
+				fireTac = true
+				nextCd = 7.5
+			}
 		}
-		else
-		{
-			st.nextAbilityTime = now + 2.0
-		}
+
+		if ( fireTac )
+			SkyhookBot_PressButton( entIdx, IN_OFFHAND1, 0.22 )
+		st.nextAbilityTime = now + nextCd
 	}
 
-	// Ultimate (IN_OFFHAND4) using S21 AutoPlayer_ShouldUseUltimateAbility
+	// Legend-Specific Ultimate Brain (OFFHAND_ULTIMATE / IN_OFFHAND4)
 	if ( now >= st.nextUltTime )
 	{
-		if ( AutoPlayer_ShouldUseUltimateAbility( bot ) && RandomFloat( 1.0 ) < (0.25 + diff * 0.60) )
+		entity ult = bot.GetOffhandWeapon( OFFHAND_ULTIMATE )
+		bool ultReady = IsValid( ult ) && ult.GetWeaponPrimaryClipCountMax() > 0 &&
+			(ult.GetWeaponPrimaryClipCount() >= ult.GetWeaponPrimaryClipCountMax())
+		bool fireUlt = false
+		float nextUltCd = 4.5
+
+		if ( ultReady )
 		{
-			SkyhookBot_PressButton( entIdx, IN_OFFHAND4, 0.25 )
-			st.nextUltTime = now + 18.0
-			return
+			string ultName = ult.GetWeaponClassName()
+			if ( ultName == "mp_ability_hunt_mode" )
+			{
+				// Bloodhound Beast of the Hunt when committing to a full engagement
+				if ( inCombat && tgtDist < 1300.0 && hp + sh >= 110 )
+				{
+					fireUlt = true
+					nextUltCd = 20.0
+				}
+			}
+			else if ( ultName == "mp_weapon_jump_pad" )
+			{
+				// Octane Jump Pad when rotating or pushing mid-range
+				if ( currentGoal == BOT_GOAL_RING_ROTATE || (inCombat && tgtDist > 600.0 && tgtDist < 1500.0 && hp + sh >= 110) )
+				{
+					fireUlt = true
+					nextUltCd = 18.0
+				}
+			}
+			else if ( ultName == "mp_weapon_defensive_bombardment" || ultName == "mp_weapon_creeping_bombardment" )
+			{
+				// Gibby / Bangalore artillery when fighting outdoors at mid-range
+				if ( inCombat && tgtDist > 450.0 && tgtDist < 1500.0 )
+				{
+					fireUlt = true
+					nextUltCd = 22.0
+				}
+			}
+			else if ( AutoPlayer_ShouldUseUltimateAbility( bot ) && RandomFloat( 1.0 ) < (0.25 + diff * 0.60) )
+			{
+				fireUlt = true
+				nextUltCd = 18.0
+			}
 		}
-		st.nextUltTime = now + 4.5
+
+		if ( fireUlt )
+			SkyhookBot_PressButton( entIdx, IN_OFFHAND4, 0.25 )
+		st.nextUltTime = now + nextUltCd
 	}
 }
 
@@ -1533,13 +1686,13 @@ bool function SkyhookBots_HandleImmediateLootAction( entity bot, BotScriptState 
 			thread HandleLootbinUse( st.lootTarget, bot )
 			file.visitedBins[ st.lootTarget ] <- now
 			st.waitForBinPos = moveTargetPos
-			st.waitForBinLootUntil = now + 0.65
+			st.waitForBinLootUntil = now + 0.35
 			st.lootTarget = null
 			st.lootTargetIsBin = false
-			file.nextGroundLootCacheTime = now + 0.45
-			st.nextLootScanTime = now + 0.65
+			file.nextGroundLootCacheTime = now + 0.25
+			st.nextLootScanTime = now + 0.35
 			SkyhookBot_SetDebugLabel( entIdx, "Open Loot Bin" )
-			SkyhookBot_SetOrder( entIdx, BOT_GOAL_LOOT, moveTargetPos, 0.75, 0 )
+			SkyhookBot_SetOrder( entIdx, BOT_GOAL_LOOT, moveTargetPos, 0.45, 0 )
 			return true
 		}
 		SkyhookBot_SetDebugLabel( entIdx, "Move -> Loot Bin" )
@@ -1574,7 +1727,8 @@ bool function SkyhookBots_HandleImmediateLootAction( entity bot, BotScriptState 
 			if ( gunCount == 0 )
 				SkyhookBots_EquipPrimaryIfUnarmed( bot )
 			st.lootTarget = null
-			st.nextLootScanTime = now + 0.25
+			st.nextLootScanTime = 0.0
+			SkyhookBots_UpdateLooting( bot, st, now )
 			return true
 		}
 		SkyhookBot_SetOrder( entIdx, BOT_GOAL_LOOT, moveTargetPos, 1.5, 0 )
@@ -2125,18 +2279,19 @@ bool function SkyhookBots_UpdateLooting( entity bot, BotScriptState st, float no
 		}
 	}
 
-	// Once combat-ready (1+ real gun + ammo + armor, OR 2 guns + ammo), go hunt & rotate instead of over-looting!
+	// Once properly geared (real gun + ammo + body armor, AND either 2 guns or blue+ armor),
+	// shift to rotating & hunting instead of over-looting!
 	LootData armor = EquipmentSlot_GetEquippedLootDataForSlot( bot, "armor" )
 	entity w0 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 	entity w1 = bot.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
 	bool hasRealGun = (IsValid( w0 ) && !AutoPlayer_IsWeakStarterWeapon( w0.GetWeaponClassName() )) ||
 		(IsValid( w1 ) && !AutoPlayer_IsWeakStarterWeapon( w1.GetWeaponClassName() ))
-	bool hasEnoughAmmo = infAmmo || totalAmmo >= 40
+	bool hasEnoughAmmo = infAmmo || totalAmmo >= 50
 
-	bool combatReady = (hasRealGun && hasEnoughAmmo && (armor.tier >= 1 || gunCount >= 2))
+	bool combatReady = (hasRealGun && hasEnoughAmmo && armor.tier >= 1 && (gunCount >= 2 || armor.tier >= 2))
 	if ( combatReady )
 	{
-		st.nextLootScanTime = now + 6.0
+		st.nextLootScanTime = now + 5.5
 		return false
 	}
 
@@ -2257,6 +2412,19 @@ bool function SkyhookBots_UpdateLooting( entity bot, BotScriptState st, float no
 		SkyhookBot_SetOrder( entIdx, BOT_GOAL_LOOT, SkyhookBots_GetLootBinApproachPos( bestBin ), 2.5, 0 )
 		st.nextLootScanTime = now + 0.85
 		return true
+	}
+
+	// If still unarmed (or missing armor) and local cells are empty, route to the nearest safe POI to gear up!
+	if ( gunCount == 0 || armor.tier < 1 )
+	{
+		vector lootPoi = SkyhookBots_PickNearestSafePOI( botPos, 8500.0 )
+		if ( Distance2D( botPos, lootPoi ) > 280.0 )
+		{
+			SkyhookBot_SetDebugLabel( entIdx, (gunCount == 0) ? "Seek Gun -> POI" : "Seek Gear -> POI" )
+			SkyhookBot_SetOrder( entIdx, BOT_GOAL_LOOT, lootPoi, 3.0, 0 )
+			st.nextLootScanTime = now + 1.4
+			return true
+		}
 	}
 
 	st.nextLootScanTime = now + (gunCount == 0 ? 1.2 : 3.0)

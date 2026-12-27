@@ -165,8 +165,11 @@ void function Survival_DropPlayerFromPlane_UseCallback( entity player )
 	Survival_DropPlayerFromPlane( player, true )
 }
 
-bool function Survival_DropPlayerFromPlane( entity player, bool fromUseCallback = false )
+bool function Survival_DropPlayerFromPlane( entity player, bool fromUseCallback = false, bool forceEject = false )
 {
+	if ( !IsValid( player ) )
+		return false
+
 	if ( !player.GetPlayerNetBool( "playerInPlane" ) )
 	{
 		if ( fromUseCallback )
@@ -179,18 +182,47 @@ bool function Survival_DropPlayerFromPlane( entity player, bool fromUseCallback 
 		return false
 	}
 
-	if ( player.GetPlayerNetBool( "isJumpingWithSquad" ) && !player.GetPlayerNetBool( "isJumpmaster" ) )
-		return false
+	if ( !forceEject && player.GetPlayerNetBool( "isJumpingWithSquad" ) && !player.GetPlayerNetBool( "isJumpmaster" ) )
+	{
+		// Only wait on the jumpmaster if an alive jumpmaster is actually still in the plane
+		bool hasJumpmasterInPlane = false
+		foreach ( entity mate in GetPlayerArrayOfTeam_Alive( player.GetTeam() ) )
+		{
+			if ( IsValid( mate ) && mate != player && mate.GetPlayerNetBool( "playerInPlane" ) && mate.GetPlayerNetBool( "isJumpmaster" ) )
+			{
+				hasJumpmasterInPlane = true
+				break
+			}
+		}
+		if ( hasJumpmasterInPlane )
+			return false
+	}
+
+	if ( forceEject && !player.GetPlayerNetBool( "isJumpmaster" ) )
+		player.SetPlayerNetBool( "isJumpingWithSquad", false )
 
 	// Why is this required?	
 	player.SetAngles( player.CameraAngles() )
 
 	vector driverViewVector = player.GetViewVector()
 
+	// Build filtered squad list BEFORE iterating (mutating an array with fastremovebyvalue inside
+	// foreach skips the swapped last element and leaves that teammate stranded in the dropship!)
 	array<entity> squadPlayers = [ player ]
 	if ( player.GetPlayerNetBool( "isJumpmaster" ) )
-		squadPlayers = GetPlayerArrayOfTeam_Alive( player.GetTeam() )
-	
+	{
+		foreach ( entity mate in GetPlayerArrayOfTeam_Alive( player.GetTeam() ) )
+		{
+			if ( !IsValid( mate ) || mate == player )
+				continue
+			if ( !mate.GetPlayerNetBool( "playerInPlane" ) )
+				continue
+			if ( !mate.GetPlayerNetBool( "isJumpingWithSquad" ) )
+				continue
+			squadPlayers.append( mate )
+		}
+	}
+
 	if ( fromUseCallback )
 	{
 		int funcPos = player.e.onPlayerUseButtonPressed.find( Survival_DropPlayerFromPlane_UseCallback )
@@ -203,14 +235,12 @@ bool function Survival_DropPlayerFromPlane( entity player, bool fromUseCallback 
 
 	foreach ( squadPlayer in squadPlayers )
 	{
-		if ( squadPlayer != player )
-		{
-			if ( !squadPlayer.GetPlayerNetBool( "isJumpingWithSquad" ) )
-			{
-				squadPlayers.fastremovebyvalue( squadPlayer )
-				continue
-			}
-		}
+		if ( !IsValid( squadPlayer ) )
+			continue
+
+		int mateFuncPos = squadPlayer.e.onPlayerUseButtonPressed.find( Survival_DropPlayerFromPlane_UseCallback )
+		if ( mateFuncPos != -1 )
+			RemoveCallback_OnUseButtonPressed( squadPlayer, Survival_DropPlayerFromPlane_UseCallback )
 
 		squadPlayer.ClearParent()
 		squadPlayer.UnforceCrouch()

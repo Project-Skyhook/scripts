@@ -1792,9 +1792,11 @@ entity function CreateRingBoundary(LocationSettingsCTF location)
     bubbleShield.SetValueForModelKey( BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
     bubbleShield.SetOrigin(bubbleCenter)
     bubbleShield.SetModelScale(bubbleRadius / 235)
+    bubbleShield.kv.solid = 0
     bubbleShield.kv.CollisionGroup = 0
     bubbleShield.kv.rendercolor = "127 73 37"
     DispatchSpawn( bubbleShield )
+    bubbleShield.NotSolid()
 
     thread MonitorBubbleBoundary(bubbleShield, bubbleCenter, bubbleRadius)
 
@@ -2018,5 +2020,12 @@ void function TpPlayerToSpawnPoint(entity player)
         break
     }
 
-    PutEntityInSafeSpot( player, null, null, player.GetOrigin() + <0,0,128>, player.GetOrigin() )
+    vector spawnPos = player.GetOrigin()
+    TraceResults tr = TraceHull( spawnPos + <0,0,2>, spawnPos + <0,0,2>, player.GetPlayerMins(), player.GetPlayerMaxs(), [player], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+    if ( tr.startSolid )
+    {
+        TraceResults trUp = TraceHull( spawnPos + <0,0,24>, spawnPos + <0,0,2>, player.GetPlayerMins(), player.GetPlayerMaxs(), [player], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+        if ( !trUp.startSolid )
+            player.SetOrigin( trUp.endPos )
+    }
 }

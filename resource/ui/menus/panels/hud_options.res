@@ -162,7 +162,7 @@
         InheritProperties		SwitchButton
         style					DialogListButton
         navUp					SwitchRotateMinimap
-        navDown					SwitchAutoSprint
+        navDown					SwitchChainHeal
         ConVar					"weapon_setting_autocycle_on_empty"
         list
         {
@@ -175,12 +175,32 @@
         pin_to_sibling_corner	BOTTOM_LEFT
         childGroupAlways        ChoiceButtonAlways
     }
-    SwitchAutoSprint
+    SwitchChainHeal
     {
         ControlName				RuiButton
         InheritProperties		SwitchButton
         style					DialogListButton
         navUp					SwitchWeaponAutoCycle
+        navDown					SwitchAutoSprint
+        ConVar					"hud_setting_chainHeal"
+        list
+        {
+            "#SETTING_OFF"                  0
+            "#SETTING_CHAIN_HEAL_SINGLE"    1
+            "#SETTING_CHAIN_HEAL_AUTO"      2
+        }
+
+        pin_to_sibling			SwitchWeaponAutoCycle
+        pin_corner_to_sibling	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
+        childGroupAlways        MultiChoiceButtonAlways
+    }
+    SwitchAutoSprint
+    {
+        ControlName				RuiButton
+        InheritProperties		SwitchButton
+        style					DialogListButton
+        navUp					SwitchChainHeal
         navDown					SwitchPilotDamageIndicators
         ConVar					"player_setting_autosprint"
         list
@@ -189,7 +209,7 @@
             "#SETTING_ON"	1
         }
 
-        pin_to_sibling			SwitchWeaponAutoCycle
+        pin_to_sibling			SwitchChainHeal
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         childGroupAlways        ChoiceButtonAlways

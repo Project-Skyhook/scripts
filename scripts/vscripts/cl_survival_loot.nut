@@ -80,9 +80,9 @@ void function Cl_Survival_LootInit()
 	{
 		AddConCommandCallback( "+weaponcycle", AttemptCancelHeal )
 	}
-	AddConCommandCallback( "+offhand2", AttemptCancelHeal )
-	AddConCommandCallback( "+attack", AttemptCancelHeal )
-	AddConCommandCallback( "+melee", AttemptCancelHeal )
+	AddConCommandCallback( "+offhand2", AttemptCancelHealAction )
+	AddConCommandCallback( "+attack", AttemptCancelHealAction )
+	AddConCommandCallback( "+melee", AttemptCancelHealAction )
 	AddConCommandCallback( "+speed", AttemptCancelHeal )
 	AddConCommandCallback( "weaponSelectPrimary0", AttemptCancelHeal )
 	AddConCommandCallback( "weaponSelectPrimary1", AttemptCancelHeal )
@@ -235,6 +235,7 @@ void function OnPlayerLifeStateChanged( entity player, int oldState, int newStat
 	{
 		if ( newState != LIFE_ALIVE )
 		{
+			ChainHeal_Finish( false )
 			RunUIScript( "CloseSurvivalInventoryMenu" )
 			RuiSetBool( file.healthUseProgressRui, "isVisible", false )
 		}
@@ -330,6 +331,16 @@ void function ServerToClient_OnStartedUsingHealthPack( int kitType )
 	RuiSetGameTime( file.healthUseProgressRui, "endTime", Time() + waitTime )
 }
 
+
+// A cancel action clears a queued item first
+// sprint and weapon selection should still interrupt the entire heal
+void function AttemptCancelHealAction( entity player )
+{
+	if ( WeaponDrivenConsumablesEnabled() && ChainHeal_Clear() )
+		return
+
+	AttemptCancelHeal( player )
+}
 
 void function AttemptCancelHeal( entity player )
 {
@@ -1887,6 +1898,9 @@ void function OnPlayerSwitchesToWeapon01( entity player )
 
 void function OnPlayerSwitchesWeapons( entity player )
 {
+	if ( WeaponDrivenConsumablesEnabled() )
+		ChainHeal_Clear()
+
 	//player.ClientCommand( CMDNAME_PLAYER_SWITCHED_WEAPONS + " " + "-1" )
 }
 

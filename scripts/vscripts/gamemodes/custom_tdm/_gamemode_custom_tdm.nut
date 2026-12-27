@@ -539,7 +539,7 @@ LocPair function _GetVotingLocation()
         case "mp_rr_party_crasher":
             return NewLocPair(<575, 1280, 760>, <0, 0, 0>)
         case "mp_rr_arena_phase_runner":
-            return NewLocPair(<0, 0, 512>, <0, 0, 0>)
+            return NewLocPair(<26112, 17800, -300>, <0, 90, 0>)
         case "mp_rr_arena_empty":
             return NewLocPair(<0, 0, 128>, <0, 0, 0>)
         case "mp_rr_olympus":
@@ -873,9 +873,11 @@ entity function CreateBubbleBoundary(LocationSettings location)
     bubbleShield.SetValueForModelKey( BUBBLE_BUNKER_SHIELD_COLLISION_MODEL )
     bubbleShield.SetOrigin(bubbleCenter)
     bubbleShield.SetModelScale(bubbleRadius / 235)
+    bubbleShield.kv.solid = 0
     bubbleShield.kv.CollisionGroup = 0
     bubbleShield.kv.rendercolor = "127 73 37"
     DispatchSpawn( bubbleShield )
+    bubbleShield.NotSolid()
 
     thread MonitorBubbleBoundary(bubbleShield, bubbleCenter, bubbleRadius)
 
@@ -999,14 +1001,23 @@ vector function GetClosestEnemyToOrigin(vector origin, int ourTeam)
 
 void function TpPlayerToSpawnPoint(entity player)
 {
-
     LocPair loc = _GetAppropriateSpawnLocation(player)
+    vector spawnPos = loc.origin
+    vector mins = player.GetPlayerMins()
+    vector maxs = player.GetPlayerMaxs()
 
-    player.SetOrigin(loc.origin)
-    player.SetAngles(loc.angles)
+    TraceResults tr = TraceHull( spawnPos + <0,0,2>, spawnPos + <0,0,2>, mins, maxs, [player], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+    if ( tr.startSolid )
+    {
+        TraceResults trUp = TraceHull( spawnPos + <0,0,24>, spawnPos + <0,0,2>, mins, maxs, [player], TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+        if ( !trUp.startSolid )
+            spawnPos = trUp.endPos
+        else if ( file.hasSelectedLocation && file.selectedLocation.spawns.len() > 0 )
+            spawnPos = file.selectedLocation.spawns[ RandomInt( file.selectedLocation.spawns.len() ) ].origin + <0,0,4>
+    }
 
-
-    PutEntityInSafeSpot( player, null, null, player.GetOrigin() + <0,0,128>, player.GetOrigin() )
+    player.SetOrigin( spawnPos )
+    player.SetAngles( loc.angles )
 }
 
 // END
