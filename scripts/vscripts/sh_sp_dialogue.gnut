@@ -446,6 +446,38 @@ void function RegisterCSVDialogue( asset dt )
 
 		RegisterDialogueLine( name, alias, priority, radioDisplayName, voice, radioIntercept, vduVideo, DEV_DialogueText, extraPerspective, canPlayIfSolo, dt )
 	}
+
+	if ( dt == $"datatable/battle_chatter_dialogue.rpak" )
+	{
+		RegisterLegendChatter( dt, "bc_rampart_getOnHMG", "diag_mp_rampart_bc_superu1_%perspective%", 15 )
+		RegisterLegendChatter( dt, "bc_rampart_clipHalfFull", "diag_mp_rampart_bc_superu2_%perspective%", 15 )
+		RegisterLegendChatter( dt, "bc_rampart_sustainedFire", "diag_mp_rampart_bc_superu3_%perspective%", 15 )
+		RegisterLegendChatter( dt, "bc_rampart_coverPackedUp", "diag_mp_rampart_bc_coverPackedUp_%perspective%", 35 )
+		RegisterLegendChatter( dt, "bc_rampart_coverDestroyed", "diag_mp_rampart_bc_coverDestroyed_%perspective%", 35, "solo" )
+		RegisterLegendChatter( dt, "bc_rampart_turretPackedUp", "diag_mp_rampart_bc_turretPackedUp_%perspective%", 35, "solo" )
+		RegisterLegendChatter( dt, "bc_rampart_turretDestroyed", "diag_mp_rampart_bc_turretDestroyed_%perspective%", 35, "solo" )
+		RegisterLegendChatter( dt, "bc_horizon_passive", "diag_mp_horizon_bc_passive_%perspective%", 30 )
+		RegisterLegendChatter( dt, "bc_valk_passive", "diag_mp_valkyrie_bc_passive_%perspective%", 10 )
+		RegisterLegendChatter( dt, "bc_valk_tactical", "diag_mp_valkyrie_bc_tactical_%perspective%", 30 )
+		RegisterLegendChatter( dt, "bc_valk_ult_boarding", "diag_mp_valkyrie_bc_superAlert_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_valk_ult_launching", "diag_mp_valkyrie_bc_super_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_valk_ult_done", "diag_mp_valkyrie_bc_superComplete_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_valk_ult_TD", "diag_mp_valkyrie_bc_superLanding_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_ash_passive_onUse", "diag_mp_ash_bc_passive_%perspective%", 20 )
+		RegisterLegendChatter( dt, "bc_ash_passive_ally_died", "diag_mp_ash_bc_passiveDeath_%perspective%", 10 )
+		RegisterLegendChatter( dt, "bc_ash_tactical_onHit", "diag_mp_ash_bc_tacticalHitEnemy_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_tacticalHit", "diag_mp_ballistic_bc_tactical_enemyHit_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_tactical_enemyOverheat", "diag_mp_ballistic_bc_tactical_enemyOverheat_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_damageEnemyKCBoost", "diag_mp_fuse_bc_damageEnemyKCBoost_%perspective%", 30 )
+		RegisterLegendChatter( dt, "bc_superFireball", "diag_mp_madmaggie_bc_superOnFire_%perspective%", 31 )
+		RegisterLegendChatter( dt, "bc_superReconBall", "diag_mp_madmaggie_bc_superMissedEnemyNearby_%perspective%", 31 )
+	}
+}
+
+void function RegisterLegendChatter( asset dt, string name, string alias, int priority, string perspective = "" )
+{
+	if ( !(name in file.nameToGroupMap) )
+		RegisterDialogueLine( name, alias, priority, "", "", false, $"", "", perspective, true, dt )
 }
 
 
