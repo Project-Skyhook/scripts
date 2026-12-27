@@ -454,6 +454,9 @@ playlists
 			inherit defaults
 			vars
 			{
+				// Replicators: 1 = single use, 2 = classic, 3 = both. Materials are earned in 2 and 3.
+				sv_replicator_style                            1
+
 				// Legend upgrades and shield cores: earn EVO to level up, pick an upgrade on level 1 and 2.
 				passive_upgrade_core_enabled                   1
 				health_pickup_combo_large_dt_override_inventorySlotCount 2

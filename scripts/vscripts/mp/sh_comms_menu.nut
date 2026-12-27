@@ -501,7 +501,7 @@ array<CommsMenuOptionData> function BuildMenuOptions( int chatPage )
 	switch ( chatPage )
 	{
 		case eChatPage.CRAFTING:
-			for ( int i = 0; i < Crafting_OptionCount(); i++ )
+			for ( int i = 0; i < Crafting_OptionCount( Crafting_IsClassicMenu() ); i++ )
 			{
 				CommsMenuOptionData option
 				option.optionType = eOptionType.CRAFT
@@ -1010,10 +1010,11 @@ void function SetRuiOptionsForChatPage( var rui, int chatPage )
 		case eChatPage.CRAFTING:
 			labelText = "#CRAFTING_WORKBENCH"
 			promptText = "#CRAFTING_USE"
-			RuiSetString( rui, "headerText", Localize( "#DISPENSER_TITLE" ) )
-			RuiSetString( rui, "descText", Localize( "#DISPENSER_DESC" ) )
-			RuiSetString( rui, "lowerHeader", Localize( "#DISPENSER_LOWER_DESC" ) )
-			RuiSetBool( rui, "isCrafting2pt0", true )
+			bool classic = Crafting_IsClassicMenu()
+			RuiSetString( rui, "headerText", Localize( classic ? "#CRAFTING_WORKBENCH" : "#DISPENSER_TITLE" ) )
+			RuiSetString( rui, "descText", Localize( classic ? "#CRAFTING_WORKBENCH_DESC" : "#DISPENSER_DESC" ) )
+			RuiSetString( rui, "lowerHeader", classic ? Localize( "#CRAFTING_BALANCE", Crafting_Materials( GetLocalClientPlayer() ) ) : Localize( "#DISPENSER_LOWER_DESC" ) )
+			RuiSetBool( rui, "isCrafting2pt0", !classic )
 			break
 
 		case eChatPage.ORDNANCE_LIST:
@@ -1075,8 +1076,7 @@ void function ShowCommsMenu( int chatPage )
 				continue
 			if ( chatPage == eChatPage.CRAFTING )
 			{
-				var item = RuiCreateNested( rui, handleArg, $"ui/crafting_dispensers.rpak" )
-				Crafting_SetOption( item, idx )
+				Crafting_SetOption( rui, handleArg, idx )
 				continue
 			}
 			optionRui = RuiCreateNested( rui, handleArg, file.menuOptionRuiAsset )

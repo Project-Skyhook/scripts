@@ -78,6 +78,7 @@ global enum eMinimapObject_prop_script
 	REDEPLOY_BALLOON,
 	SPIKE_STRIP,
 	REPLICATOR,
+	CRAFTING_SIPHON,
 	COUNT
 }
 

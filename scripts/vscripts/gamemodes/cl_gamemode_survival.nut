@@ -328,7 +328,7 @@ void function ClGamemodeSurvival_Init()
 
 	FlagInit( "SquadEliminated" )
 
-	ClGameState_RegisterGameStateAsset( $"ui/gamestate_info_survival.rpak" )
+	ClGameState_RegisterGameStateAsset( Crafting_MaterialsEnabled() ? $"ui/gamestate_info_crafting.rpak" : $"ui/gamestate_info_survival.rpak" )
 	#if(true)
 		//
 		//

@@ -1,6 +1,7 @@
 global function Crafting_Init
 global function Crafting_RegisterNetworking
 global function Crafting_IsReserved
+global function Crafting_Count
 
 #if SERVER
 global function Crafting_SpawnReplicator
@@ -9,6 +10,7 @@ global function ServerCallback_Replicator
 global function Crafting_OptionCount
 global function Crafting_SetOption
 global function Crafting_GetPrompts
+global function Crafting_IsClassicMenu
 global function Crafting_Select
 #endif
 
@@ -23,6 +25,12 @@ const asset PRINT_FX = $"P_replipod_printing_CP"
 const asset OPEN_FX = $"P_lootpod_door_open"
 const asset LANDING_FX = $"P_ar_loot_drop_point_cp"
 const vector STATION_COLOR = <183, 135, 255>
+const string CLASSIC = "crafting_workbench"
+const string CLASSIC_DROP = "crafting_workbench_cluster_airdropped"
+const asset CLASSIC_HOLOGRAM = $"P_workbench_holo"
+const asset CLASSIC_BEAM = $"P_workbench_stock_beam_LT"
+const asset CLASSIC_START = $"P_workbench_start"
+const vector CLASSIC_COLOR = <30,224,193>
 const float USE_DISTANCE = 144.0
 const float MENU_TIMEOUT = 20.0
 const float DOOR_DURATION = 0.8
@@ -40,6 +48,7 @@ enum eRecipe
 struct StationData
 {
 	entity marker
+	int printing
 	array<entity> users
 	array<int> busyDoors
 }
@@ -59,6 +68,7 @@ struct
 		table<entity, StationData> stations
 		table<entity, CraftSession> sessions
 		array<Point> markers
+		int autoPlaced
 	#elseif CLIENT
 		array<entity> used
 		entity current
@@ -67,17 +77,19 @@ struct
 
 void function Crafting_RegisterNetworking()
 {
+	ClassicCrafting_RegisterNetworking()
 	Remote_RegisterClientFunction( "ServerCallback_Replicator", "entity", "bool" )
 }
 
 void function Crafting_Init()
 {
-	if ( GameRules_GetGameMode() != SURVIVAL || !GetCurrentPlaylistVarBool( "crafting_enabled", true ) || !GetCurrentPlaylistVarBool( "crafting_dispensers_enabled", true ) )
+	if ( GameRules_GetGameMode() != SURVIVAL || !GetCurrentPlaylistVarBool( "crafting_enabled", true ) )
 		return
 
+	ClassicCrafting_Init()
 	PrecacheModel( GROUND_MODEL )
 	PrecacheModel( DROP_MODEL )
-	foreach ( fx in [HOLOGRAM, START_FX, BEAM, PRINT_FX, OPEN_FX, LANDING_FX] )
+	foreach ( fx in [HOLOGRAM, START_FX, BEAM, PRINT_FX, OPEN_FX, LANDING_FX, CLASSIC_HOLOGRAM, CLASSIC_BEAM, CLASSIC_START] )
 		PrecacheParticleSystem( fx )
 
 	#if SERVER
@@ -92,8 +104,21 @@ void function Crafting_Init()
 	#endif
 }
 
-int function Crafting_OptionCount()
+bool function Crafting_IsClassic( entity station )
 {
+	return station.GetScriptName() == CLASSIC || station.GetScriptName() == CLASSIC_DROP
+}
+
+bool function Crafting_IsDrop( entity station )
+{
+	return station.GetScriptName() == AIRDROP || station.GetScriptName() == CLASSIC_DROP
+}
+
+int function Crafting_OptionCount( bool classic )
+{
+	if ( classic )
+		return ClassicCrafting_Options().len()
+
 	return GetRespawnStyle() == eRespawnStyle.RESPAWN_CHAMBERS ? eRecipe.COUNT : eRecipe.BANNERS
 }
 
@@ -119,9 +144,20 @@ array<entity> function Crafting_ExpiredBanners( entity player )
 	return result
 }
 
-array<string> function Crafting_Items( entity player, int recipe )
+array<string> function Crafting_Items( entity player, int recipe, bool classic )
 {
 	array<string> refs
+	if ( classic )
+	{
+		ClassicRecipe selected = ClassicCrafting_Options()[recipe]
+		if ( selected.category != "ammo" )
+		{
+			if ( selected.ref == CRAFTING_ARMOR || SURVIVAL_Loot_IsRefValid( selected.ref ) )
+				refs.append( selected.ref )
+			return refs
+		}
+		recipe = eRecipe.AMMO
+	}
 	switch ( recipe )
 	{
 		case eRecipe.AMMO:
@@ -149,12 +185,14 @@ array<string> function Crafting_Items( entity player, int recipe )
 	return refs
 }
 
-int function Crafting_Count( LootData data )
+int function Crafting_Count( LootData data, bool classic = false )
 {
 	if ( data.lootType != eLootType.AMMO )
 		return 1
 
 	bool small = data.ref == "shotgun" || data.ref == "sniper" || data.ref == "arrows"
+	if ( classic )
+		return data.countPerDrop * (small ? 2 : 3)
 	int multi = small ? GetCurrentPlaylistVarInt( "dispensers_ammo_multi_small", 4 ) : GetCurrentPlaylistVarInt( "dispensers_ammo_multi", 6 )
 	return data.countPerDrop * maxint( multi, 1 )
 }
@@ -166,7 +204,7 @@ bool function Crafting_IsReserved( entity player, entity loot )
 		return false
 
 	entity station = loot.GetParent()
-	return IsValid( station ) && (station.GetScriptName() == STATION || station.GetScriptName() == AIRDROP)
+	return IsValid( station ) && (station.GetScriptName() == STATION || station.GetScriptName() == AIRDROP || Crafting_IsClassic( station ))
 }
 
 bool function Crafting_CanUse( entity player, entity station )
@@ -200,7 +238,7 @@ void function Crafting_PlaceStations()
 	{
 		if ( file.stations.len() >= count )
 			break
-		Crafting_SpawnReplicator( pt.origin, pt.angles )
+		Crafting_PlaceStation( pt, false )
 	}
 
 	array<DeathFieldStageData> rings = SURVIVAL_GetDeathFieldStages()
@@ -265,17 +303,29 @@ void function Crafting_PlaceInRing( vector center, float radius, int count, bool
 			if ( !clear )
 				continue
 
-			Crafting_SpawnReplicator( pt.origin, pt.angles, airdrop )
+			Crafting_PlaceStation( pt, airdrop )
 			break
 		}
 	}
 }
 
-entity function Crafting_SpawnReplicator( vector origin, vector angles, bool airdrop = false )
+void function Crafting_PlaceStation( Point pt, bool airdrop )
+{
+	int style = Crafting_GetStyle()
+	// Alternate successful sites so rejected terrain never skews mixed matches.
+	if ( style == 3 )
+		style = 1 + file.autoPlaced % 2
+	file.autoPlaced++
+	entity station = Crafting_SpawnReplicator( pt.origin, pt.angles, airdrop, style )
+	if ( !airdrop && style == 2 )
+		ClassicCrafting_PlaceHarvesters( station )
+}
+
+entity function Crafting_SpawnReplicator( vector origin, vector angles, bool airdrop = false, int style = 1 )
 {
 	entity station = CreatePropScript_NoDispatchSpawn( airdrop ? DROP_MODEL : GROUND_MODEL, origin, angles, 6 )
-	station.SetScriptName( airdrop ? AIRDROP : STATION )
-	station.SetSkin( 2 )
+	station.SetScriptName( style == 2 ? (airdrop ? CLASSIC_DROP : CLASSIC) : (airdrop ? AIRDROP : STATION) )
+	station.SetSkin( style == 2 ? 0 : 2 )
 	DispatchSpawn( station )
 	station.SetFadeDistance( 15000 )
 	station.DisableHibernation()
@@ -304,12 +354,13 @@ void function Crafting_ReadyStation( entity station, bool airdrop )
 			delete file.stations[station]
 		}
 	)
+	bool classic = Crafting_IsClassic( station )
 	if ( airdrop )
 	{
 		station.NotSolid()
 		entity marker = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( LANDING_FX ), station.GetOrigin(), station.GetAngles() )
 		file.stations[station].marker = marker
-		EffectSetControlPointVector( marker, 1, STATION_COLOR )
+		EffectSetControlPointVector( marker, 1, classic ? CLASSIC_COLOR : STATION_COLOR )
 		station.Anim_Play( "crafting_replicator_drop" )
 		wait station.GetSequenceDuration( "crafting_replicator_drop" )
 		if ( IsValid( marker ) )
@@ -318,10 +369,11 @@ void function Crafting_ReadyStation( entity station, bool airdrop )
 	}
 
 	station.Anim_Play( airdrop ? "crafting_replicator_ready_idle" : "crafting_replicator_ready_groundidle" )
-	EmitSoundOnEntity( station, "Crafting_V2_0_Replicator_AmbientLoop" )
+	EmitSoundOnEntity( station, classic ? "Crafting_Replicator_AmbientLoop" : "Crafting_V2_0_Replicator_AmbientLoop" )
 	station.SetUsable()
 	station.AddUsableValue( USABLE_BY_ALL | USABLE_CUSTOM_HINTS )
-	station.SetUsePrompts( "#DISPENSER_USE_PROMPT", "#DISPENSER_USE_PROMPT" )
+	string prompt = classic ? "#CRAFTING_WORKBENCH_USE_PROMPT" : "#DISPENSER_USE_PROMPT"
+	station.SetUsePrompts( prompt, prompt )
 	SetCallback_CanUseEntityCallback( station, Crafting_CanUse )
 	AddCallback_OnUseEntity( station, Crafting_OnUse )
 	WaitForever()
@@ -412,7 +464,7 @@ void function Crafting_WatchSession( entity player, CraftSession session )
 	player.EndSignal( "StartPhaseShift" )
 	player.EndSignal( "Interrupted" )
 
-	string suffix = Crafting_DoorName( session.door ) + (station.GetScriptName() == AIRDROP ? "_air" : "")
+	string suffix = Crafting_DoorName( session.door ) + (Crafting_IsDrop( station ) ? "_air" : "")
 	bool animate = Crafting_CanAnimate( player, suffix )
 	vector safeSpot = player.GetOrigin()
 	OnThreadEnd(
@@ -476,8 +528,9 @@ bool function ClientCommand_CraftItem( entity player, array<string> args )
 		return true
 
 	delete file.sessions[player]
+	bool classic = Crafting_IsClassic( station )
 	int recipe = -1
-	for ( int i = 0; i < Crafting_OptionCount(); i++ )
+	for ( int i = 0; i < Crafting_OptionCount( classic ); i++ )
 	{
 		if ( args[1] == string( i ) )
 			recipe = i
@@ -494,13 +547,21 @@ bool function ClientCommand_CraftItem( entity player, array<string> args )
 	if ( trace.fraction < 1.0 && trace.hitEnt != station )
 		return true
 
-	array<string> items = Crafting_Items( player, recipe )
+	array<string> items = Crafting_Items( player, recipe, classic )
 	if ( items.len() == 0 )
 		return true
 
-	data.users.append( player )
+	if ( classic )
+	{
+		if ( !ClassicCrafting_Pay( player, recipe, items ) )
+			return true
+	}
+	else
+	{
+		data.users.append( player )
+		Remote_CallFunction_NonReplay( player, "ServerCallback_Replicator", station, true )
+	}
 	session.printing = true
-	Remote_CallFunction_NonReplay( player, "ServerCallback_Replicator", station, true )
 	thread Crafting_Print( station, player, door, items )
 	return true
 }
@@ -512,20 +573,36 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 	string side = Crafting_DoorName( door )
 	int pose = station.LookupPoseParameterIndex( "Open" + side )
 	int nozzle = station.LookupAttachment( "FX_DOOR_OPEN_" + side )
-	EmitSoundOnEntityOnlyToPlayer( station, player, "Crafting_V2_0_Replicator_Crafting_Start_1P" )
-	EmitSoundOnEntityExceptToPlayer( station, player, "Crafting_V2_0_Replicator_Crafting_Start_3P" )
-	entity pulse = StartParticleEffectOnEntityWithPos_ReturnEntity( station, GetParticleSystemIndex( START_FX ), FX_PATTACH_POINT_FOLLOW_NOROTATE, station.LookupAttachment( "FX_LIGHT" ), <0,0,0>, <0,0,0> )
-	EffectSetControlPointVector( pulse, 1, STATION_COLOR )
+	bool classic = Crafting_IsClassic( station )
+	vector color = classic ? CLASSIC_COLOR : STATION_COLOR
+	EmitSoundOnEntityOnlyToPlayer( station, player, classic ? "Crafting_Replicator_Start_1P" : "Crafting_V2_0_Replicator_Crafting_Start_1P" )
+	EmitSoundOnEntityExceptToPlayer( station, player, classic ? "Crafting_Replicator_Start_3P" : "Crafting_V2_0_Replicator_Crafting_Start_3P" )
+	entity pulse = StartParticleEffectOnEntityWithPos_ReturnEntity( station, GetParticleSystemIndex( classic ? CLASSIC_START : START_FX ), FX_PATTACH_POINT_FOLLOW_NOROTATE, station.LookupAttachment( "FX_LIGHT" ), <0,0,0>, <0,0,0> )
+	EffectSetControlPointVector( pulse, 1, color )
 	entity printer = StartParticleEffectOnEntityWithPos_ReturnEntity( station, GetParticleSystemIndex( PRINT_FX ), FX_PATTACH_POINT_FOLLOW, nozzle, <0,0,0>, <0,0,0> )
-	EffectSetControlPointVector( printer, 1, STATION_COLOR )
-	EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), "Crafting_V2_0_Replicator_Crafting_Finish_Eject", station )
+	EffectSetControlPointVector( printer, 1, color )
+	if ( classic )
+	{
+		StationData data = file.stations[station]
+		if ( data.printing == 0 )
+			EmitSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
+		data.printing++
+		wait 10.0
+		data.printing--
+		if ( data.printing == 0 )
+			StopSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
+		EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), "Crafting_Replicator_CraftingFinish", station )
+	}
+	EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), classic ? "Crafting_Replicator_DoorOpen" : "Crafting_V2_0_Replicator_Crafting_Finish_Eject", station )
 	station.SetPoseParameterOverTime( pose, 1.0, DOOR_DURATION )
 	StartParticleEffectOnEntity( station, GetParticleSystemIndex( OPEN_FX ), FX_PATTACH_POINT_FOLLOW, nozzle )
 
 	float grace = max( 0.0, GetCurrentPlaylistVarFloat( "crafting_pickup_grace_period", 5.0 ) )
 	float ejectTime = Time() + grace + GetCurrentPlaylistVarFloat( "crafting_auto_eject_time", 10.0 )
 	array<entity> outputs
-	if ( items[0] == "expired_banners" )
+	if ( items[0] == CRAFTING_ARMOR )
+		ClassicCrafting_GrantEvo( player )
+	else if ( items[0] == "expired_banners" )
 	{
 		foreach ( mate in Crafting_ExpiredBanners( player ) )
 			RespawnBeacon_CollectBanner( player, mate )
@@ -547,11 +624,11 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 			else if ( items.len() == 2 )
 				origin += AnglesToUp( angles ) * (index == 0 ? 10.5 : -14.0) - AnglesToRight( angles ) * 6
 
-			entity loot = SpawnGenericLoot( ref, origin, rotation, Crafting_Count( data ) )
+			entity loot = SpawnGenericLoot( ref, origin, rotation, Crafting_Count( data, classic ) )
 			loot.SetParent( station, socket, true )
 			loot.RemoveFromAllRealms()
 			loot.AddToOtherEntitysRealms( station )
-			if ( grace > 0.0 )
+			if ( grace > 0.0 && IsValid( player ) )
 				thread Crafting_ReserveLoot( loot, player, grace )
 			outputs.append( loot )
 		}
@@ -583,7 +660,7 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 		}
 	}
 
-	EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), "Crafting_V2_0_Replicator_Crafting_Close", station )
+	EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), classic ? "Crafting_Replicator_DoorClose" : "Crafting_V2_0_Replicator_Crafting_Close", station )
 	station.SetPoseParameterOverTime( pose, 0.0, DOOR_DURATION )
 	wait DOOR_DURATION
 	file.stations[station].busyDoors.fastremovebyvalue( door )
@@ -610,17 +687,20 @@ void function Crafting_RegisterMapIcons( entity player )
 
 void function Crafting_MapIcon( entity station, var rui )
 {
-	asset icon = station.GetScriptName() == AIRDROP ? $"rui/hud/gametype_icons/survival/crafting_workbench_airdrop_2" : $"rui/hud/gametype_icons/survival/crafting_workbench_2"
+	bool classic = Crafting_IsClassic( station )
+	asset icon = Crafting_IsDrop( station ) ? $"rui/hud/gametype_icons/survival/crafting_workbench_airdrop_2" : $"rui/hud/gametype_icons/survival/crafting_workbench_2"
+	if ( classic )
+		icon = Crafting_IsDrop( station ) ? $"rui/hud/gametype_icons/survival/crafting_workbench_airdrop" : $"rui/hud/gametype_icons/survival/crafting_workbench"
 	RuiSetImage( rui, "defaultIcon", icon )
 	RuiSetImage( rui, "smallIcon", $"rui/hud/ping/icon_ping_crafting_2_hexagon" )
 	RuiSetBool( rui, "hasSmallIcon", true )
 	RuiSetImage( rui, "clampedDefaultIcon", $"" )
-	RuiSetFloat3( rui, "iconColor", SrgbToLinear( STATION_COLOR / 255.0 ) )
+	RuiSetFloat3( rui, "iconColor", SrgbToLinear( (classic ? CLASSIC_COLOR : STATION_COLOR) / 255.0 ) )
 }
 
 void function Crafting_OnPropCreated( entity station )
 {
-	if ( station.GetScriptName() != STATION && station.GetScriptName() != AIRDROP )
+	if ( station.GetScriptName() != STATION && station.GetScriptName() != AIRDROP && !Crafting_IsClassic( station ) )
 		return
 
 	SetCallback_CanUseEntityCallback( station, Crafting_CanUse )
@@ -642,17 +722,19 @@ void function Crafting_Hologram( entity station )
 {
 	station.EndSignal( "OnDestroy" )
 	WaitFrame()
-	while ( station.GetScriptName() == AIRDROP && station.GetSequence() == station.LookupSequence( "crafting_replicator_drop" ) )
+	while ( Crafting_IsDrop( station ) && station.GetSequence() == station.LookupSequence( "crafting_replicator_drop" ) )
 		wait 0.1
 
+	bool classic = Crafting_IsClassic( station )
+	vector color = classic ? CLASSIC_COLOR : STATION_COLOR
 	int attach = station.LookupAttachment( "FX_LIGHT" )
-	int holo = StartParticleEffectOnEntityWithPos( station, GetParticleSystemIndex( HOLOGRAM ), FX_PATTACH_POINT_FOLLOW_NOROTATE, attach, <0,0,0>, <-90,0,0> )
-	EffectSetControlPointVector( holo, 1, STATION_COLOR )
+	int holo = StartParticleEffectOnEntityWithPos( station, GetParticleSystemIndex( classic ? CLASSIC_HOLOGRAM : HOLOGRAM ), FX_PATTACH_POINT_FOLLOW_NOROTATE, attach, <0,0,0>, <-90,0,0> )
+	EffectSetControlPointVector( holo, 1, color )
 	int beam = -1
 	if ( GetCurrentPlaylistVarBool( "crafting_dispensers_locationbeam", true ) )
 	{
-		beam = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( BEAM ), station.GetOrigin(), station.GetAngles() )
-		EffectSetControlPointVector( beam, 1, STATION_COLOR )
+		beam = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( classic ? CLASSIC_BEAM : BEAM ), station.GetOrigin(), station.GetAngles() )
+		EffectSetControlPointVector( beam, 1, color )
 	}
 	OnThreadEnd(
 		function() : ( holo, beam )
@@ -710,10 +792,20 @@ void function Crafting_MonitorMenu( entity player, entity station )
 	}
 }
 
+bool function Crafting_IsClassicMenu()
+{
+	return IsValid( file.current ) && Crafting_IsClassic( file.current )
+}
+
 bool function Crafting_Select( int recipe )
 {
 	entity player = GetLocalClientPlayer()
-	if ( !IsValid( file.current ) || Crafting_Items( player, recipe ).len() == 0 )
+	if ( !IsValid( file.current ) || recipe < 0 || recipe >= Crafting_OptionCount( Crafting_IsClassicMenu() ) )
+		return false
+
+	bool classic = Crafting_IsClassicMenu()
+	array<string> items = Crafting_Items( player, recipe, classic )
+	if ( items.len() == 0 || (classic && !ClassicCrafting_Available( player, recipe, items )) )
 		return false
 
 	player.ClientCommand( "CraftItem " + file.current.GetEncodedEHandle() + " " + recipe )
@@ -721,9 +813,18 @@ bool function Crafting_Select( int recipe )
 	return true
 }
 
-void function Crafting_SetOption( var rui, int recipe )
+void function Crafting_SetOption( var menu, string handleArg, int recipe )
 {
-	array<string> items = Crafting_Items( GetLocalViewPlayer(), recipe )
+	bool classic = Crafting_IsClassicMenu()
+	array<string> items = Crafting_Items( GetLocalViewPlayer(), recipe, classic )
+	if ( classic )
+	{
+		var icon = RuiCreateNested( menu, handleArg, $"ui/comms_menu_icon_crafting.rpak" )
+		ClassicCrafting_SetOption( icon, recipe, items )
+		return
+	}
+
+	var rui = RuiCreateNested( menu, handleArg, $"ui/crafting_dispensers.rpak" )
 	RuiSetBool( rui, "isEnabled", items.len() > 0 )
 	RuiSetBool( rui, "isCrafting2pt0", true )
 	RuiSetInt( rui, "cost", 0 )
@@ -749,7 +850,11 @@ void function Crafting_SetOption( var rui, int recipe )
 string[2] function Crafting_GetPrompts( entity player, int recipe )
 {
 	string[2] text
-	array<string> items = Crafting_Items( player, recipe )
+	bool classic = Crafting_IsClassicMenu()
+	array<string> items = Crafting_Items( player, recipe, classic )
+	if ( classic )
+		return ClassicCrafting_GetPrompts( recipe, items )
+
 	if ( recipe == eRecipe.BANNERS )
 	{
 		text[0] = Localize( "#BANNER" )
