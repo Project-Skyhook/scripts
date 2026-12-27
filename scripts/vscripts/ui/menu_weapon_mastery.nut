@@ -125,6 +125,14 @@ void function ProgressBar( string key, float fraction )
 		Hud_SetWidth( bar, maxint( 1, int( Hud_GetWidth( Hud_GetChild( file.menu, key + "Base" ) ) * clamp( fraction, 0.0, 1.0 ) ) ) )
 }
 
+string function RewardName( string id, string fallback )
+{
+	int guid = ConvertItemFlavorGUIDStringToGUID( id )
+	if ( IsValidItemFlavorGUID( guid ) )
+		return Localize( ItemFlavor_GetLongName( GetItemFlavorByGUID( guid ) ) )
+	return fallback
+}
+
 void function DrawMastery()
 {
 	MasteryWeapon def = file.weapons[file.selected]
@@ -144,8 +152,8 @@ void function DrawMastery()
 	foreach ( i, token in pages )
 		SetButtonRuiText( Hud_GetChild( file.menu, "Page" + i ), (file.page == i ? "> " : "") + Localize( token ).toupper() )
 
-	array<string> rewards = [Localize( "#RANKED_REWARD_SHORT_BADGE" ) + " I", Localize( "#TRACKERS" ) + "  /  " + Localize( "#KILLS" ),
-		Localize( "#RANKED_REWARD_SHORT_BADGE" ) + " II", Localize( "#TRACKERS" ) + "  /  " + Localize( "#MASTERY_DAMAGE_HEADER" ), Localize( "#APEX_PACK" )]
+	array<string> rewards = [Localize( "#RANKED_REWARD_SHORT_BADGE" ), Localize( "#TRACKERS" ) + "  /  " + Localize( "#KILLS" ),
+		Localize( "#RANKED_REWARD_SHORT_BADGE" ), Localize( "#TRACKERS" ) + "  /  " + Localize( "#MASTERY_DAMAGE_HEADER" ), Localize( "#APEX_PACK" )]
 	array<string> xp = ["PLAYING", "KILLS", "DAMAGE", "HEADSHOTS"]
 	int completed = 0
 	foreach ( i, goal in def.goals )
@@ -164,7 +172,9 @@ void function DrawMastery()
 		if ( file.page == 1 )
 		{
 			desc = title
-			title = rewards[i]
+			title = RewardName( def.rewards[i], rewards[i] )
+			if ( i == 0 || i == 2 )
+				title += i == 0 ? " I" : " II"
 			status = done ? Localize( "#COMPLETED" ) : Localize( "#LOCKED" )
 		}
 		if ( file.page == 2 )
@@ -173,7 +183,19 @@ void function DrawMastery()
 			desc = i < xp.len() ? Localize( "#MASTERY_" + xp[i] + "_DESC" ) : format( "%d XP", stats.xp )
 			status = ""
 		}
-		Label( "Index" + i, file.page == 2 ? "" : string( required ) )
+		bool preview = false
+		if ( i == 0 || i == 2 )
+		{
+			var button = Hud_GetChild( file.menu, "Badge" + i )
+			var rui = Hud_GetRui( button )
+			RuiDestroyNestedIfAlive( rui, "badge" )
+			int guid = ConvertItemFlavorGUIDStringToGUID( def.rewards[i] )
+			preview = file.page == 1 && IsValidItemFlavorGUID( guid )
+			if ( preview )
+				CreateNestedGladiatorCardBadge( rui, "badge", LocalClientEHI(), GetItemFlavorByGUID( guid ), -1, null, i == 0 ? 0 : 1 )
+			Hud_SetVisible( button, preview )
+		}
+		Label( "Index" + i, file.page == 2 || preview ? "" : string( required ) )
 		Label( "Title" + i, title.toupper() )
 		Label( "Desc" + i, desc )
 		Label( "Status" + i, status )
@@ -181,5 +203,8 @@ void function DrawMastery()
 	}
 	string frame = Localize( "#LOOT_CATEGORY_4" ).toupper()
 	string all = file.completed == Mastery_Weapons().len() ? Localize( "#MASTERY_TRIALS_MASTERY_COMPLETE" ) : Localize( "#MASTERY_TRIALS_ALL_WEAPONS" )
-	Label( "Frames", format( "%s    /    %s    %d / 5         %s    %d / %d", frame, GunTitle( def ), completed, all, file.completed, Mastery_Weapons().len() ) )
+	if ( file.page == 1 )
+		all = RewardName( MASTERY_ALL_FRAME, all )
+	string gun = file.page == 1 ? RewardName( def.rewards[5], GunTitle( def ) ) : GunTitle( def )
+	Label( "Frames", format( "%s    /    %s    %d / 5         %s    %d / %d", frame, gun, completed, all, file.completed, Mastery_Weapons().len() ) )
 }

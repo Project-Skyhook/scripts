@@ -459,6 +459,19 @@
 			drawColor             "26 38 53 240"
 		}
 
+		Badge0
+		{
+			ControlName           RuiPanel
+			xpos                  c-415
+			ypos                  399
+			wide                  80
+			tall                  80
+			visible               0
+			enabled               0
+			zpos                  3
+			rui                   "ui/card_badge_button.rpak"
+		}
+
 		Index0
 		{
 			ControlName           Label
@@ -671,6 +684,19 @@
 			scaleImage            1
 			image                 "vgui/HUD/white"
 			drawColor             "26 38 53 240"
+		}
+
+		Badge2
+		{
+			ControlName           RuiPanel
+			xpos                  c-415
+			ypos                  607
+			wide                  80
+			tall                  80
+			visible               0
+			enabled               0
+			zpos                  3
+			rui                   "ui/card_badge_button.rpak"
 		}
 
 		Index2

@@ -651,7 +651,7 @@ void function SkyhookPersistence_HydrateLoadout( entity player )
 			continue
 
 		ItemFlavor flav = GetItemFlavorByGUID( guid )
-		if ( !IsItemFlavorValidForLoadoutSlot( playerEHI, entry, flav ) )
+		if ( !IsItemFlavorValidForLoadoutSlot( playerEHI, entry, flav ) || !GladiatorCard_IsRewardUnlocked( playerEHI, flav, false ) )
 			continue
 
 		if ( !LoadoutSlot_IsReady( playerEHI, entry ) || LoadoutSlot_GetItemFlavor( playerEHI, entry ) != flav )
