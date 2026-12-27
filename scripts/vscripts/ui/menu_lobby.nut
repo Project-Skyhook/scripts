@@ -60,6 +60,7 @@ global table<string, string> MapNames = {
 	[ "mp_rr_desertlands_mu2" ] = "Worlds Edge S6",
 	[ "mp_rr_olympus" ] = "Olympus",
 	[ "mp_rr_olympus_tt" ] = "Olympus Town Takeover",
+	[ "mp_rr_tropic_island" ] = "Storm Point",
 	[ "mp_lobby" ] = "Lobby"
 }
 
