@@ -59,6 +59,7 @@ localization/feature/arenas
 localization/feature/upgrades
 localization/feature/crafting
 localization/feature/mastery
+localization/feature/banners
 localization/feature/legends
 localization/feature/menus
 
