@@ -866,6 +866,7 @@ global struct ServerWeaponStruct
 	bool fromWall
 	array<string> modsToRemoveOnDrop
 	int activeRiotDrills = 0
+	bool conduitSelfCastPending = false
 	array<entity> valkAlliesWaitingForLaunch
 	array<entity> valkLaunchedTeammates
 	array<WeaponMissileMultipleTargetData> valkTac_targetData

@@ -125,18 +125,12 @@ enum eShieldState
 }
 #endif
 
+#if CLIENT
 struct
 {
-	#if CLIENT
-		var shieldsRepairingRui = null
-	#endif
-
-	table< entity, array<entity> > trackedAllys
-	#if SERVER
-		table< entity , bool > shouldConsumeAmmoOnDeactivate
-	#endif
-
+	var shieldsRepairingRui = null
 } file
+#endif
 
 void function MpAbilityConduitArcFlash_Init()
 {
@@ -222,29 +216,17 @@ float function GetArcFlashRangeSqr( entity player )
 
 void function OnWeaponOwnerChanged_ability_conduit_arc_flash( entity weapon, WeaponOwnerChangedParams changeParams )
 {
-#if CLIENT
-	if ( weapon.GetOwner() == GetLocalClientPlayer() )
-#endif // CLIENT
-	{
-		array<entity> allyList
-		file.trackedAllys[ weapon.GetOwner() ] <- allyList
-		if ( IsValid( changeParams.oldOwner ) )
-		{
-			 changeParams.oldOwner.Signal("TargetingStop")
-		}
-
-		if ( IsValid( changeParams.newOwner ) )
-		{
-			//Assert( weapon.IsValid(), "Player receiving \"mp_ability_conduit_arc_flash\" but weapon is invalid" )
-			#if SERVER
-			thread TargetingThread( weapon, changeParams.newOwner )
-			#endif
-			#if CLIENT
-			thread TargetingHUD_Thread( changeParams.newOwner )
-			#endif
-		}
-	}
-
+	// Stop the previous owner's search and markers even when the new owner is null.
+	weapon.Signal( "TargetingStop" )
+	entity player = changeParams.newOwner
+	#if SERVER
+		weapon.w.conduitSelfCastPending = false
+		if ( IsValid( player ) )
+			thread TargetingThread( weapon, player )
+	#elseif CLIENT
+		if ( IsValid( player ) && player == GetLocalClientPlayer() )
+			thread TargetingHUD_Thread( weapon, player )
+	#endif
 }
 
 bool function OnWeaponAttemptOffhandSwitch_ability_conduit_arc_flash( entity weapon )
@@ -262,9 +244,9 @@ void function OnWeaponActivate_ability_conduit_arc_flash( entity weapon )
 		entity player = weapon.GetOwner()
 		if ( IsValid( player ) )
 		{
-			file.shouldConsumeAmmoOnDeactivate[ player ] <- false
+			weapon.w.conduitSelfCastPending = false
 
-			player.Signal( "ArcFlashCompleted" )
+			weapon.Signal( "ArcFlashCompleted" )
 			thread CheckTarget_thread( player, weapon )
 		}
 	#endif
@@ -272,25 +254,17 @@ void function OnWeaponActivate_ability_conduit_arc_flash( entity weapon )
 
 void function OnWeaponDeactivate_ability_conduit_arc_flash( entity weapon )
 {
-#if SERVER
-	entity player = weapon.GetOwner()
-	if ( IsValid( weapon.GetOwner() ) )
-	{
-		if ( file.shouldConsumeAmmoOnDeactivate[ player ] )
+	#if SERVER
+		entity player = weapon.GetOwner()
+		if ( IsValid( player ) && weapon.w.conduitSelfCastPending )
 		{
-			//Didnt use ammo!
-			//printt( "Arc flash exited before using ammo!")
-			PlayerUsedOffhand( weapon.GetOwner(), weapon )
+			weapon.w.conduitSelfCastPending = false
+			PlayerUsedOffhand( player, weapon )
 			int newAmmo = maxint( weapon.GetWeaponPrimaryClipCount() - weapon.GetWeaponSettingInt( eWeaponVar.ammo_min_to_fire ), 0 )
 			weapon.SetWeaponPrimaryClipCount( newAmmo )
 		}
-		else
-		{
-			//printt( "Arc flash used ammo")
-		}
-	}
+		weapon.Signal( "ArcFlashCompleted" )
 	#endif
-
 }
 
 void function OnWeaponReadyToFire_ability_conduit_arc_flash( entity weapon )
@@ -302,7 +276,7 @@ void function OnWeaponReadyToFire_ability_conduit_arc_flash( entity weapon )
 	entity player = weapon.GetOwner()
 	if ( IsValid( player ) )
 	{
-		file.shouldConsumeAmmoOnDeactivate[ player ] <- true
+		weapon.w.conduitSelfCastPending = true
 		thread DoSelfCast( player, 0.0 )
 	}
 	#endif
@@ -315,16 +289,9 @@ void function CheckTarget_thread( entity player , entity weapon )
 	EndSignal( player, "OnDestroy" )
 	EndSignal( player, "BleedOut_OnStartDying" )
 
-	EndSignal( player, "ArcFlashCompleted" )
-
-	EndSignal( weapon, "OnDestroy" )
+	EndSignal( weapon, "ArcFlashCompleted", "TargetingStop", "OnDestroy" )
 
 	weapon.SetWeaponChargeFraction( 0.0 )
-	OnThreadEnd(
-		function() : ( weapon )
-		{
-		}
-	)
 
 	float startTime = Time()
 	while ( true )
@@ -334,7 +301,7 @@ void function CheckTarget_thread( entity player , entity weapon )
 		//if ( !player.IsWeaponSlotDisabled( eActiveInventorySlot.altHand ) )
 		{
 			entity bestTarget   = player.GetPlayerNetEnt( CONDUIT_ARC_FLASH_BEST_TARGET_NETVAR )
-			bool hasValidTarget = IsValid( bestTarget )
+			bool hasValidTarget = IsValidTacTarget( player, bestTarget, true ) == eLockResult.SUCCESS
 			if ( hasValidTarget )
 			{
 				//DebugDrawSphere( bestTarget.GetWorldSpaceCenter(), 30, int(COLOR_GREEN.x), int(COLOR_GREEN.y), int(COLOR_GREEN.z), false, 2.0 )
@@ -401,8 +368,8 @@ var function OnWeaponPrimaryAttackAnimEvent_ability_conduit_arc_flash( entity we
 
 	#if SERVER
 		PlayFXOnEntityForEveryoneExceptPlayer( FX_TAC_MUZZLE_FLASH, weaponOwner, weaponOwner, "attach_l_drone_w_arm_b" )
-		weaponOwner.Signal( "ArcFlashCompleted" )
-		file.shouldConsumeAmmoOnDeactivate[ weaponOwner ] <- false
+		weapon.Signal( "ArcFlashCompleted" )
+		weapon.w.conduitSelfCastPending = false
 		if ( weaponOwner.IsPlayer() )
 		{
 			PlayerUsedOffhand( weaponOwner, weapon )
@@ -411,7 +378,9 @@ var function OnWeaponPrimaryAttackAnimEvent_ability_conduit_arc_flash( entity we
 		PlayBattleChatterLineToPlayer( "bc_tactical", weaponOwner, weaponOwner )
 
 		entity bestTarget = weaponOwner.GetPlayerNetEnt( CONDUIT_ARC_FLASH_BEST_TARGET_NETVAR )
-		if ( IsValid(bestTarget ) && bestTarget.IsPlayer() )
+		if ( IsValidTacTarget( weaponOwner, bestTarget, true ) != eLockResult.SUCCESS )
+			bestTarget = null
+		if ( IsValid( bestTarget ) && bestTarget.IsPlayer() )
 			PlayBattleChatterLineToPlayer( "bc_tactical", bestTarget, weaponOwner )
 		DoArcFlash( weaponOwner, weapon,bestTarget )
 	#endif
@@ -422,11 +391,15 @@ var function OnWeaponPrimaryAttackAnimEvent_ability_conduit_arc_flash( entity we
 #if SERVER
 void function TargetingThread( entity weapon, entity player )
 {
-	EndSignal( weapon, "TargetingStop" )
-	EndSignal( weapon, "OnDestroy" )
-
-	if ( !IsValid( player ) )
-		return
+	EndSignal( weapon, "TargetingStop", "OnDestroy" )
+	EndSignal( player, "OnDestroy" )
+	OnThreadEnd(
+		function() : ( player )
+		{
+			if ( IsValid( player ) )
+				player.SetPlayerNetEnt( CONDUIT_ARC_FLASH_BEST_TARGET_NETVAR, null )
+		}
+	)
 
 	array<entity> allyArray
 
@@ -472,7 +445,7 @@ int function IsValidTacTarget( entity user, entity target, bool ignoreFaceWhenCl
 	if ( !IsValid( user ) )
 		return eLockResult.FAILED_GENERIC
 
-	if ( !IsValid( target ) )
+	if ( !IsValid( target ) || !IsAlive( target ) || target == user )
 		return eLockResult.FAILED_GENERIC
 
 	if ( !IsFriendlyTeam( user.GetTeam(), target.GetTeam() ) )
@@ -1102,38 +1075,38 @@ asset function GetRealShieldIcon( int shieldState )
 	return shieldIcon
 }
 
-void function TargetingHUD_Thread( entity player )
+void function TargetingHUD_Thread( entity weapon, entity player )
 {
-	EndSignal( player, "OnDeath" )
-	EndSignal( player, "OnDestroy" )
-	EndSignal( player, "TargetingStop" )
+	EndSignal( weapon, "TargetingStop", "OnDestroy" )
+	EndSignal( player, "OnDeath", "OnDestroy" )
 
+	array<entity> trackedAllies
 	while ( true )
 	{
 		array<entity> allyArray = GetArrayOfPossibleAlliesForPlayer( player )
 
 		foreach ( ally in allyArray )
 		{
-			if ( !file.trackedAllys[player].contains(ally) )
+			if ( !trackedAllies.contains( ally ) )
 			{
-				thread SingleTargetRui_Thread( player, ally )
+				thread SingleTargetRui_Thread( weapon, player, ally, trackedAllies )
 			}
 		}
 		WaitFrame()
 	}
 }
 
-void function SingleTargetRui_Thread(  entity player, entity target )
+void function SingleTargetRui_Thread( entity weapon, entity player, entity target, array<entity> trackedAllies )
 {
 	if ( !IsValid( target ) )
 		return
 
 	EndSignal( target, "OnDestroy", "OnDeath" )
 	EndSignal( target, "OnModelChanged" )
-	EndSignal( player, "TargetingStop" )
-	EndSignal( player, "OnDestroy" )
+	EndSignal( weapon, "TargetingStop", "OnDestroy" )
+	EndSignal( player, "OnDeath", "OnDestroy" )
 
-	file.trackedAllys[player].append(target)
+	trackedAllies.append( target )
 
 	var rui = RuiCreate( $"ui/conduit_simplified_ally_ui.rpak", clGlobal.topoFullScreen, RUI_DRAW_HUD, RuiCalculateDistanceSortKey( player.EyePosition(), target.GetOrigin() ) )
 	InitHUDRui( rui )
@@ -1144,8 +1117,7 @@ void function SingleTargetRui_Thread(  entity player, entity target )
 
 	RuiTrackFloat3( rui, "pos", target, RUI_TRACK_POINT_FOLLOW, target.LookupAttachment( "CHESTFOCUS" )  )
 
-	entity tacticalWeapon       = player.GetOffhandWeapon( OFFHAND_TACTICAL )
-	RuiTrackFloat( rui, "tacAmmoFrac", tacticalWeapon, RUI_TRACK_WEAPON_CLIP_AMMO_FRACTION )
+	RuiTrackFloat( rui, "tacAmmoFrac", weapon, RUI_TRACK_WEAPON_CLIP_AMMO_FRACTION )
 
 	RuiTrackFloat( rui, "healTimeRemaining", target, RUI_TRACK_STATUS_EFFECT_TIME_REMAINING, eStatusEffect.shields_repairing )
 
@@ -1155,11 +1127,10 @@ void function SingleTargetRui_Thread(  entity player, entity target )
 
 	target.DoModelChangeScriptCallback( true )
 	OnThreadEnd(
-		function() : ( rui, target, player)
+		function() : ( rui, target, trackedAllies )
 		{
 			RuiDestroyIfAlive( rui )
-			if ( IsValid(player) )
-				file.trackedAllys[player].removebyvalue(target)
+			trackedAllies.removebyvalue( target )
 
 			if ( IsValid( target ) )
 			{
