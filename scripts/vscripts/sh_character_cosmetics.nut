@@ -63,7 +63,7 @@ global function DEV_TestCharacterSkinData
 
 global const int MAX_SKYDIVE_EMOTES = 8
 // texture_list/camo_skins in common_early is shared by characters and equipment.
-global const int CAMO_TEXTURE_COUNT = 209
+global const int CAMO_TEXTURE_COUNT = 340
 const asset ORIGINAL_REVENANT_SKIN = $"settings/itemflav/character_skin/revenant/legacy.rpak"
 
 ///////////////////////
