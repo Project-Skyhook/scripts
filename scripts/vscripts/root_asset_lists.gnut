@@ -104,6 +104,12 @@ global const array<asset> ENTITLEMENT_ASSETS = [
 ]
 
 
+// The first melee is the default for new players and invalid selections.
+global const array<asset> MELEE_SKIN_ASSETS =
+[
+	$"settings/itemflav/melee_skin/default.rpak",
+]
+
 global const array<asset> WEAPON_ASSETS =
 [
 	$"settings/itemflav/loot/main_weapon/alternator.rpak",

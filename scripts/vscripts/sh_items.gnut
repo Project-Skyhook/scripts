@@ -1609,9 +1609,6 @@ ItemFlavor ornull function GetItemFlavorAssociatedCharacterOrWeapon( ItemFlavor 
 		case eItemType.gladiator_card_stat_tracker:
 			return GladiatorCardStatTracker_GetCharacterFlavor( itemFlav )
 
-		case eItemType.melee_skin:
-			return MeleeSkin_GetCharacterFlavor( itemFlav )
-
 		case eItemType.skydive_emote:
 			return CharacterSkydiveEmote_GetCharacterFlavor( itemFlav )
 

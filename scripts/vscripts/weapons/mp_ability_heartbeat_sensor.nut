@@ -364,14 +364,7 @@ void function OnWeaponActivate_ability_heartbeat_sensor( entity weapon )
 	if ( !IsValid( activeWeapon ) || weapon.HasMod( "disabled" ) )
 		return
 
-	bool isUnarmed = true
-	string activeWeaponName = activeWeapon.GetWeaponClassName()
-	if( activeWeaponName != "mp_weapon_melee_survival"  )
-	{
-		//check for heirloom
-		if( activeWeaponName != "mp_weapon_seer_heirloom_primary"  )
-			isUnarmed = false
-	}
+	bool isUnarmed = IsLoadoutMeleePrimary( activeWeapon.GetWeaponClassName() )
 
 	// For Playtesting - Default to Unarmed-Only //
 	if( !isUnarmed && GetCurrentPlaylistVarBool( "seer_heartbeat_sensor_unarmed_only", HEARTBEAT_SENSOR_UNARMED_ONLY ) )

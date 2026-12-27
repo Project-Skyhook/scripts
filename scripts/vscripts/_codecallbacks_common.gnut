@@ -134,13 +134,13 @@ void function CodeCallback_OnPlayerRespawned( entity player )
 void function DEV_PDataInitForPlayer( entity player )
 {
 	//player.SetPersistentVar( "loadouts.character_selection", 827049897 )
+	player.SetPersistentVar( "melee_selection", ItemFlavor_GetGUID( Loadout_MeleeSkin().defaultItemFlavor ) )
 
 	array< ItemFlavor > characters = GetAllCharacters()
 	foreach ( ItemFlavor character in characters )
 	{
 		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].execution", 0)
 		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].intro_quip", 0 )
-		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].meleeskin", 0 )
 		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].skin", 1644844869 )
 		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].gcard_badge_0", 0 )
 		player.SetPersistentVar( "character_loadouts[" + ItemFlavor_GetGUIDString( character ) + "].gcard_badge_0_tier", 0 )

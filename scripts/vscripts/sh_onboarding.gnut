@@ -390,8 +390,7 @@ void function GiveLoadoutRelatedWeapons( entity player )
 			GivePassive( player, passiveIndex )
 	}
 	
-	player.GiveWeapon( "mp_weapon_melee_survival", WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
-	player.GiveOffhandWeapon( "melee_pilot_emptyhanded", OFFHAND_MELEE, [] )
+	GiveLoadoutMelee( player )
 	if ( GetConVarBool( "sv_cheats" ) && GameRules_GetGameMode() == SURVIVAL )
 		player.SetInventoryChangedCallbackEnabled( true )
 }
@@ -403,7 +402,7 @@ void function RestoreMeleeAfterWeaponGrant( entity player )
 		return
 
 	entity melee = player.GetOffhandWeapon( OFFHAND_MELEE )
-	if ( !IsValid( melee ) || melee.GetWeaponClassName() != "melee_pilot_emptyhanded" )
+	if ( !IsValid( melee ) )
 		return
 
 	if ( !player.GetPlayerNetBool( "inventoryEnabled" ) || Bleedout_IsBleedingOut( player ) )
@@ -412,10 +411,7 @@ void function RestoreMeleeAfterWeaponGrant( entity player )
 		return
 
 	// With both gun slots full the grant fails and leaves the main hand empty.
-	if ( IsValid( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) ) )
-		player.GiveWeapon_NoDeploy( "mp_weapon_melee_survival", WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
-	else
-		player.GiveWeapon( "mp_weapon_melee_survival", WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
+	GiveLoadoutMelee( player, !IsValid( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) ) )
 }
 
 void function DecideRespawnPlayer( entity player, bool giveLoadoutWeapons = true )

@@ -3007,7 +3007,7 @@ array<LoadoutEntry> function EquipButton_GetItemLoadoutEntries( ItemFlavor item,
 			break
 
 		case eItemType.melee_skin:
-			entry = [ Loadout_MeleeSkin( MeleeSkin_GetCharacterFlavor( item ) ) ]
+			entry = [ Loadout_MeleeSkin() ]
 			break
 
 		case eItemType.gladiator_card_badge:
@@ -3333,7 +3333,7 @@ void function PopulateInspectMenuDetails_WeaponSkin( ItemFlavor item, int rarity
 #if CLIENT
 void function PopulateInspectMenuDetails_MeleeSkin( ItemFlavor item, int rarity, int quantity )
 {
-	PopulateInspectMenuDetails( item, rarity, quantity, ItemFlavor_GetShortName( MeleeSkin_GetCharacterFlavor( item ) ) )
+	PopulateInspectMenuDetails( item, rarity, quantity, ItemFlavor_GetTypeName( item ) )
 }
 #endif
 

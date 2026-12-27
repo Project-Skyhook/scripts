@@ -1144,13 +1144,9 @@ void function Arenas_ResetPlayerForRound( entity player, bool deployMelee = true
 		if ( GetDeveloperLevel() > 0 )
 			printt( "[Arenas] ResetPlayer give melee:", player )
 	#endif
-	player.GiveOffhandWeapon( "melee_pilot_emptyhanded", OFFHAND_MELEE, [] )
 	// Duels builds its full loadout before one primary selection. Deploying
 	// melee here starts a holster while the incoming mate is already drawing.
-	if ( deployMelee )
-		player.GiveWeapon( "mp_weapon_melee_survival", WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
-	else
-		player.GiveWeapon_NoDeploy( "mp_weapon_melee_survival", WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
+	GiveLoadoutMelee( player, deployMelee )
 
 	// Give consumable slot (so heals are usable during buy phase if granted)
 	#if DEVELOPER
@@ -2571,7 +2567,7 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
     {
         activeSlot = WEAPON_INVENTORY_SLOT_PRIMARY_2
         if ( !IsValid( player.GetNormalWeapon( activeSlot ) ) )
-            player.GiveWeapon( "mp_weapon_melee_survival", activeSlot, [] )
+            GiveLoadoutMelee( player, activate )
     }
     // A newly granted pair has already queued both hands. A second main
     // selection here can interrupt its first draw during the same frame.

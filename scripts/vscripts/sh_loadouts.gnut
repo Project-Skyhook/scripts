@@ -125,6 +125,7 @@ global struct LoadoutEntry
 	int    _____INTERNAL_entryIndex = -1
 	string id = ""
 	string guid = ""
+	bool   persistAtRoot = false
 	int    type = -1
 
 	string pdefSectionKey = "! general"
@@ -1029,7 +1030,7 @@ void function GenerateLoadoutsPDef()
 	DEV_PDefGen_BeginStruct( "sLoadoutsData", "All non-character-specific loadout fields registered by script-func RegisterLoadoutSlot." )
 	foreach ( LoadoutEntry entry in fileLevel.loadoutSlotEntries )
 	{
-		if ( entry.guid == "" )
+		if ( entry.guid == "" && !entry.persistAtRoot )
 			DEV_PDefGen_AddField_Int( entry.id )
 	}
 	DEV_PDefGen_EndStruct()
@@ -1227,6 +1228,16 @@ int function GetLoadoutSlotContentsIndexInternal( EHI playerEHI, LoadoutEntry en
 
 
 #if SERVER || CLIENT || UI
+string function GetLoadoutPersistentVarName( LoadoutEntry entry )
+{
+	// New top-level fields can be appended without moving existing player data.
+	if ( entry.persistAtRoot )
+		return entry.id
+	if ( entry.guid != "" )
+		return "character_loadouts[" + entry.guid + "]." + entry.id
+	return "loadouts." + entry.id
+}
+
 int function GetLoadoutSlotContentsIndexFromPersistence( EHI playerEHI, LoadoutEntry entry, int validationBehavior = eValidation.ASSERT )
 {
 #if DEVELOPER
@@ -1246,24 +1257,13 @@ int function GetLoadoutSlotContentsIndexFromPersistence( EHI playerEHI, LoadoutE
 
 	#if SERVER || CLIENT
 		entity player         = FromEHI( playerEHI )
-		int slotContentsIndex = 0
-		if(entry.guid == "") {
-			slotContentsIndex = expect int(player.GetPersistentVar( "loadouts." + entry.id ))
-		} else {
-			slotContentsIndex = expect int(player.GetPersistentVar( "character_loadouts[" + entry.guid + "]." + entry.id ))
-		}
-		//int slotContentsIndex = expect int(player.GetPersistentVar( "loadouts." + entry.id ))
+		int slotContentsIndex = expect int(player.GetPersistentVar( GetLoadoutPersistentVarName( entry ) ))
 	#elseif UI
 		if ( !IsPersistenceAvailable() )
 			return SLOT_CONTENTS_SENTINEL_NOTREADY
 
 		Assert( playerEHI == LocalClientEHI() )
-		int slotContentsIndex = 0
-		if(entry.guid == "") {
-			slotContentsIndex = expect int(GetPersistentVar( "loadouts." + entry.id ))
-		} else {
-			slotContentsIndex = expect int(GetPersistentVar( "character_loadouts[" + entry.guid + "]." + entry.id ))
-		}
+		int slotContentsIndex = expect int(GetPersistentVar( GetLoadoutPersistentVarName( entry ) ))
 	#endif
 
 	if ( slotContentsIndex == PERSISTENT_DATA_INVALID_SENTINEL )
@@ -1333,7 +1333,7 @@ void function SetItemFlavorLoadoutSlotContentsInternal( EHI playerEHI, LoadoutEn
 	#if DEVELOPER
 		if ( DEV_ShouldIgnorePersistence() )
 		{
-			Warning( "loadouts_ignore_persistence is set. Persistent var \"loadouts." + entry.id + "\" will not be saved." )
+			Warning( "loadouts_ignore_persistence is set. Persistent var \"" + GetLoadoutPersistentVarName( entry ) + "\" will not be saved." )
 			return
 		}
 	#endif
@@ -1341,11 +1341,7 @@ void function SetItemFlavorLoadoutSlotContentsInternal( EHI playerEHI, LoadoutEn
 	int itemFlavorPDefInt = ItemFlavor_GetGUID( itemFlavor )
 
 	entity player = FromEHI( playerEHI )
-	if(entry.guid == "") {
-		player.SetPersistentVar( "loadouts." + entry.id, itemFlavorPDefInt )
-	} else {
-		player.SetPersistentVar( "character_loadouts[" + entry.guid + "]." + entry.id, itemFlavorPDefInt )
-	}
+	player.SetPersistentVar( GetLoadoutPersistentVarName( entry ), itemFlavorPDefInt )
 
 	//printf( "sh_loadouts.gnut debug (R5DEV-29743), SetItemFlavorLoadoutSlotContentsInternal, [%d], SetPersistentVar( \"%s\", \"%s\"{%d} )",
 	//	player.GetEncodedEHandle(), "loadouts." + entry.id, itemFlavorPDefStringRef, ItemFlavor_GetNetworkIndex( itemFlavor )
@@ -1362,7 +1358,7 @@ void function SetIntegerLoadoutSlotContentsInternal( EHI playerEHI, LoadoutEntry
 	#if DEVELOPER
 		if ( DEV_ShouldIgnorePersistence() )
 		{
-			Warning( "loadouts_ignore_persistence is set. Persistent var \"loadouts." + entry.id + "\" will not be saved." )
+			Warning( "loadouts_ignore_persistence is set. Persistent var \"" + GetLoadoutPersistentVarName( entry ) + "\" will not be saved." )
 			return
 		}
 	#endif
@@ -1372,12 +1368,7 @@ void function SetIntegerLoadoutSlotContentsInternal( EHI playerEHI, LoadoutEntry
 	int integerPDefInt = slotContentsIndex
 
 	entity player = FromEHI( playerEHI )
-	if(entry.guid == "") {
-		player.SetPersistentVar( "loadouts." + entry.id, integerPDefInt)
-	} else {
-		player.SetPersistentVar( "character_loadouts[" + entry.guid + "]." + entry.id, integerPDefInt)
-	}
-	//player.SetPersistentVar( "loadouts." + entry.id, integerPDefInt )
+	player.SetPersistentVar( GetLoadoutPersistentVarName( entry ), integerPDefInt )
 
 	//printf( "sh_loadouts.gnut debug (R5DEV-29743), SetIntegerLoadoutSlotContentsInternal, [%d], SetPersistentVar( \"%s\", \"%s\"{%d} )",
 	//	player.GetEncodedEHandle(), "loadouts." + entry.id, itemFlavorPDefStringRef, ItemFlavor_GetNetworkIndex( itemFlavor )

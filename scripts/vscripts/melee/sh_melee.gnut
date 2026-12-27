@@ -12,12 +12,13 @@ global function MeleeSkin_GetOffhandWeaponClassname
 global function MeleeSkin_GetMenuModel
 global function MeleeSkin_GetMenuAnimSeq
 global function MeleeSkin_GetMenuModelRotation
-global function MeleeSkin_GetCharacterFlavor
 global function MeleeSkin_GetSortOrdinal
 #endif
 
 
 #if SERVER || CLIENT
+global function Melee_RegisterDamageSources
+global function IsLoadoutMeleePrimary
 global function DoesWeaponTriggerMeleeAttack
 global function DoesWeaponClassTriggerMeleeAttack
 global function IsWeaponClassMelee
@@ -37,6 +38,7 @@ global function CodeCallback_OnMeleeAttackAnimEvent
 #endif
 
 #if SERVER
+global function GiveLoadoutMelee
 global function CodeCallback_OnMeleeKilled
 global function CodeCallback_NPCMeleeChargedPlayerOrNPC
 #elseif CLIENT
@@ -69,10 +71,8 @@ const float MELEE_KNOCKBACK_DURATION = 0.25
 ///////////////////////
 struct FileStruct_LifetimeLevel
 {
-	table<ItemFlavor, LoadoutEntry> characterMeleeSkinLoadoutEntryMap
-
-	table<ItemFlavor, ItemFlavor> meleeSkinCharacterMap
-
+	LoadoutEntry meleeSlot
+	table<string, string> offhandByPrimary
 	table<ItemFlavor, int> cosmeticFlavorSortOrdinalMap
 }
 FileStruct_LifetimeLevel& fileLevel
@@ -84,52 +84,73 @@ FileStruct_LifetimeLevel& fileLevel
 //// Initialiszation ////
 /////////////////////////
 /////////////////////////
+#if SERVER || CLIENT
+void function Melee_RegisterDamageSources()
+{
+	foreach ( asset settings in MELEE_SKIN_ASSETS )
+	{
+		RegisterDamageSourceId( GetGlobalSettingsString( settings, "mainWeaponClassname" ) )
+		RegisterDamageSourceId( GetGlobalSettingsString( settings, "offhandWeaponClassname" ) )
+	}
+}
+#endif
+
 #if SERVER || CLIENT || UI
 void function MeleeShared_Init()
 {
 	FileStruct_LifetimeLevel newFileLevel
 	fileLevel = newFileLevel
 
-	AddCallback_OnItemFlavorRegistered( eItemType.character, OnItemFlavorRegistered_Character )
+	AddCallback_RegisterRootItemFlavors( RegisterMeleeSkins )
 }
-#endif
 
-
-#if SERVER || CLIENT || UI
-void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
+void function RegisterMeleeSkins()
 {
-	array<ItemFlavor> meleeSkinList = RegisterReferencedItemFlavorsFromArray( characterClass, "meleeSkins", "flavor", "featureFlag" )
-	foreach( ItemFlavor meleeSkin in meleeSkinList )
+	array<ItemFlavor> meleeSkinList
+	foreach ( asset settings in MELEE_SKIN_ASSETS )
 	{
-		fileLevel.meleeSkinCharacterMap[meleeSkin] <- characterClass
+		ItemFlavor ornull registered = RegisterItemFlavorFromSettingsAsset( settings )
+		if ( registered == null && settings != MELEE_SKIN_ASSETS[0] )
+			continue
+
+		ItemFlavor meleeSkin = expect ItemFlavor( registered )
+		string primary = MeleeSkin_GetMainWeaponClassname( meleeSkin )
+		string offhand = MeleeSkin_GetOffhandWeaponClassname( meleeSkin )
+		Assert( !(primary in fileLevel.offhandByPrimary), "Duplicate melee primary: " + primary )
+		fileLevel.offhandByPrimary[primary] <- offhand
+		meleeSkinList.append( meleeSkin )
+
 		#if SERVER || CLIENT
-			//PrecacheModel( MeleeSkin_GetWorldModel( meleeSkin ) )
-			//PrecacheModel( MeleeSkin_GetViewModel( meleeSkin ) )
-			
-			// commented for debugging
-			PrecacheWeapon( MeleeSkin_GetMainWeaponClassname( meleeSkin ) )
-			PrecacheWeapon( MeleeSkin_GetOffhandWeaponClassname( meleeSkin ) )
+			// Fists already have a localized obituary in DamageTypes_Init.
+			if ( settings == MELEE_SKIN_ASSETS[0] )
+			{
+				PrecacheWeapon( primary )
+				PrecacheWeapon( offhand )
+			}
+			else
+			{
+				RegisterWeaponForUse( primary )
+				RegisterWeaponForUse( offhand )
+			}
 		#endif
 	}
 
 	MakeItemFlavorSet( meleeSkinList, fileLevel.cosmeticFlavorSortOrdinalMap )
 
-	LoadoutEntry entry = RegisterLoadoutSlot( eLoadoutEntryType.ITEM_FLAVOR, "meleeskin", ItemFlavor_GetGUIDString( characterClass ) )
-	entry.DEV_category = "character_meleeskins"
-	entry.DEV_name = ItemFlavor_GetHumanReadableRef( characterClass ) + " Melee Skin"
+	LoadoutEntry entry = RegisterLoadoutSlot( eLoadoutEntryType.ITEM_FLAVOR, "melee_selection" )
+	entry.persistAtRoot = true
+	entry.DEV_category = "meleeskins"
+	entry.DEV_name = "Melee Skin"
 	entry.defaultItemFlavor = meleeSkinList[0]
 	entry.validItemFlavorList = meleeSkinList
 	entry.isSlotLocked = bool function( EHI playerEHI ) {
 		return !IsLobby()
 	}
-	entry.isActiveConditions = { [Loadout_CharacterClass()] = { [characterClass] = true, }, }
 	entry.networkTo = eLoadoutNetworking.PLAYER_EXCLUSIVE
-	fileLevel.characterMeleeSkinLoadoutEntryMap[characterClass] <- entry
+	fileLevel.meleeSlot = entry
 
-	#if SERVER && DEVELOPER
-		AddCallback_ItemFlavorLoadoutSlotDidChange_AnyPlayer( entry, void function( EHI playerEHI, ItemFlavor meleeSkin ) {
-			DEV_UpdatePlayerMeleeWeaponCosmetics( FromEHI( playerEHI ), meleeSkin )
-		} )
+	#if SERVER
+		AddCallback_ItemFlavorLoadoutSlotDidChange_AnyPlayer( entry, OnMeleeSelectionChanged )
 	#endif
 }
 
@@ -150,11 +171,9 @@ int function MeleeSkin_GetSortOrdinal( ItemFlavor flavor )
 //////////////////////////
 //////////////////////////
 #if SERVER || CLIENT || UI
-LoadoutEntry function Loadout_MeleeSkin( ItemFlavor character )
+LoadoutEntry function Loadout_MeleeSkin()
 {
-	Assert( ItemFlavor_GetType( character ) == eItemType.character )
-
-	return fileLevel.characterMeleeSkinLoadoutEntryMap[character]
+	return fileLevel.meleeSlot
 }
 #endif
 
@@ -209,16 +228,60 @@ vector function MeleeSkin_GetMenuModelRotation( ItemFlavor meleeSkin )
 #endif
 
 
-#if SERVER || CLIENT || UI
-ItemFlavor function MeleeSkin_GetCharacterFlavor( ItemFlavor meleeSkin )
+#if SERVER
+void function GiveLoadoutMelee( entity player, bool deploy = true )
 {
-	Assert( ItemFlavor_GetType( meleeSkin ) == eItemType.melee_skin )
+	ItemFlavor skin = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_MeleeSkin() )
+	string primary = MeleeSkin_GetMainWeaponClassname( skin )
+	string offhand = fileLevel.offhandByPrimary[primary]
+	entity equipped = player.GetOffhandWeapon( OFFHAND_MELEE )
+	if ( IsValid( equipped ) && equipped.GetWeaponClassName() != offhand )
+		return
+	if ( !IsValid( equipped ) )
+		player.GiveOffhandWeapon( offhand, OFFHAND_MELEE, [] )
 
-	return fileLevel.meleeSkinCharacterMap[meleeSkin]
+	if ( !IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_2 ) ) )
+	{
+		if ( deploy )
+			player.GiveWeapon( primary, WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
+		else
+			player.GiveWeapon_NoDeploy( primary, WEAPON_INVENTORY_SLOT_PRIMARY_2, [] )
+	}
+}
+
+// The saved selection can arrive after spawn. Only replace a matched cosmetic
+// pair, never a mode weapon such as the flag carrier's data knife.
+void function OnMeleeSelectionChanged( EHI playerEHI, ItemFlavor skin )
+{
+	entity player = FromEHI( playerEHI )
+	if ( IsLobby() || !IsValid( player ) || !IsAlive( player ) )
+		return
+
+	entity primary = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_2 )
+	entity offhand = player.GetOffhandWeapon( OFFHAND_MELEE )
+	if ( !IsValid( primary ) || !IsValid( offhand ) )
+		return
+
+	string current = primary.GetWeaponClassName()
+	if ( !IsLoadoutMeleePrimary( current ) || fileLevel.offhandByPrimary[current] != offhand.GetWeaponClassName() )
+		return
+
+	if ( current != MeleeSkin_GetMainWeaponClassname( skin ) )
+	{
+		bool deploy = player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == primary
+		player.TakeOffhandWeapon( OFFHAND_MELEE )
+		player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_2 )
+		GiveLoadoutMelee( player, deploy )
+	}
 }
 #endif
 
 #if SERVER || CLIENT
+bool function IsLoadoutMeleePrimary( string weaponName )
+{
+	return weaponName in fileLevel.offhandByPrimary
+}
+
 bool function DoesWeaponTriggerMeleeAttack( entity weapon )
 {
 	return (weapon.IsWeaponMelee() || weapon.GetWeaponSettingBool( eWeaponVar.attack_button_presses_melee ))
@@ -649,22 +712,3 @@ bool function ClientCodeCallback_ShowMeleePrompt( entity player )
 	return false
 }
 #endif
-
-
-
-///////////////////////
-///////////////////////
-//// Dev functions ////
-///////////////////////
-///////////////////////
-#if SERVER && DEVELOPER
-void function DEV_UpdatePlayerMeleeWeaponCosmetics( entity player, ItemFlavor unused )
-{
-	// TEMP COMMENT
-	
-	// if ( !IsLobby() )
-	// 	SURVIVAL_TryGivePlayerDefaultMeleeWeapons( player )
-}
-#endif // SERVER
-
-

@@ -323,7 +323,7 @@ void function ScopeTrackingConditional( entity player, entity weapon, float trac
 			{
 				if ( !scopeTrackingOn )
 				{
-					if ( weapon.GetWeaponClassName() == "mp_weapon_melee_survival" )
+					if ( IsLoadoutMeleePrimary( weapon.GetWeaponClassName() ) )
 					{
 						fromTac = true
 					}

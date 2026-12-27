@@ -918,7 +918,7 @@ array<LoadoutEntry> function GetAppropriateLoadoutSlotsForItemFlavor( ItemFlavor
 			break
 
 		case eItemType.melee_skin:
-			return [ Loadout_MeleeSkin( MeleeSkin_GetCharacterFlavor( itemFlav ) ) ]
+			return [ Loadout_MeleeSkin() ]
 			break
 
 		case eItemType.music_pack:

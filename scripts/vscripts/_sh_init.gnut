@@ -5,6 +5,7 @@ void function SV_CL_Shared_Init()
 	// Runs before anything else, so mods can register damage sources, maps, loot
 	// and characters before networking and the shared systems read them.
 	Arenas_RegisterDamageSources()
+	Melee_RegisterDamageSources()
 	ModSystem_RunPreInitCallbacks()
 	LockDamageSourceRegistry()
 
