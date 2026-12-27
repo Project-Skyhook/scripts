@@ -7,19 +7,11 @@ global function RTK_RenderItemList
 
 // The host controls keep VGUI focus, input and clipping. RTK bounds are relative
 // to a full screen canvas, whereas a lobby tab starts below the tab strip.
-void function RTK_PlacePanel( var parent, var control, var node, bool resize = true, var group = null )
+void function RTK_PlacePanel( var parent, var control, var node, bool resize = true )
 {
 	float scale = float( GetScreenSize().height ) / 1080.0
 	float offsetX = (Hud_GetWidth( parent ) - 1920.0 * scale) * 0.5
-	float x = node.layoutX
-	float y = node.layoutY
-	// A single visible action occupies the bottom slot of a fitted stack.
-	if ( group != null && "VerticalContainer.alignment" in group && group["VerticalContainer.alignment"] == "BOTTOM_RIGHT" )
-	{
-		x = group.layoutX - node.layoutWidth
-		y = group.layoutY - node.layoutHeight
-	}
-	Hud_SetPos( control, int( offsetX + x * scale ), int( y * scale - Hud_GetAbsY( parent ) ) )
+	Hud_SetPos( control, int( offsetX + node.layoutX * scale ), int( node.layoutY * scale - Hud_GetAbsY( parent ) ) )
 	if ( resize )
 		Hud_SetSize( control, int( node.layoutWidth * scale ), int( node.layoutHeight * scale ) )
 }

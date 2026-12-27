@@ -57,9 +57,8 @@ void function MeleePanel_OnShow( var panel )
 		RTK_RenderItemList( panel, file.list, file.layout[listPath], { ["*.meleeSkins"] = rows } )
 
 	var action = Hud_GetChild( panel, "ActionButton" )
-	string group = "Screen/ButtonContainer"
-	if ( group in file.layout && (group + "/EquipButton") in file.layout )
-		RTK_PlacePanel( panel, action, file.layout[group + "/EquipButton"], true, file.layout[group] )
+	if ( "Screen/ButtonContainer/EquipButton" in file.layout )
+		RTK_PlacePanel( panel, action, file.layout["Screen/ButtonContainer/EquipButton"] )
 	CustomizeMenus_SetActionButton( action )
 	RunClientScript( "EnableModelTurn" )
 	thread TrackIsOverScrollBar( file.list )
