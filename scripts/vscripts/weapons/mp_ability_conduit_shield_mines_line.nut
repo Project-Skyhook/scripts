@@ -323,7 +323,7 @@ void function ShieldMinePropArming_Thread( entity shieldMineProp, float time )
 	if ( !IsValid( shieldMineProp ) )
 		return
 
-	thread ShieldMineAnim_AnimateZ( shieldMineProp, time, SHIELD_MINE_MODEL_Z_OFFSET_ARMING )
+	thread ShieldMineAnim_AnimateZ( shieldMineProp, time, shieldMineProp.GetLocalOrigin().z + SHIELD_MINE_MODEL_Z_OFFSET_ARMING )
 	thread ShieldMineAnim_DoPreActivateAnims( shieldMineProp )
 
 	EmitSoundOnEntity( shieldMineProp, SHIELD_MINE_ARMING_SOUND )
@@ -390,42 +390,29 @@ void function ShieldMinePropArming_Thread( entity shieldMineProp, float time )
 	wait time
 }
 
-void function ShieldMineAnim_AnimateZ( entity shieldMineProp, float armingTime, float zAmount )
+void function ShieldMineAnim_AnimateZ( entity shieldMineProp, float duration, float endHeight )
 {
-	EndSignal( shieldMineProp, "OnDestroy" )
-	EndSignal( shieldMineProp, "OnDeath" )
+	EndSignal( shieldMineProp, "OnDestroy", "OnDeath", "OnMineShutdown" )
 
-	float endHeight = shieldMineProp.GetLocalOrigin().z + zAmount
-	float frames = armingTime*10
-	float zInc = zAmount / frames
-
-	OnThreadEnd(
-		function() : ( shieldMineProp, endHeight )
-		{
-			vector newPos = shieldMineProp.GetLocalOrigin()
-			newPos.z = endHeight
-			if ( IsValid( shieldMineProp ) )
-				shieldMineProp.SetLocalOrigin( newPos )
-		}
-	)
-
-	float endTime = Time() + armingTime
+	float startHeight = shieldMineProp.GetLocalOrigin().z
+	float startTime = Time()
+	float endTime = startTime + duration
 	while ( Time() < endTime )
 	{
 		vector currentPos = shieldMineProp.GetLocalOrigin()
-		float zLeft = fabs( currentPos.z - endHeight )
-		if ( zLeft >= zInc )
-		{
-			currentPos.z += zInc
-			shieldMineProp.SetLocalOrigin( currentPos )
-		}
-
+		currentPos.z = GraphCapped( Time(), startTime, endTime, startHeight, endHeight )
+		shieldMineProp.SetLocalOrigin( currentPos )
 		WaitFrame()
 	}
+
+	vector finalPos = shieldMineProp.GetLocalOrigin()
+	finalPos.z = endHeight
+	shieldMineProp.SetLocalOrigin( finalPos )
 }
 
 void function ShieldMineAnim_DoPreActivateAnims( entity shieldMineProp )
 {
+	EndSignal( shieldMineProp, "OnMineShutdown" )
 	waitthread PlayAnimOnly( shieldMineProp, "prop_conduit_ultimate_jammer_deploy" )
 	if ( IsValid( shieldMineProp ) )
 		shieldMineProp.Anim_PlayOnly( "prop_conduit_ultimate_jammer_pre_activate_idle" )
@@ -433,6 +420,7 @@ void function ShieldMineAnim_DoPreActivateAnims( entity shieldMineProp )
 
 void function ShieldMineAnim_DoActivateAnims( entity shieldMineProp )
 {
+	EndSignal( shieldMineProp, "OnMineShutdown" )
 	waitthread PlayAnimOnly( shieldMineProp, "prop_conduit_ultimate_jammer_activate" )
 	if ( IsValid( shieldMineProp ) )
 		shieldMineProp.Anim_PlayOnly( "prop_conduit_ultimate_jammer_idle" )
@@ -701,10 +689,11 @@ void function ShieldMineLifetime_Thread( entity player, vector pos, float radius
 	array<entity> shieldMinesLandedBefore = clone file.playersShieldMines[player]
 	file.playersShieldMines[player].append(shieldMineProp)
 
+	float landedHeight = shieldMineProp.GetLocalOrigin().z
 	array<entity> fxArray
 
 	OnThreadEnd(
-		function() : ( fxArray, shieldMineProp, player )
+		function() : ( fxArray, shieldMineProp, player, landedHeight )
 		{
 			RemoveLimitedLegendObject( player, shieldMineProp )
 
@@ -721,7 +710,7 @@ void function ShieldMineLifetime_Thread( entity player, vector pos, float radius
 			if ( IsValid( shieldMineProp ) )
 			{
 				StopSoundOnEntity( shieldMineProp, SHIELD_MINE_LOOP_SOUND )
-				thread ShieldMine_PowerDown( shieldMineProp )
+				thread ShieldMine_PowerDown( shieldMineProp, landedHeight )
 			}
 
 			file.playersShieldMines[player].removebyvalue(shieldMineProp)
@@ -812,10 +801,10 @@ void function ShieldMineLifetime_Thread( entity player, vector pos, float radius
 	}
 }
 
-void function ShieldMine_PowerDown( entity shieldMineProp )
+void function ShieldMine_PowerDown( entity shieldMineProp, float landedHeight )
 {
 	shieldMineProp.Signal("OnMineShutdown")
-	thread ShieldMineAnim_AnimateZ( shieldMineProp, 0.5, -SHIELD_MINE_MODEL_Z_OFFSET_ARMING )
+	thread ShieldMineAnim_AnimateZ( shieldMineProp, 0.5, landedHeight )
 	waitthread PlayAnimOnly( shieldMineProp, "prop_conduit_ultimate_jammer_end" )
 
 	if ( IsValid( shieldMineProp ) )
