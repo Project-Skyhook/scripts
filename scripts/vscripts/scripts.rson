@@ -878,6 +878,7 @@ Scripts:
 	weapons/mp_weapon_nemesis.nut
 	weapons/mp_weapon_3030.nut
 	weapons/mp_weapon_bow.nut
+	weapons/mp_weapon_throwingknife.nut
 	weapons/sh_silence.gnut
 	weapons/mp_ability_silence.nut
 	weapons/mp_ability_revenant_death_totem.nut
@@ -989,6 +990,7 @@ When: "SERVER || CLIENT"
 Scripts:
 [
 	gamemodes/custom_tdm/sh_gamemode_custom_tdm.nut
+	gamemodes/sh_mixtape.gnut
 	gamemodes/custom_tdm/custom_tdm_settings.nut
 
 	gamemodes/custom_ctf/sh_gamemode_custom_ctf.nut
@@ -1000,6 +1002,7 @@ When: "SERVER"
 Scripts:
 [
 	gamemodes/custom_tdm/_gamemode_custom_tdm.nut
+	gamemodes/_mixtape.gnut
 
 	gamemodes/custom_ctf/_gamemode_custom_ctf.nut
 
@@ -1011,6 +1014,7 @@ When: "CLIENT"
 Scripts:
 [
 	gamemodes/custom_tdm/cl_gamemode_custom_tdm.nut
+	gamemodes/cl_mixtape.gnut
 
 	gamemodes/custom_ctf/cl_gamemode_custom_ctf.nut
 ]

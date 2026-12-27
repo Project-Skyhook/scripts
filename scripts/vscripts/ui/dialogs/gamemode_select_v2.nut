@@ -49,7 +49,7 @@ struct
 
 	int    activeTab = GM_TAB_PUBLIC
 	string activeBrSub = "survival"
-	string activeMixSub = "custom_tdm"
+	string activeMixSub = "freedm_tdm"
 
 	int   videoChannel = -1
 	asset currentVideoAsset = $""
@@ -178,7 +178,7 @@ GmRotationState function Gm_GetRotationState( string playlistName )
 		durationSec = 900
 		slotOffset = GM_ARENA_PLAYLISTS.find( p )
 	}
-	else if ( p == "custom_tdm" || p == "tdm_gg" || p == "tdm_gg_double" || p == "custom_ctf" )
+	else if ( p == "freedm_tdm" || p == "freedm_gungame" || p == "control" )
 	{
 		// Mixtape: fast 15-minute globally synced Arena rotation (each mode offset so all 3 show distinct live maps!)
 		pool = [
@@ -188,8 +188,12 @@ GmRotationState function Gm_GetRotationState( string playlistName )
 			"mp_rr_arena_composite"
 		]
 		durationSec = 900
-		if ( p == "tdm_gg" || p == "tdm_gg_double" ) slotOffset = 1
-		else if ( p == "custom_ctf" )                slotOffset = 2
+		if ( p == "freedm_gungame" ) slotOffset = 1
+		else if ( p == "control" )
+		{
+			pool.remove( 1 )
+			slotOffset = 2
+		}
 	}
 	else if ( p == "survival_three_strikes" )
 	{
@@ -328,7 +332,7 @@ GmModeEntry function Gm_GetModeInfo( string playlistName )
 		e.desc = "Earn RP through placements and kills to climb to Apex Predator."
 		e.accentType = 1
 	}
-	else if ( playlistName == "custom_tdm" )
+	else if ( playlistName == "freedm_tdm" )
 	{
 		e.title = "TEAM DEATHMATCH"
 		e.fullLabel = "TEAM DEATHMATCH"
@@ -337,22 +341,22 @@ GmModeEntry function Gm_GetModeInfo( string playlistName )
 		e.desc = "Non-stop respawning 6v6 arena combat. First squad to 50 kills wins."
 		e.accentType = 2
 	}
-	else if ( playlistName == "tdm_gg" )
+	else if ( playlistName == "freedm_gungame" )
 	{
-		e.title = "GUN GAME"
-		e.fullLabel = "GUN GAME"
+		e.title = "GUN RUN"
+		e.fullLabel = "GUN RUN"
 		e.mapName = "Party Crasher"
 		e.meta = "25 WEAPONS  ·  MIXTAPE"
-		e.desc = "Every elimination upgrades your weapon. Score the final kill to win."
+		e.desc = "Advance your squad through 25 weapons. Win with the throwing knife."
 		e.accentType = 2
 	}
-	else if ( playlistName == "custom_ctf" )
+	else if ( playlistName == "control" )
 	{
-		e.title = "CAPTURE THE FLAG"
-		e.fullLabel = "CAPTURE THE FLAG"
+		e.title = "CONTROL"
+		e.fullLabel = "CONTROL"
 		e.mapName = "Phase Runner"
-		e.meta = "9V9  ·  CAPTURE 3 FLAGS"
-		e.desc = "Steal the enemy flag and return it to your base while defending yours."
+		e.meta = "9V9  ·  HOLD THREE ZONES"
+		e.desc = "Capture zones to score. Hold all three to start a lockout."
 		e.accentType = 2
 	}
 	else if ( playlistName == "survival_three_strikes" )
@@ -661,7 +665,7 @@ void function OnOpenModeSelectDialog()
 		file.activeBrSub = curPl
 		file.activeTab = GM_TAB_PUBLIC
 	}
-	else if ( curPl == "custom_tdm" || curPl == "tdm_gg" || curPl == "custom_ctf" )
+	else if ( curPl == "freedm_tdm" || curPl == "freedm_gungame" || curPl == "control" )
 	{
 		file.activeMixSub = curPl
 		file.activeTab = GM_TAB_PUBLIC
@@ -719,7 +723,7 @@ void function Gm_UpdateLiveRotationVisuals()
 		RuiSetString( r2, "mapText", mixRot.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( mixRot.remainingSec ) )
 
 		// Keep Mixtape sub-tiles synced to their live rotated maps too!
-		array<string> mixPls = [ "custom_tdm", "tdm_gg", "custom_ctf" ]
+		array<string> mixPls = [ "freedm_tdm", "freedm_gungame", "control" ]
 		array<string> mixPfx = [ "6v6 · ", "25 Weapons · ", "9v9 · " ]
 		for ( int i = 0; i < 3; i++ )
 		{
@@ -840,23 +844,23 @@ void function Gm_RenderTab()
 		GmModeEntry rkInfo = Gm_GetModeInfo( "ranked" )
 		Gm_SetCardData( file.modeCards[1], rkInfo, selPl == "ranked", false, true, Gm_GetLiveRankEmblem(), "SERIES 2" )
 
-		// Col 2: Mixtape (TDM / Gun Game / CTF)
+		// Col 2: Mixtape (TDM / Gun Run / Control)
 		GmModeEntry mixInfo = Gm_GetModeInfo( file.activeMixSub )
-		bool mixSelected = (selPl == "custom_tdm" || selPl == "tdm_gg" || selPl == "custom_ctf")
+		bool mixSelected = (selPl == "freedm_tdm" || selPl == "freedm_gungame" || selPl == "control")
 		Gm_SetCardData( file.modeCards[2], mixInfo, mixSelected, false, false )
 
 		// Inline Image-Backed Sub-Mode Tiles (BR 0..2, Mixtape 3..5 — Mixtape uses live rotated maps!)
-		array<string> subPlaylists = [ "survival", "duos", "survival_solos", "custom_tdm", "tdm_gg", "custom_ctf" ]
-		GmRotationState tdmRot = Gm_GetRotationState( "custom_tdm" )
-		GmRotationState ggRot  = Gm_GetRotationState( "tdm_gg" )
-		GmRotationState ctfRot = Gm_GetRotationState( "custom_ctf" )
+		array<string> subPlaylists = [ "survival", "duos", "survival_solos", "freedm_tdm", "freedm_gungame", "control" ]
+		GmRotationState tdmRot = Gm_GetRotationState( "freedm_tdm" )
+		GmRotationState ggRot  = Gm_GetRotationState( "freedm_gungame" )
+		GmRotationState controlRot = Gm_GetRotationState( "control" )
 		array<asset> subImages = [
 			$"rui/menu/gamemode/play_apex",
 			$"rui/menu/gamemode/duos",
 			$"rui/menu/gamemode/solo_iron_crown",
 			tdmRot.mapAsset,
 			ggRot.mapAsset,
-			ctfRot.mapAsset
+			controlRot.mapAsset
 		]
 		array<string> subDescs = [
 			"3-Player Squads",
@@ -864,7 +868,7 @@ void function Gm_RenderTab()
 			"Solo · 1 Respawn Token",
 			"6v6 · " + tdmRot.mapDisplay,
 			"25 Weapons · " + ggRot.mapDisplay,
-			"9v9 · " + ctfRot.mapDisplay
+			"9v9 · " + controlRot.mapDisplay
 		]
 		foreach ( tile in file.subTiles )
 		{
@@ -1013,7 +1017,7 @@ void function OnGmModeCard_Click( var button )
 void function OnGmSubTile_Click( var button )
 {
 	int sid = int( Hud_GetScriptID( button ) )
-	array<string> subPlaylists = [ "survival", "duos", "survival_solos", "custom_tdm", "tdm_gg", "custom_ctf" ]
+	array<string> subPlaylists = [ "survival", "duos", "survival_solos", "freedm_tdm", "freedm_gungame", "control" ]
 	if ( sid < 0 || sid >= subPlaylists.len() )
 		return
 

@@ -167,6 +167,8 @@ void function RemoteFunctions_Init_Begin()
 			Remote_RegisterUIFunction( "CloseCTFRespawnMenu" )
 			// END CTF
 		case CUSTOM_TDM:
+			if ( Mixtape_Mode() != 0 )
+				Mixtape_RegisterNetwork()
 		case MENUFALL:
 		case SURVIVAL_ARENAS:
 		case SURVIVAL:

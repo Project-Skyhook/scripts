@@ -279,6 +279,7 @@ global enum eDamageSourceId
 	mp_weapon_wrecking_ball_puck
 	overheat_explosion
 	mp_weapon_bow
+	mp_weapon_throwingknife
 
 	//damageSourceId=eDamageSourceId.xxxxx
 	//fireteam
@@ -463,6 +464,7 @@ void function DamageTypes_Init()
 		file.damageSourceIDToImage[eDamageSourceId.melee_shadowsquad_hands] <- $"rui/gamemodes/shadow_squad/shadow_icon_small"
 		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_volt_smg] <- $"rui/weapon_icons/r5/weapon_volt_smg"
 		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_sentinel] <- $"rui/weapon_icons/r5/weapon_sentinel"
+		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_throwingknife] <- $"rui/weapon_icons/r5/weapon_throwingknife"
 		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_bow] <- $"rui/weapon_icons/r5/weapon_bow"
 
 	file.damageSourceIDToName =
@@ -582,6 +584,7 @@ void function DamageTypes_Init()
 		[ eDamageSourceId.mp_weapon_car ] 							= "Car SMG",
 		[ eDamageSourceId.mp_weapon_3030 ] 							= "30-30 Repeater",
 		[ eDamageSourceId.mp_weapon_dragon_lmg ] 					= "Rampage LMG",
+		[ eDamageSourceId.mp_weapon_throwingknife ] = "Throwing Knife",
 		[ eDamageSourceId.mp_weapon_bow ] 							= "#WPN_BOW_SHORT",
 		[ eDamageSourceId.mp_ability_octane_stim ] 					= "#WPN_OCTANE_STIM_SHORT",
 		[ eDamageSourceId.mp_ability_mobile_respawn_beacon ] 		= "#SURVIVAL_PICKUP_MOBILE_RESPAWN",

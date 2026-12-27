@@ -273,6 +273,8 @@ void function CodeCallback_MapSpawn() // original script entry point
 	PrecacheWeapon( $"mp_weapon_dragon_lmg" )
 	PrecacheWeapon( $"mp_weapon_3030" )
 	PrecacheWeapon( $"mp_weapon_bow" )
+	if ( GetCurrentPlaylistVarInt( "mixtape_mode", 0 ) == 2 )
+		PrecacheWeapon( $"mp_weapon_throwingknife" )
 	#if CLIENT
 		MpWeaponBow_Init()
 	#endif

@@ -27,6 +27,11 @@ struct {
 
 void function _CustomTDM_Init()
 {
+    if ( Mixtape_Mode() != 0 )
+    {
+        Mixtape_Init()
+        return
+    }
 
     AddCallback_OnClientConnected( void function(entity player) { thread _OnPlayerConnected(player) } )
     AddCallback_OnPlayerKilled(void function(entity victim, entity attacker, var damageInfo) {thread _OnPlayerDied(victim, attacker, damageInfo)})
@@ -502,6 +507,8 @@ void function StartRound( bool skipIntroForMigration = false )
 void function _RegisterLocation(LocationSettings locationSettings)
 {
     file.locationSettings.append(locationSettings)
+    if ( Mixtape_Mode() != 0 )
+        Mixtape_AddLocation( locationSettings )
 }
 
 LocPair function _GetVotingLocation()

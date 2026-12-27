@@ -1,0 +1,336 @@
+global function Mixtape_InitClient
+global function ServerCallback_ControlPoint
+global function ServerCallback_ControlEvent
+
+struct
+{
+	var control
+	array<entity> anchors
+	var announcement
+	array<var> objectives
+	array<var> scores
+	array<var> markers
+	array<var> pips
+	array<int> rings = [-1,-1,-1]
+	array<int> flares = [-1,-1,-1]
+	array<int> owners = [0,0,0]
+	array<string> order
+	int seed = -1
+	int choice = -1
+	int kit = -1
+	float lockEnd
+} file
+
+void function Mixtape_InitClient()
+{
+	if ( Mixtape_Mode() != MIX_GUN_RUN )
+	{
+		foreach ( i, button in [ KEY_1, KEY_2, KEY_3, KEY_4, KEY_5 ] )
+		{
+			RegisterButtonPressedCallback( button, void function( entity player ) : ( i )
+			{
+				if ( IsAlive( player ) || GetGameState() != eGameState.Playing )
+					return
+				file.kit = i
+				player.ClientCommand( "mix_select " + i )
+			} )
+		}
+	}
+	if ( Mixtape_Mode() == MIX_CONTROL )
+	{
+		foreach ( i, button in [ KEY_DOWN, KEY_LEFT, KEY_UP, KEY_RIGHT ] )
+		{
+			RegisterButtonPressedCallback( button, void function( entity player ) : ( i )
+			{
+				if ( IsAlive( player ) || GetGameState() != eGameState.Playing )
+					return
+				if ( !Mixtape_CanSpawn( player.GetTeam() - TEAM_IMC + 1, i - 1, file.owners ) )
+					return
+				file.choice = i - 1
+				player.ClientCommand( "mix_spawn " + file.choice )
+			} )
+		}
+	}
+	thread MixDisplay()
+}
+
+asset function MixIcon( string ref )
+{
+	if ( ref == MIX_KNIFE )
+		return $"rui/weapon_icons/r5/weapon_throwingknife"
+	return SURVIVAL_Loot_GetLootDataByRef( Mixtape_Base( ref ) ).hudIcon
+}
+
+string function MixName( string ref )
+{
+	if ( ref == MIX_KNIFE )
+		return "Throwing Knife"
+	return Localize( SURVIVAL_Loot_GetLootDataByRef( Mixtape_Base( ref ) ).pickupString )
+}
+
+void function MixGunHUD( entity player, var rui )
+{
+	int seed = GetGlobalNetInt( "mixRotation" )
+	if ( seed != file.seed )
+	{
+		file.seed = seed
+		file.order = Mixtape_GunOrder( seed )
+	}
+	int level = ClampInt( player.GetPlayerNetInt( "mixLevel" ), 0, 24 )
+	int team = player.GetTeam()
+	int lead = GameRules_GetTeamScore( team )
+	RuiSetInt( rui, "currentWeaponNumber", level + 1 )
+	RuiSetImage( rui, "weaponIconPrev", MixIcon( file.order[level] ) )
+	for ( int i = 0; i < 2; i++ )
+	{
+		int next = minint( 24, lead + i + 1 )
+		string ref = file.order[next]
+		RuiSetImage( rui, "weaponIcon" + i, MixIcon( ref ) )
+		RuiSetInt( rui, "weaponNumber" + i, next + 1 )
+		RuiSetInt( rui, "weaponTier" + i, SURVIVAL_Loot_IsRefValid( ref ) ? SURVIVAL_Loot_GetLootDataByRef( ref ).tier : 0 )
+		RuiSetBool( rui, "squadWeaponPreview" + i, false )
+	}
+	int member = 0
+	foreach ( entity mate in GetPlayerArrayOfTeam( team ) )
+	{
+		if ( player == mate || member >= 2 )
+			continue
+		int at = ClampInt( mate.GetPlayerNetInt( "mixLevel" ), 0, 24 )
+		RuiSetImage( rui, "teammateWeaponIcon" + member, MixIcon( file.order[at] ) )
+		RuiSetInt( rui, "teammateWeaponNumber" + member, at + 1 )
+		RuiSetBool( rui, "squadWeaponPreview" + member, true )
+		member++
+	}
+	RuiSetInt( rui, "squadSize", member + 1 )
+	foreach ( pip in file.pips )
+	{
+		RuiSetBool( pip, "displayWeapon", false )
+		RuiSetBool( pip, "clientSquadScore", false )
+	}
+	array<string> names = [ "Wolf", "Bear", "Eagle", "Tiger" ]
+	array<vector> colors = [ <0.1,0.5,1>, <1,0.16,0.12>, <0.4,0.8,0.1>, <0.75,0.2,0.9> ]
+	for ( int i = 3; i >= 0; i-- )
+	{
+		int squad = (team - TEAM_IMC + i) % 4
+		int score = minint( 24, GameRules_GetTeamScore( TEAM_IMC + squad ) )
+		string slot = (i + 1).tostring()
+		RuiSetString( rui, "squadName" + slot, names[squad] )
+		RuiSetColorAlpha( rui, "squadBorderColor" + slot, colors[i], 1.0 )
+		RuiSetBool( rui, "squadVisible" + slot, true )
+		RuiSetInt( rui, "score_" + slot, score )
+		var pip = file.pips[score]
+		RuiSetBool( pip, "displayWeapon", true )
+		RuiSetBool( pip, "clientSquadScore", i == 0 )
+		RuiSetColorAlpha( pip, "weaponColor", colors[i], 1.0 )
+		RuiSetImage( pip, "weaponIcon", MixIcon( file.order[score] ) )
+		RuiSetInt( pip, "weaponNumber", score + 1 )
+		RuiSetString( pip, "weaponName", MixName( file.order[score] ) )
+	}
+}
+
+void function ServerCallback_ControlPoint( int i, vector origin, int side, int meter, int a, int b )
+{
+	entity player = GetLocalClientPlayer()
+	if ( file.markers.len() != 3 || !IsValid( player ) )
+		return
+	file.owners[i] = side
+	if ( file.rings[i] == -1 && file.flares[i] == -1 )
+	{
+		entity anchor = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", origin, <0,0,0> )
+		file.anchors.append( anchor )
+		file.rings[i] = StartParticleEffectOnEntity( anchor, GetParticleSystemIndex( $"P_ar_cylinder_radius_CP_1x1" ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+		file.flares[i] = StartParticleEffectOnEntity( anchor, GetParticleSystemIndex( $"P_control_flare" ), FX_PATTACH_ABSORIGIN_FOLLOW, -1 )
+		if ( file.rings[i] != -1 )
+			EffectSetControlPointVector( file.rings[i], 1, <MIX_RADIUS,0,0> )
+	}
+	int team = player.GetTeam() - TEAM_IMC
+	bool inside = IsAlive( player ) && Distance2D( player.GetOrigin(), origin ) <= MIX_RADIUS && fabs( player.GetOrigin().z - origin.z ) <= 168
+	string name = [ "A", "B", "C" ][i]
+	var marker = file.markers[i]
+	RuiSetFloat3( marker, "targetPos", origin + <0,0,128> )
+	RuiSetFloat3( marker, "playerAngles", player.EyeAngles() )
+	RuiSetString( marker, "objectiveName", name )
+	RuiSetBool( marker, "localPlayerOnObjective", inside )
+	RuiSetInt( marker, "matchStateCurrent", GetGameState() )
+	RuiSetBool( marker, "isHidden", false )
+	RuiSetString( file.objectives[i], "name", name )
+	RuiSetFloat( file.objectives[i], "iconScale", 1.0 )
+	RuiSetBool( file.control, "isOnObjective" + i, inside )
+	foreach ( rui in [ marker, file.objectives[i] ] )
+	{
+		RuiSetInt( rui, "team0PlayersOnObj", a )
+		RuiSetInt( rui, "team1PlayersOnObj", b )
+		RuiSetInt( rui, "yourTeamIndex", team )
+		RuiSetInt( rui, "currentOwner", side - 1 )
+		RuiSetBool( rui, "isOnObjective", inside )
+		RuiSetInt( rui, "neutralPointOwnership", meter == 100 ? -1 : meter > 100 ? 0 : 1 )
+		RuiSetInt( rui, "currentControllingTeam", a == b ? -1 : a > b ? 0 : 1 )
+		RuiSetFloat( rui, "capturePercentage", fabs( meter - 100.0 ) * 0.01 )
+	}
+}
+
+void function ServerCallback_ControlEvent( int kind, int index, float remaining )
+{
+	if ( file.announcement == null )
+		return
+	file.lockEnd = kind == 1 || kind == 2 ? Time() + remaining : 0.0
+	string title = kind == 0 ? "Control" : kind == 3 ? "Capture bonus" : "Lockout"
+	string detail = kind == 3 ? "Capture " + [ "A", "B", "C" ][index] + " for 100 points" : ""
+	if ( kind == 1 || kind == 2 )
+		detail = GetLocalClientPlayer().GetTeam() == TEAM_IMC + kind - 1 ? "Hold all three zones" : "Break the lockout"
+	float duration = kind == 3 ? 6.0 : remaining
+	RuiSetString( file.announcement, "mainText", title )
+	RuiSetString( file.announcement, "subText", detail )
+	RuiSetBool( file.announcement, "shouldUseTimer", file.lockEnd > Time() )
+	RuiSetGameTime( file.announcement, "announcementStartTime", Time() )
+	RuiSetFloat( file.announcement, "announcementLength", duration )
+	RuiSetGameTime( file.control, "announcementStartTime", Time() )
+	RuiSetFloat( file.control, "announcementLength", duration )
+}
+
+void function MixControlHUD( entity player )
+{
+	foreach ( i, rui in file.scores )
+	{
+		int team = (player.GetTeam() - TEAM_IMC + i) % 2
+		int owned = 0
+		foreach ( side in file.owners )
+			if ( side == team + 1 )
+				owned++
+		RuiSetInt( rui, "yourTeamIndex", team )
+		RuiSetInt( rui, "trackerIndex", i )
+		RuiSetBool( rui, "reverseOrientation", i == 1 )
+		RuiSetFloat( rui, "scoreLimit", float( Mixtape_Limit() ) )
+		RuiSetFloat( rui, "teamScore", float( GameRules_GetTeamScore( TEAM_IMC + team ) ) )
+		RuiSetFloat( rui, "opponentScore", float( GameRules_GetTeamScore( TEAM_IMC + 1 - team ) ) )
+		RuiSetBool( rui, "isLockout", file.lockEnd > Time() )
+		RuiSetInt( rui, "teamScorePerSec", owned )
+	}
+	int level = player.GetPlayerNetInt( "mixLevel" )
+	RuiSetBool( file.control, "isMaxTier", level >= 400 )
+	RuiSetInt( file.control, "expTierColor", level >= 400 ? 4 : level >= 200 ? 3 : 2 )
+	RuiSetFloat( file.control, "expTotal", level >= 400 ? 200.0 : float( level % 200 ) )
+	RuiSetFloat( file.control, "expTierThreshold", 200.0 )
+	RuiSetBool( file.control, "isRespawning", !IsAlive( player ) )
+}
+
+void function MixDisplay()
+{
+	WaitForGameState( eGameState.Playing )
+	int mode = Mixtape_Mode()
+	var header
+	if ( mode == MIX_CONTROL )
+	{
+		file.control = CreateCockpitPostFXRui( $"ui/gamestate_control_mode.rpak", MINIMAP_Z_BASE + 9 )
+		header = file.control
+	}
+	else
+		header = CreateCockpitPostFXRui( $"ui/gamestate_freedm_mode.rpak", MINIMAP_Z_BASE + 9 )
+	RuiSetBool( header, "isVisible", true )
+	RuiSetGameTime( header, "matchStartTime", Time() )
+	RuiSetBool( header, "shouldDisplayExpUI", mode == MIX_CONTROL )
+	var timer = CreateCockpitPostFXRui( $"ui/control_wave_spawn_timer.rpak", MINIMAP_Z_BASE + 11 )
+	var gunBoard = null
+	var tdmBoard = null
+	if ( mode == MIX_CONTROL )
+	{
+		for ( int i = 0; i < 2; i++ )
+			file.scores.append( RuiCreateNested( file.control, "team" + i + "Tracker", $"ui/control_score_tracker.rpak" ) )
+		file.announcement = RuiCreateNested( file.control, "announcementTracker", $"ui/control_announcement_tracker.rpak" )
+		for ( int i = 0; i < 3; i++ )
+		{
+			file.objectives.append( RuiCreateNested( file.control, "objective" + i, $"ui/control_mode_progress_tracker.rpak" ) )
+			var marker = CreateWaypointRui( $"ui/waypoint_control_objective.rpak", MINIMAP_Z_BASE + 2 )
+			RuiSetBool( marker, "isHidden", true )
+			RuiSetFloat( marker, "maxDrawDistance", 50000.0 )
+			file.markers.append( marker )
+		}
+	}
+	else if ( mode == MIX_GUN_RUN )
+	{
+		gunBoard = CreateCockpitPostFXRui( $"ui/gun_game_score.rpak", MINIMAP_Z_BASE + 10 )
+		RuiSetInt( gunBoard, "scoreLimit", 25 )
+		RuiSetInt( gunBoard, "scoreProgressLimit", 1 )
+		for ( int i = 0; i < 25; i++ )
+			file.pips.append( RuiCreateNested( gunBoard, "scorePip" + i + "Handle", $"ui/gun_game_score_pip.rpak" ) )
+	}
+	else
+	{
+		tdmBoard = CreateCockpitPostFXRui( $"ui/freedm_score_tracker.rpak", MINIMAP_Z_BASE + 10 )
+		RuiSetBool( tdmBoard, "isVisible", true )
+		RuiSetBool( tdmBoard, "roundsEnabled", false )
+		RuiSetGameTime( tdmBoard, "fadeInStartTime", Time() )
+		RuiSetInt( tdmBoard, "scoreLimit", Mixtape_Limit() )
+	}
+	OnThreadEnd( function() : (timer, header, gunBoard, tdmBoard)
+	{
+		if ( ClGameState_GetRui() != null )
+			RuiSetVisible( ClGameState_GetRui(), true )
+		foreach ( rui in file.markers )
+			RuiDestroy( rui )
+		file.markers.clear()
+		foreach ( fx in file.rings )
+			if ( fx != -1 )
+				EffectStop( fx, true, true )
+		foreach ( fx in file.flares )
+			if ( fx != -1 )
+				EffectStop( fx, true, true )
+		file.announcement = null
+		foreach ( anchor in file.anchors )
+			if ( IsValid( anchor ) )
+				anchor.Destroy()
+		RuiDestroy( header )
+		RuiDestroy( timer )
+		if ( gunBoard != null )
+			RuiDestroy( gunBoard )
+		if ( tdmBoard != null )
+			RuiDestroy( tdmBoard )
+	} )
+	float previous = 0.0
+	while ( GetGameState() == eGameState.Playing )
+	{
+		wait 0.1
+		entity player = GetLocalClientPlayer()
+		if ( !IsValid( player ) || player.GetTeam() < TEAM_IMC )
+			continue
+		if ( ClGameState_GetRui() != null )
+			RuiSetVisible( ClGameState_GetRui(), false )
+		RuiSetGameTime( header, "matchEndTime", GetGlobalNetTime( "mixEndTime" ) )
+		if ( mode == MIX_CONTROL )
+			MixControlHUD( player )
+		else if ( mode == MIX_GUN_RUN )
+			MixGunHUD( player, gunBoard )
+		else
+		{
+			RuiSetInt( tdmBoard, "teamScoreIMC", GameRules_GetTeamScore( player.GetTeam() ) )
+			RuiSetInt( tdmBoard, "teamScoreMilitia", GameRules_GetTeamScore( player.GetTeam() == TEAM_IMC ? TEAM_MILITIA : TEAM_IMC ) )
+		}
+		float end = player.GetPlayerNetTime( "mixRespawn" )
+		RuiSetBool( timer, "display", end > Time() )
+		if ( end > Time() )
+		{
+			if ( previous != end )
+			{
+				file.kit = player.GetPlayerNetInt( "mixKit" )
+				RuiSetGameTime( timer, "respawnStartTime", Time() )
+				RuiSetGameTime( timer, "respawnEndTime", end )
+			}
+			string message = ""
+			if ( mode != MIX_GUN_RUN )
+			{
+				array<string> kit = Mixtape_Kit( mode, GetGlobalNetInt( "mixRotation" ), file.kit )
+				message = "1-5   " + MixName( kit[0] ) + " / " + MixName( kit[1] )
+			}
+			if ( mode == MIX_CONTROL )
+			{
+				if ( !Mixtape_CanSpawn( player.GetTeam() - TEAM_IMC + 1, file.choice, file.owners ) )
+					file.choice = -1
+				message += "     Arrows   " + [ "Base", "A", "B", "C" ][file.choice+1]
+			}
+			RuiSetString( timer, "headerText", "Respawning" )
+			RuiSetString( timer, "spawnAlertMessage", message )
+			RuiSetGameTime( timer, "alertTime", end )
+		}
+		previous = end
+	}
+}

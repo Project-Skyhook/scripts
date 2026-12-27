@@ -1240,6 +1240,113 @@ playlists
 			} } }
 		}
 
+		freedm_tdm
+		{
+			inherit custom_tdm
+			vars
+			{
+				name                                 "Team Deathmatch"
+				abbreviation                         "Team Deathmatch"
+				lobbytitle                           "Team Deathmatch"
+				description                          "Eliminate the opposing team. First to 50 kills wins."
+				mixtape_mode                         1
+				max_teams                            2
+				max_players                          12
+				players_per_team                     6
+				scorelimit                           50
+				timelimit                            15
+				match_ending_enabled                 1
+				respawn_kit_enabled                  0
+				survival_jumpkit_enabled             0
+				survival_wallrun_enabled             0
+				survival_infinite_ammo               1
+				replay_enabled                       0
+				solo_mode                            0
+				bleedout_enabled                     0
+				charselect_enabled                   1
+				dev_loadout_changeable_at_any_time   0
+				sur_dev_unrestricted_character_changes 0
+			}
+			gamemodes { custom_tdm { maps {
+				mp_rr_aqueduct                       1
+				mp_rr_arena_phase_runner             1
+				mp_rr_arena_composite                1
+				mp_rr_party_crasher                  1
+			} } }
+		}
+
+		freedm_gungame
+		{
+			inherit custom_tdm
+			vars
+			{
+				name                                 "Gun Run"
+				abbreviation                         "Gun Run"
+				lobbytitle                           "Gun Run"
+				description                          "Race three rival squads through 25 weapons and land the winning knife kill."
+				mixtape_mode                         2
+				max_teams                            4
+				max_players                          12
+				players_per_team                     3
+				scorelimit                           25
+				timelimit                            15
+				match_ending_enabled                 1
+				respawn_kit_enabled                  0
+				survival_jumpkit_enabled             0
+				survival_wallrun_enabled             0
+				survival_infinite_ammo               1
+				replay_enabled                       0
+				solo_mode                            0
+				bleedout_enabled                     0
+				charselect_enabled                   1
+				dev_loadout_changeable_at_any_time   0
+				sur_dev_unrestricted_character_changes 0
+			}
+			gamemodes { custom_tdm { maps {
+				mp_rr_aqueduct                       1
+				mp_rr_arena_phase_runner             1
+				mp_rr_arena_composite                1
+				mp_rr_party_crasher                  1
+			} } }
+		}
+
+		control
+		{
+			inherit custom_tdm
+			vars
+			{
+				name                                 "Control"
+				abbreviation                         "Control"
+				lobbytitle                           "Control"
+				description                          "Hold three zones to score. Own all three long enough to win by lockout."
+				mixtape_mode                         3
+				max_teams                            2
+				max_players                          18
+				players_per_team                     9
+				scorelimit                           1000
+				timelimit                            15
+				match_ending_enabled                 1
+				respawn_kit_enabled                  0
+				survival_jumpkit_enabled             0
+				survival_wallrun_enabled             0
+				survival_infinite_ammo               1
+				replay_enabled                       0
+				solo_mode                            0
+				bleedout_enabled                     0
+				charselect_enabled                   1
+				dev_loadout_changeable_at_any_time   0
+				sur_dev_unrestricted_character_changes 0
+				control_respawn_wave_interval        10
+				control_lockout_time                 90
+				control_capture_time                 10
+			}
+			gamemodes { custom_tdm { maps {
+				mp_rr_aqueduct                       1
+				mp_rr_arena_phase_runner             1
+				mp_rr_arena_composite                1
+			} } }
+		}
+
 		custom_tdm_rl_train
 		{
 			inherit custom_tdm

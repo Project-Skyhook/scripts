@@ -1,0 +1,113 @@
+global function Mixtape_Mode
+global function Mixtape_RegisterNetwork
+global function Mixtape_GunOrder
+global function Mixtape_Kit
+global function Mixtape_Base
+global function Mixtape_CanSpawn
+global function Mixtape_Limit
+
+global const int MIX_TDM = 1
+global const int MIX_GUN_RUN = 2
+global const int MIX_CONTROL = 3
+global const string MIX_KNIFE = "mp_weapon_throwingknife"
+global const float MIX_RADIUS = 430.0
+
+int function Mixtape_Mode()
+{
+	return GetCurrentPlaylistVarInt( "mixtape_mode", 0 )
+}
+
+int function Mixtape_Limit()
+{
+	if ( Mixtape_Mode() == MIX_GUN_RUN )
+		return 25
+	return GetCurrentPlaylistVarInt( "scorelimit", Mixtape_Mode() == MIX_CONTROL ? 1000 : 50 )
+}
+
+void function Mixtape_RegisterNetwork()
+{
+	RegisterNetworkedVariable( "mixRotation", SNDC_GLOBAL, SNVT_INT, 0 )
+	RegisterNetworkedVariable( "mixEndTime", SNDC_GLOBAL, SNVT_TIME, 0.0 )
+	RegisterNetworkedVariable( "mixLevel", SNDC_PLAYER_GLOBAL, SNVT_INT, 0 )
+	RegisterNetworkedVariable( "mixRespawn", SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, 0.0 )
+	RegisterNetworkedVariable( "mixKit", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 0 )
+	if ( Mixtape_Mode() == MIX_CONTROL )
+	{
+		Remote_RegisterClientFunction( "ServerCallback_ControlPoint", "int", 0, 2, "vector", -65536.0, 65536.0, 32,
+			"int", 0, 2, "int", 0, 200, "int", 0, 9, "int", 0, 9 )
+		Remote_RegisterClientFunction( "ServerCallback_ControlEvent", "int", 0, 3, "int", 0, 2, "float", 0.0, 180.0, 16 )
+	}
+}
+
+// The group order and locked sets come from the Gun Run weapon tables. All
+// clients build the same permutation from the server's round number.
+array<string> function Mixtape_GunOrder( int seed )
+{
+	array<string> groups = [
+		"hemlok_purpleset rspn101_purpleset vinson_purpleset energy_ar_gold nemesis_purpleset",
+		"lmg_blueset esaw_crate dragon_lmg_blueset lstar_blueset",
+		"alternator_smg_whiteset r97_blueset volt_smg_whiteset car_blueset pdw_whiteset",
+		"mastiff_whiteset energy_shotgun_whiteset shotgun_crate shotgun_pistol_purpleset",
+		"g2_purpleset 3030_gold doubletake_blueset",
+		"dmr_blueset sniper",
+		"wingman_blueset autopistol_blueset"
+	]
+	array<int> counts = [ 5, 4, 4, 3, 3, 2, 2 ]
+	array<string> order
+	foreach ( i, group in groups )
+	{
+		array<string> options = split( group, " " )
+		for ( int k = 0; k < counts[i]; k++ )
+		{
+			seed = ( seed * 25173 + 13849 ) % 65536
+			int pick = seed % options.len()
+			order.append( "mp_weapon_" + options[pick] )
+			options.remove( pick )
+		}
+	}
+	order.append( "mp_weapon_semipistol_blueset" )
+	order.append( MIX_KNIFE )
+	return order
+}
+
+string function Mixtape_Base( string ref )
+{
+	foreach ( string suffix in [ "_whiteset", "_blueset", "_purpleset", "_gold", "_crate" ] )
+	{
+		int at = ref.find( suffix )
+		if ( at >= 0 )
+			return ref.slice( 0, at )
+	}
+	return ref
+}
+
+// Five classes and seven rotations per class for each respawn mode.
+// Entries are primary, secondary and ordnance.
+array<string> function Mixtape_Kit( int mode, int seed, int slot )
+{
+	array<string> kits = [
+		"pdw energy_shotgun thermite_grenade | rspn101 shotgun_pistol thermite_grenade | energy_ar alternator_smg grenade_emp | vinson shotgun_pistol thermite_grenade | r97 mastiff thermite_grenade | wingman pdw frag_grenade | nemesis mastiff thermite_grenade",
+		"dragon_lmg volt_smg thermite_grenade | nemesis semipistol thermite_grenade | lmg wingman thermite_grenade | lmg volt_smg grenade_emp | lmg alternator_smg thermite_grenade | dragon_lmg hemlok thermite_grenade | lstar pdw thermite_grenade",
+		"energy_ar r97 frag_grenade | vinson autopistol frag_grenade | hemlok mastiff frag_grenade | rspn101 semipistol thermite_grenade | wingman volt_smg frag_grenade | rspn101 mastiff thermite_grenade | vinson car grenade_emp",
+		"hemlok autopistol frag_grenade | pdw g2 grenade_emp | lstar doubletake frag_grenade | nemesis alternator_smg frag_grenade | car g2 grenade_emp | vinson energy_shotgun frag_grenade | rspn101 energy_shotgun frag_grenade",
+		"car 3030 grenade_emp | lstar dmr grenade_emp | pdw defender thermite_grenade | dragon_lmg sentinel thermite_grenade | autopistol sentinel grenade_emp | energy_ar 3030 grenade_emp | r97 defender thermite_grenade",
+		"volt_smg energy_shotgun grenade_emp | volt_smg wingman grenade_emp | rspn101 energy_shotgun grenade_emp | energy_ar mastiff grenade_emp | volt_smg mastiff grenade_emp | car energy_shotgun grenade_emp | rspn101 mastiff grenade_emp",
+		"dragon_lmg shotgun_pistol thermite_grenade | dragon_lmg semipistol thermite_grenade | lmg semipistol thermite_grenade | lmg shotgun_pistol thermite_grenade | lstar wingman thermite_grenade | lstar autopistol thermite_grenade | lstar semipistol thermite_grenade",
+		"rspn101 car frag_grenade | vinson autopistol frag_grenade | vinson volt_smg frag_grenade | rspn101 r97 frag_grenade | energy_ar alternator_smg frag_grenade | rspn101 alternator_smg frag_grenade | vinson r97 frag_grenade",
+		"hemlok autopistol frag_grenade | g2 pdw thermite_grenade | g2 wingman thermite_grenade | nemesis autopistol thermite_grenade | 3030 car thermite_grenade | 3030 r97 thermite_grenade | nemesis alternator_smg thermite_grenade",
+		"doubletake pdw grenade_emp | dmr rspn101 grenade_emp | dmr vinson grenade_emp | sentinel vinson grenade_emp | sentinel rspn101 grenade_emp | doubletake volt_smg grenade_emp | defender car grenade_emp"
+	]
+	int index = slot + (mode == MIX_CONTROL ? 5 : 0)
+	string chosen = split( kits[index], "|" )[(seed + slot * 3) % 7]
+	array<string> result
+	foreach ( string weapon in split( strip( chosen ), " " ) )
+		result.append( "mp_weapon_" + weapon )
+	return result
+}
+
+// A team needs an uninterrupted supply line from its home point to B.
+bool function Mixtape_CanSpawn( int side, int point, array<int> owners )
+{
+	int home = side == 1 ? 0 : 2
+	return point == -1 || ( owners[home] == side && ( point == home || ( point == 1 && owners[1] == side ) ) )
+}
