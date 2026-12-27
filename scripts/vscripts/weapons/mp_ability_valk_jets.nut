@@ -648,8 +648,7 @@ void function OnPassiveChanged( entity player, int passive, bool didHave, bool n
 				UpdateAbilityToggleOrHoldBasedOnInput()
 		#elseif SERVER
 			GivePlayerOffhandEquipment( player, "mp_ability_valk_jets" )
-			// TODO(s3): SetGlideMeter missing on S3 / compile - restore when bound
-			// player.SetGlideMeter( player.GetPlayerSettingFloat( "glideDuration" ) )
+			player.SetGlideMeter( player.GetPlayerSettingFloat( "glideDuration" ) )
 		#endif
 	}
 }
@@ -660,9 +659,7 @@ void function CodeCallback_OnPlayerJetpackStop( entity player )
 
 	#if SERVER
 		entity tacticalWeapon = player.GetOffhandWeapon( OFFHAND_TACTICAL )
-		// TODO(s3): the original also required ` && player.GetGlideMeter() <= 0 `.
-		// Left out until GetGlideMeter is confirmed available to server scripts.
-		if ( IsValid( tacticalWeapon ) && Weapon_IsActivated( tacticalWeapon ) )
+		if ( IsValid( tacticalWeapon ) && Weapon_IsActivated( tacticalWeapon ) && player.GetGlideMeter() <= 0 )
 		{
 			Player_FastHolster( tacticalWeapon )
 		}
@@ -687,8 +684,7 @@ void function CodeCallback_OnPlayerJetpackStart( entity player )
 
 		float timeSinceLastVo = Time() - file.valkPassiveVODebounce[player]
 
-		// TODO(s3): GetGlideMeter missing on S3 / compile - was (timeSinceLastVo > 6) && (player.GetGlideMeter() > 1.5)
-		if ( timeSinceLastVo > 6 )
+		if ( timeSinceLastVo > 6 && player.GetGlideMeter() > 1.5 )
 			PlayBattleChatterLineToPlayer( "bc_valk_passive", player, player )
 
 		file.valkPassiveVODebounce[player] = Time()
