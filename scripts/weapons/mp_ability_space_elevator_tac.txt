@@ -23,7 +23,6 @@
 	"OnWeaponTossReleaseAnimEvent" "OnWeaponTossRelease_weapon_space_elevator_tac"
 	"OnWeaponTossPrep" "Grenade_OnWeaponTossPrep"
 	"OnWeaponTossCancel" "Grenade_OnWeaponTossCancelDrop"
-	"OnWeaponDeactivate" "Grenade_OnWeaponDeactivate"
 	"OnProjectileCollision" "OnProjectileCollision_weapon_deployableEx"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"projectile_ignores_vortex" "fall_vortex"
