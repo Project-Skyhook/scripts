@@ -26,15 +26,20 @@ void function MeleePanel_OnShow( var panel )
 {
 	LoadoutEntry entry = Loadout_MeleeSkin()
 	array<ItemFlavor> items = GetValidItemFlavorsForLoadoutSlot( LocalClientEHI(), entry )
-	file.layout = RTK_Layout( "ui_rtk/menus/melee/legend_melee_panel.rpak", 1920, 1080 )
 	var headerPanel = Hud_GetChild( panel, "Header" )
 	var header = Hud_GetRui( headerPanel )
 	string title = Localize( "#MELEE" )
+	// A group with one skin exposes its row directly, without a dropdown.
+	array<table> rows = []
+	foreach ( ItemFlavor item in items )
+		rows.append( { meleeSkins = [ { name = Localize( ItemFlavor_GetLongName( item ) ) } ] } )
+	file.layout = RTK_BindLayout( "ui_rtk/menus/melee/legend_melee_panel.rpak", 1920, 1080,
+		{ listHeader = title, meleeSkins = rows, equippedToLegendIcons = [] } )
 	if ( "Screen/Title" in file.layout )
 	{
 		var label = file.layout["Screen/Title"]
 		RTK_PlacePanel( panel, headerPanel, label )
-		title = RTK_GetText( label, { ["*.listHeader"] = title } )
+		title = RTK_GetText( label )
 	}
 	if ( "Screen/FistsImage" in file.layout )
 		RTK_PlacePanel( panel, file.fistsImage, file.layout["Screen/FistsImage"] )
@@ -43,22 +48,21 @@ void function MeleePanel_OnShow( var panel )
 
 	Hud_InitGridButtons( file.list, items.len() )
 	var scrollPanel = Hud_GetChild( file.list, "ScrollPanel" )
-	array<table> rows = []
 	foreach ( int index, ItemFlavor item in items )
 	{
 		var button = Hud_GetChild( scrollPanel, "GridButton" + index )
 		file.buttons.append( button )
-		rows.append( { ["*.name"] = Localize( ItemFlavor_GetLongName( item ) ) } )
 		CustomizeButton_UpdateAndMarkForUpdating( button, [entry], item, PreviewMelee, MeleeEquipStatus )
 	}
 
-	string listPath = "Screen/Skins/View/Content/ItemList"
-	if ( listPath in file.layout )
-		RTK_RenderItemList( panel, file.list, file.layout[listPath], { ["*.meleeSkins"] = rows } )
+	var list = RTK_GetControl( file.layout, "LegendMeleeScreen.itemList" )
+	if ( list != null )
+		RTK_RenderItemList( panel, file.list, file.layout, list, items.len() )
 
 	var action = Hud_GetChild( panel, "ActionButton" )
-	if ( "Screen/ButtonContainer/EquipButton" in file.layout )
-		RTK_PlacePanel( panel, action, file.layout["Screen/ButtonContainer/EquipButton"] )
+	var equip = RTK_GetControl( file.layout, "LegendMeleeScreen.equipButton" )
+	if ( equip != null )
+		RTK_PlacePanel( panel, action, equip )
 	CustomizeMenus_SetActionButton( action )
 	RunClientScript( "EnableModelTurn" )
 	thread TrackIsOverScrollBar( file.list )

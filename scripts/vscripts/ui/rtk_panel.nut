@@ -3,6 +3,7 @@ untyped
 global function RTK_PlacePanel
 global function RTK_BindImage
 global function RTK_GetText
+global function RTK_GetControl
 global function RTK_RenderItemList
 
 // The host controls keep VGUI focus, input and clipping. RTK bounds are relative
@@ -26,9 +27,20 @@ var function RTK_Property( var node, string name, table model, var fallback )
 	return fallback
 }
 
-string function RTK_GetText( var node, table model )
+var function RTK_GetControl( table layout, string property )
 {
-	string text = RTK_Property( node, "Label.text", model, "" )
+	if ( !("" in layout) || !(property in layout[""]) )
+		return null
+	string target = layout[""][property]
+	if ( target.len() <= 7 || target.slice( 0, 7 ) != "@panel/" )
+		return null
+	string path = split( target.slice( 7 ), ":" )[0]
+	return path in layout ? layout[path] : null
+}
+
+string function RTK_GetText( var node )
+{
+	string text = node["Label.text"]
 	if ( "Label.allCaps" in node && node["Label.allCaps"] == "true" )
 		text = text.toupper()
 	return text
@@ -51,29 +63,33 @@ bool function RTK_BindImage( var control, var node, table model )
 	return true
 }
 
-// A flat loadout is one category. Resolve the nested row template once per
-// list, then reuse the native cosmetic buttons for highlight and equip state.
-void function RTK_RenderItemList( var parent, var list, var node, table model )
+void function RTK_CollectButtons( table layout, var node, array<var> buttons )
 {
-	if ( !("ListBinder.prefab" in node) || !("ListBinder.bindingPath" in node) || !(node["ListBinder.bindingPath"] in model) )
+	if ( "visible" in node && node.visible == "false" )
+		return
+	if ( "Button" in node && "text" in node )
+		buttons.append( node )
+	else
+		foreach ( child in node.layoutChildren )
+			RTK_CollectButtons( layout, layout[child], buttons )
+}
+
+// Keep focus and clipping on the existing grid. Only replace its presentation
+// when the visible RTK buttons correspond one-to-one with the loadout.
+void function RTK_RenderItemList( var parent, var list, table layout, var node, int count )
+{
+	array<var> buttons = []
+	RTK_CollectButtons( layout, node, buttons )
+	if ( buttons.len() != count )
 		return
 
 	RTK_PlacePanel( parent, list, node, false )
-	table shell = RTK_Layout( node["ListBinder.prefab"], int( node.layoutWidth ), 1080 )
-	if ( !("Category" in shell) || !("Content" in shell) || !("ListBinder.prefab" in shell.Content) )
-		return
-
-	table row = RTK_Layout( shell.Content["ListBinder.prefab"], int( shell.Category.layoutWidth ), int( shell.Category.layoutHeight ) )
-	if ( !("" in row) || !("bind.text" in row[""]) )
-		return
-
-	var entries = model[node["ListBinder.bindingPath"]]
 	var scrollPanel = Hud_GetChild( list, "ScrollPanel" )
 	float scale = float( GetScreenSize().height ) / 1080.0
-	foreach ( int i, var data in entries )
+	foreach ( int i, var data in buttons )
 	{
 		var button = Hud_GetChild( scrollPanel, "GridButton" + i )
-		Hud_SetSize( button, int( row[""].layoutWidth * scale ), int( row[""].layoutHeight * scale ) )
-		RuiSetString( Hud_GetRui( button ), "buttonText", RTK_Property( row[""], "text", data, "" ) )
+		Hud_SetSize( button, int( data.layoutWidth * scale ), int( data.layoutHeight * scale ) )
+		RuiSetString( Hud_GetRui( button ), "buttonText", data.text )
 	}
 }
