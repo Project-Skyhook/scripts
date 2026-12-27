@@ -58,6 +58,7 @@ localization/feature/beasthunter
 localization/feature/arenas
 localization/feature/upgrades
 localization/feature/crafting
+localization/feature/mastery
 localization/feature/legends
 localization/feature/menus
 

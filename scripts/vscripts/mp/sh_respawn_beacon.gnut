@@ -975,6 +975,7 @@ void function DeathBoxThink_RespawnBeacon( entity box, entity dna ) // todo(dh) 
 
 void function DeathBoxOnUse( entity box, entity playerUser, int useFlags )
 {
+	Mastery_Event( playerUser, "box" )
 	entity dna = box.e.ownerWeapon
 	if ( !IsValid( dna ) )
 		return

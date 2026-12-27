@@ -278,6 +278,7 @@ void function IncapShield_OnDamaged( entity ent, var damageInfo )
 		{
 			if ( ent.GetHealth() <= 0 )
 			{
+				Mastery_ShieldBreak( attacker, player, damageInfo )
 				weapon.SetScriptInt0( 0 )
 				weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, 0 )
 				entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( INCAP_SHIELD_FX_BREAK ), player.GetAttachmentOrigin( player.LookupAttachment( "PROPGUN" )), player.GetAttachmentAngles( player.LookupAttachment( "PROPGUN" )) )

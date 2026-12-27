@@ -1,0 +1,154 @@
+global function Mastery_Weapons
+global function Mastery_Class
+global function Mastery_Decode
+global function Mastery_Encode
+global function Mastery_Level
+global function Mastery_XPAtLevel
+global function Mastery_Complete
+
+global const string MASTERY_ALL_FRAME = "SAID00416074372"
+global const int MASTERY_MAX_LEVEL = 120
+
+global struct MasteryWeapon
+{
+	string classname
+	string token
+	int group
+	array<int> goals
+	array<string> rewards
+}
+
+global struct MasteryProgress
+{
+	int xp = 0
+	int kills = 0
+	int damage = 0
+	int heads = 0
+	int earned = 0
+	int[5] trials
+}
+
+struct
+{
+	array<MasteryWeapon> weapons
+	table<string, string> aliases
+} file
+
+void function AddWeapon( string classname, string token, int group, array<int> goals, array<string> rewards )
+{
+	MasteryWeapon def
+	def.classname = classname
+	def.token = token
+	def.group = group
+	def.goals = goals
+	def.rewards = rewards
+	file.weapons.append( def )
+	file.aliases[classname] <- classname
+}
+
+// Keep the trial order and reward IDs independent of the stock weapon skin catalog.
+array<MasteryWeapon> function Mastery_Weapons()
+{
+	if ( file.weapons.len() )
+		return file.weapons
+
+	AddWeapon( "mp_weapon_vinson", "VINSON", 0, [25, 20, 15, 15, 10], ["SAID01238976792", "SAID00929208222", "SAID01238976792", "SAID01947739396", "SAID01784555621", "SAID00390967149"] )
+	AddWeapon( "mp_weapon_rspn101", "RSPN101", 0, [20, 15, 10, 5, 3], ["SAID00931796366", "SAID01487125419", "SAID00931796366", "SAID00638728833", "SAID01335319441", "SAID01286200527"] )
+	AddWeapon( "mp_weapon_energy_ar", "ENERGY_AR", 0, [20, 15, 10, 10, 5], ["SAID01115856201", "SAID01658590076", "SAID01115856201", "SAID01988037323", "SAID00364062042", "SAID00670553237"] )
+	AddWeapon( "mp_weapon_hemlok", "HEMLOK", 0, [20, 15, 10, 5, 3], ["SAID02010802784", "SAID02003913748", "SAID02010802784", "SAID02091015939", "SAID01355244744", "SAID00207155074"] )
+	AddWeapon( "mp_weapon_nemesis", "NEMESIS", 0, [25, 15, 10, 5, 3], ["SAID00690773014", "SAID02023543158", "SAID00690773014", "SAID00429856743", "SAID01977198902", "SAID01314244292"] )
+	AddWeapon( "mp_weapon_semipistol", "P2011", 1, [25, 20, 15, 5, 5], ["SAID01576123735", "SAID01491357391", "SAID01576123735", "SAID00236708550", "SAID01413102106", "SAID00036104987"] )
+	AddWeapon( "mp_weapon_autopistol", "RE45_AUTOPISTOL", 1, [20, 20, 15, 15, 10], ["SAID01878639374", "SAID00810980355", "SAID01878639374", "SAID00440882872", "SAID00341695634", "SAID01723411930"] )
+	AddWeapon( "mp_weapon_wingman", "WINGMAN", 1, [25, 20, 15, 10, 5], ["SAID00760755603", "SAID00374370944", "SAID00760755603", "SAID01653814247", "SAID00217825524", "SAID02119881760"] )
+	AddWeapon( "mp_weapon_energy_shotgun", "ENERGY_SHOTGUN", 2, [25, 20, 10, 10, 5], ["SAID00088572705", "SAID00936007865", "SAID00088572705", "SAID01861643058", "SAID00838259609", "SAID01925506858"] )
+	AddWeapon( "mp_weapon_mastiff", "MASTIFF", 2, [25, 20, 20, 15, 10], ["SAID00835155079", "SAID00938445599", "SAID00835155079", "SAID00597368221", "SAID01803170186", "SAID01786197435"] )
+	AddWeapon( "mp_weapon_shotgun", "SHOTGUN", 2, [20, 20, 15, 10, 5], ["SAID01557511634", "SAID01026857865", "SAID01557511634", "SAID00625508574", "SAID02004598969", "SAID00210462975"] )
+	AddWeapon( "mp_weapon_shotgun_pistol", "SHOTGUN_PISTOL", 2, [25, 20, 10, 5, 3], ["SAID01897786779", "SAID00484990177", "SAID01897786779", "SAID02029090992", "SAID01422443596", "SAID01680855226"] )
+	AddWeapon( "mp_weapon_3030", "3030", 3, [25, 20, 15, 10, 3], ["SAID02134229403", "SAID01211478938", "SAID02134229403", "SAID00361656283", "SAID00577591878", "SAID00909768333"] )
+	AddWeapon( "mp_weapon_g2", "G2", 3, [25, 20, 15, 15, 10], ["SAID01987324615", "SAID01639072583", "SAID01987324615", "SAID00850266835", "SAID01828120819", "SAID00965037023"] )
+	AddWeapon( "mp_weapon_doubletake", "DOUBLETAKE", 3, [25, 20, 10, 10, 3], ["SAID01271295609", "SAID02007307243", "SAID01271295609", "SAID01197063752", "SAID01170227344", "SAID00729628218"] )
+	AddWeapon( "mp_weapon_bow", "BOW", 3, [25, 20, 10, 5, 3], ["SAID01005173779", "SAID01838164688", "SAID01005173779", "SAID02090803602", "SAID00743123875", "SAID00167821103"] )
+	AddWeapon( "mp_weapon_r97", "R97", 4, [20, 20, 15, 15, 10], ["SAID00206010958", "SAID02126664455", "SAID00206010958", "SAID01817644462", "SAID00831652212", "SAID00403711301"] )
+	AddWeapon( "mp_weapon_car", "CAR", 4, [25, 20, 15, 5, 3], ["SAID02094423167", "SAID00120265613", "SAID02094423167", "SAID02036267369", "SAID01451517219", "SAID00550041718"] )
+	AddWeapon( "mp_weapon_volt_smg", "VOLT_SMG", 4, [20, 15, 10, 5, 5], ["SAID00493618120", "SAID01884937289", "SAID00493618120", "SAID01212129713", "SAID00680887377", "SAID00519900182"] )
+	AddWeapon( "mp_weapon_alternator_smg", "ALTERNATOR_SMG", 4, [20, 15, 15, 5, 5], ["SAID02021159902", "SAID02064691052", "SAID02021159902", "SAID00736220011", "SAID02055301854", "SAID00459993614"] )
+	AddWeapon( "mp_weapon_pdw", "PDW", 4, [25, 20, 15, 5, 5], ["SAID00385575058", "SAID00402068861", "SAID00385575058", "SAID01749772671", "SAID00175626879", "SAID01263309170"] )
+	AddWeapon( "mp_weapon_lmg", "LMG", 5, [20, 20, 15, 5, 3], ["SAID01966006477", "SAID00239838432", "SAID01966006477", "SAID00043299318", "SAID00491022310", "SAID01660205577"] )
+	AddWeapon( "mp_weapon_dragon_lmg", "DRAGON_LMG", 5, [20, 15, 10, 5, 5], ["SAID01986671063", "SAID00574167868", "SAID01986671063", "SAID00743756577", "SAID00367560445", "SAID00914999290"] )
+	AddWeapon( "mp_weapon_esaw", "ESAW", 5, [25, 15, 15, 10, 3], ["SAID01130848953", "SAID01275598180", "SAID01130848953", "SAID01834219860", "SAID01131448375", "SAID01341470799"] )
+	AddWeapon( "mp_weapon_lstar", "LSTAR", 5, [20, 20, 15, 10, 5], ["SAID02030558063", "SAID00380182561", "SAID02030558063", "SAID00633616950", "SAID00209427148", "SAID00995959148"] )
+	AddWeapon( "mp_weapon_dmr", "DMR", 6, [20, 15, 10, 10, 5], ["SAID01561986109", "SAID00028728202", "SAID01561986109", "SAID00697597018", "SAID01977486698", "SAID00254193125"] )
+	AddWeapon( "mp_weapon_sentinel", "SENTINEL", 6, [20, 20, 15, 10, 3], ["SAID01990458146", "SAID01729141838", "SAID01990458146", "SAID02019647868", "SAID00803888444", "SAID01222444869"] )
+	AddWeapon( "mp_weapon_defender", "CHARGE_RIFLE", 6, [25, 20, 10, 5, 3], ["SAID00897165922", "SAID01759048727", "SAID00897165922", "SAID00584839989", "SAID01644501897", "SAID01647949195"] )
+	AddWeapon( "mp_weapon_sniper", "SNIPER", 6, [20, 10, 10, 5, 3], ["SAID01539219522", "SAID01644055920", "SAID01539219522", "SAID01028193488", "SAID01686155279", "SAID01643285343"] )
+	file.aliases["mp_weapon_car_light"] <- "mp_weapon_car"
+	return file.weapons
+}
+
+string function Mastery_Class( string name )
+{
+	if ( !file.weapons.len() )
+		Mastery_Weapons()
+	return name in file.aliases ? file.aliases[name] : ""
+}
+
+// Level 1 starts at zero. The first 25 costs are the odd hundreds, then 5k through 100.
+int function Mastery_XPAtLevel( int level )
+{
+	int paid = maxint( 0, minint( level, MASTERY_MAX_LEVEL ) - 1 )
+	int ramp = minint( 25, paid )
+	return 100 * ramp * ramp + 5000 * maxint( 0, minint( 100, paid ) - 25 ) + 50000 * maxint( 0, paid - 100 )
+}
+
+int function Mastery_Level( int xp )
+{
+	int level = 1
+	while ( level < MASTERY_MAX_LEVEL && xp >= Mastery_XPAtLevel( level + 1 ) )
+		level++
+	return level
+}
+
+bool function Mastery_Complete( MasteryWeapon def, MasteryProgress progress )
+{
+	foreach ( i, goal in def.goals )
+		if ( progress.trials[i] < goal )
+			return false
+	return true
+}
+
+// v1 is a numeric string so both the offline profile and the SDK batch use the same format.
+string function Mastery_Encode( MasteryProgress progress )
+{
+	string value = format( "1,%d,%d,%d,%d,%d", progress.xp, progress.kills, progress.damage, progress.heads, progress.earned )
+	for ( int i = 0; i < 5; i++ )
+		value += "," + string( progress.trials[i] )
+	return value
+}
+
+MasteryProgress function Mastery_Decode( string value )
+{
+	MasteryProgress progress
+	if ( value == "" )
+		return progress
+
+	array<string> fields = split( value, "," )
+	if ( fields.len() != 11 || fields[0] != "1" )
+		return progress
+	foreach ( field in fields )
+	{
+		if ( !field.len() || field.len() > 10 )
+			return progress
+		for ( int j = 0; j < field.len(); j++ )
+			if ( field[j] < 48 || field[j] > 57 )
+				return progress
+	}
+
+	progress.xp = minint( Mastery_XPAtLevel( MASTERY_MAX_LEVEL ), maxint( 0, fields[1].tointeger() ) )
+	progress.kills = maxint( 0, fields[2].tointeger() )
+	progress.damage = maxint( 0, fields[3].tointeger() )
+	progress.heads = maxint( 0, fields[4].tointeger() )
+	progress.earned = maxint( 0, fields[5].tointeger() )
+	for ( int i = 0; i < 5; i++ )
+		progress.trials[i] = maxint( 0, fields[i+6].tointeger() )
+	return progress
+}

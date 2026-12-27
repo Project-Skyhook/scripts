@@ -14,7 +14,10 @@ void function InitArmoryPanel( var panel )
 	file.panel = panel
 	file.buttons = GetPanelElementsByClassname( panel, "WeaponCategoryButtonClass" )
 
-	SetPanelTabTitle( panel, "#LOADOUT" )
+	SetPanelTabTitle( panel, "#MASTERY_ARSENAL" )
+	var mastery = Hud_GetChild( panel, "MasteryButton" )
+	SetButtonRuiText( mastery, Localize( "#MASTERY_TITLE" ).toupper() )
+	Hud_AddEventHandler( mastery, UIE_CLICK, Mastery_OnActivate )
 
 	AddPanelEventHandler( panel, eUIEvent.PANEL_SHOW, ArmoryPanel_OnShow )
 	AddPanelEventHandler( panel, eUIEvent.PANEL_HIDE, ArmoryPanel_OnHide )
@@ -34,6 +37,11 @@ void function InitArmoryPanel( var panel )
 	AddPanelFooterOption( panel, LEFT, BUTTON_A, false, "#A_BUTTON_CUSTOMIZE_WEAPON", "", null, IsButtonFocused )
 }
 
+
+void function Mastery_OnActivate( var button )
+{
+	AdvanceMenu( GetMenu( "WeaponMasteryMenu" ) )
+}
 
 bool function IsButtonFocused()
 {

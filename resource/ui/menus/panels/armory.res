@@ -13,6 +13,18 @@
         paintbackground         1
     }
 
+    MasteryButton
+    {
+        ControlName             RuiButton
+        classname               MenuButton
+        xpos                    c-300
+        ypos                    45
+        wide                    600
+        tall                    68
+        rui                     "ui/generic_bar_button.rpak"
+        navDown                 WeaponCategoryButton1
+    }
+
     WeaponCategoryButton0
     {
         ControlName				RuiButton
@@ -24,6 +36,7 @@
         tabPosition             1
         cursorVelocityModifier  0.7
 
+        navUp                   MasteryButton
         navDown                 WeaponCategoryButton3
         navRight                WeaponCategoryButton1
     }
@@ -36,6 +49,7 @@
         xpos                    -121
         cursorVelocityModifier  0.7
 
+        navUp                   MasteryButton
         navDown                 WeaponCategoryButton4
         navLeft                 WeaponCategoryButton0
         navRight                WeaponCategoryButton2
@@ -53,6 +67,7 @@
         xpos                    -121
         cursorVelocityModifier  0.7
 
+        navUp                   MasteryButton
         navDown                 WeaponCategoryButton5
         navLeft                 WeaponCategoryButton1
 

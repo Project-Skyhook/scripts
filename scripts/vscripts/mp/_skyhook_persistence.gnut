@@ -82,6 +82,7 @@ void function SkyhookPersistence_Init()
 	AddCallback_OnClientConnected( SkyhookPersistence_OnClientConnected )
 	AddCallback_OnPreClientDisconnected( SkyhookPersistence_OnPreClientDisconnected )
 	AddCallback_OnClientDisconnected( SkyhookPersistence_OnClientDisconnected )
+	Mastery_Init()
 	AddCallback_OnPlayerKilled( SkyhookPersistence_OnPlayerKilled )
 	AddDamageFinalCallback( "player", SkyhookPersistence_OnPlayerDamaged )
 	AddCallback_OnWeaponAttack( SkyhookPersistence_OnWeaponAttack )
@@ -946,6 +947,8 @@ void function SkyhookPersistence_HydrateMatchPlayerThread( entity player )
 void function SkyhookPersistence_OnPlayingStarted()
 {
 	SkyhookPersistence_LockIfSurvivalMatch()
+	if ( SkyhookPersistence_IsTrackedMatchMap() )
+		thread Mastery_Start()
 	file.hasPlayedRound = true
 	file.playingStateStartTime = Time()
 	file.matchStartTime = Time()
@@ -1013,6 +1016,7 @@ void function SkyhookPersistence_OnWeaponAttack( entity player, entity weapon, s
 
 	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( player )
 	tr.shots++
+	Mastery_Attack( player, weapon, weaponName )
 
 	ItemFlavor ornull wepFlav = GetWeaponItemFlavorByClass( weaponName )
 	if ( wepFlav != null )
@@ -1028,6 +1032,7 @@ void function SkyhookPersistence_OnPlayerKilled( entity victim, entity attacker,
 	if ( IsValid( victim ) && victim.IsPlayer() && (victim in file.trackers) )
 		file.trackers[ victim ].deaths++
 
+	Mastery_Kill( victim, attacker, damageInfo )
 	entity creditedKiller = null
 	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() )
 	{
@@ -1069,6 +1074,7 @@ void function SkyhookPersistence_OnPlayerKilled( entity victim, entity attacker,
 
 			MatchPlayerTracker atr = SkyhookPersistence_GetOrCreateTracker( assister )
 			atr.assists++
+			Mastery_Assist( assister, victim )
 			try
 			{
 				__IncrementStat_Int( assister, ResolveStatEntry( CAREER_STATS.assists ), 1 )
@@ -1091,6 +1097,8 @@ void function SkyhookPersistence_OnPlayerDamaged( entity victim, var damageInfo 
 	int dmg = int( DamageInfo_GetDamage( damageInfo ) )
 	if ( dmg <= 0 )
 		return
+
+	Mastery_Hit( attacker, victim, damageInfo, dmg )
 
 	// Record damager timestamp for assist credit
 	if ( IsValid( victim ) && victim.IsPlayer() )
@@ -1118,6 +1126,7 @@ void function SkyhookPersistence_OnPlayerDamaged( entity victim, var damageInfo 
 
 void function SkyhookPersistence_OnPlayerBleedout( entity victim, entity attacker, var damageInfo )
 {
+	Mastery_Down( victim, attacker, damageInfo )
 	if ( !IsValid( attacker ) || !attacker.IsPlayer() || attacker == victim || attacker.IsBot() )
 		return
 	if ( IsEnemyTeam( attacker.GetTeam(), victim.GetTeam() ) )
@@ -1129,6 +1138,9 @@ void function SkyhookPersistence_OnPlayerBleedout( entity victim, entity attacke
 
 void function SkyhookPersistence_OnPlayerRevived( entity patient, entity medic )
 {
+	Mastery_Revive( patient )
+	if ( IsValid( medic ) && medic != patient )
+		Mastery_Event( patient, "revive" )
 	if ( !IsValid( medic ) || !medic.IsPlayer() || medic == patient || medic.IsBot() )
 		return
 	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( medic )
@@ -1141,6 +1153,7 @@ void function SkyhookPersistence_OnPlayerRespawnedTeammate( entity respawnCaller
 		return
 	MatchPlayerTracker tr = SkyhookPersistence_GetOrCreateTracker( respawnCaller )
 	tr.respawns++
+	Mastery_Event( respawningPlayer, "spawn" )
 }
 
 bool function SkyhookPersistence_IsTDMPlaylist()
@@ -1493,6 +1506,7 @@ void function SkyhookPersistence_FlushPlayers( array<entity> playersToFlush, int
 			}
 		}
 
+		Mastery_Flush( p, placement, prefBatch )
 		SkyhookPersistence_CollectAbilityDeltas( p, prefBatch )
 		SkyhookPersistence_FlushBatchPrefs( p, prefBatch )
 
@@ -1774,6 +1788,7 @@ void function SkyhookPersistence_OnClientDisconnected( entity player )
 	if ( IsValid( player ) && !player.IsBot() )
 		SkyhookPersistence_FlushPlayers( [ player ], GetWinningTeam(), false )
 
+	Mastery_Disconnect( player )
 	if ( player in file.trackers )
 		delete file.trackers[ player ]
 	if ( player in file.recentDamagers )

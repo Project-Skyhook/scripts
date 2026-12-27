@@ -397,6 +397,8 @@ void function OnWeaponActivate_Consumable( entity weapon )
 
 		Signal( weaponOwner, "StartHeal" )
 		weaponOwner.SetPlayerNetBool( "isHealing", true )
+		if ( modName == "shield_large" || modName == "shield_small" || modName == "phoenix_kit" )
+			Mastery_Event( weaponOwner, "healing" )
 
 		ConsumablePersistentData useData = file.weaponPersistentData[ weapon ]
 		ResetConsumableData( useData )

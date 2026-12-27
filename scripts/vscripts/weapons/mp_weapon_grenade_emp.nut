@@ -22,6 +22,8 @@ void function OnProjectileCollision_weapon_grenade_emp( entity projectile, vecto
 	projectile.GrenadeIgnite()
 
 	#if SERVER
+		if ( result )
+			Mastery_Stick( player, hitEnt )
 		thread ArcCookSound( projectile )
 	#endif
 }

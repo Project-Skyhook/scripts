@@ -105,6 +105,7 @@ Scripts:
 	mp/sh_music.gnut
 	mp/sh_skydive_trails.gnut
 	sh_weapons.gnut
+	sh_mastery.gnut
   sh_dev_weapons.nut
 	sh_dev_menu.nut
 	sh_weapon_cosmetics.nut
@@ -439,6 +440,7 @@ Scripts:
 	mp/_changemap.nut
 	mp/_codecallbacks.gnut
 	mp/_gamestate.nut
+	mp/_mastery.gnut
 	mp/_skyhook_persistence.gnut
 	mp/_skyhook_host_migration.gnut
 	mp/_goblin_dropship.nut
@@ -747,6 +749,7 @@ Scripts:
 	ui/lobby_panel_play.nut
 	ui/lobby_panel_characters.nut
 	ui/lobby_panel_armory.nut
+	ui/menu_weapon_mastery.nut
 
 	ui/lobby_panel_store.nut
 	ui/store_panel_collection_event.nut
