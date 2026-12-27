@@ -65,6 +65,16 @@ void function SURVIVAL_LootDistribution_InitShared()
         }
     }
 
+    if ( GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+    {
+        foreach ( string ammo in [ "light", "heavy", "sniper", "energy" ] )
+        {
+            string weapon = "mp_weapon_shotgun_pistol_" + ammo
+            foreach ( string pool in [ "weapon_low", "weapon_medium", "weapon_high" ] )
+                AddCustomItemToLootPool( weapon, pool, 5.0 )
+        }
+    }
+
     AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_low", 5.0 )
     AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_medium", 3.0 )
     AddCustomItemToLootPool( "mp_weapon_mastiff", "weapon_high", 3.0 )

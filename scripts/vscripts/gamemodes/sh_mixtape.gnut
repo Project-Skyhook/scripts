@@ -85,6 +85,19 @@ string function Mixtape_Base( string ref )
 // Entries are primary, secondary and ordnance.
 array<string> function Mixtape_Kit( int mode, int seed, int slot )
 {
+	if ( GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+	{
+		array<string> pairs = [
+			"light energy thermite_grenade",
+			"heavy light thermite_grenade",
+			"energy heavy frag_grenade",
+			"sniper energy frag_grenade",
+			"sniper light grenade_emp"
+		]
+		array<string> pair = split( pairs[slot], " " )
+		return [ "mp_weapon_shotgun_pistol_" + pair[0], "mp_weapon_shotgun_pistol_" + pair[1], "mp_weapon_" + pair[2] ]
+	}
+
 	array<string> kits = [
 		"pdw energy_shotgun thermite_grenade | rspn101 shotgun_pistol thermite_grenade | energy_ar alternator_smg grenade_emp | vinson shotgun_pistol thermite_grenade | r97 mastiff thermite_grenade | wingman pdw frag_grenade | nemesis mastiff thermite_grenade",
 		"dragon_lmg volt_smg thermite_grenade | nemesis semipistol thermite_grenade | lmg wingman thermite_grenade | lmg volt_smg grenade_emp | lmg alternator_smg thermite_grenade | dragon_lmg hemlok thermite_grenade | lstar pdw thermite_grenade",

@@ -856,6 +856,25 @@ playlists
 			} } }
 		}
 
+		survival_april_fools
+		{
+			inherit survival
+			vars
+			{
+				name                     "April Fools BR"
+				abbreviation             "April Fools BR"
+				lobbytitle               "April Fools BR"
+				description              "Find four kinds of Mozambique in Battle Royale."
+				visible                  1
+				is_limited_time          1
+				april_fools_weapons      1
+			}
+			gamemodes { survival { maps {
+				mp_rr_canyonlands_mu1                 1
+				mp_rr_desertlands_64k_x_64k           1
+			} } }
+		}
+
 		survival_three_strikes
 		{
 			inherit survival
@@ -1305,6 +1324,27 @@ playlists
 				mp_rr_arena_phase_runner             1
 				mp_rr_arena_composite                1
 				mp_rr_party_crasher                  1
+			} } }
+		}
+
+		freedm_april_fools
+		{
+			inherit freedm_tdm
+			vars
+			{
+				name                     "April Fools TDM"
+				abbreviation             "April Fools TDM"
+				lobbytitle               "April Fools TDM"
+				description              "Choose from five gold Mozambique loadouts in Team Deathmatch."
+				visible                  1
+				is_limited_time          1
+				april_fools_weapons      1
+			}
+			gamemodes { custom_tdm { maps {
+				mp_rr_aqueduct           1
+				mp_rr_arena_phase_runner 1
+				mp_rr_arena_composite    1
+				mp_rr_party_crasher      1
 			} } }
 		}
 

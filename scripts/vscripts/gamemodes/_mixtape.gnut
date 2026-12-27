@@ -136,7 +136,9 @@ array<string> function MixMods( string ref, string weaponClass )
 	array<string> mods
 	bool gold = ref == weaponClass + "_gold" || ref == weaponClass + "_crate"
 	string preset = ref
-	if ( gold && !SURVIVAL_Loot_IsRefValid( preset ) )
+	if ( gold && weaponClass.find( "mp_weapon_shotgun_pistol_" ) == 0 && GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+		preset = weaponClass
+	else if ( gold && !SURVIVAL_Loot_IsRefValid( preset ) )
 		preset = SURVIVAL_Loot_IsRefValid( weaponClass + "_gold" ) ? weaponClass + "_gold" : weaponClass + "_purpleset"
 	array<string> candidates
 	if ( SURVIVAL_Loot_IsRefValid( preset ) )
@@ -194,6 +196,8 @@ void function MixEquip( entity player, bool fresh )
 	{
 		array<string> kit = Mixtape_Kit( Mixtape_Mode(), file.seed, player.GetPlayerNetInt( "mixKit" ) )
 		string suffix = level >= 400 ? "_gold" : level >= 200 ? "_purpleset" : "_blueset"
+		if ( GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+			suffix = "_gold"
 		MixGive( player, WEAPON_INVENTORY_SLOT_PRIMARY_0, kit[0] + suffix )
 		MixGive( player, WEAPON_INVENTORY_SLOT_PRIMARY_1, kit[1] + suffix )
 		if ( fresh )

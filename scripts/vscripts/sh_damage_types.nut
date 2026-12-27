@@ -280,6 +280,10 @@ global enum eDamageSourceId
 	overheat_explosion
 	mp_weapon_bow
 	mp_weapon_throwingknife
+	mp_weapon_shotgun_pistol_light
+	mp_weapon_shotgun_pistol_heavy
+	mp_weapon_shotgun_pistol_sniper
+	mp_weapon_shotgun_pistol_energy
 
 	//damageSourceId=eDamageSourceId.xxxxx
 	//fireteam
