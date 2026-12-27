@@ -2,6 +2,37 @@ WeaponData
 {
 	Mods
 	{
+		wc_reload
+		{
+			"reload_time" "*0.7"
+			"reload_time_late1" "*0.7"
+			"reload_time_late2" "*0.7"
+			"reload_time_late3" "*0.7"
+			"reload_time_late4" "*0.7"
+			"reload_time_late5" "*0.7"
+			"reloadempty_time" "*0.7"
+			"reloadempty_time_late1" "*0.7"
+			"reloadempty_time_late2" "*0.7"
+			"reloadempty_time_late3" "*0.7"
+			"reloadempty_time_late4" "*0.7"
+			"reloadempty_time_late5" "*0.7"
+		}
+		wc_hip1
+		{
+			"spread_stand_hip" "*0.85"
+			"spread_stand_hip_run" "*0.85"
+			"spread_stand_hip_sprint" "*0.85"
+			"spread_crouch_hip" "*0.85"
+			"spread_air_hip" "*0.85"
+		}
+		wc_hip2
+		{
+			"spread_stand_hip" "*0.7"
+			"spread_stand_hip_run" "*0.7"
+			"spread_stand_hip_sprint" "*0.7"
+			"spread_crouch_hip" "*0.7"
+			"spread_air_hip" "*0.7"
+		}
 		auto_loader
 		{
 			"uses_ammo_pool" "0"

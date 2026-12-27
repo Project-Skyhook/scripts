@@ -8,6 +8,7 @@ global function JetwashFX
 global function Survival_PlayerRespawnedTeammate
 global function UpdateDeathBoxHighlight
 global function HandleSquadElimination
+global function PlayerFullyDoomed
 // these probably doesn't belong here
 //----------------------------------
 global function Survival_GetMapFloorZ
@@ -922,6 +923,14 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 	bool teamEliminated = victimTeam.len() == 0
 
 	bool canPlayerBeRespawned = PlayerRespawnEnabled() && !teamEliminated
+	if ( Wildcard_Enabled() )
+	{
+		// A knock can store the primary weapons. Recover them before the redeploy snapshot.
+		if ( victim.p.storedWeapons.len() > 0 )
+			RetrievePilotWeapons( victim )
+		Wildcard_OnEliminated( victim, sourceId )
+		canPlayerBeRespawned = !teamEliminated && Wildcard_StartRespawn( victim )
+	}
 
 	// PlayerFullyDoomed MUST be called before HandleSquadElimination
 	// HandleSquadElimination accesses player.p.respawnChanceExpiryTime which is set by PlayerFullyDoomed
@@ -937,7 +946,7 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 
 	int droppableItems = GetAllDroppableItems( victim ).len()
 
-	if ( canPlayerBeRespawned || droppableItems > 0 )
+	if ( !Wildcard_Enabled() && ( canPlayerBeRespawned || droppableItems > 0 ) )
 		CreateSurvivalDeathBoxForPlayer( victim, IsValid( creditedKiller ) ? creditedKiller : attacker, damageInfo )
 
 	UpdatePlayerCounts()

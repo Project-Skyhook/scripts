@@ -195,6 +195,11 @@ GmRotationState function Gm_GetRotationState( string playlistName )
 			slotOffset = 2
 		}
 	}
+	else if ( p == "survival_wildcard" )
+	{
+		pool = [ "mp_rr_canyonlands_mu1", "mp_rr_desertlands_64k_x_64k" ]
+		durationSec = 1800
+	}
 	else if ( p == "survival_three_strikes" )
 	{
 		pool = [ "mp_rr_olympus", "mp_rr_desertlands_64k_x_64k", "mp_rr_canyonlands_mu1" ]
@@ -358,6 +363,14 @@ GmModeEntry function Gm_GetModeInfo( string playlistName )
 		e.meta = "9V9  ·  HOLD THREE ZONES"
 		e.desc = "Capture zones to score. Hold all three to start a lockout."
 		e.accentType = 2
+	}
+	else if ( playlistName == "survival_wildcard" )
+	{
+		e.title = "WILDCARD"
+		e.fullLabel = "WILDCARD"
+		e.meta = "30 PLAYERS  ·  TRIOS"
+		e.desc = "Craft Wild Cards, collect EVO orbs and redeploy while a squadmate survives."
+		e.accentType = 3
 	}
 	else if ( playlistName == "survival_three_strikes" )
 	{
@@ -674,7 +687,7 @@ void function OnOpenModeSelectDialog()
 	{
 		file.activeTab = GM_TAB_ARENAS
 	}
-	else if ( curPl == "survival_three_strikes" || curPl == "survival_straight_shot" || curPl == "winter_express" || curPl == "shadow_royale" )
+	else if ( curPl == "survival_wildcard" || curPl == "survival_three_strikes" || curPl == "survival_straight_shot" || curPl == "winter_express" || curPl == "shadow_royale" )
 	{
 		file.activeTab = GM_TAB_LTM
 	}
@@ -745,14 +758,16 @@ void function Gm_UpdateLiveRotationVisuals()
 	}
 	else if ( file.activeTab == GM_TAB_LTM )
 	{
-		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
-		for ( int i = 0; i < 4; i++ )
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express" ]
+		for ( int i = 0; i < ltms.len(); i++ )
 		{
 			GmRotationState lr = Gm_GetRotationState( ltms[i] )
 			var rc = Hud_GetRui( file.modeCards[i] )
 			RuiSetImage( rc, "mapImage", lr.mapAsset )
 			RuiSetString( rc, "mapText", lr.rotates ? (lr.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( lr.remainingSec )) : lr.mapDisplay )
 		}
+		foreach ( i, playlist in [ "survival_wildcard", "shadow_royale" ] )
+			RuiSetImage( Hud_GetRui( file.practiceCards[i] ), "mapImage", Gm_GetMapArtForPlaylist( playlist ) )
 	}
 }
 
@@ -923,12 +938,28 @@ void function Gm_RenderTab()
 		RuiSetString( file.frameRui, "col2Hdr", "HOLIDAY EVENT" )
 		RuiSetString( file.frameRui, "col3Hdr", "LIMITED TIME" )
 
-		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
-		for ( int i = 0; i < 4; i++ )
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express" ]
+		for ( int i = 0; i < ltms.len(); i++ )
 		{
 			GmModeEntry info = Gm_GetModeInfo( ltms[i] )
 			asset emb = Gm_GetEmblemForPlaylist( ltms[i] )
 			Gm_SetCardData( file.modeCards[i], info, selPl == ltms[i], false, emb != $"", emb, "" )
+		}
+		// Share the last column without taking any of the other modes off the menu.
+		foreach ( i, playlist in [ "survival_wildcard", "shadow_royale" ] )
+		{
+			GmModeEntry info = Gm_GetModeInfo( playlist )
+			var card = file.practiceCards[i]
+			var rui = Hud_GetRui( card )
+			RuiSetImage( rui, "mapImage", info.mapImage )
+			RuiSetString( rui, "titleText", info.title )
+			RuiSetString( rui, "subText", info.meta )
+			RuiSetString( rui, "badgeText", "" )
+			RuiSetBool( rui, "isSelected", selPl == playlist )
+			RuiSetBool( rui, "isFocused", false )
+			RuiSetBool( rui, "isVisible", true )
+			Hud_SetVisible( card, true )
+			Hud_SetEnabled( card, true )
 		}
 	}
 	else if ( file.activeTab == GM_TAB_ARENAS )
@@ -1008,7 +1039,7 @@ void function OnGmModeCard_Click( var button )
 	}
 	else if ( file.activeTab == GM_TAB_LTM )
 	{
-		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express", "shadow_royale" ]
+		array<string> ltms = [ "survival_three_strikes", "survival_straight_shot", "winter_express" ]
 		if ( idx >= 0 && idx < ltms.len() )
 			Gm_CommitPlaylist( ltms[idx] )
 	}
@@ -1033,7 +1064,9 @@ void function OnGmSubTile_Click( var button )
 void function OnGmPracticeCard_Click( var button )
 {
 	int idx = int( Hud_GetScriptID( button ) )
-	if ( idx == 0 )
+	if ( file.activeTab == GM_TAB_LTM )
+		Gm_CommitPlaylist( idx == 0 ? "survival_wildcard" : "shadow_royale" )
+	else if ( idx == 0 )
 		Gm_CommitPlaylist( "survival_training" )
 	else
 		Gm_CommitPlaylist( "survival_firingrange" )

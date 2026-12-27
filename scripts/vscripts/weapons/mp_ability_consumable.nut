@@ -458,7 +458,8 @@ void function OnWeaponActivate_Consumable( entity weapon )
 		Signal( weaponOwner, "StopChainHeal" )
 		if ( GetCurrentPlaylistVarBool( "chain_heal_enabled", true ) )
 		{
-			ChainHeal_Begin( consumableType, int( info.healAmount ), int( info.shieldAmount ), count,
+			int shieldGain = consumableType == eConsumableType.SHIELD_SMALL && Wildcard_FullCells( weaponOwner ) ? weaponOwner.GetShieldHealthMax() : int( info.shieldAmount )
+			ChainHeal_Begin( consumableType, int( info.healAmount ), shieldGain, count,
 				weaponOwner.GetMaxHealth() - weaponOwner.GetHealth(), weaponOwner.GetShieldHealthMax() - weaponOwner.GetShieldHealth(),
 				Time(), GetCurrentPlaylistVarFloat( "chain_heal_queue_delay", 0.2 ) )
 		}
@@ -578,6 +579,8 @@ void function OnWeaponDeactivate_Consumable( entity weapon )
 void function Consumable_SetUseMods( entity weapon, entity player, string modName )
 {
 	weapon.SetMods( [ modName ] )
+	if ( modName == "shield_small" && Wildcard_FastCells( player ) )
+		weapon.AddMod( "fast_heal" )
 	if ( modName == "ultimate_battery" && PlayerHasPassive( player, ePassives.PAS_BATTERY_POWERED ) && PlayerHasPassive( player, ePassives.PAS_ULT_UPGRADE_ONE ) )
 		weapon.AddMod( "ultimate_battery_fast_charge" )
 }
@@ -616,52 +619,90 @@ void function OnWeaponRaise_Consumable( entity weapon )
 
 
 #if CLIENT
+// These IDs refer to eConsumableType in this weapon script, including for shield items.
+bool function Consumable_CanFollowHeal( entity player, int active, int selected )
+{
+	if ( !(active in file.consumableTypeToInfo) || !(selected in file.consumableTypeToInfo) )
+		return false
+
+	ConsumableInfo current = file.consumableTypeToInfo[ active ]
+	if ( current.healAmount <= 0 && current.shieldAmount <= 0 )
+		return false
+
+	ConsumableInfo nextKit = file.consumableTypeToInfo[ selected ]
+	int count = SURVIVAL_CountItemsInInventory( player, nextKit.lootData.ref )
+	if ( count <= (selected == active ? 1 : 0) )
+		return false
+
+	int healthGap = player.GetMaxHealth() - player.GetHealth()
+	int shieldGap = player.GetShieldHealthMax() - player.GetShieldHealth()
+	if ( active == eConsumableType.SHIELD_SMALL && Wildcard_FullCells( player ) )
+		shieldGap = 0
+	return (nextKit.healAmount > 0 && healthGap > int( current.healAmount )) ||
+	       (nextKit.shieldAmount > 0 && shieldGap > int( current.shieldAmount ))
+}
+
 void function Consumable_DisplayProgressBar( entity player, entity weapon, int consumableRecoveryType )
 {
 	player.EndSignal( "OnDeath" )
-	// Charge can restart during prediction. Only deactivation ends the whole use.
 	player.EndSignal( "ConsumableDestroyRui" )
 
-	string consumableName = weapon.GetWeaponSettingString( eWeaponVar.printname )
-	asset hudIcon = weapon.GetWeaponSettingAsset( eWeaponVar.hud_icon )
-	float raiseTime = weapon.GetWeaponSettingFloat( eWeaponVar.raise_time )
-	float chargeTime = weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )
+	float startTime = Time()
+	float duration = weapon.GetWeaponSettingFloat( eWeaponVar.raise_time ) + weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )
+	if ( duration <= 0.0 )
+		return
 
-	var rui = CreateFullscreenRui( $"ui/consumable_progress.rpak" )
-
-	RuiSetGameTime( rui, "healStartTime", Time() )
-	RuiSetString( rui, "consumableName", consumableName )
-	RuiSetFloat( rui, "totalHealTime", raiseTime + chargeTime )
-	RuiSetImage( rui, "hudIcon", hudIcon )
-	RuiSetInt( rui, "consumableType", consumableRecoveryType )
-
+	string activeMod = GetConsumableModOnWeapon( weapon )
+	int active = activeMod in file.modNameToConsumableType ? file.modNameToConsumableType[ activeMod ] : -1
+	var rui = CreateFullscreenRui( $"ui/s31/consumable_progress.rpak" )
 	OnThreadEnd(
-		function() : ( rui, player )
+		function() : ( rui )
 		{
 			RuiDestroy( rui )
 		}
 	)
 
-	int displayed = -1
-	float endTime = Time() + raiseTime + chargeTime
-	while ( Time() < endTime )
+	RuiSetString( rui, "consumableName", weapon.GetWeaponSettingString( eWeaponVar.printname ) )
+	RuiSetImage( rui, "hudIcon", weapon.GetWeaponSettingAsset( eWeaponVar.hud_icon ) )
+	RuiSetInt( rui, "consumableType", consumableRecoveryType )
+	RuiSetGameTime( rui, "healStartTime", startTime )
+	RuiSetGameTime( rui, "setPointTime", startTime )
+	RuiSetFloat( rui, "ratioAtSetPointTime", 0.0 )
+	RuiSetFloat( rui, "totalHealTime", duration )
+	RuiSetGameTime( rui, "endTime", startTime + duration )
+
+	bool enabled = GetCurrentPlaylistVarBool( "chain_heal_enabled", true ) && active >= 0 && active != eConsumableType.ULTIMATE
+	int lastMode = -1
+	int lastQueued = -2
+	bool lastEligible = false
+	while ( Time() < startTime + duration )
 	{
-		int queued = ChainHeal_GetQueued()
-		if ( queued != displayed )
+		int mode = enabled ? GetConVarInt( "hud_setting_chainHeal" ) : 0
+		bool queueActive = mode == 1 || mode == 2
+		int queued = queueActive ? ChainHeal_GetQueued() : -1
+		if ( !(queued in file.consumableTypeToInfo) )
+			queued = -1
+
+		bool eligible = queueActive && Consumable_CanFollowHeal( player, active, file.clientSelectedConsumableType )
+		if ( mode != lastMode || lastEligible != eligible )
 		{
-			displayed = queued
+			RuiSetInt( rui, "chainHealMode", mode )
+			RuiSetBool( rui, "queueActive", queueActive )
+			RuiSetBool( rui, "canQueueSelectedItem", eligible )
+			RuiSetString( rui, "hintKeyboardMouse", queueActive ? "#CHAIN_HEAL_CANCEL_HEAL_PC" : "#SURVIVAL_CANCEL_HEAL_PC" )
+			RuiSetString( rui, "hintController", queueActive ? "#CHAIN_HEAL_CANCEL_HEAL_GAMEPAD" : "#SURVIVAL_CANCEL_HEAL_GAMEPAD" )
+			lastEligible = eligible
+			lastMode = mode
+		}
+
+		if ( queued != lastQueued )
+		{
+			asset icon = $""
 			if ( queued >= 0 )
-			{
-				asset icon = file.consumableTypeToInfo[ queued ].lootData.hudIcon
-				string prefix = "%$" + icon + "% `1" + Localize( "#CHAIN_HEAL_QUEUED" ) + "`0     "
-				RuiSetString( rui, "hintKeyboardMouse", prefix + Localize( "#CHAIN_HEAL_CLEAR_QUEUE_PC" ) )
-				RuiSetString( rui, "hintController", prefix + Localize( "#CHAIN_HEAL_CLEAR_QUEUE_GAMEPAD" ) )
-			}
-			else
-			{
-				RuiSetString( rui, "hintKeyboardMouse", "#SURVIVAL_CANCEL_HEAL_PC" )
-				RuiSetString( rui, "hintController", "#SURVIVAL_CANCEL_HEAL_GAMEPAD" )
-			}
+				icon = file.consumableTypeToInfo[ queued ].lootData.hudIcon
+			RuiSetImage( rui, "nextHealInQueueIcon", icon )
+			RuiSetInt( rui, "nextHealInQueue", queued )
+			lastQueued = queued
 		}
 		WaitFrame()
 	}
@@ -729,6 +770,11 @@ bool function OnWeaponChargeBegin_Consumable( entity weapon )
 	#if SERVER
 		ConsumablePersistentData useData = file.weaponPersistentData[ weapon ]
 
+		if ( consumableType == eConsumableType.SHIELD_SMALL && Wildcard_FullCells( player ) )
+		{
+			info = clone info
+			info.shieldAmount = float( player.GetShieldHealthMax() )
+		}
 		thread UseConsumable( player, info, useData )
 	#endif // SERVER
 
@@ -832,6 +878,8 @@ var function OnWeaponPrimaryAttack_Consumable( entity weapon, WeaponPrimaryAttac
 
 		SURVIVAL_RemoveFromPlayerInventory( player, itemName, 1 )
 		StatsHook_PlayerUsedResource( player, null, itemName )
+		if ( Wildcard_Enabled() && info.modName == "shield_small" )
+			Wildcard_OnCell( player )
 		Remote_CallFunction_NonReplay( player, "ServerCallback_RefreshInventory" )
 	#endif
 
@@ -1278,7 +1326,7 @@ void function UseConsumable( entity player, ConsumableInfo info, ConsumablePersi
 	string itemName = info.lootData.ref
 
 	float delayScale
-	if ( PlayerHasPassive( player, ePassives.PAS_FAST_HEAL ))
+	if ( PlayerHasPassive( player, ePassives.PAS_FAST_HEAL ) || ( info.modName == "shield_small" && Wildcard_FastCells( player ) ) )
 		delayScale = 0.5
 	else if ( PlayerHasPassive( player, ePassives.PAS_MEDIC ) )
 		delayScale = 0.75

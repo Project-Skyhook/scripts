@@ -1202,6 +1202,8 @@ void function OnPanelUseFinished_SurveyBeacon( entity panel, entity player, bool
 void function Pathfinder_SurveySuccess( entity beacon, entity player )
 {
 	int team = player.GetTeam()
+	if ( file.deathFieldStages.len() == 0 )
+		return
 
 	DeathFieldStageData deathField
 	int currentDeathFieldStageValue = maxint( 0, SURVIVAL_GetCurrentDeathFieldStage() )
@@ -1233,6 +1235,11 @@ void function Pathfinder_SurveySuccess( entity beacon, entity player )
 	DispatchSpawn( surveyZone )
 
 	file.surveyMinimapEnts.append( surveyZone )
+	if ( Wildcard_Enabled() && !IsValid( beacon ) )
+	{
+		surveyZone.SetOwner( player )
+		return
+	}
 	Remote_CallFunction_NonReplay( player, "ServerCallback_Survival_PathfinderSurveyNotifications", beacon, ePathfinderNotifications.TEAM_SUCCESS )
 
 	surveyZone.SetOwner( player )

@@ -322,6 +322,7 @@ Scripts:
 
 	mp/sh_game_state_dialog.nut
 	mp/sh_comms_menu.nut
+	gamemodes/sh_wildcard.gnut
 	mp/sh_crafting.nut
 	mp/sh_crafting_classic.nut
 

@@ -650,7 +650,7 @@ void function Cl_Survival_AddClient( entity player )
 	getroottable().testRui <- file.dpadMenuRui
 	SetDpadMenuVisible()
 
-	file.pilotRui = CreatePermanentCockpitPostFXRui( file.playerHudAsset, HUD_Z_BASE )
+	file.pilotRui = CreatePermanentCockpitPostFXRui( Wildcard_Enabled() ? $"ui/s31/survival_player_hud_v2.rpak" : file.playerHudAsset, HUD_Z_BASE )
 
 	RuiSetBool( file.pilotRui, "isVisible", GetHudDefaultVisibility() )
 	RuiSetBool( file.pilotRui, "useShields", true )

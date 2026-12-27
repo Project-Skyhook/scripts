@@ -823,6 +823,39 @@ playlists
 			} } }
 		}
 
+		survival_wildcard
+		{
+			inherit survival
+			vars
+			{
+				name                                           "Wildcard"
+				description                                    "Craft Wild Cards, collect EVO orbs and redeploy while a squadmate survives."
+				abbreviation                                   "Wildcard"
+				lobbytitle                                     "Wildcard"
+				visible                                        1
+				is_limited_time                                1
+				skyhook_wildcard                               1
+				chain_heal_enabled                             1
+				crafting_enabled                               1
+				sv_replicator_style                            1
+				crafting_cluster_goal_override                 25
+				wc_bin_orbs                                    1
+				wc_orb_xp                                      50
+				wc_respawn_seconds                             10
+				respawn_token_respawn_disable_deathstage_close 4
+				wc_regen_delay                                 5
+				wc_damage_scale                                1.15
+				max_teams                                      10
+				max_players                                    30
+				players_per_team                               3
+				min_players                                    1
+			}
+			gamemodes { survival { maps {
+				mp_rr_canyonlands_mu1                          1
+				mp_rr_desertlands_64k_x_64k                    1
+			} } }
+		}
+
 		survival_three_strikes
 		{
 			inherit survival

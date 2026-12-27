@@ -4118,6 +4118,10 @@ int function SURVIVAL_GetInventorySlotCountForPlayer( entity player, LootData da
 {
 	int result = data.inventorySlotCount
 
+	#if SERVER || CLIENT
+	if ( data.lootType == eLootType.ORDNANCE && Wildcard_ExtraGrenade( player ) )
+		result++
+	#endif
 	// Fuse carries one more grenade in each stack
 	if ( data.lootType == eLootType.ORDNANCE && PlayerHasPassive( player, ePassives.PAS_FUSE ) )
 		result++

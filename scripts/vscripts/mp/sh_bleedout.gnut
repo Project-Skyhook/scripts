@@ -353,6 +353,8 @@ void function Bleedout_AddSelfResEligibilityCallback( bool functionref( entity )
 
 bool function Bleedout_GetSelfResEnabled( entity player )
 {
+	if ( Wildcard_Enabled() && player.GetPlayerNetBool( "wcSelf" ) )
+		return true
 	//If player has self-res from equipment
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) && !player.GetPlayerNetBool( "usedSelfRevive" ) )
 		return true
@@ -450,6 +452,8 @@ bool function Bleedout_PlayerCanSelfRes( entity player )
 	if ( !Bleedout_PlayerCanBeRessed( player ) )
 		return false
 
+	if ( Wildcard_Enabled() && player.GetPlayerNetBool( "wcSelf" ) )
+		return true
 	bool hasSelfRes = false
 
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) )

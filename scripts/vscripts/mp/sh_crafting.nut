@@ -77,12 +77,14 @@ struct
 
 void function Crafting_RegisterNetworking()
 {
+	Wildcard_RegisterNetworking()
 	ClassicCrafting_RegisterNetworking()
 	Remote_RegisterClientFunction( "ServerCallback_Replicator", "entity", "bool" )
 }
 
 void function Crafting_Init()
 {
+	Wildcard_Init()
 	if ( GameRules_GetGameMode() != SURVIVAL || !GetCurrentPlaylistVarBool( "crafting_enabled", true ) )
 		return
 
@@ -229,7 +231,7 @@ void function Crafting_OnGameStart()
 
 void function Crafting_PlaceStations()
 {
-	int count = GetCurrentPlaylistVarInt( "crafting_cluster_goal_override", 12 )
+	int count = GetCurrentPlaylistVarInt( "crafting_cluster_goal_override", Wildcard_Enabled() ? 25 : 12 )
 	if ( count <= 0 )
 		return
 
@@ -311,7 +313,7 @@ void function Crafting_PlaceInRing( vector center, float radius, int count, bool
 
 void function Crafting_PlaceStation( Point pt, bool airdrop )
 {
-	int style = Crafting_GetStyle()
+	int style = Wildcard_Enabled() ? 1 : Crafting_GetStyle()
 	// Alternate successful sites so rejected terrain never skews mixed matches.
 	if ( style == 3 )
 		style = 1 + file.autoPlaced % 2
@@ -323,9 +325,9 @@ void function Crafting_PlaceStation( Point pt, bool airdrop )
 
 entity function Crafting_SpawnReplicator( vector origin, vector angles, bool airdrop = false, int style = 1 )
 {
-	entity station = CreatePropScript_NoDispatchSpawn( airdrop ? DROP_MODEL : GROUND_MODEL, origin, angles, 6 )
+	entity station = CreatePropScript_NoDispatchSpawn( Wildcard_Enabled() ? Wildcard_Model( airdrop ) : ( airdrop ? DROP_MODEL : GROUND_MODEL ), origin, angles, 6 )
 	station.SetScriptName( style == 2 ? (airdrop ? CLASSIC_DROP : CLASSIC) : (airdrop ? AIRDROP : STATION) )
-	station.SetSkin( style == 2 ? 0 : 2 )
+	station.SetSkin( Wildcard_Enabled() || style == 2 ? 0 : 2 )
 	DispatchSpawn( station )
 	station.SetFadeDistance( 15000 )
 	station.DisableHibernation()
@@ -358,9 +360,9 @@ void function Crafting_ReadyStation( entity station, bool airdrop )
 	if ( airdrop )
 	{
 		station.NotSolid()
-		entity marker = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( LANDING_FX ), station.GetOrigin(), station.GetAngles() )
+		entity marker = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( Wildcard_Enabled() ? $"P_wc31_loot_drop_point_CP" : LANDING_FX ), station.GetOrigin(), station.GetAngles() )
 		file.stations[station].marker = marker
-		EffectSetControlPointVector( marker, 1, classic ? CLASSIC_COLOR : STATION_COLOR )
+		EffectSetControlPointVector( marker, 1, Wildcard_Enabled() ? <64,224,208> : ( classic ? CLASSIC_COLOR : STATION_COLOR ) )
 		station.Anim_Play( "crafting_replicator_drop" )
 		wait station.GetSequenceDuration( "crafting_replicator_drop" )
 		if ( IsValid( marker ) )
@@ -406,6 +408,12 @@ void function Crafting_OnUse( entity station, entity player, int useFlags )
 {
 	if ( !(useFlags & USE_INPUT_LONG) || !Crafting_CanUse( player, station ) || player in file.sessions || IsValid( player.GetParent() ) || player.ContextAction_IsActive() || player.ContextAction_IsBusy() )
 		return
+
+	if ( Wildcard_Enabled() )
+	{
+		Wildcard_UseStation( player, station )
+		return
+	}
 
 	StationData data = file.stations[station]
 	if ( data.users.contains( player ) )
@@ -695,7 +703,7 @@ void function Crafting_MapIcon( entity station, var rui )
 	RuiSetImage( rui, "smallIcon", $"rui/hud/ping/icon_ping_crafting_2_hexagon" )
 	RuiSetBool( rui, "hasSmallIcon", true )
 	RuiSetImage( rui, "clampedDefaultIcon", $"" )
-	RuiSetFloat3( rui, "iconColor", SrgbToLinear( (classic ? CLASSIC_COLOR : STATION_COLOR) / 255.0 ) )
+	RuiSetFloat3( rui, "iconColor", SrgbToLinear( ( Wildcard_Enabled() ? <64,224,208> : (classic ? CLASSIC_COLOR : STATION_COLOR) ) / 255.0 ) )
 }
 
 void function Crafting_OnPropCreated( entity station )
@@ -715,6 +723,8 @@ void function Crafting_OnPropDestroyed( entity station )
 
 string function Crafting_UseText( entity station )
 {
+	if ( Wildcard_Enabled() )
+		return "Choose a Wild Card"
 	return file.used.contains( station ) ? Localize( "#DISPENSER_HAS_USED_PROMPT" ) : ""
 }
 
@@ -722,10 +732,18 @@ void function Crafting_Hologram( entity station )
 {
 	station.EndSignal( "OnDestroy" )
 	WaitFrame()
+	if ( Wildcard_Enabled() && Crafting_IsDrop( station ) )
+		thread Wildcard_Trails( station )
 	while ( Crafting_IsDrop( station ) && station.GetSequence() == station.LookupSequence( "crafting_replicator_drop" ) )
 		wait 0.1
 
 	bool classic = Crafting_IsClassic( station )
+	if ( Wildcard_Enabled() )
+	{
+		Wildcard_StationFX( station )
+		return
+	}
+
 	vector color = classic ? CLASSIC_COLOR : STATION_COLOR
 	int attach = station.LookupAttachment( "FX_LIGHT" )
 	int holo = StartParticleEffectOnEntityWithPos( station, GetParticleSystemIndex( classic ? CLASSIC_HOLOGRAM : HOLOGRAM ), FX_PATTACH_POINT_FOLLOW_NOROTATE, attach, <0,0,0>, <-90,0,0> )

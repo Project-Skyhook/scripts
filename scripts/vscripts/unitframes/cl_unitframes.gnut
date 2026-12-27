@@ -159,6 +159,8 @@ void function CreateTeamUnitFrame( entity player )
 	DeleteUnitFrameForDisconnectedPlayer()
 
 	asset unitFrameAsset = GetUnitFrameAssetForGameMode()
+	if ( Wildcard_Enabled() && unitFrameAsset == $"ui/unitframe_survival_v3.rpak" )
+		unitFrameAsset = $"ui/s31/unitframe_survival_v3.rpak"
 	var rui = CreatePermanentCockpitPostFXRui( unitFrameAsset, HUD_Z_BASE )
 
 	UnitFrameDef unitFrame

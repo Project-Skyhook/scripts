@@ -276,7 +276,7 @@ void function Bleedout_StartPlayerBleedout( entity player, entity attacker, var 
 	thread PlayerDying( player, attacker, damageInfo )
 	thread EnablePlayerRes( player )
 
-	if ( Bleedout_GetSelfResEnabled( player ) )
+	if ( Wildcard_Enabled() || Bleedout_GetSelfResEnabled( player ) )
 		thread EnablePlayerSelfRes( player )
 
 	if ( Bleedout_GetDeathOnTeamBleedout( player ) )
@@ -834,7 +834,9 @@ void function PlayerAttemptRes( entity playerHealer, entity playerToRes )
 	foreach ( callbackFunc in file.Callbacks_OnPlayerGotFirstAid )
 		callbackFunc( playerToRes, playerHealer )
 
-	if ( selfRes )
+	if ( selfRes && Wildcard_Enabled() && playerToRes.GetPlayerNetBool( "wcSelf" ) )
+		playerToRes.SetPlayerNetBool( "wcSelf", false )
+	else if ( selfRes )
 	{
 		playerToRes.SetPlayerNetBool( "usedSelfRevive", true )
 		Inventory_SetPlayerEquipment( playerToRes, "incapshield_pickup_lv3", "incapshield" )
