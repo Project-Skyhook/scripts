@@ -16,10 +16,14 @@
 	"show_grenade_indicator_to_owner" "1"
 	"hide_when_holstered" "0"
 	"does_not_interrupt_cloak" "1"
+	"allow_gibraltar_shield" "0"
+	"aimassist_disable_hipfire" "1"
+	"aimassist_disable_ads" "1"
 	"ads_dof_disable" "1"
 	"OnWeaponTossReleaseAnimEvent" "Grenade_OnWeaponTossReleaseAnimEvent"
 	"OnWeaponTossPrep" "Grenade_OnWeaponTossPrep"
 	"OnWeaponTossCancel" "Grenade_OnWeaponTossCancelDrop"
+	"OnWeaponActivate" "OnWeaponActivate_weapon_throwingknife"
 	"OnWeaponDeactivate" "Grenade_OnWeaponDeactivate"
 	"OnProjectileCollision" "OnProjectileCollision_weapon_throwingknife"
 	"viewmodel" "mdl/techart/mshop/weapons/class/cqc/throwingknife/throwingknife_base_v.rmdl"
@@ -189,8 +193,57 @@
 	"longdesc" "Throw a knife to win Gun Run."
 	"activitymodifier" "ordnance"
 	"projectile_trail_effect_0" "P_wpn_throwing_knife_trail"
-	"sound_throw_1p" "Weapon_Arcstar_Throw_1P"
-	"sound_throw_3p" "Weapon_Arcstar_Throw_3P"
-	"sound_deploy_1p" "weapon_arcstar_armback_1P"
-	"sound_deploy_3p" "weapon_arcstar_armback_3P"
+	"impact_effect_table" "impact_throwing_knife"
+	"vortex_impact_effect" "P_impact_exp_emp_med_default"
+	"vortex_absorb_effect" "wpn_vortex_projectile_frag_FP"
+	"vortex_absorb_effect_third_person" "wpn_vortex_projectile_frag"
+	"vortex_absorb_sound" "Vortex_Shield_AbsorbRocket"
+	"vortex_absorb_sound_1p_vs_3p" "Vortex_Shield_AbsorbRocket_1P_VS_3P"
+	"vortex_refire_behavior" "grenade"
+	"sound_dryfire" "Survival_UI_Ability_NotReady"
+	"sound_grenade_projectile" "weapon_ThrowingKnife_throw_trail_1P"
+
+	Mods
+	{
+		seer_passive_throwingknife
+		{
+			"zoom_effects" "1"
+			"zoom_fov" "60"
+			"zoom_time_in" "0.1"
+			"zoom_time_out" "0.1"
+		}
+
+		sp_disable_arc_indicator
+		{
+			"grenade_arc_indicator_bounce_count" "0"
+		}
+
+		survival_finite_ordnance
+		{
+		}
+	}
+
+	RUI_CrosshairData
+	{
+		DefaultArgs
+		{
+			adjustedSpread weapon_spread
+			isSprinting player_is_sprinting
+			isReloading weapon_is_reloading
+			teamColor crosshair_team_color
+			isAmped weapon_is_amped
+			crosshairMovementX crosshair_movement_x
+			crosshairMovementY crosshair_movement_y
+		}
+
+		Crosshair_1
+		{
+			"ui" "ui/crosshair_dot"
+			"base_spread" "0"
+			Args
+			{
+				isFiring weapon_is_firing
+			}
+		}
+	}
 }
