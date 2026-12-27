@@ -77,6 +77,7 @@ global enum eMinimapObject_prop_script
 	UPGRADE_CORE_BIN,
 	REDEPLOY_BALLOON,
 	SPIKE_STRIP,
+	REPLICATOR,
 	COUNT
 }
 

@@ -41,6 +41,7 @@ global enum eCommsMenuStyle
 	SKYDIVE_EMOTE_MENU,
 
 	_assertion_marker,
+	CRAFTING,
 
 	_count
 }
@@ -68,6 +69,7 @@ global enum eChatPage
 	ORDNANCE_LIST,
 
 	SKYDIVE_EMOTES,
+	CRAFTING,
 
 	_count
 }
@@ -328,7 +330,7 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 	HudInputContext inputContext
 	inputContext.keyInputCallback = CommsMenu_HandleKeyInput
 
-	if ( chatPage == eChatPage.SKYDIVE_EMOTES )
+	if ( chatPage == eChatPage.SKYDIVE_EMOTES || chatPage == eChatPage.CRAFTING )
 	{
 		inputContext.moveInputCallback = CommsMenu_HandleMoveInputControllerOnly
 	}
@@ -408,6 +410,7 @@ enum eOptionType
 	SKYDIVE_EMOTE,
 	HEALTHITEM_USE,
 	ORDNANCE_EQUIP,
+	CRAFT,
 }
 
 struct CommsMenuOptionData
@@ -497,6 +500,15 @@ array<CommsMenuOptionData> function BuildMenuOptions( int chatPage )
 	entity player                       = GetLocalViewPlayer()
 	switch ( chatPage )
 	{
+		case eChatPage.CRAFTING:
+			for ( int i = 0; i < Crafting_OptionCount(); i++ )
+			{
+				CommsMenuOptionData option
+				option.optionType = eOptionType.CRAFT
+				results.append( option )
+			}
+			break
+
 		case eChatPage.DEFAULT:
 		case eChatPage.PING_MAIN_2:
 		{
@@ -687,6 +699,9 @@ string[2] function GetPromptsForMenuOption( int index )
 			ReplyCommsActionInfo caInfo = Ping_GetCommsActionForWaypointReply( player, wp, op.pingReply )
 			promptTexts[0] = GetMenuOptionTextForCommsAction( caInfo.commsAction )
 			break
+
+		case eOptionType.CRAFT:
+			return Crafting_GetPrompts( player, index )
 
 		case eOptionType.HEALTHITEM_USE:
 			promptTexts[0] = GetNameForHealthItem( op.healType )
@@ -992,6 +1007,15 @@ void function SetRuiOptionsForChatPage( var rui, int chatPage )
 			outerCircleColor = <25, 0, 15>
 			break
 
+		case eChatPage.CRAFTING:
+			labelText = "#CRAFTING_WORKBENCH"
+			promptText = "#CRAFTING_USE"
+			RuiSetString( rui, "headerText", Localize( "#DISPENSER_TITLE" ) )
+			RuiSetString( rui, "descText", Localize( "#DISPENSER_DESC" ) )
+			RuiSetString( rui, "lowerHeader", Localize( "#DISPENSER_LOWER_DESC" ) )
+			RuiSetBool( rui, "isCrafting2pt0", true )
+			break
+
 		case eChatPage.ORDNANCE_LIST:
 			labelText = "#COMMS_ORDNANCE"
 			promptText = "#LOOT_EQUIP"
@@ -1049,6 +1073,12 @@ void function ShowCommsMenu( int chatPage )
 			RuiDestroyNestedIfAlive( rui, handleArg )
 			if ( idx >= options.len() )
 				continue
+			if ( chatPage == eChatPage.CRAFTING )
+			{
+				var item = RuiCreateNested( rui, handleArg, $"ui/crafting_dispensers.rpak" )
+				Crafting_SetOption( item, idx )
+				continue
+			}
 			optionRui = RuiCreateNested( rui, handleArg, file.menuOptionRuiAsset )
 			iconArg = "icon"
 			tierArg = "tier"
@@ -1584,6 +1614,15 @@ bool function MakeCommMenuSelection( int choice, int wheelInputType )
 			HandleHealthItemSelection( op.healType )
 			return true
 		}
+
+		case eOptionType.CRAFT:
+			if ( wheelInputType == eWheelInputType.REQUEST || !Crafting_Select( choice ) )
+			{
+				RuiSetGameTime( file.menuRui, "invalidSelectionTime", Time() )
+				EmitSoundOnEntity( GetLocalViewPlayer(), WHEEL_SOUND_ON_DENIED )
+				return false
+			}
+			return true
 
 		case eOptionType.ORDNANCE_EQUIP:
 		{

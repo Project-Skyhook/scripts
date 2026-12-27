@@ -321,6 +321,7 @@ Scripts:
 
 	mp/sh_game_state_dialog.nut
 	mp/sh_comms_menu.nut
+	mp/sh_crafting.nut
 
 	mp/sh_warp_gates.gnut
 	sh_mp_utility.gnut

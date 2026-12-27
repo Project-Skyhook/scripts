@@ -2190,6 +2190,9 @@ array<string> function SURVIVAL_GetAllPlayerOrdnance( entity player )
 
 bool function SURVIVAL_CanPlayerPickup( entity player, entity pickup )
 {
+	if ( Crafting_IsReserved( player, pickup ) )
+		return false
+
 	#if SERVER
 	if ( pickup.e.spawnTime + 0.5 > Time() )
 		return false
@@ -3097,7 +3100,7 @@ void function SURVIVAL_UpdateIcons( string weaponName, string category )
 
 bool function SurvivalLoot_CanUseFunction( entity player, entity ent )
 {
-	if ( Bleedout_IsBleedingOut( player ) )
+	if ( Bleedout_IsBleedingOut( player ) || Crafting_IsReserved( player, ent ) )
 		return false
 
 	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )

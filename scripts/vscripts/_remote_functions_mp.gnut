@@ -248,6 +248,7 @@ void function RemoteFunctions_Init_Begin()
 			Remote_RegisterClientFunction( "ServerCallback_SetCommsDialogueEnabled", "int", 0, 2 )
 
 			Inventory_RegisterNetworking()
+			Crafting_RegisterNetworking()
 			UpgradeCore_RegisterNetworking()
 			PlayerMatchState_RegisterNetworking()
 			Waypoints_RegisterNetworking()

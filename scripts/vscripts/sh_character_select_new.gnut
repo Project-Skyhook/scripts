@@ -27,9 +27,10 @@ global function UI_CloseCharacterSelect
 global function ClientToUI_UpdateSquadMute
 #endif
 
+global function CharacterSelect_GetModernDisplayRole
+
 #if CLIENT || UI
 global function CharacterSelect_GetModernPortrait
-global function CharacterSelect_GetModernDisplayRole
 global function CharacterSelect_GetModernRoleIcon
 global function CharacterSelect_SetupClassShelf
 
@@ -603,10 +604,11 @@ asset function CharacterSelect_GetModernPortrait( ItemFlavor character )
 	return portrait
 }
 
+#endif
+
 int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
 {
-	// Display groups for the ported roster. S3 gameplay role/passive data
-	// remains owned by its character settings; this only arranges this menu.
+	// Shared by the class shelf and Replicator banner eligibility.
 	switch ( ItemFlavor_GetAsset( character ) )
 	{
 		case $"settings/itemflav/character/bangalore.rpak":
@@ -655,6 +657,7 @@ int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
 	return 0
 }
 
+#if CLIENT || UI
 asset function CharacterSelect_GetModernRoleIcon( int displayRole )
 {
 	array<asset> icons = [$"rui/select/45cd3cf1f03d1f17", $"rui/select/3fbaf7ff8943939a", $"rui/select/dd126d1d275eeacb", $"rui/select/1bb3320f5e0af90f", $"rui/select/03f3eb40e116e303"]
