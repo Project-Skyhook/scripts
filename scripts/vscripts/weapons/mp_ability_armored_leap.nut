@@ -2829,175 +2829,89 @@ void function ArmoredLeap_TargetPlacementTracking_Thread( entity ent )
 	//Target Placement State Set - Used to prevent use of other elements while Targeting (eg. Ziplines)
 	file.isTargetPlacementActive[ent] <- true
 
-	bool inDanger = false
-	entity lastAttacker
-	bool attackerNearby
-
-	array<entity> allyArray = GetAllyPlayerArray(ent)
-	foreach ( ally in allyArray )
-	{
-		if ( ally == ent )
-			continue
-
-		if( !IsValid( ally ) )
-			continue
-
-		file.allyIsInDanger[ally] <- false
-	}
+	#if SERVER
+		table<entity, bool> reportedDanger = {}
+	#endif
 
 	OnThreadEnd(
-		function() : ( ent, allyArray )
+		function() : ( ent )
 		{
-			if ( IsValid( ent ) )
-			{
-				if( ent in file.isTargetPlacementActive )
-					delete file.isTargetPlacementActive[ent]
+			if ( IsValid( ent ) && ent in file.isTargetPlacementActive )
+				delete file.isTargetPlacementActive[ent]
 
-			}
-
-			foreach ( ally in allyArray )
-			{
-				if( !IsValid( ally ) )
-					continue
-
-				if( ally in file.allyIsInDanger )
-					delete file.allyIsInDanger[ally]
-			}
+			#if CLIENT
+				if ( ent == GetLocalClientPlayer() )
+					file.allyIsInDanger.clear()
+			#endif
 		}
 	)
 
-	while( IsValid(ent) )
+	while ( IsValid( ent ) )
 	{
-		// Set Last Known Position (LKP) //
-		ArmoredLeapTargetInfo info //info is passed in here - but as a formality. We're just using this to determine whether to set LKP on the server
-		ArmoredLeap_SetAllyTargetAndLKP( ent, info )
+		ArmoredLeapTargetInfo info
+		ArmoredLeap_SetAllyTargetAndLKP( ent, GetAllyTargetInRange( ent ), info )
 
-		//This is now doing the heavy lifting on the Ally Tracking for Server and Client.
-		//However. I am repeating this logic client-side in the original function just to fill the struct for the AR Targeting. :(
-		//The Server then makes a final pass using the original logic, and takes the stored data for the LKP here into account in it's pass.
-		//I don't want to run EVERYTHING on the server - but it definitely feels weird to be running the same logic chunk portion on the client that I'm technically already doing.
-
-		//Ally In Danger// - Used by the Visor to show ALERT indicator when targeting
-		allyArray = GetAllyPlayerArray( ent )
-
-		foreach ( ally in allyArray )
-		{
-			if ( ally == ent )
-				continue
-
-			if( !IsValid( ally ) )
-				continue
-
-			if ( ally.e.recentDamageHistory.len() > 0 )
+		#if SERVER
+			foreach ( ally in GetAllyPlayerArray( ent ) )
 			{
-				lastAttacker = ally.e.recentDamageHistory[ 0 ].attacker //can we extend this to a larger list?
+				if ( !IsValid( ally ) )
+					continue
+
+				bool attackerNearby = false
+				if ( ally.e.recentDamageHistory.len() > 0 )
+				{
+					entity lastAttacker = ally.e.recentDamageHistory[0].attacker
+					attackerNearby = IsValid( lastAttacker ) && Distance2D( ally.GetOrigin(), lastAttacker.GetOrigin() ) < ARMORED_LEAP_ALLY_DANGER_DISTANCE_MAX
+				}
+
+				bool inDanger = Time() < Player_GetLastTimeDamaged( ally ) + ARMORED_LEAP_ALLY_DANGER_ALERT_TIME || attackerNearby
+				if ( !(ally in reportedDanger) || reportedDanger[ally] != inDanger )
+				{
+					reportedDanger[ally] <- inDanger
+					Remote_CallFunction_NonReplay( ent, "ServerToClient_SetClient_AllyInDanger", ent, ally, inDanger )
+				}
 			}
-
-			if( IsValid( lastAttacker ) )
-			{
-				float distToAttacker = 	Distance2D( ally.GetOrigin(), lastAttacker.GetOrigin() )
-				if( distToAttacker < ARMORED_LEAP_ALLY_DANGER_DISTANCE_MAX )
-					attackerNearby = true
-				else
-					attackerNearby = false
-			}
-
-			#if SERVER
-				if( Time() < Player_GetLastTimeDamaged( ally ) + ARMORED_LEAP_ALLY_DANGER_ALERT_TIME || attackerNearby) //this will have to be per ally
-				{
-					inDanger = true
-				}
-				else
-				{
-					attackerNearby = false
-					inDanger = false
-				}
-
-				if( ally in file.allyIsInDanger )
-				{
-					if(file.allyIsInDanger[ally] != inDanger)
-					{
-						file.allyIsInDanger[ally] <- inDanger
-						Remote_CallFunction_NonReplay( ent, "ServerToClient_SetClient_AllyInDanger", ent, ally, inDanger )
-					}
-				}
-
-			#endif
-		}
+		#endif
 
 		WaitFrame()
 	}
-
 }
 
-void function ArmoredLeap_SetAllyTargetAndLKP( entity ent, ArmoredLeapTargetInfo info )
+void function ArmoredLeap_SetAllyTargetAndLKP( entity ent, entity targetAlly, ArmoredLeapTargetInfo info )
 {
-	entity targetAlly = GetAllyTargetInRange( ent )
-	array<entity> ignoreArray = ArmoredLeapIgnoreArray()
-
 	bool foundValidEnd = false
-
-	if( IsValid( targetAlly ) )
+	if ( IsValid( targetAlly ) && !targetAlly.IsPhaseShifted() )
 	{
-		file.allyTarget[ent] <- targetAlly
-		vector allyEndPos = targetAlly.GetOrigin() + < 0,0,5 > //slightly off the ground.
-		bool inPhaseShift = targetAlly.IsPhaseShifted()
-
-		TraceResults groundTrace = TraceLine( allyEndPos, allyEndPos + <0,0,-1000>, ignoreArray, TRACE_MASK_ABILITY, TRACE_COLLISION_GROUP_PLAYER_MOVEMENT )
-		if( groundTrace.fraction < 1 || inPhaseShift ) //We have ground beneath our target player
+		vector allyEndPos = targetAlly.GetOrigin() + < 0,0,5 >
+		TraceResults groundTrace = TraceLine( allyEndPos, allyEndPos + <0,0,-1000>, ArmoredLeapIgnoreArray(), TRACE_MASK_ABILITY, TRACE_COLLISION_GROUP_PLAYER_MOVEMENT )
+		if ( groundTrace.fraction < 1 )
 		{
-			entity hitEnt = groundTrace.hitEnt
-			//ArmoredLeapTargetInfo info //info is passed in here - but as a formality. We're just using this to determine whether to set LKP on the server
-			allyEndPos = ArmoredLeap_GetBestAllyLandingPos( ent, groundTrace.endPos, Normalize(ent.GetViewVector()), info )  //groundTrace.endPos + < 0,0,5 >
-			//DebugDrawSphere( allyEndPos, 10.0, int(COLOR_YELLOW.x), int(COLOR_YELLOW.y), int(COLOR_YELLOW.z), true, 0.1 )
+			allyEndPos = ArmoredLeap_GetBestAllyLandingPos( ent, groundTrace.endPos, Normalize( ent.GetViewVector() ), info )
+			foundValidEnd = ArmoredLeap_HasValidLeapPos( ent, targetAlly, allyEndPos, groundTrace.hitEnt, info )
+			info.hasAlly = foundValidEnd
 
-			foundValidEnd  = ArmoredLeap_HasValidLeapPos( ent, targetAlly, allyEndPos, hitEnt, info )
-			//DebugDrawSphere( info.finalPos, 20.0, 150, 0, 150, true, 0.1 )
-
-			if( foundValidEnd )
+			// A last known landing point belongs only to the ally it was checked for.
+			if ( !foundValidEnd && ent in file.allyTarget && file.allyTarget[ent] == targetAlly && ent in file.allyLKP )
 			{
-				info.hasAlly = true
-				info.allyTarget = targetAlly
+				allyEndPos = file.allyLKP[ent]
+				foundValidEnd = ArmoredLeap_HasValidLeapPos( ent, targetAlly, allyEndPos, groundTrace.hitEnt, info )
+			}
 
+			if ( foundValidEnd )
+			{
+				info.allyTarget = targetAlly
+				file.allyTarget[ent] <- targetAlly
 				file.allyLKP[ent] <- allyEndPos
 			}
-			else
-			{
-				if ( ent in file.allyLKP )
-				{
-					if ( IsValid( file.allyLKP[ent] ) )
-					{
-						allyEndPos = file.allyLKP[ent]
-						foundValidEnd = ArmoredLeap_HasValidLeapPos( ent, targetAlly, allyEndPos, hitEnt, info )
-						if ( foundValidEnd )
-						{
-							info.hasAlly = false
-							info.allyTarget = targetAlly
-						}
-						else
-						{
-							if ( ent in file.allyLKP )
-								delete file.allyLKP[ent]
-						}
-					}
-				}
-			}
-		}
-		else
-		{
-			if( ent in file.allyTarget )
-				delete file.allyTarget[ent]
-
-			if( ent in file.allyLKP )
-				delete file.allyLKP[ent]
 		}
 	}
-	else
+
+	if ( !foundValidEnd )
 	{
-		if( ent in file.allyTarget )
+		if ( ent in file.allyTarget )
 			delete file.allyTarget[ent]
 
-		if( ent in file.allyLKP )
+		if ( ent in file.allyLKP )
 			delete file.allyLKP[ent]
 	}
 }
@@ -4133,15 +4047,8 @@ ArmoredLeapTargetInfo function GetArmoredLeapTargetInfo( entity ent )
 	// ALLY & LKP //
 	// Setting the Ally Target and LKP here on the client updates info.airPoint and info.failReason as it tests for validity to the LKP/Ally Target
 	entity targetAlly = GetAllyTargetInRange( ent )
-	ArmoredLeap_SetAllyTargetAndLKP( ent, info )
+	ArmoredLeap_SetAllyTargetAndLKP( ent, targetAlly, info )
 
-	if( ent in file.allyTarget )
-	{
-		if( IsValid(file.allyTarget[ent]) )
-		{
-			targetAlly = file.allyTarget[ent]
-		}
-	}
 	if( ent in file.allyLKP )
 	{
 		adjustedEndPos = file.allyLKP[ent]
