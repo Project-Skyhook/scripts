@@ -1069,17 +1069,13 @@ void function SkyhookPersistence_OnPlayerKilled( entity victim, entity attacker,
 				continue
 			if ( now - dmgTime > ASSIST_WINDOW_SECONDS )
 				continue
-			if ( killerTeam >= 0 && assister.GetTeam() != killerTeam )
+			if ( killerTeam < 0 || assister.GetTeam() != killerTeam )
 				continue
 
 			MatchPlayerTracker atr = SkyhookPersistence_GetOrCreateTracker( assister )
 			atr.assists++
 			Mastery_Assist( assister, victim )
-			try
-			{
-				__IncrementStat_Int( assister, ResolveStatEntry( CAREER_STATS.assists ), 1 )
-			}
-			catch ( eAssist ) {}
+			__IncrementStat_Int( assister, ResolveStatEntry( CAREER_STATS.assists ), 1 )
 		}
 		delete file.recentDamagers[ victim ]
 	}
