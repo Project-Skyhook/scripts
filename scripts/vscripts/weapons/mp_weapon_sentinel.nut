@@ -21,6 +21,7 @@ global const string SENTINEL_CLASS = "mp_weapon_sentinel"
 
 const string RAMPAGE_CLASS = "mp_weapon_dragon_lmg"
 const string RAMPAGE_CONSUMABLE = "mp_weapon_thermite_grenade"
+const asset RAMPAGE_CHAMBER_OPEN_FX = $"P_rampage_chamber_opening"
 const asset RAMPAGE_CHARGE_FX_1P = $"P_drg_ignited_amb_FP"
 const asset RAMPAGE_CHARGE_FX_3P = $"P_drg_ignited_amb_3P"
 const asset RAMPAGE_EXHAUST_1P = $"P_Exhaust_drg_ignited_FP"
@@ -76,6 +77,7 @@ struct
 
 void function MpWeaponSentinel_Init()
 {
+	PrecacheParticleSystem( RAMPAGE_CHAMBER_OPEN_FX )
 	PrecacheParticleSystem( RAMPAGE_CHARGE_FX_1P )
 	PrecacheParticleSystem( RAMPAGE_CHARGE_FX_3P )
 	PrecacheParticleSystem( RAMPAGE_EXHAUST_1P )
@@ -277,6 +279,7 @@ void function Sentinel_EnergizeThread( entity player, entity weapon )
 	{
 		if ( !animated )
 			return
+		weapon.PlayWeaponEffectNoCull( RAMPAGE_CHAMBER_OPEN_FX, $"", SENTINEL_CHARGE_FX_ATTACH )
 		weapon.EmitWeaponSound_1p3p( "", "weapon_rampage_thermite_charge_3p" )
 	}
 	float endTime = Time() + Sentinel_GetEnergizeTime( weapon )
