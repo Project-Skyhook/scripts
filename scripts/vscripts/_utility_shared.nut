@@ -1724,7 +1724,7 @@ GravityLandData function GetGravityLandData( vector startPos, vector parentVeloc
 	//float MAX_TIME_ELAPSE = 6.0
 	float timeElapsePerTrace = 0.1
 
-	float sv_gravity = 750.0
+	float sv_gravity = GetConVarFloat( "sv_gravity" )
 	float ent_gravity = 1.0
 	float gravityScale = 1.0
 
