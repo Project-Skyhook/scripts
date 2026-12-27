@@ -73,7 +73,7 @@ void function UpdateMenu()
 	{
 		var elem = GetElem( file.menu, "AdvocateLine" + i )
 		Hud_SetAlpha( elem, 0 )
-		Hud_SetText( elem, "#GENERATION_RESPAWN_ADVOCATE_LINE" + i, "#GENERATION_NUMERIC_" + (GetGen() + 2) )
+		Hud_SetText( elem, "#GENERATION_RESPAWN_ADVOCATE_LINE" + i, (GetGen() + 2).tostring() )
 		Hud_Hide( elem )
 
 		file.advocateLines.append( elem )

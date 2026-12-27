@@ -60,6 +60,7 @@ localization/feature/upgrades
 localization/feature/crafting
 localization/feature/mastery
 localization/feature/banners
+localization/feature/gameplay
 localization/feature/legends
 localization/feature/menus
 
