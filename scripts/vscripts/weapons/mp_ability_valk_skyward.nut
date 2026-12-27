@@ -424,6 +424,9 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon, vect
 
 	// --- cleanup on state tracking and other persistent vars ---
 	weapon.w.valkAlliesWaitingForLaunch.clear()
+	// The mover can signal passengers before Valkyrie's launch callback runs.
+	weapon.w.valkLaunchedTeammates.clear()
+	weapon.w.valkLaunchedTeammates.append( valk )
 	file.isFollower[valk] <- false
 
 	// --- status effect initializes RUI, redirects pings to self, disables tactical ---
@@ -541,7 +544,14 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon, vect
 			if ( e["finishedSuccessfully"] )
 			{
 				entity offhandWeapon = valk.GetOffhandWeapon( OFFHAND_ULTIMATE )
-				thread PlayerSkyDive( valk, valk.GetViewVector(), offhandWeapon.w.valkLaunchedTeammates, valk, false )
+				// Freefall looks up the leader as each follower starts.
+				array<entity> squad = offhandWeapon.w.valkLaunchedTeammates
+				vector direction = valk.GetViewVector()
+				foreach ( entity rider in squad )
+				{
+					if ( IsValid( rider ) && IsAlive( rider ) )
+						thread PlayerSkyDive( rider, direction, squad, valk, false )
+				}
 
 				PlayBattleChatterLineToSpeakerAndTeam( valk, "bc_valk_ult_done" )
 			}
@@ -622,10 +632,6 @@ void function ValkUlt_DeployToPeakStateForValk( entity valk, entity weapon, vect
 	// Valk and allies that are hooked in are getting the 1P versions, everyone else gets 3P
 	int myTeam = valk.GetTeam()
 	EmitSoundOnEntityToEnemies( valk, "Valk_Ultimate_BuildUp_3P", myTeam )
-
-	// this array tracks all players, including valk, that were launched by this ult. It's used for initiating skydive
-	weapon.w.valkLaunchedTeammates.clear()
-	weapon.w.valkLaunchedTeammates.append( valk )
 
 	// sound is a little hard to wrap your mind around. Here's how it goes:
 	// Valk should always hear 1p sounds for buildup/blastoff
@@ -782,19 +788,19 @@ void function ValkUlt_DeployToPeakStateForAlly( entity ally, entity valk, entity
 
 			if ( !e["launched"] )
 			{
-				RemoveButtonPressedPlayerInputCallback( ally, IN_JUMP, ValkUlt_AllyCancel )
-
 				if( IsValid( ally ) )
 				{
+					RemoveButtonPressedPlayerInputCallback( ally, IN_JUMP, ValkUlt_AllyCancel )
+					RemoveEntityCallback_OnPostDamaged( ally, OnPostTakeDamage )
 					StopSoundOnEntity( ally, "Valk_Ultimate_Squadmate_Joined_1P" )
 					StopSoundOnEntity( ally, "Valk_Ultimate_Squadmate_Joined_3P" )
 
-					Remote_CallFunction_NonReplay( ally, "ServerToClient_RemoveFromPlayersWaiting", ally, weapon )
+					if ( IsValid( weapon ) )
+						Remote_CallFunction_NonReplay( ally, "ServerToClient_RemoveFromPlayersWaiting", ally, weapon )
 				}
 
-				weapon.w.valkAlliesWaitingForLaunch.fastremovebyvalue( ally )
-
-				Skyward_Detach( ally )
+				if ( IsValid( weapon ) )
+					weapon.w.valkAlliesWaitingForLaunch.fastremovebyvalue( ally )
 			}
 
 			if ( !e["tautVFXCreated"] )
@@ -810,21 +816,14 @@ void function ValkUlt_DeployToPeakStateForAlly( entity ally, entity valk, entity
 				}
 			}
 
-			if ( e["finishedSuccessfully"] )
+			if ( !e["finishedSuccessfully"] )
 			{
-				// Does this want the full team?
-				thread PlayerSkyDive( ally, valk.GetViewVector(), weapon.w.valkLaunchedTeammates, valk, false )
-			}
-			else
-			{
-				// remove me from the list of launched teammates only if we didn't finish successfully; this indicates
-				// I got killed / disconnected during launch and shouldn't be passed into other players' skydive
-				// also if you got removed from ascent for any other reason make sure you unparent
+				if ( e["launched"] && IsValid( weapon ) )
+					weapon.w.valkLaunchedTeammates.fastremovebyvalue( ally )
+
 				if( IsValid( ally ) )
 				{
 					Skyward_Detach( ally )
-
-					weapon.w.valkLaunchedTeammates.fastremovebyvalue( ally )
 					ally.ClearTrackEntitySettings()
 
 					//ally.SkyDive_SetIsFromSkywardLaunch( false )
@@ -1152,9 +1151,12 @@ string function ValkUlt_UseOverrideText( entity proxy )
 bool function ValkUlt_CanUseAlly( entity ally, entity proxy )
 {
 	entity valk = proxy.GetParent()
+	if ( !IsValid( valk ) || ally == valk )
+		return false
 
 	// No double ulting on firing range
-	if( Player_IsSkywardLaunching( ally ) && !IsPlayerAttachedToValkUlt( ally, proxy ) )
+	bool attached = IsPlayerAttachedToValkUlt( ally, proxy )
+	if ( Player_IsSkywardLaunching( ally ) && !attached )
 		return false
 
 	// Fix for R5DEV-257840
@@ -1176,11 +1178,6 @@ bool function ValkUlt_CanUseAlly( entity ally, entity proxy )
 	if ( ally.p.isInExtendedUse )
 		return false
 
-	if ( ally == valk )
-	{
-		return false
-	}
-
 	if ( IsEnemyTeam( ally.GetTeam(), valk.GetTeam() ) )
 	{
 		return false
@@ -1197,7 +1194,11 @@ bool function ValkUlt_CanUseAlly( entity ally, entity proxy )
 	if ( ally.IsPhaseShiftedOrPending() )
 		return false
 
-	if ( weapon.w.valkAlliesWaitingForLaunch.len() >= GetExpectedSquadSize( ally ) - 1 )
+	// Capacity only limits boarding. An attached teammate can still use the proxy to leave.
+	if ( !IsValid( weapon ) )
+		return false
+	int waiting = weapon.w.valkAlliesWaitingForLaunch.len()
+	if ( !attached && ( waiting >= GetExpectedSquadSize( ally ) - 1 || waiting >= attachPositions.len() ) )
 		return false
 
 	return true
