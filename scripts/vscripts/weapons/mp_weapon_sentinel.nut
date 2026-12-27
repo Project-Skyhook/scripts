@@ -14,6 +14,7 @@ global function Sentinel_GetEnergizingFrac
 global function Sentinel_GetEnergizeTime
 global function ChargedWeapon_HasConsumable
 #if CLIENT
+global function ChargedWeapon_GetConsumable
 global function Sentinel_GetWeaponForConsumable
 #endif
 

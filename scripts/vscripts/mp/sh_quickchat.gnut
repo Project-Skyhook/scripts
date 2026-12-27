@@ -150,6 +150,12 @@ void function LoadCommsActionsFromDatatable()
 	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_AMMO_SNIPER, "#INVENTORY_NEED_AMMO_SNIPER", "ping_needAmmoSniper" )
 	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_SNIPER, "#INVENTORY_NEED_ATTACHMENT_MAG_SNIPER", "ping_needAmmoMagSniper" )
 
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_THERMITE, "#INVENTORY_NEED_THERMITE", "" )
+
+	RegisterGadgetCommsAction( eCommsAction.PING_XP_LEVEL_UP_ABILITY, "#PING_XP_LEVEL_UP_ABILITY", "" )
+	for ( int index = 0; index < UPGRADE_CORE_NUM_UPGRADES; index++ )
+		RegisterGadgetCommsAction( eCommsAction.PING_HAS_UPGRADE_0 + index, "#PING_HAS_UPGRADE", "" )
+
 	// And the later legends.
 	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_FROM_MAP_DATAKNIFE", "ping_deathBox", $"rui/hud/common/objective_marker" )
 	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE, "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE", "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE_SHORT", "#PING_ENEMY_MARKED_DATAKNIFE", "", $"rui/hud/ping/icon_ping_enemy" )
@@ -615,6 +621,13 @@ void function HandlePingCommsAction( entity player, int commsAction, entity subj
 		vector subjectColor        = GetSubjectColorForCommsAction( subjectEnt )
 		string subjectTier         = GetSubjectLootTierForCommsAction( subjectEnt )
 		string countText = ""
+		if ( commsAction >= eCommsAction.PING_HAS_UPGRADE_0 && commsAction <= eCommsAction.PING_HAS_UPGRADE_3 )
+		{
+			int index = commsAction - eCommsAction.PING_HAS_UPGRADE_0
+			array<UpgradeCoreChoice> upgrades = UpgradeCore_GetUpgradesForPlayer( player )
+			if ( index < upgrades.len() )
+				subjectNames = [ upgrades[index].title ]
+		}
 		if ( squadSize > 0 && commsAction == eCommsAction.PING_ENEMY_SPOTTED_SPECIFIC && IsValid( subjectEnt ) )
 		{
 			int tier
@@ -865,6 +878,14 @@ bool function ClientCommand_Quickchat( entity player, array<string> args )
 
 	int index = int( args[0] )
 	if ( index < 0 || !(index in file.actions) )
+		return true
+
+	if ( index >= eCommsAction.PING_HAS_UPGRADE_0 && index <= eCommsAction.PING_HAS_UPGRADE_3 )
+	{
+		if ( !UpgradeCore_IsUpgradeSelected( player, index - eCommsAction.PING_HAS_UPGRADE_0 ) )
+			return true
+	}
+	if ( index == eCommsAction.PING_XP_LEVEL_UP_ABILITY && UpgradeCore_GetCurrentLevelChoices( player ).len() == 0 )
 		return true
 
 	entity subject = null

@@ -22,7 +22,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         tall                    488
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightBracket
@@ -34,7 +34,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         tall                    488
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Tier0
@@ -94,7 +94,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         wide                    160
         tall                    90
         zpos                    5
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
         navLeft                 UpgradeChoice0
         navRight                UpgradeChoice1
         navDown                 UpgradeChoice2
@@ -110,7 +110,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         wide                    160
         tall                    90
         zpos                    5
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
         navLeft                 UpgradeChoice0
         navRight                UpgradeChoice1
         navDown                 UpgradeChoice3
@@ -126,7 +126,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         wide                    160
         tall                    90
         zpos                    5
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
         navLeft                 UpgradeChoice2
         navRight                UpgradeChoice3
         navDown                 UpgradeChoice2
@@ -142,7 +142,7 @@ resource/ui/menus/panels/survival_upgrade_tree.res
         wide                    160
         tall                    90
         zpos                    5
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
         navLeft                 UpgradeChoice2
         navRight                UpgradeChoice3
         navDown                 UpgradeChoice3

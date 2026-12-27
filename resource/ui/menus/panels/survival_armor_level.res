@@ -9,7 +9,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    132
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Border
@@ -21,7 +21,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    132
         zpos                    2
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Frame
@@ -33,7 +33,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    132
         zpos                    3
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Icon
@@ -45,7 +45,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    72
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Arrows
@@ -57,7 +57,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    112
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Charge
@@ -69,7 +69,7 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    112
         zpos                    2
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Bracket
@@ -81,6 +81,6 @@ resource/ui/menus/panels/survival_armor_level.res
         tall                    111
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 }

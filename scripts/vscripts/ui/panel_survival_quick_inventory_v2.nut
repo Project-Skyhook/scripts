@@ -286,6 +286,7 @@ void function OnSurvivalQuickInventoryPanel_Refresh()
 
 void function OnSurvivalQuickInventoryPanel_Hide( var panel )
 {
+	Signal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
 	Hud_SetHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo0" ), Hud_GetBaseHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo0" ) ) )
 	Hud_SetHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo1" ), Hud_GetBaseHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo1" ) ) )
 
@@ -317,7 +318,9 @@ void function SurvivalQuickInventory_OnUpdate()
 
 	var tree = Hud_GetChild( file.mainInventoryPanel, "PlayerUpgradeInfo" )
 	RunClientScript( "UICallback_UpdateInventoryUpgrade", tree, Hud_GetChild( file.mainInventoryPanel, "ArmorLevel" ) )
-	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ) )
+	UpdateSlingDecoration()
+	for ( int slot = 0; slot < 2; slot++ )
+		RunClientScript( "UICallback_UpdateChargeRequest", Hud_GetChild( file.mainInventoryPanel, "MainWeaponChargeUp" + slot ) )
 
 	foreach ( button in file.equipmentButtons )
 	{
@@ -404,13 +407,69 @@ void function OnEquipmentCommand( var button, string command )
 }
 
 
+void function UpdateSlingDecoration()
+{
+	if ( IsLobby() || !IsFullyConnected() )
+		return
+
+	int focusSlot = -1
+	for ( int slot = 0; slot < 2; slot++ )
+	{
+		var button = Hud_GetChild( file.mainInventoryPanel, "MainWeapon" + slot )
+		if ( GetDpadNavigationActive() ? Hud_IsFocused( button ) : GetMouseFocus() == button )
+			focusSlot = slot
+	}
+	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ), Hud_GetChild( file.mainInventoryPanel, "SlingDecorations" ), focusSlot )
+}
+
+void function OnChargeRequestClick( var button )
+{
+	OnEquipmentButtonClick( file.equipmentButtons[ Hud_GetScriptID( button ) ] )
+}
+
+void function OnInventoryRequestCommand( var button, string command )
+{
+	if ( command == "+ping" && !IsLobby() && IsFullyConnected() )
+		RunClientScript( "UICallback_PingInventoryRequest", button )
+}
+
+bool function OnInventoryRequestKeyPress( var button, int keyId, bool isDown )
+{
+	if ( !isDown || keyId != BUTTON_SHOULDER_RIGHT )
+		return false
+
+	OnInventoryRequestCommand( button, "+ping" )
+	return true
+}
+
+void function OnInventoryUpgradeFocus( var button )
+{
+	RuiSetColorAlpha( Hud_GetRui( button ), "imageColor", <1,1,1>, 1.0 )
+}
+
+void function OnInventoryUpgradeBlur( var button )
+{
+	RuiSetColorAlpha( Hud_GetRui( button ), "imageColor", <1,1,1>, 0.0 )
+}
+
 void function OnInventoryUpgradeClick( var button )
 {
 	if ( IsFullyConnected() && !Hud_IsLocked( button ) )
-		RunClientScript( "UpgradeCore_SelectOption", int( Hud_GetScriptID( button ) ) )
+		thread StartEquipmentExtendedUse( button, 0.4, true )
 }
 
 void function OnSlingClick( var button )
+{
+	if ( !IsFullyConnected() || Hud_IsLocked( button ) )
+		return
+
+	if ( InputIsButtonDown( MOUSE_LEFT ) )
+		thread TrackMouseDrag( file.mainInventoryPanel, button, -1, OnSlingClickAction )
+	else
+		OnSlingClickAction( file.mainInventoryPanel, button, -1 )
+}
+
+void function OnSlingClickAction( var panel, var button, int index )
 {
 	if ( IsFullyConnected() )
 		RunClientScript( "UICallback_SwapSling", false )
@@ -427,7 +486,23 @@ void function InitMainInventoryPanel( var panel )
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICK, OnSlingClick )
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICKRIGHT, OnSlingClickRight )
 	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
-		Hud_AddEventHandler( Hud_GetChild( Hud_GetChild( panel, "PlayerUpgradeInfo" ), "UpgradeChoice" + i ), UIE_CLICK, OnInventoryUpgradeClick )
+	{
+		var button = Hud_GetChild( Hud_GetChild( panel, "PlayerUpgradeInfo" ), "UpgradeChoice" + i )
+		Hud_AddEventHandler( button, UIE_CLICK, OnInventoryUpgradeClick )
+		Hud_AddEventHandler( button, UIE_GET_FOCUS, OnInventoryUpgradeFocus )
+		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnInventoryUpgradeBlur )
+		Hud_AddKeyPressHandler( button, OnInventoryRequestKeyPress )
+		Hud_SetCommandHandler( button, OnInventoryRequestCommand )
+	}
+
+	for ( int slot = 0; slot < 2; slot++ )
+	{
+		var button = Hud_GetChild( panel, "MainWeaponChargeUp" + slot )
+		Hud_AddEventHandler( button, UIE_CLICK, OnChargeRequestClick )
+		Hud_AddKeyPressHandler( button, OnInventoryRequestKeyPress )
+		Hud_SetCommandHandler( button, OnInventoryRequestCommand )
+	}
+
 	array<var> buttons = GetElementsByClassname( GetParentMenu( panel ), "SurvivalEquipment" )
 	foreach ( button in buttons )
 	{
@@ -449,6 +524,9 @@ void function InitMainInventoryPanel( var panel )
 
 void function OnEquipmentItemGetFocus( var button )
 {
+	if ( Hud_GetScriptID( button ) == "main_weapon0" || Hud_GetScriptID( button ) == "main_weapon1" )
+		UpdateSlingDecoration()
+
 	if ( GetMouseFocus() != button && !GetDpadNavigationActive() )
 		return
 
@@ -469,6 +547,9 @@ void function OnEquipmentItemGetFocus( var button )
 
 void function OnEquipmentItemLoseFocus( var button )
 {
+	if ( Hud_GetScriptID( button ) == "main_weapon0" || Hud_GetScriptID( button ) == "main_weapon1" )
+		UpdateSlingDecoration()
+
 	SetTabNavigationEnabled( Hud_GetParent( file.mainPanel ), true )
 
 	if( !GetDpadNavigationActive() )
@@ -919,6 +1000,9 @@ void function StartMouseDrag( var panel, var button, int index )
 
 	foreach ( slot in file.allDropSlots )
 	{
+		if ( Hud_GetScriptID( slot ) == "sling_weapon" && !Hud_IsVisible( Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ) ) )
+			continue
+
 		RunClientScript( "UICallback_OnInventoryMouseDrop", slot, panel, button, index, true )
 		Hud_Show( slot )
 		Hud_SetEnabled( slot, true )
@@ -1002,7 +1086,7 @@ void function ClientCallback_StartEquipmentExtendedUse( var button, float durati
 	thread StartEquipmentExtendedUse( button, duration )
 }
 
-void function StartEquipmentExtendedUse( var button, float duration )
+void function StartEquipmentExtendedUse( var button, float duration, bool upgrade = false )
 {
 	Signal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
 	EndSignal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
@@ -1015,7 +1099,7 @@ void function StartEquipmentExtendedUse( var button, float duration )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat( rui, "duration", duration )
-	RuiSetString( rui, "holdButtonHint", "%[X_BUTTON|MOUSE2]%" )
+	RuiSetString( rui, "holdButtonHint", upgrade ? "%[A_BUTTON|MOUSE1]%" : "%[X_BUTTON|MOUSE2]%" )
 	float uiEndTime = Time() + duration
 
 	EmitUISound( "survival_titan_linking_loop" )
@@ -1030,24 +1114,30 @@ void function StartEquipmentExtendedUse( var button, float duration )
 		}
 	)
 
-	bool isButtonFocused = GetMouseFocus() == button || ( GetDpadNavigationActive() && Hud_IsFocused( button ) )
-	while ( ( InputIsButtonDown( MOUSE_RIGHT ) || InputIsButtonDown( BUTTON_X ) ) && Time() < uiEndTime && isButtonFocused )
+	int key = IsControllerModeActive() ? (upgrade ? BUTTON_A : BUTTON_X) : (upgrade ? MOUSE_LEFT : MOUSE_RIGHT)
+	while ( Time() < uiEndTime )
 	{
+		if ( !InputIsButtonDown( key ) || !(GetMouseFocus() == button || (GetDpadNavigationActive() && Hud_IsFocused( button ))) )
+			return
+
 		vector screenPos = ConvertCursorToScreenPos()
 		Hud_SetPos( elem, screenPos.x - Hud_GetWidth( elem )*0.5, screenPos.y - Hud_GetHeight( elem )*0.5 )
 		WaitFrame()
 	}
 
-	if ( Time() < uiEndTime )
+	if ( IsLobby() || !IsFullyConnected() )
 		return
 
-	if ( IsLobby() )
-		return
-
-	EmitUISound( "ui_menu_store_purchase_success" )
-
-	if ( IsConnected() )
+	if ( upgrade )
+	{
+		if ( !Hud_IsLocked( button ) )
+			RunClientScript( "UpgradeCore_SelectOption", int( Hud_GetScriptID( button ) ) )
+	}
+	else
+	{
+		EmitUISound( "ui_menu_store_purchase_success" )
 		RunClientScript( "UICallback_OnEquipmentButtonAltAction", button, true )
+	}
 }
 
 //

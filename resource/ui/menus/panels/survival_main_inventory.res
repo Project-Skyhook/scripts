@@ -12,9 +12,26 @@ Resource/UI/menus/panels/survival_main_inventory.res
         enabled                 0
     }
 
+    SlingDecorations
+    {
+        ControlName             RuiPanel
+        rui                     "ui/survival_equipment_button_wide_sling_decoration.rpak"
+        wide                    260
+        tall                    130
+        xpos                    0
+        ypos                    0
+        zpos                    19
+        visible                 0
+        enabled                 0
+        pin_to_sibling          SlingWeapon
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
     SlingWeapon
     {
         ControlName             RuiButton
+        scriptID                "sling_weapon"
         InheritProperties       SurvivalWeaponButtonWide
         visible                 0
         rightClickEvents        1
@@ -211,6 +228,25 @@ Resource/UI/menus/panels/survival_main_inventory.res
         pin_to_sibling_corner   TOP_LEFT
     }
 
+    MainWeaponChargeUp0
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalAttachmentButton
+        rui                     "ui/survival_weapon_chargeup_ping_button.rpak"
+        scriptID                "main_weapon0"
+        wide                    84
+        tall                    84
+        xpos                    -12
+        ypos                    -40
+        zpos                    3
+        visible                 0
+        cursorPriority          1
+        navDown                 MainWeapon0
+        pin_to_sibling          MainWeapon0
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
     MainWeaponReskin0
     {
         ControlName             RuiButton
@@ -402,6 +438,25 @@ Resource/UI/menus/panels/survival_main_inventory.res
         pin_to_sibling          MainWeapon0
         pin_corner_to_sibling   LEFT
         pin_to_sibling_corner   RIGHT
+    }
+
+    MainWeaponChargeUp1
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalAttachmentButton
+        rui                     "ui/survival_weapon_chargeup_ping_button.rpak"
+        scriptID                "main_weapon1"
+        wide                    84
+        tall                    84
+        xpos                    -12
+        ypos                    -40
+        zpos                    3
+        visible                 0
+        cursorPriority          1
+        navDown                 MainWeapon1
+        pin_to_sibling          MainWeapon1
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
     }
 
     MainWeaponReskin1
@@ -790,6 +845,24 @@ Resource/UI/menus/panels/survival_main_inventory.res
         enabled                 0
 
         pin_to_sibling          MainWeapon1
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    MouseDropSlingWeapon
+    {
+        ControlName             RuiButton
+        wide                    260
+        tall                    130
+        classname               "DropSlot"
+        scriptID                "sling_weapon"
+        rui                     "ui/inventory_drop_slot.rpak"
+        xpos                    6
+        ypos                    6
+        zpos                    100
+        visible                 0
+        enabled                 0
+        pin_to_sibling          SlingWeapon
         pin_corner_to_sibling   TOP_LEFT
         pin_to_sibling_corner   TOP_LEFT
     }

@@ -9,7 +9,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    120
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Outline
@@ -21,7 +21,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    120
         zpos                    3
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Icon
@@ -33,7 +33,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    44
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Connector
@@ -45,7 +45,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    30
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     LeftArrow
@@ -57,7 +57,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    120
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightArrow
@@ -69,7 +69,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    120
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     Level
@@ -94,7 +94,31 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    0
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
+    }
+
+    LeftGradient
+    {
+        ControlName             RuiPanel
+        xpos                    0
+        ypos                    0
+        wide                    160
+        tall                    90
+        zpos                    0
+        enabled                 0
+        rui                     "ui/rtk_image.rpak"
+    }
+
+    LeftBorder
+    {
+        ControlName             RuiPanel
+        xpos                    0
+        ypos                    0
+        wide                    160
+        tall                    90
+        zpos                    1
+        enabled                 0
+        rui                     "ui/rtk_image.rpak"
     }
 
     LeftOutline
@@ -106,7 +130,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     LeftConnector
@@ -118,7 +142,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    2
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     LeftIcon
@@ -130,7 +154,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    70
         zpos                    3
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     LeftLock
@@ -142,7 +166,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    20
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightBackground
@@ -154,7 +178,31 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    0
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
+    }
+
+    RightGradient
+    {
+        ControlName             RuiPanel
+        xpos                    256
+        ypos                    0
+        wide                    160
+        tall                    90
+        zpos                    0
+        enabled                 0
+        rui                     "ui/rtk_image.rpak"
+    }
+
+    RightBorder
+    {
+        ControlName             RuiPanel
+        xpos                    256
+        ypos                    0
+        wide                    160
+        tall                    90
+        zpos                    1
+        enabled                 0
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightOutline
@@ -166,7 +214,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    1
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightConnector
@@ -178,7 +226,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    90
         zpos                    2
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightIcon
@@ -190,7 +238,7 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    70
         zpos                    3
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 
     RightLock
@@ -202,6 +250,6 @@ resource/ui/menus/panels/survival_upgrade_tier.res
         tall                    20
         zpos                    4
         enabled                 0
-        rui                     "ui/basic_image.rpak"
+        rui                     "ui/rtk_image.rpak"
     }
 }
