@@ -1,5 +1,6 @@
 #base "_base_handgun.txt"
 #base "_base_shotgun_bolts.txt"
+#base "_base_amped_beam.txt"
 
 WeaponData
 {
@@ -346,20 +347,6 @@ WeaponData
 			"ammo_default_total"             "0"
 			"ammo_no_remove_from_stockpile"  "0"
 			"uses_ammo_pool"                 "1"
-		}
-
-		amped_damage_alt
-		{
-			"damage_near_value"								"*1.2"
-			"damage_far_value"								"*1.2"
-			"damage_very_far_value"							"*1.2"
-			"damage_near_value_titanarmor"					"*1.2"
-			"damage_far_value_titanarmor"					"*1.2"
-			"damage_very_far_value_titanarmor"				"*1.2"
-
-			"tracer_effect"									"P_wpn_havok_beam_amp"
-			"tracer_effect_first_person"					"P_wpn_havok_beam_amp"
-			"impact_effect_table"							"exp_energy_ar_charged_amp"
 		}
 
 		hopup_unshielded_dmg

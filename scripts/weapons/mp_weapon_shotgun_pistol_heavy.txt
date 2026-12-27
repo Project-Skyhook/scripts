@@ -1,5 +1,6 @@
 #base "_base_handgun.txt"
 #base "_base_shotgun_bolts.txt"
+#base "_base_amped_damage.txt"
 
 WeaponData
 {

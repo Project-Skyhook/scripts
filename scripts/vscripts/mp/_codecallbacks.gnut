@@ -966,9 +966,21 @@ string function CodeCallback_CheckPassThroughAddsMods( entity player, entity hit
 
 	if ( StatusEffect_GetSeverity( hitEnt, eStatusEffect.pass_through_amps_weapon ) > 0 )
 	{
-		array<string> mods = GetWeaponBurnMods( currWeaponName )
-		if ( mods.len() > 0 )
-			return mods[0]
+		array<string> mods = GetWeaponMods_Global( currWeaponName )
+		// S3 passes only a class name. The HAVOC fires its hitscan beam in altfire.
+		if ( currWeaponName == "mp_weapon_energy_ar" && mods.contains( "amped_damage_alt" ) )
+		{
+			entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+			if ( IsValid( weapon ) && weapon.GetWeaponClassName() == currWeaponName && weapon.HasMod( "altfire" ) )
+				return "amped_damage_alt"
+		}
+
+		if ( mods.contains( "amped_damage" ) )
+			return "amped_damage"
+
+		array<string> burnMods = GetWeaponBurnMods( currWeaponName )
+		if ( burnMods.len() > 0 )
+			return burnMods[0]
 	}
 	return ""
 }
