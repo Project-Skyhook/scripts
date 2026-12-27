@@ -3902,7 +3902,7 @@ Scheme
 			rui                     "ui/userinfo.rpak"
 			wide                    394
 			tall                    84
-			visible                 1
+			visible                 0
 			sound_focus             ""
 			sound_accept            ""
 		}

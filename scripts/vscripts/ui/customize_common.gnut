@@ -728,26 +728,8 @@ void function UpdateCustomizeItemButton( CustomizeButtonContext cbc, bool justAd
 
 		if ( !isOwned )
 		{
-			ItemFlavorPurchasabilityInfo ifpi = GRX_GetItemPurchasabilityInfo( cbc.itemFlavor )
-			//Assert( ifpi.craftingOfferOrNull != null )
-			if ( ifpi.craftingOfferOrNull != null )
-			{
-				GRXScriptOffer offer = expect GRXScriptOffer(ifpi.craftingOfferOrNull)
-				Assert( offer.prices.len() == 1 )
-				Assert( offer.prices[0].flavors[0] == GRX_CURRENCIES[GRX_CURRENCY_CRAFTING] )
-
-				// How much does it cost?
-				int craftingPrice = offer.prices[0].quantities[0]
-				RuiSetInt( rui, "craftingPrice", craftingPrice )
-
-				// Can we afford it?
-				RuiSetBool( rui, "canAfford", GRX_CanAfford( offer.prices[0], 1 ) )
-			}
-			else
-			{
-				RuiSetInt( rui, "craftingPrice", -1 )
-				RuiSetBool( rui, "canAfford", false )
-			}
+			RuiSetInt( rui, "craftingPrice", -1 )
+			RuiSetBool( rui, "canAfford", false )
 		}
 	}
 
