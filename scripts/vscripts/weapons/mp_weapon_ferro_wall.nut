@@ -2164,9 +2164,8 @@ void function WeaponActive_Client( entity ownerPlayer, entity weapon )
 	{
 		entity proxy = CreateClientSidePropDynamic( ZERO_VECTOR, ZERO_VECTOR, FERRO_WALL_MODEL_AR )
 		proxy.EnableRenderAlways()
-		proxy.kv.rendermode = 3
-		proxy.kv.renderamt = 1
-		DeployableModelHighlight( proxy )
+		proxy.kv.rendermode = 2
+		proxy.kv.renderamt = 175
 		proxy.Hide()
 		proxies.append( proxy )
 	}
