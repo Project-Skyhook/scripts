@@ -1025,7 +1025,7 @@ void function UICallback_UpdateInventoryUpgrade( var tree, var armor )
 	InventoryUpgradeImage( armor, "Icon", $"rui/hud/loot/loot_armor_upgrade", color, 1.0 )
 	InventoryUpgradeImage( armor, "Arrows", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_frame", <0.31,0.36,0.36>, 0.25 )
 	InventoryUpgradeImage( armor, "Charge", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_icon", color, 1.0 )
-	InventoryUpgradeImage( armor, "Bracket", $"rui/menu/inventory/gear_container_side_bracket", <1,1,1>, 0.5 )
+	InventoryUpgradeImage( armor, "Bracket", $"rui/menu/inventory/gear_container_side_bracket", <1,1,1>, 0.5, true )
 
 	array<UpgradeCoreChoice> choices = UpgradeCore_GetUpgradesForPlayer( player )
 	Hud_SetVisible( tree, choices.len() > 0 )

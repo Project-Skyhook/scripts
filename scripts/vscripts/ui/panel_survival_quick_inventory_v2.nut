@@ -60,6 +60,7 @@ struct
 	var inventoryGridStatic
 
 	var mainInventoryPanel
+	int upgradeLayoutWidth = 0
 
 	var characterDetailsPanel
 	var characterDetailsRui
@@ -249,6 +250,76 @@ void function OnShowCharacterDetails( var panel )
 	RunClientScript( "UICallback_UpdateCharacterDetailsPanel", file.characterDetailsPanel )
 }
 
+void function PlaceUpgradeElement( var parent, string name, var node, float scale, float x, float y )
+{
+	var elem = Hud_GetChild( parent, name )
+	Hud_SetPos( elem, int( (x + node.layoutX) * scale + 0.5 ), int( (y + node.layoutY) * scale + 0.5 ) )
+	Hud_SetSize( elem, int( node.layoutWidth * scale + 0.5 ), int( node.layoutHeight * scale + 0.5 ) )
+}
+
+void function LayoutInventoryUpgrades()
+{
+	var tree = Hud_GetChild( file.mainInventoryPanel, "PlayerUpgradeInfo" )
+	int width = Hud_GetWidth( tree )
+	if ( width <= 0 || width == file.upgradeLayoutWidth )
+		return
+
+	array<table> tiers = []
+	for ( int i = 0; i <= UPGRADE_CORE_TOTAL_LEVELS; i++ )
+	{
+		bool choices = i > 0 && i * UPGRADE_CORE_UPGRADES_PER_LEVEL <= UPGRADE_CORE_NUM_UPGRADES
+		tiers.append( { hasUpgrades = choices, showTitle = false, showDescription = false, leftUpgrade = {}, rightUpgrade = {}, evoShield = {} } )
+	}
+	table layout = RTK_BindLayout( "ui_rtk/menus/legend_upgrades/legend_upgrades_inventory.rpak", 416, 448, tiers )
+	table core = RTK_Layout( "ui_rtk/menus/legend_upgrades/components/legend_upgrades_inventory_armor_core.rpak", 375, 130 )
+	if ( !("UpgradesTree" in layout) || layout.UpgradesTree.layoutChildren.len() != tiers.len() || !("Container" in core) )
+		return
+
+	// Keep the pinned inventory and the scroll grid in VGUI. RTK supplies
+	// the art and hit bounds within each of the two pinned controls.
+	float scale = width / 468.0
+	float x = (468.0 - layout.UpgradesTree.layoutWidth) * 0.5
+	float y = (488.0 - layout["Wrapper/Background"].layoutHeight) * 0.5
+	for ( int i = 0; i < tiers.len(); i++ )
+	{
+		string path = layout.UpgradesTree.layoutChildren[i]
+		var tier = layout[path]
+		var row = Hud_GetChild( tree, "Tier" + i )
+		Hud_SetPos( row, int( x * scale + 0.5 ), int( (y + tier.layoutY) * scale + 0.5 ) )
+		foreach ( name in ["Background", "Outline", "Icon", "LeftArrow", "RightArrow"] )
+			PlaceUpgradeElement( row, name, layout[path + "/EvoShield/" + name], scale, 0.0, -tier.layoutY )
+
+		// The connector belongs to the next shield but extends above its
+		// clipping rectangle. Draw it at the bottom of the preceding row.
+		if ( i + 1 < tiers.len() )
+			PlaceUpgradeElement( row, "Connector", layout[layout.UpgradesTree.layoutChildren[i + 1] + "/EvoShield/ConnectorLine"], scale, 0.0, -tier.layoutY )
+		if ( !tiers[i].hasUpgrades )
+			continue
+		foreach ( int side, string prefix in ["Left", "Right"] )
+		{
+			string skill = path + "/" + prefix + "Skill/SkillDirectional"
+			int index = (i - 1) * UPGRADE_CORE_UPGRADES_PER_LEVEL + side
+			PlaceUpgradeElement( tree, "UpgradeChoice" + index, layout[skill], scale, x, y )
+			foreach ( name in ["Background", "Gradient", "Border", "Outline", "Connector"] )
+				PlaceUpgradeElement( row, prefix + name, layout[skill], scale, 0.0, -tier.layoutY )
+			foreach ( name in ["Icon", "Lock"] )
+				PlaceUpgradeElement( row, prefix + name, layout[skill + "/" + name], scale, 0.0, -tier.layoutY )
+		}
+	}
+
+	var armor = Hud_GetChild( file.mainInventoryPanel, "ArmorLevel" )
+	string armorPath = "Container/ArmorLevelContainer/"
+	string charge = "Container/ChargeIcon/"
+	PlaceUpgradeElement( armor, "Background", core[armorPath + "BG"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Border", core[armorPath + "Border"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Frame", core[armorPath + "Frame"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Icon", core[armorPath + "ArmorIcon"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Arrows", core[charge + "Arrows"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Charge", core[charge + "EnergyIcon"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Bracket", core[charge + "RightBracket"], scale, 0.0, 1.0 )
+	file.upgradeLayoutWidth = width
+}
+
 void function OnSurvivalQuickInventoryPanel_Show( var panel )
 {
 	var menu = GetParentMenu( panel )
@@ -258,6 +329,7 @@ void function OnSurvivalQuickInventoryPanel_Show( var panel )
 
 	file.compactModeEnabled = false
 
+	LayoutInventoryUpgrades()
 	SurvivalQuickInventory_OnUpdate()
 
 	Hud_Show( file.mainInventoryPanel )
@@ -483,6 +555,7 @@ void function OnSlingClickRight( var button )
 
 void function InitMainInventoryPanel( var panel )
 {
+	file.upgradeLayoutWidth = 0
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICK, OnSlingClick )
 	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICKRIGHT, OnSlingClickRight )
 	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
