@@ -471,19 +471,26 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 				placement.failure = "INVALID EXIT"
 				if ( PhaseDoor_CheckInvalidEnt( back.hitEnt ) || DotProduct( normal, placement.entranceNormal ) > 0.70710677 )
 					return placement
-				#if SERVER
-					// World brushes can enclose a walkable void behind the first skin.
-					// Continue along the shot until we cross the outside face.
-					vector candidate = PhaseDoor_GetPlayerExitOrigin( owner, back.endPos + normal * PHASE_DOOR_SURFACE_OFFSET, normal )
-					TraceResults landing = TraceHull( candidate, candidate - <0,0,6000>, owner.GetBoundingMins(), owner.GetBoundingMaxs(), owner, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-					if ( !landing.startSolid && landing.fraction < 1.0 && PhaseDoor_IsSealedLanding( owner, landing.endPos ) )
-					{
-						skippedDepth = depth + 0.5
-						placement.failure = "UNSAFE EXIT"
-						continue
-					}
-				#endif
-				placement.exitOrigin = back.endPos
+				// Check the actual exit after sliding along the face. The initial
+				// point can be solid even when the correction is in a hollow brush.
+				vector ornull exitPoint = PhaseDoor_GetClearPortalOrigin( owner, back.endPos, normal, back.hitEnt )
+				if ( exitPoint == null )
+				{
+					placement.failure = "EXIT BLOCKED"
+					return placement
+				}
+				expect vector( exitPoint )
+				vector candidate = PhaseDoor_GetPlayerExitOrigin( owner, exitPoint, normal )
+				if ( !PhaseDoor_IsPlayableExit( owner, candidate ) )
+				{
+					placement.failure = "UNSAFE EXIT"
+					if ( file.lastExitFailure != "SEALED_LANDING" )
+						return placement
+					skippedDepth = depth + 0.5
+					continue
+				}
+				placement.exitOrigin = exitPoint
+				placement.exitPlayerOrigin = candidate
 				placement.exitNormal = normal
 				placement.exitParent = back.hitEnt
 				if ( IsValid( placement.exitParent ) )
@@ -499,35 +506,22 @@ PhaseDoorPlacementInfo function PhaseDoor_GetPlacementForRay( entity owner, vect
 	if ( !found )
 		return placement
 
-	placement.entranceOrigin += placement.entranceNormal * PHASE_DOOR_SURFACE_OFFSET
-	placement.exitOrigin += placement.exitNormal * PHASE_DOOR_SURFACE_OFFSET
-	placement.entrancePlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, placement.entranceOrigin, placement.entranceNormal )
-	placement.exitPlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, placement.exitOrigin, placement.exitNormal )
-	placement.failure = "ENTRANCE BLOCKED"
-	if ( !PhaseDoor_IsPlayerExitClear( owner, placement.entrancePlayerOrigin ) )
+	vector ornull entrancePoint = PhaseDoor_GetClearPortalOrigin( owner, placement.entranceOrigin, placement.entranceNormal, placement.entranceParent )
+	if ( entrancePoint == null )
 	{
-		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.entranceOrigin, placement.entranceNormal, placement.entranceParent )
-		if ( corrected == null ) return placement
-		expect vector( corrected )
-		placement.entranceOrigin = corrected
-		placement.entrancePlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, corrected, placement.entranceNormal )
+		placement.failure = "ENTRANCE BLOCKED"
+		return placement
 	}
-	placement.failure = "EXIT BLOCKED"
-	if ( !PhaseDoor_IsPlayerExitClear( owner, placement.exitPlayerOrigin ) )
-	{
-		vector ornull corrected = PhaseDoor_AdjustClearance( owner, placement.exitOrigin, placement.exitNormal, placement.exitParent )
-		if ( corrected == null ) return placement
-		expect vector( corrected )
-		placement.exitOrigin = corrected
-		placement.exitPlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, corrected, placement.exitNormal )
-	}
+	expect vector( entrancePoint )
+	placement.entranceOrigin = entrancePoint
+	placement.entrancePlayerOrigin = PhaseDoor_GetPlayerExitOrigin( owner, entrancePoint, placement.entranceNormal )
 	if ( Distance( placement.entranceOrigin, placement.exitOrigin ) > PHASE_DOOR_WALL_THICKNESS_MAX + 2.0 * PHASE_DOOR_SURFACE_OFFSET )
 	{
 		placement.failure = "TOO DEEP"
 		return placement
 	}
 	placement.failure = "UNSAFE EXIT"
-	if ( !PhaseDoor_IsPlayableExit( owner, placement.exitPlayerOrigin ) || !PhaseDoor_IsPlayableExit( owner, placement.entrancePlayerOrigin ) )
+	if ( !PhaseDoor_IsPlayableExit( owner, placement.entrancePlayerOrigin ) )
 		return placement
 	placement.success = true
 	placement.failure = ""
@@ -573,8 +567,12 @@ float function PhaseDoor_GetPropExitDistance( entity surface, vector start, vect
 	return max( 0.0, exitDistance )
 }
 
-vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, vector normal, entity surface )
+vector ornull function PhaseDoor_GetClearPortalOrigin( entity player, vector hit, vector normal, entity surface )
 {
+	vector origin = hit + normal * PHASE_DOOR_SURFACE_OFFSET
+	if ( PhaseDoor_IsPlayerExitClear( player, PhaseDoor_GetPlayerExitOrigin( player, origin, normal ), origin ) )
+		return origin
+
 	// Slide along this face only. A clear hull on the far side of a
 	// corner is not a usable correction for this portal.
 	vector angles = VectorToAngles( normal )
@@ -593,7 +591,7 @@ vector ornull function PhaseDoor_AdjustClearance( entity player, vector origin, 
 				continue
 			vector corrected = face.endPos + normal * PHASE_DOOR_SURFACE_OFFSET
 			vector target = PhaseDoor_GetPlayerExitOrigin( player, corrected, normal )
-			if ( PhaseDoor_IsPlayerExitClear( player, target ) && PhaseDoor_IsPlayerBeyondSurface( player, target, corrected, normal ) )
+			if ( PhaseDoor_IsPlayerExitClear( player, target, corrected ) && PhaseDoor_IsPlayerBeyondSurface( player, target, corrected, normal ) )
 				return corrected
 		}
 	}
@@ -613,13 +611,25 @@ vector function PhaseDoor_GetPlayerExitOrigin( entity player, vector portalOrigi
 	return portalOrigin + normal * max( ceiling ? 97.0 : 25.0, extent ) + offset
 }
 
-bool function PhaseDoor_IsPlayerExitClear( entity player, vector origin )
+bool function PhaseDoor_IsPlayerExitClear( entity player, vector origin, vector ornull portal = null )
 {
+	vector mins = player.GetBoundingMins()
+	vector maxs = player.GetBoundingMaxs()
+	if ( portal != null )
+	{
+		expect vector( portal )
+		// An oblique shot can clear a corner while the normal offset puts
+		// the entire hull across a second wall. Keep it on this face.
+		TraceResults path = TraceLine( portal, origin + (mins + maxs) * 0.5, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		if ( path.startSolid || path.allSolid || path.fraction < 1.0 )
+			return false
+	}
+
 	TraceResults hullTrace = TraceHull(
 		origin,
 		origin + <0, 0, 0.25>,
-		player.GetBoundingMins(),
-		player.GetBoundingMaxs(),
+		mins,
+		maxs,
 		player,
 		TRACE_MASK_PLAYERSOLID,
 		TRACE_COLLISION_GROUP_PLAYER )
@@ -645,20 +655,51 @@ float function PhaseDoor_HullDistance( entity player, vector offset, vector norm
 }
 
 #if SERVER
+bool function PhaseDoor_IsWorldBlocked( TraceResults path )
+{
+	// BSP collision can have no hit entity. A movable obstacle is not a sealed wall.
+	return (path.startSolid || path.allSolid || path.fraction < 1.0) && (!IsValid( path.hitEnt ) || path.hitEnt.IsWorld())
+}
+
 bool function PhaseDoor_IsSealedLanding( entity player, vector feet )
 {
-	// Look on this storey only. Unmeshed areas still use the hull and blocker checks.
+	// Look on this storey only and allow a step up.
 	vector ornull walkable = NavMesh_ClampPointForHullWithExtents( feet, HULL_HUMAN, <256,256,24> )
-	if ( walkable == null )
-		return false
-	expect vector( walkable )
-	if ( DistanceSqr( feet, walkable ) < 16.0 )
-		return false
+	vector mins = player.GetBoundingMins()
+	vector maxs = player.GetBoundingMaxs()
+	float height = maxs.z - mins.z
+	mins.z += 18.0
+	if ( walkable != null )
+	{
+		expect vector( walkable )
+		if ( DistanceSqr( feet, walkable ) < 16.0 )
+			return false
 
-	// Allow a step up. A player or a movable obstacle is not a wall.
-	vector mins = player.GetBoundingMins() + <0,0,18>
-	TraceResults path = TraceHull( feet, walkable, mins, player.GetBoundingMaxs(), player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-	return (path.startSolid || path.allSolid || path.fraction < 1.0) && IsValid( path.hitEnt ) && path.hitEnt.IsWorld()
+		return PhaseDoor_IsWorldBlocked( TraceHull( feet, walkable, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER ) )
+	}
+
+	// Without navigation, check for room to walk or climb out. Only
+	// probe above the player if every way out at ground level is shut.
+	if ( PhaseDoor_CanMoveFromLanding( player, feet, mins, maxs ) )
+		return false
+	TraceResults up = TraceHull( feet, feet + <0,0,1> * (2.0 * height), mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+	if ( !PhaseDoor_IsWorldBlocked( up ) )
+		return false
+	if ( up.endPos.z - feet.z <= 18.0 )
+		return true
+	return !PhaseDoor_CanMoveFromLanding( player, up.endPos - <0,0,1>, mins, maxs )
+}
+
+bool function PhaseDoor_CanMoveFromLanding( entity player, vector origin, vector mins, vector maxs )
+{
+	float width = maxs.x - mins.x
+	foreach ( vector dir in [ <1,0,0>, <-1,0,0>, <0,1,0>, <0,-1,0>, <1,1,0>, <1,-1,0>, <-1,1,0>, <-1,-1,0> ] )
+	{
+		vector end = origin + Normalize( dir ) * width
+		if ( !PhaseDoor_IsWorldBlocked( TraceHull( origin, end, mins, maxs, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER ) ) )
+			return true
+	}
+	return false
 }
 #endif
 
@@ -1093,7 +1134,7 @@ void function PhaseDoor_TeleportPlayer( entity trigger, entity player, bool from
 	if ( !IsValid( data.pairedTrigger ) )
 		return
 	vector target = PhaseDoor_GetPlayerExitOrigin( player, data.destinationPortalOrigin, data.destinationNormal )
-	if ( !PhaseDoor_IsPlayerExitClear( player, target ) || !PhaseDoor_IsPlayableExit( player, target ) )
+	if ( !PhaseDoor_IsPlayerExitClear( player, target, data.destinationPortalOrigin ) || !PhaseDoor_IsPlayableExit( player, target ) )
 		return
 
 	vector oldOrigin = player.GetOrigin()
@@ -1111,7 +1152,7 @@ void function PhaseDoor_TeleportPlayer( entity trigger, entity player, bool from
 	bool moved = PutPlayerInSafeSpot( player, null, null, target, target )
 	vector actual = player.GetOrigin()
 	bool onExitSide = PhaseDoor_IsPlayerBeyondSurface( player, actual, data.destinationPortalOrigin, data.destinationNormal )
-	if ( !moved || !onExitSide || Distance( actual, target ) > 32.0 || !PhaseDoor_IsPlayerExitClear( player, actual ) || !PhaseDoor_IsPlayableExit( player, actual ) )
+	if ( !moved || !onExitSide || Distance( actual, target ) > 32.0 || !PhaseDoor_IsPlayerExitClear( player, actual, data.destinationPortalOrigin ) || !PhaseDoor_IsPlayableExit( player, actual ) )
 	{
 		player.SetAbsOrigin( oldOrigin )
 		player.SetVelocity( oldVelocity )
