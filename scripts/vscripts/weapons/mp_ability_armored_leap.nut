@@ -33,6 +33,7 @@ global function ClientCallback_TryPickupCastleWall
 #endif
 
 #if CLIENT
+global function CastleWall_TryDestroy
 global function ServerToClient_ArmoredLeap_AirLaunchComplete
 global function ServerToClient_ArmoredLeap_GroundDiveComplete
 global function ServerToClient_ArmoredLeapComplete
@@ -650,10 +651,8 @@ void function MpAbilityArmoredLeap_Init()
 	#endif
 
 	#if CLIENT
-		AddConCommandCallback( "+scriptCommand5", OnCharacterButtonPressed )
 		file.colorCorrection = ColorCorrection_Register( "materials/correction/ability_hunt_mode.raw_hdr" ) //This is BH's - Try to determine how to make a new one in the tool again.
 
-		AddCallback_UseEntGainFocus( CastleWall_OnGainFocus )
 		AddCallback_UseEntLoseFocus( CastleWall_OnLoseFocus )
 
 		AddCreateCallback( "prop_script", CastleWall_OnPropScriptCreated )
@@ -955,7 +954,9 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 		//State - START//
 		if ( !GetArmoredLeapUseCode() )
 		{
-			mover = CreateScriptMover_NEW( ARMORED_LEAP_MOVER_SCRIPTNAME, player.GetOrigin(), player.GetAngles() )
+			// The orbit camera follows the mover while the leap animation is active.
+			vector facing = player.Player_GetWorldViewAngles()
+			mover = CreateScriptMover_NEW( ARMORED_LEAP_MOVER_SCRIPTNAME, player.GetOrigin(), <0, facing.y, 0> )
 		}
 
 		#if DEVELOPER
@@ -984,13 +985,10 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 			//player.SetTrackEntityOffsetDistance( 100 )
 			//player.SetTrackEntityOffsetHeight( 5 )
 			player.SetTrackEntityShouldViewAnglesFollowTrackedEntity( true )
+			if ( !GetArmoredLeapUseCode() )
+				player.SetParent( mover, "REF", false )
 			player.SnapEyeAngles( oldFacing )
 		}
-
-		//DebugDrawAngles( mover.GetOrigin(), mover.GetAngles(), 15 )
-		//DebugDrawAngles( player.GetOrigin(), VectorToAngles( player.GetViewVector() ) , 15 )
-		if ( !GetArmoredLeapUseCode() )
-			player.SetParent( mover, "REF", false )
 
 		if ( GetArmoredLeapUseCode() )
 			player.DisableMantle()
@@ -1003,11 +1001,16 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 			{
 				#if SERVER
 					//// --- end 3rd person ---
-					{}
+					if ( player.Anim_IsActive() && player.GetCurrentSequenceName().tostring().find( "newcastle_ult" ) >= 0 )
+						player.Anim_Stop()
 					player.ClearTrackEntitySettings()
 
-					if ( !GetArmoredLeapUseCode() )
+					if ( IsValid( mover ) && player.GetParent() == mover )
+					{
+						vector facing = player.EyeAngles()
 						player.ClearParent()
+						player.SnapEyeAngles( facing )
+					}
 
 					if ( GetArmoredLeapUseCode() )
 						player.EnableMantle()
@@ -1201,8 +1204,8 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 		}
 		else
 		{
-			#if CLIENT
-			{} //Dash Start State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_grd_start" )
 			#endif
 			waitthread ArmoredLeap_LaunchPrep_Thread( player, endPoint, airPoint, ARMORED_LEAP_LAUNCH_DASH_CROUCH_TIME )
 		}
@@ -1289,8 +1292,8 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 		}
 		else
 		{
-			#if CLIENT
-			{} //Air Hover State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_air_hover" )
 			#endif
 
 			#if SERVER
@@ -1315,7 +1318,11 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 			HolsterAndDisableWeapons( player )
 
 			if ( !GetArmoredLeapUseCode() )
-				player.SetParent( mover, "REF", false ) //return to mover-control for Slam
+			{
+				vector facing = player.EyeAngles()
+				player.SetParent( mover, "REF", false )
+				player.SnapEyeAngles( facing )
+			}
 		#endif
 		isHoverSlam = true
 	}
@@ -1340,14 +1347,14 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 	{
 		if( inDashRange )
 		{
-			#if CLIENT
-			{} //Dash State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_grd_dash" )
 			#endif
 		}
 		else
 		{
-			#if CLIENT
-			{} //Slam State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ult_air_dive" )
 			#endif
 		}
 	}
@@ -1400,14 +1407,14 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 	//Set the Slam Animation State//
 		if( inDashRange ) //dist <= ARMORED_LEAP_DASH_RANGE_MAX && visionTrace.fraction == 1 && distZ < ARMORED_LEAP_DASH_HEIGHT_LIMIT && player.IsOnGround() )
 		{
-			#if CLIENT
-			{} //Dash End State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_grd_end" )
 			#endif
 		}
 		else
 		{
-			#if CLIENT
-			{} //Air End State
+			#if SERVER
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_air_end" )
 			#endif
 		}
 	}
@@ -1421,7 +1428,7 @@ void function ArmoredLeap_Master_Thread( entity player, vector endPoint, vector 
 		if ( !GetArmoredLeapUseCode() )
 		{
 			player.ClearParent()
-
+			player.SnapEyeAngles( finalAngles )
 			WaitFrame()
 		}
 
@@ -1597,6 +1604,15 @@ void function ArmoredLeap_UpdateLKP_Thread( entity player, vector airPoint, vect
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////       ARMORED LEAP MOVEMENT PHASES      ////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#if SERVER
+void function ArmoredLeap_PlayAnimation( entity player, string sequence )
+{
+	// The script mover supplies the displacement, including during the dive.
+	player.Anim_Play( sequence )
+	player.Anim_DisableUpdatePosition()
+}
+#endif
 
 void function ArmoredLeap_LaunchPrep_Thread( entity player, vector endPoint, vector airPoint, float crouchTime )
 {
@@ -1780,6 +1796,9 @@ void function ArmoredLeap_LaunchToAirPosition( entity player, entity mover, vect
 	}
 	else
 	{
+		#if SERVER
+		ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_air_start" )
+		#endif
 		waitthread ArmoredLeap_LaunchPrep_Thread( player, endPoint, airPoint, ARMORED_LEAP_LAUNCH_CROUCH_TIME )
 
 		if ( !IsValid( player ) )
@@ -1809,7 +1828,8 @@ void function ArmoredLeap_LaunchToAirPosition( entity player, entity mover, vect
 
 		Player_LerpTrackDistance( player, ARMORED_LEAP_INITIAL_CAMERA_DIST, ARMORED_LEAP_AIR_CAMERA_DIST, lerpTime, THIRD_PERSON_CAMERA_LERP_MODE_EXPONENTIAL )
 		Player_LerpTrackHeight( player, ARMORED_LEAP_INITIAL_CAMERA_HEIGHT, ARMORED_LEAP_AIR_CAMERA_HEIGHT, lerpTime, THIRD_PERSON_CAMERA_LERP_MODE_EXPONENTIAL )
-		{}
+		if ( !GetArmoredLeapUseCode() )
+			ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_air_up" )
 
 		#if DEVELOPER
 			if ( DEBUG_CAMERA_LERP )
@@ -1850,6 +1870,9 @@ void function ArmoredLeap_LaunchToAirPosition( entity player, entity mover, vect
 			if( dist < ARMORED_LEAP_AIRPOS_CHECK_RANGE * 2 && !isAtHoverDist )
 			{
 				isAtHoverDist = true
+				#if SERVER
+				ArmoredLeap_PlayAnimation( player, "newcastle_ultimate_air_hover" )
+				#endif
 			}
 
 			endPoint = ArmoredLeap_GetUpdatedLKP( player, airPoint, endPoint ) //Updates LKP & endPoint
@@ -7895,22 +7918,14 @@ void function CastleWall_PlayPickupAnimAndDissolveAfter( entity castleWall )
 
 #if CLIENT
 ////COVER WALL PICKUP///
-void function OnCharacterButtonPressed( entity player )
+bool function CastleWall_TryDestroy( entity player )
 {
 	entity useEnt = player.GetUsePromptEntity()
-	if ( !IsValid( useEnt ) || useEnt.GetScriptName() != ARMORED_LEAP_SHIELD_ANCHOR_SCRIPTNAME )
-		return
-
-	int playerTeam = player.GetTeam()
-	int entTeam = useEnt.GetTeam()
-
-	if ( !IsFriendlyTeam( entTeam, playerTeam ) )
-		return
-
-	//float useTime = useEnt.GetCreationTime()
-	CustomUsePrompt_SetLastUsedTime( Time() )
+	if ( !IsValid( useEnt ) || !IsCastleWallEnt( useEnt ) || !CastleWall_CanUse( player, useEnt ) )
+		return false
 
 	LegendServerCall_Send_Entity( "ClientCallback_TryPickupCastleWall", useEnt )
+	return true
 }
 
 void function CastleWall_OnPropScriptCreated( entity ent )
@@ -7999,47 +8014,21 @@ void function TrackCastleWallEnergizedState_Thread( entity ent )
 
 void function CastleWall_OnPropScriptDestroyed( entity ent )
 {
-	if ( !IsValid( ent ) )
-		return
-
-	if ( ent.GetScriptName() == ARMORED_LEAP_SHIELD_ANCHOR_SCRIPTNAME )
-	{
-		CustomUsePrompt_ClearForEntity( ent )
-	}
+	if ( ent in file.castleWallHighlightFocus )
+		delete file.castleWallHighlightFocus[ent]
 }
 
 string function CastleWall_UseTextOverride( entity ent )
 {
 	entity player = GetLocalViewPlayer()
-	int playerTeam = player.GetTeam()
-
-	if ( !CastleWall_CanUse( player, ent ) )
-	{
-		CustomUsePrompt_Hide()
-
-		if( ent in file.castleWallHighlightFocus )
-			delete file.castleWallHighlightFocus[ent]
-	}
-	else if ( IsFriendlyTeam( ent.GetTeam(), playerTeam ) )
-	{
-		CustomUsePrompt_Show( ent )
-		CustomUsePrompt_SetSourcePos( ent.GetOrigin() + < 0, 0, -5 > )
-
-		CustomUsePrompt_SetText( Localize("#NEWCASTLE_CASTLE_WALL_DYNAMIC_DESTROY") )
-		//CustomUsePrompt_SetHintImage( $"rui/hud/character_abilities/rampart_cover_destroy" )
-		CustomUsePrompt_SetHintImage( $"" )
-		CustomUsePrompt_SetLineColor( <1.0, 0.5, 0.0> )
-
-		file.castleWallHighlightFocus[ ent ] <- true
-
-		if ( PlayerIsInADS( player ) )
-			CustomUsePrompt_ShowSourcePos( false )
-		else
-			CustomUsePrompt_ShowSourcePos( true )
-	}
+	bool showPrompt = CastleWall_CanUse( player, ent )
+	if ( showPrompt )
+		file.castleWallHighlightFocus[ent] <- true
+	else if ( ent in file.castleWallHighlightFocus )
+		delete file.castleWallHighlightFocus[ent]
 
 	ManageHighlightEntity( ent )
-	return ""
+	return showPrompt ? "#NEWCASTLE_CASTLE_WALL_DYNAMIC_DESTROY" : ""
 }
 #endif //CLIENT
 
@@ -8060,17 +8049,6 @@ bool function CastleWall_EntityShouldBeHighlighted( entity target )
 }
 
 #if CLIENT
-void function CastleWall_OnGainFocus( entity ent )
-{
-	if ( !IsValid( ent ) )
-		return
-
-	if ( ent.GetScriptName() == ARMORED_LEAP_SHIELD_ANCHOR_SCRIPTNAME )
-	{
-		CustomUsePrompt_Show( ent )
-	}
-}
-
 void function CastleWall_OnLoseFocus( entity ent )
 {
 	if ( IsValid( ent ) )
@@ -8083,8 +8061,6 @@ void function CastleWall_OnLoseFocus( entity ent )
 			ManageHighlightEntity( ent )
 		}
 	}
-
-	CustomUsePrompt_ClearForAny()
 }
 #endif //CLIENT
 

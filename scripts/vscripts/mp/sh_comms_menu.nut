@@ -165,6 +165,10 @@ void function CommsMenu_Shutdown( bool makeSound )
 
 void function ChatMenuButton_Down( entity player )
 {
+	// The wall action and quick chat share the character action button.
+	if ( CastleWall_TryDestroy( player ) )
+		return
+
 	if ( !CommsMenu_CanUseMenu( player ) )
 		return
 
