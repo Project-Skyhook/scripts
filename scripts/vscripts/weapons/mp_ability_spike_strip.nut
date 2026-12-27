@@ -32,6 +32,7 @@ const asset SPIKE_STRIP_SPIKE_CORE_ACTIVE = $"mdl/fx/ferrofluid_tac_spike_core_0
 const asset SPIKE_STRIP_CORE_DORMANT_FX = $"P_ferro_spike_main"
 const asset SPIKE_STRIP_CORE_ACTIVE_FX = $"P_ferro_spike_main_active"
 const asset SPIKE_STRIP_SPIKE_FX = $"P_EMPTY_ferro"
+const asset SPIKE_STRIP_ORB_1P_FX = $"P_ferro_tac_orb_init"
 const asset SPIKE_STRIP_ORB_IDLE_3P_FX = $"P_ferro_tac_orb_idle_3p"
 
 //Sounds
@@ -166,6 +167,7 @@ void function MpAbilitySpikeStrip_Init()
 	PrecacheParticleSystem( SPIKE_STRIP_CORE_DORMANT_FX )
 	PrecacheParticleSystem( SPIKE_STRIP_CORE_ACTIVE_FX )
 	PrecacheParticleSystem( SPIKE_STRIP_SPIKE_FX )
+	PrecacheParticleSystem( SPIKE_STRIP_ORB_1P_FX )
 	PrecacheParticleSystem( SPIKE_STRIP_ORB_IDLE_3P_FX )
 	PrecacheImpactEffectTable( SPIKE_STRIP_EXPLOSION_IMPACT_TABLE )
 	RegisterSignal( KILL_CLIENT_THREAD_SIGNAL )
@@ -238,13 +240,18 @@ float function GetTriggerRadius( entity player )
 
 void function OnWeaponActivate_ability_spike_strip( entity weapon )
 {
+	#if CLIENT
+		entity owner = weapon.GetOwner()
+		if ( IsValid( owner ) && owner == GetLocalViewPlayer() )
+			thread WeaponActive_Client( owner, weapon )
+	#endif
 }
 
 void function OnWeaponDeactivate_ability_spike_strip( entity weapon )
 {
+	Grenade_OnWeaponDeactivate( weapon )
 	#if CLIENT
-		if( weapon.GetOwner() == GetLocalViewPlayer() )
-			weapon.Signal( KILL_CLIENT_THREAD_SIGNAL )
+		weapon.Signal( KILL_CLIENT_THREAD_SIGNAL )
 	#endif
 	#if SERVER
 	{
@@ -1834,10 +1841,29 @@ void function OnClientAnimEvent_ability_spike_strip( entity weapon, string name 
 
 void function WeaponActive_Client( entity owner, entity weapon )
 {
+	weapon.Signal( KILL_CLIENT_THREAD_SIGNAL )
 	EndSignal( weapon, KILL_CLIENT_THREAD_SIGNAL )
 	EndSignal( weapon, "OnDestroy" )
 	EndSignal( owner, "OnDestroy" )
 
+	// Keep the same orb through draw, hold and sprint, even when a blend skips frame zero.
+	entity viewmodel = weapon.GetWeaponViewmodel()
+	while ( !IsValid( viewmodel ) || viewmodel.LookupAttachment( "L_PROPABILITY" ) <= 0 )
+	{
+		WaitFrame()
+		viewmodel = weapon.GetWeaponViewmodel()
+	}
+
+	EndSignal( viewmodel, "OnDestroy" )
+	int orb = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( SPIKE_STRIP_ORB_1P_FX ), FX_PATTACH_POINT_FOLLOW, viewmodel.LookupAttachment( "L_PROPABILITY" ) )
+	OnThreadEnd(
+		function() : ( orb )
+		{
+			if ( EffectDoesExist( orb ) )
+				EffectStop( orb, true, false )
+		}
+	)
+	WaitForever()
 }
 
 entity function SpikeStripCreatePlacementProxy( asset modelName )

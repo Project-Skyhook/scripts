@@ -20,7 +20,6 @@
 	"OnWeaponPrimaryAttack" "OnWeaponPrimaryAttack_ability_spike_strip"
 	"OnWeaponTossReleaseAnimEvent" "OnWeaponTossReleaseAnimEvent_ability_spike_strip"
 	"OnWeaponTossPrep" "Grenade_OnWeaponTossPrep"
-	"OnWeaponDeactivate" "Grenade_OnWeaponDeactivate"
 	"OnProjectileCollision" "OnProjectileCollision_ability_spike_strip"
 	"OnWeaponRegenEnd" "OnWeaponRegenEndGeneric"
 	"OnClientAnimEvent" "OnClientAnimEvent_ability_spike_strip"
