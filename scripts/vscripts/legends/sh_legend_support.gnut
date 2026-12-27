@@ -494,7 +494,6 @@ global const int WEAPON_INVENTORY_SLOT_PRIMARY_COUNT_MAIN = 2
 global function SetTempshieldHealth
 global function AbsorbTempshieldDamage
 global function SetPlayerOverheatState
-global function SetInfiniteAmmoForPlayer
 global function Player_DisableWeaponTypes
 global function Player_EnableWeaponTypes
 global function AddCallback_OnPlayerOverheat
@@ -3099,21 +3098,6 @@ void function WeaponHeat_Think( entity player )
 void function AddCallback_OnPlayerOverheat( void functionref( entity, entity ) callbackFunc )
 {
 	heat21.overheatCallbacks.append( callbackFunc )
-}
-
-// Ballistic's ultimate: reloading does not cost ammo while it lasts.
-bool function SetInfiniteAmmoForPlayer( entity player, bool infiniteAmmo, array<string> exceptTags = [], bool removeOnDrop = true, bool applyImmediately = false, bool forceApply = false )
-{
-	if ( !IsValid( player ) || !player.IsPlayer() || InfiniteAmmoEnabled() )
-		return false
-	foreach ( weapon in SURVIVAL_GetPrimaryWeaponsIncludingSling( player ) )
-	{
-		if ( infiniteAmmo && weapon.HasMod( "survival_finite_ammo" ) )
-			weapon.RemoveMod( "survival_finite_ammo" )
-		else if ( !infiniteAmmo && !weapon.HasMod( "survival_finite_ammo" ) )
-			weapon.AddMod( "survival_finite_ammo" )
-	}
-	return infiniteAmmo
 }
 
 // Only all weapons can be locked at once here.

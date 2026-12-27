@@ -1166,9 +1166,9 @@ var function CreateCockpitRui( asset ruiAsset, int sortKey = 0 )
 	return rui
 }
 
-var function CreateCockpitPostFXRui( asset ruiAsset, int sortKey = 0 )
+var function CreateCockpitPostFXRui( asset ruiAsset, int sortKey = 0, var topology = null )
 {
-	var rui = RuiCreate( ruiAsset, clGlobal.topoFullscreenHud, GetHudDrawGroup( RUI_DRAW_POSTEFFECTS ), sortKey )
+	var rui = RuiCreate( ruiAsset, topology != null ? topology : clGlobal.topoFullscreenHud, GetHudDrawGroup( RUI_DRAW_POSTEFFECTS ), sortKey )
 	InitHUDRui( rui, RUI_PERMANENT )
 	return rui
 }

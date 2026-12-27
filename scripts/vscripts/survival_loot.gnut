@@ -1662,13 +1662,12 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 		}
 	}
 
-	if ( !InfiniteAmmoEnabled() )
+	array<string> validWeaponMods = GetWeaponMods_Global( newEquipData.baseWeapon )
+	if ( !InfiniteAmmoEnabled() && validWeaponMods.contains( "survival_finite_ammo" ) )
 		mods.append( "survival_finite_ammo" )
 
 	foreach ( possibleHopupMod in newEquipData.baseMods )
 		ApplyDefaultToggledMods( newEquipData.baseWeapon, possibleHopupMod, mods )
-
-	array<string> validWeaponMods = GetWeaponMods_Global( newEquipData.baseWeapon )
 
 	// Auto-pickup suitable attachments from inventory
 	if ( !mods.contains( "gold" ) && !WeaponLootRefIsLockedSet( newEquip ) )

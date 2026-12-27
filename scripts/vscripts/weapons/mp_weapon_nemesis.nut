@@ -87,7 +87,7 @@ void function Nemesis_PublishCharge( entity weapon, float charge )
 {
 	int quantized = int( clamp( charge, 0.0, 1.0 ) * float( NEMESIS_CHARGE_Q ) + 0.5 )
 	weapon.SetScriptInt0( quantized )
-	// 18 attachment entries + 13 heat states fit the native 31-mod mask, a cold gun has none.
+	// 17 attachments, Tempest and 13 heat states fit the native 31-mod mask, a cold gun has none.
 	// The replicated charge remains continuous for the RUI and audio.
 	int stage = quantized * 13 / NEMESIS_CHARGE_Q
 	string required = stage > 0 ? NEMESIS_HEAT_PREFIX + string( stage ) : ""

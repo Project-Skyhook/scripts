@@ -43,6 +43,7 @@ struct
 
 	#if CLIENT
 		var slingPassiveRui
+		var slingTopology
 	#endif
 } file
 
@@ -220,7 +221,7 @@ void function GivePlayerSlingWeaponByRef( entity player, string ref, bool should
 
 	LootData data = SURVIVAL_Loot_GetLootDataByRef( slingRef )
 	array<string> mods = clone data.baseMods
-	if ( !InfiniteAmmoEnabled() )
+	if ( !InfiniteAmmoEnabled() && GetWeaponMods_Global( baseRef ).contains( "survival_finite_ammo" ) )
 		mods.append( "survival_finite_ammo" )
 
 	entity oldWeapon = GetPlayerSlingWeapon( player )
@@ -310,7 +311,7 @@ void function ClientCallback_Sur_SlingToMainWeaponSlot( entity player, int slot 
 		if ( SURVIVAL_Loot_IsRefValid( slingRef ) )
 		{
 			array<string> mods = clone SURVIVAL_Loot_GetLootDataByRef( slingRef ).baseMods
-			if ( !InfiniteAmmoEnabled() )
+			if ( !InfiniteAmmoEnabled() && GetWeaponMods_Global( slingRef ).contains( "survival_finite_ammo" ) )
 				mods.append( "survival_finite_ammo" )
 			entity weapon = player.GiveWeapon( slingRef, slot, mods )
 			ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
@@ -434,7 +435,11 @@ void function CreateSlingPassiveRui_Internal( entity player )
 		return
 
 	if( file.slingPassiveRui == null )
-		file.slingPassiveRui = CreateCockpitPostFXRui( $"ui/gunzerker_tactical.rpak", HUD_Z_BASE )
+	{
+		UISize screen = GetScreenSize()
+		file.slingTopology = RuiTopology_CreatePlane( <0, 0, 0>, <screen.width, 0, 0>, <0, screen.height, 0>, false )
+		file.slingPassiveRui = CreateCockpitPostFXRui( $"ui/gunzerker_tactical.rpak", HUD_Z_BASE, file.slingTopology )
+	}
 
 	InitSlingPassiveRui( player )
 	UpdateSlingPassiveRui( player )
@@ -450,6 +455,8 @@ void function DestroySlingPassiveRui( entity player )
 		{
 			RuiDestroyIfAlive( file.slingPassiveRui )
 			file.slingPassiveRui = null
+			RuiTopology_Destroy( file.slingTopology )
+			file.slingTopology = null
 		}
 	}
 }
@@ -463,8 +470,21 @@ void function TrackSlingRui( entity player )
 
 	entity cachedSlingWeapon = GetPlayerSlingWeapon( player )
 	bool cachedUlt = IsBallisticUltActive( player )
+	UISize screen
+	bool raised = false
 	while ( file.slingPassiveRui != null && IsValid( player ) )
 	{
+		// The Tempest bonus text occupies the normal sling nameplate position.
+		UISize current = GetScreenSize()
+		bool showBonus = DoesPlayerHaveAutoLoaderBuff( player )
+		if ( current.width != screen.width || current.height != screen.height || raised != showBonus )
+		{
+			screen = current
+			raised = showBonus
+			float offset = raised ? -0.06 * screen.height : 0.0
+			RuiTopology_UpdatePos( file.slingTopology, <0, offset, 0>, <screen.width, 0, 0>, <0, screen.height, 0> )
+		}
+
 		entity slingWeapon = GetPlayerSlingWeapon( player )
 		bool inUlt = IsBallisticUltActive( player )
 		if ( slingWeapon != cachedSlingWeapon || inUlt != cachedUlt )
@@ -516,10 +536,10 @@ void function UpdateSlingPassiveRui( entity player )
 			backgroundColor = ammoColor
 		}
 
-		if ( inUlt || data.tier > 2 )
+		if ( data.tier == eLootTier.LEGENDARY )
 		{
 			ammoColor = <1, 0.91765, 0.15294>
-			backgroundColor = SrgbToLinear( ammoColor )
+			backgroundColor = ammoColor
 		}
 
 		RuiSetImage( file.slingPassiveRui, "weaponIcon", data.hudIcon )

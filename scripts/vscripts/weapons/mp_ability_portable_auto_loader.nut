@@ -1,6 +1,9 @@
 global function MpAbilityPortableAutoLoader_Init
 global function IsBallisticUltActive
 global function DoesPlayerHaveAutoLoaderBuff
+#if CLIENT
+global function OnPrimaryWeaponStatusUpdate_FastReloadIcon
+#endif
 global function OnWeaponAttemptOffhandSwitch_portableAutoLoader
 global function OnWeaponTossReleaseAnimEvent_ability_portable_auto_loader
 global function OnWeaponActivate_ability_portable_auto_loader
@@ -177,8 +180,10 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 	}
 
 	OnThreadEnd(
-		function() : ( player, team )
+		function() : ( player, team, weapon )
 		{
+			if ( IsValid( weapon ) )
+				StatusEffect_StopAllOfType( weapon, eStatusEffect.simple_timer )
 			EmitSoundOnEntityOnlyToPlayer( player, player, BALLISTIC_ULT_DEACTIVATED_1P )
 			EmitSoundOnEntityToTeamExceptPlayer( player, BALLISTIC_ULT_DEACTIVATED_3P_FRIENDLY, team, player )
 			EmitSoundOnEntityToEnemies( player, BALLISTIC_ULT_DEACTIVATED_3P_ENEMY, team )
@@ -221,8 +226,16 @@ void function AutoLoader_Deploy( entity player, entity weapon )
 
 	float timeRemainingOnUlt = StatusEffect_GetTimeRemaining( player, eStatusEffect.has_auto_loader )
 
+	float timerEnd = 0.0
 	while ( timeRemainingOnUlt > 0 )
 	{
+		// The ultimate icon reads simple_timer on the weapon, including extensions.
+		if ( Time() + timeRemainingOnUlt > timerEnd + 0.1 )
+		{
+			timerEnd = Time() + timeRemainingOnUlt
+			StatusEffect_StopAllOfType( weapon, eStatusEffect.simple_timer )
+			StatusEffect_AddTimed( weapon, eStatusEffect.simple_timer, 1.0, timeRemainingOnUlt, timeRemainingOnUlt )
+		}
 		array < entity > teammates = GetPlayerArrayOfTeam( player.GetTeam() )
 
 		foreach ( teammate in teammates )
@@ -324,6 +337,9 @@ void function ConvertSlingWeaponToGold( entity player )
 
 			if( !IsValid( newSlingWeapon ) )
 				return
+
+			if ( newSlingWeapon.UsesClipsForAmmo() )
+				newSlingWeapon.SetWeaponPrimaryClipCount( newSlingWeapon.GetWeaponPrimaryClipCountMax() )
 
 			bool hasEnergized = bool( GetWeaponInfoFileKeyField_GlobalInt_WithDefault( newSlingWeapon.GetWeaponClassName(), "has_energized", 0 ) )
 			if ( hasEnergized )
@@ -488,6 +504,33 @@ void function AutoLoader_CreatePlayerEffects( entity player )
 	WaitForever()
 }
 
+struct AutoLoaderReserve
+{
+	int count
+	bool finite
+}
+
+// Tempest uses the weapon's own reserve. An empty stockpile still blocks reloads
+// even when the engine is set to leave the reserve untouched.
+void function AutoLoader_BuffWeapon( entity weapon, table<entity, AutoLoaderReserve> reserves )
+{
+	if ( weapon in reserves || weapon.HasMod( "crate" ) )
+		return
+
+	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+	if ( data.tier == eLootTier.HEIRLOOM || data.lootTags.contains( "crate" ) || !GetWeaponMods_Global( weapon.GetWeaponClassName() ).contains( "auto_loader" ) )
+		return
+
+	AutoLoaderReserve reserve
+	reserve.count = weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
+	reserve.finite = weapon.HasMod( "survival_finite_ammo" )
+	reserves[weapon] <- reserve
+	if ( reserve.finite )
+		weapon.RemoveMod( "survival_finite_ammo" )
+	weapon.AddMod( "auto_loader" )
+	weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE ) )
+}
+
 void function AutoLoader_ApplyTeammateBuff_Think( entity ballisticPlayer, entity teammate, float buffTime )
 {
 	if ( !IsValid( ballisticPlayer ) )
@@ -517,16 +560,26 @@ void function AutoLoader_ApplyTeammateBuff_Think( entity ballisticPlayer, entity
 	fxHandle.SetOwner( teammate )
 	fxHandle.kv.VisibilityFlags = ENTITY_VISIBLE_TO_EVERYONE
 
-	if( !teammate.p.infiniteGameModeAmmo )
-		SetInfiniteAmmoForPlayer( teammate, true, ["crate"], true, true )
+	table<entity, AutoLoaderReserve> reserves
+	foreach ( weapon in SURVIVAL_GetPrimaryWeaponsIncludingSling( teammate ) )
+		AutoLoader_BuffWeapon( weapon, reserves )
 
 	PassByReferenceInt speedBoostHandle
 	speedBoostHandle.value = SE_INVALID_HANDLE
 
 	OnThreadEnd(
-		function() : ( teammate, fxHandle, ballisticPlayer, speedBoostHandle )
+		function() : ( teammate, fxHandle, ballisticPlayer, speedBoostHandle, reserves )
 		{
-			SetInfiniteAmmoForPlayer( teammate, false, ["crate"], true, true )
+			foreach ( weapon, reserve in reserves )
+			{
+				if ( IsValid( weapon ) && weapon.HasMod( "auto_loader" ) )
+				{
+					weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve.count )
+					weapon.RemoveMod( "auto_loader" )
+					if ( reserve.finite )
+						weapon.AddMod( "survival_finite_ammo" )
+				}
+			}
 
 			if ( IsValid( fxHandle ) )
 				EffectStop( fxHandle )
@@ -545,18 +598,10 @@ void function AutoLoader_ApplyTeammateBuff_Think( entity ballisticPlayer, entity
 				if( IsValid( teammate ) )
 					teammate.Signal( "AutoLoaderEnded" )
 			}
-
-			array<entity> primaryWeapons = SURVIVAL_GetPrimaryWeaponsIncludingSling( teammate )
-			foreach ( weapon in primaryWeapons )
-			{
-				if ( weapon.HasMod( "auto_loader" ) )
-				{
-					weapon.RemoveMod( "auto_loader" )
-				}
-			}
 		}
 	)
 
+	entity previousWeapon
 	while ( DoesPlayerHaveAutoLoaderBuff( teammate ) )
 	{
 		entity weapon = teammate.GetActiveWeapon( eActiveInventorySlot.mainHand )
@@ -565,16 +610,9 @@ void function AutoLoader_ApplyTeammateBuff_Think( entity ballisticPlayer, entity
 			bool isMountedTurret = weapon.GetWeaponClassName() == MOUNTED_TURRET_WEAPON_NAME
 
 			int weaponFlags = weapon.GetWeaponTypeFlags()
-			if ( !weapon.IsWeaponOffhand() && weaponFlags == WPT_PRIMARY && !isMountedTurret )
-			{
-				if ( !weapon.HasMod( "auto_loader" ) )
-				{
-					weapon.AddMod( "auto_loader" )
-
-					if ( !weapon.w.modsToRemoveOnDrop.contains( "auto_loader" ) )
-						weapon.w.modsToRemoveOnDrop.append( "auto_loader" )
-				}
-			}
+			if ( !weapon.IsWeaponOffhand() && (weaponFlags & WPT_PRIMARY) != 0 && !isMountedTurret && weapon != previousWeapon )
+				AutoLoader_BuffWeapon( weapon, reserves )
+			previousWeapon = weapon
 
 			if( speedBoostHandle.value == SE_INVALID_HANDLE && weapon.HasMod( "auto_loader" ) )
 			{
@@ -666,14 +704,14 @@ void function ApplyTimeIncreaseToUlt( entity victim, entity attacker, var damage
 #endif //SERVER
 
 #if CLIENT
-void function OnPrimaryWeaponStatusUpdate_FastReloadIcon( entity player, var weaponRui, bool turnOn )
+void function OnPrimaryWeaponStatusUpdate_FastReloadIcon( var weaponRui, int seconds )
 {
-	if( turnOn )
+	if ( seconds > 0 )
 	{
 		RuiSetBool( weaponRui, "showPassiveBonusIconAmmo", true )
 		RuiSetImage( weaponRui, "passiveBonusIconAmmo", $"rui/hud/ultimate_icons/ultimate_ballistic" )
 		RuiSetBool( weaponRui, "showUltimateBonusWeaponInfo", true )
-		RuiSetString( weaponRui, "ultimateBonusWeaponInfoText", Localize( "#MOD_FAST_RELOAD_NAME" ) )
+		RuiSetString( weaponRui, "ultimateBonusWeaponInfoText", Localize( "#MOD_FAST_RELOAD_NAME" ) + "   " + Localize( "#TIME_REMAINING_SECONDS", string( seconds ) ) )
 	}
 	else
 	{

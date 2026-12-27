@@ -134,7 +134,7 @@ bool function Car_TrySwap( entity player, entity weapon )
 		return false
 	file.nextSwap[player] <- Time() + 0.25
 
-	bool infinite = InfiniteAmmoEnabled()
+	bool infinite = InfiniteAmmoEnabled() || weapon.HasMod( "auto_loader" )
 	int oldPool = weapon.GetWeaponAmmoPoolType()
 	int newPool = eAmmoPoolType[ Car_GetAlternateAmmoRef( weapon ) ]
 	if ( !infinite && player.AmmoPool_GetCount( newPool ) <= 0 )
@@ -150,6 +150,13 @@ bool function Car_TrySwap( entity player, entity weapon )
 	array<string> available = GetWeaponMods_Global( newClass )
 	foreach ( string mod in oldMods )
 	{
+		// Tempest will register the replacement with its own reserve on equip.
+		if ( mod == "auto_loader" )
+		{
+			if ( !InfiniteAmmoEnabled() )
+				newMods.append( "survival_finite_ammo" )
+			continue
+		}
 		if ( mod == CAR_ALT_AMMO_MOD || mod == CAR_SWAP_RELOAD_MOD )
 			continue
 		if ( !available.contains( mod ) )
@@ -248,7 +255,7 @@ void function Car_ClearCompletedSwap( entity weapon )
 	{
 		entity owner = weapon.GetWeaponOwner()
 		bool loaded = weapon.GetWeaponPrimaryClipCount() > 0
-		bool exhausted = IsValid( owner ) && !InfiniteAmmoEnabled()
+		bool exhausted = IsValid( owner ) && !InfiniteAmmoEnabled() && !weapon.HasMod( "auto_loader" )
 			&& owner.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() ) <= 0
 		// A cancelled swap must not trap an empty CAR in the depleted pool.
 		// The monitor can then request the other available ammo type normally.
@@ -273,7 +280,7 @@ void function Car_Monitor( entity weapon )
 		{
 			if ( weapon.HasMod( CAR_SWAP_RELOAD_MOD ) )
 				player.ForceWeaponReload()
-			else if ( !InfiniteAmmoEnabled() && player.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() ) <= 0
+			else if ( !InfiniteAmmoEnabled() && !weapon.HasMod( "auto_loader" ) && player.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() ) <= 0
 				&& player.AmmoPool_GetCount( eAmmoPoolType[ Car_GetAlternateAmmoRef( weapon ) ] ) > 0 )
 				// The transaction destroys/deactivates this weapon. A child thread
 				// must own it so the monitor's EndSignal cannot cancel the grant.

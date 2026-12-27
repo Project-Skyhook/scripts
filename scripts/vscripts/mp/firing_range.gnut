@@ -1233,7 +1233,8 @@ void function FixWeapon(entity weapon)
 		switch(firingrange_infinite_ammo)
 		{
 			case 0:
-				if(!weapon.HasMod( "survival_finite_ammo" )) weapon.AddMod( "survival_finite_ammo")
+				if ( !weapon.HasMod( "survival_finite_ammo" ) && !weapon.HasMod( "auto_loader" ) && GetWeaponMods_Global( weapon.GetWeaponClassName() ).contains( "survival_finite_ammo" ) )
+					weapon.AddMod( "survival_finite_ammo" )
 				break
 			case 1:
 				weapon.SetWeaponPrimaryClipCount(weapon.GetWeaponPrimaryClipCountMax())

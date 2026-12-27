@@ -188,6 +188,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 	entity retainedPrimaryWeapon
 	string previousMods
 	bool visible = false
+	int tempestSeconds = 0
 	RuiSetBool( rui, "isVisible", false )
 	RuiSetBool( rui, "isTitan", false )
 	RuiSetBool( rui, "showButtonHints", ShouldShowButtonHints() )
@@ -195,7 +196,14 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 	while ( true )
 	{
 		entity player = GetLocalViewPlayer()
-		bool privateHud = IsArenaMode() || Arenas_UsesAddedWeaponHud( player )
+		bool tempest = IsValid( player ) && DoesPlayerHaveAutoLoaderBuff( player )
+		bool privateHud = IsArenaMode() || tempest || Arenas_UsesAddedWeaponHud( player )
+		int seconds = tempest ? maxint( 1, int( ceil( StatusEffect_GetTimeRemaining( player, eStatusEffect.has_auto_loader ) ) ) ) : 0
+		if ( tempestSeconds != seconds )
+		{
+			tempestSeconds = seconds
+			OnPrimaryWeaponStatusUpdate_FastReloadIcon( rui, seconds )
+		}
 		if ( stock != null )
 			RuiSetVisible( stock, !privateHud )
 		int state = GetGameState()

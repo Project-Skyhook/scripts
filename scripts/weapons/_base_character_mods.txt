@@ -2,5 +2,23 @@ WeaponData
 {
 	Mods
 	{
+		auto_loader
+		{
+			"uses_ammo_pool" "0"
+			"ammo_no_remove_from_stockpile" "1"
+			"ammo_stockpile_max" "250"
+			"reload_time" "*0.60"
+			"reload_time_late1" "*0.60"
+			"reload_time_late2" "*0.60"
+			"reload_time_late3" "*0.60"
+			"reload_time_late4" "*0.60"
+			"reload_time_late5" "*0.60"
+			"reloadempty_time" "*0.60"
+			"reloadempty_time_late1" "*0.60"
+			"reloadempty_time_late2" "*0.60"
+			"reloadempty_time_late3" "*0.60"
+			"reloadempty_time_late4" "*0.60"
+			"reloadempty_time_late5" "*0.60"
+		}
 	}
 }
