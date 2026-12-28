@@ -1239,7 +1239,7 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 		else
 			newWeapon1 = player.GiveWeapon_NoDeploy( weapon0ClassName, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon0Mods, false )
 
-		if ( IsValid( newWeapon1 ) && weapon0Ammo > 0 )
+		if ( IsValid( newWeapon1 ) && (weapon0Ammo > 0 || weapon0MateClip >= 0) )
 			newWeapon1.SetWeaponPrimaryClipCount( weapon0Ammo )
 		Akimbo_RestoreMate( player, newWeapon1, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon0MateClip )
 	}
@@ -1255,7 +1255,7 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 		else
 			newWeapon0 = player.GiveWeapon_NoDeploy( weapon1ClassName, WEAPON_INVENTORY_SLOT_PRIMARY_0, weapon1Mods, false )
 
-		if ( IsValid( newWeapon0 ) && weapon1Ammo > 0 )
+		if ( IsValid( newWeapon0 ) && (weapon1Ammo > 0 || weapon1MateClip >= 0) )
 			newWeapon0.SetWeaponPrimaryClipCount( weapon1Ammo )
 		Akimbo_RestoreMate( player, newWeapon0, WEAPON_INVENTORY_SLOT_PRIMARY_0, weapon1MateClip )
 	}

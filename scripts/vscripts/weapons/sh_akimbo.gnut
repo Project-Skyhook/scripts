@@ -555,7 +555,7 @@ void function Akimbo_PruneState()
     }
 }
 
-bool function Akimbo_AdoptRawGive( entity player, entity main, int slot )
+bool function Akimbo_AdoptRawGive( entity player, entity main, int slot, int mateClip = -1 )
 {
     // The engine's give command already owns its cheat/access check. This
     // merely completes one exact private item into its defined native pair.
@@ -600,9 +600,10 @@ bool function Akimbo_AdoptRawGive( entity player, entity main, int slot )
         {
             InitEntityVars( other )
             SetEntityVar( other, "weaponLockedSet", eWeaponLockedSet.INVALID )
-            // This is the initial second magazine of the one given paired
-            // item. The engine-given primary magazine is never refilled.
-            other.SetWeaponPrimaryClipCount( other.GetWeaponPrimaryClipCountMax() )
+            // Only a fresh grant starts with a full mate. A pickup or slot swap
+            // must balance the two real clips, including an empty second gun.
+            int capacity = other.GetWeaponPrimaryClipCountMax()
+            other.SetWeaponPrimaryClipCount( mateClip < 0 ? capacity : minint( mateClip, capacity ) )
             main.SetScriptInt0( 0 )
             committed = Akimbo_Bind( main, other )
         }
@@ -626,7 +627,7 @@ bool function Akimbo_AdoptRawGive( entity player, entity main, int slot )
         return false
     }
     akimboFile.singleOptics[main] <- optic
-    if ( mainClip == 0 && other.GetWeaponPrimaryClipCount() > 0 )
+    if ( mainClip != other.GetWeaponPrimaryClipCount() )
         Akimbo_NativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
     // Selection is deferred to the existing guarded owner controller; it
     // never steals an unrelated active ability/heal/legacy offhand.
@@ -655,17 +656,9 @@ bool function Akimbo_RestoreMate( entity player, entity main, int slot, int mate
 {
 	if ( mateClip < 0 || !IsValid( main ) || !IsAkimboRef( main.GetWeaponClassName() ) )
 		return false
-	int mainClip = main.GetWeaponPrimaryClipCount()
 	InitEntityVars( main )
 	SetEntityVar( main, "weaponLockedSet", eWeaponLockedSet.INVALID )
-	if ( !Akimbo_AdoptRawGive( player, main, slot ) )
-		return false
-	entity other = player.GetNormalWeapon( slot + 5 )
-	main.SetWeaponPrimaryClipCount( minint( mainClip, main.GetWeaponPrimaryClipCountMax() ) )
-	other.SetWeaponPrimaryClipCount( minint( mateClip, other.GetWeaponPrimaryClipCountMax() ) )
-	if ( mainClip == 0 && mateClip > 0 )
-		Akimbo_NativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
-	return true
+	return Akimbo_AdoptRawGive( player, main, slot, mateClip )
 }
 
 void function Akimbo_ReturnAttachment( entity player, string mod )
@@ -855,15 +848,15 @@ bool function Akimbo_ToggleCommand( entity player, array<string> args )
     }
     akimboFile.singleOptics[main] <- singleOptic
     bool balanced = false
-    if ( !toSingle && mainClip == 0 && otherClip > 0 )
-    {
-        // The native upstream main-clip gate otherwise strands a loaded mate.
-        // This existing setter conserves the two real clips; no reserve/ammo
-        // pool or grant/fill path is involved, including with infinite ammo.
-        balanced = Akimbo_NativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
-    }
     if ( !toSingle )
+    {
+        // The native balancer rejects either hand during a reload.
+        if ( main.IsReloading() || other.IsReloading() )
+            thread Akimbo_BalanceAfterReload( main )
+        else if ( mainClip != otherClip )
+            balanced = Akimbo_NativeBalance( main.GetEntIndex(), main.GetEncodedEHandle() )
         Akimbo_NativeSetActive( main.GetEntIndex(), main.GetEncodedEHandle(), true )
+    }
     // Native StartCustomActivity interrupts reload through the normal native
     // milestone-aware path and replaces inspect/draw. Changing mods alone
     // does neither. Wait only for the exact native owned-hand selection;
