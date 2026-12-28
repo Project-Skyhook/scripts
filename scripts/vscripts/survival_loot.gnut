@@ -1787,7 +1787,7 @@ entity function SpawnGenericLoot( string ref, vector origin, vector angles, int 
 	loot.SetSkin( 0 )
 
 	loot.kv.renderamt = 255
-	if ( isCore || ref == "armor_pickup_lv5_evolving" )
+	if ( ref == "armor_pickup_lv5_evolving" )
 		loot.kv.rendercolor = GetFXRarityColorForTier( data.tier )
 	else
 		loot.kv.rendercolor = "255 255 255"
@@ -1806,7 +1806,41 @@ entity function SpawnGenericLoot( string ref, vector origin, vector angles, int 
 
 	DispatchSpawn( loot )
 
+	if ( isCore && UpgradeCore_IsEnabled() )
+		thread ShowShieldCoreHologram( loot, data.tier, data.skinOverride )
+
 	return loot
+}
+
+void function ShowShieldCoreHologram( entity loot, int tier, int skin )
+{
+	// A swap or drop sets the remaining charge and death box parent after spawn.
+	loot.EndSignal( "OnDestroy" )
+	loot.EndSignal( "OnItemPickup" )
+	WaitFrame()
+	entity parent = loot.GetParent()
+	if ( IsValid( parent ) && parent.GetNetworkedClassName() == "prop_death_box" )
+		return
+
+	if ( loot.GetSurvivalProperty() <= 0 )
+	{
+		loot.SetSkin( 0 )
+		return
+	}
+
+	// Red is loot tier five but the core has no gold skin.
+	loot.SetSkin( skin )
+	entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( SHIELD_CORE_FX ), loot.GetOrigin(), loot.GetAngles() )
+	fx.SetParent( loot )
+	EffectSetControlPointVector( fx, 1, GetFXRarityColorForTier( tier ) )
+	OnThreadEnd(
+		function() : ( fx )
+		{
+			if ( IsValid( fx ) )
+				fx.Destroy()
+		}
+	)
+	WaitForever()
 }
 
 void function SetItemSpawnSource( entity drop, int spawnSource, entity owner )
