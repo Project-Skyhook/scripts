@@ -1136,6 +1136,30 @@ entity function GetArmoryDoorEnt( entity hitEnt )
 	return null
 }
 
+void function StartFerroWallFX( array<entity> effects, entity pillar, int fxId, int teamId )
+{
+	foreach ( int visibility in [ ENTITY_VISIBLE_TO_FRIENDLY, ENTITY_VISIBLE_TO_ENEMY ] )
+	{
+		entity fx = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, fxId, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0> )
+		effects.append( fx )
+		SetTeam( fx, teamId )
+		fx.kv.VisibilityFlags = visibility
+		EffectSetControlPointVector( fx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
+		EffectSetControlPointVector( fx, 2, visibility == ENTITY_VISIBLE_TO_FRIENDLY ? FRIENDLY_FERRO_WALL_COLOR : ENEMY_FERRO_WALL_COLOR )
+		EffectSetControlPointVector( fx, 3, ENEMY_FERRO_WALL_COLOR )
+	}
+}
+
+void function StopFerroWallFX( array<entity> effects )
+{
+	foreach ( fx in effects )
+	{
+		if ( IsValid( fx ) )
+			EffectStop( fx )
+	}
+	effects.clear()
+}
+
 void function CreateFerroWallPillar( asset model, asset baseFX, vector pos, vector angles, entity attacker, entity newParent, int teamId, int modelSize, SoundMoverData soundMoverData, entity infoTarget = null, int variationIndex = 0, bool inWater = false )
 {
 
@@ -1214,62 +1238,28 @@ void function CreateFerroWallPillar( asset model, asset baseFX, vector pos, vect
 		}
 	)
 
-	entity friendlyBasefx
-	entity friendlyLaunchFx
-	entity friendlyIdleFx
-	entity friendlyFinishedFx
+	array<entity> launchFX
+	array<entity> wallFX
+	OnThreadEnd(
+		function () : ( launchFX, wallFX )
+		{
+			StopFerroWallFX( launchFX )
+			StopFerroWallFX( wallFX )
+		}
+	)
 
 	if( FERRO_WALL_FX_VERSION == 1 )
 	{
 		int baseFXID  = ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_BASE_WATER_FX_TYPE_ARRAY[ variationIndex ][ modelSize ] ) : GetParticleSystemIndex( FERRO_WALL_BASE_FX_TYPE_ARRAY[ variationIndex ][ modelSize ] )
-		friendlyBasefx  = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, baseFXID, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0>)
-		EffectSetControlPointVector( friendlyBasefx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
-		EffectSetControlPointVector( friendlyBasefx, 2, FRIENDLY_FERRO_WALL_COLOR )
-		EffectSetControlPointVector( friendlyBasefx, 3, ENEMY_FERRO_WALL_COLOR )
-		//friendlyBasefx.SetEnemyControlPointOverride( 3, 2 )
-		SetTeam( friendlyBasefx, teamId )
-
-		OnThreadEnd(
-			function () : ( pillar, friendlyBasefx )
-			{
-				if( IsValid( friendlyBasefx ) )
-					EffectStop( friendlyBasefx )
-			}
-		)
+		StartFerroWallFX( wallFX, pillar, baseFXID, teamId )
 	}
 	else if( FERRO_WALL_FX_VERSION == 2 )
 	{
 		int launchFXId =  ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_LAUNCH_WATER_FX_ARRAY[ modelSize ] ) : GetParticleSystemIndex( FERRO_WALL_LAUNCH_FX_ARRAY[ modelSize ] )
-		friendlyLaunchFx  = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, launchFXId, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0>)
-		EffectSetControlPointVector( friendlyLaunchFx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
-		EffectSetControlPointVector( friendlyLaunchFx, 2, FRIENDLY_FERRO_WALL_COLOR )
-		EffectSetControlPointVector( friendlyLaunchFx, 3, ENEMY_FERRO_WALL_COLOR )
-		//friendlyLaunchFx.SetEnemyControlPointOverride( 3, 2 )
-		SetTeam( friendlyLaunchFx, teamId )
-
-		OnThreadEnd(
-			function () : (friendlyLaunchFx )
-			{
-				if( IsValid( friendlyLaunchFx ) )
-					EffectStop( friendlyLaunchFx )
-			}
-		)
+		StartFerroWallFX( launchFX, pillar, launchFXId, teamId )
 
 		int idleFXId = ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_IDLE_WATER_FX_ARRAY[ variationIndex ] ) : GetParticleSystemIndex( FERRO_WALL_IDLE_FX_ARRAY[ variationIndex ] )
-		friendlyIdleFx  = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, idleFXId, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0>)
-		EffectSetControlPointVector( friendlyIdleFx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
-		EffectSetControlPointVector( friendlyIdleFx, 2, FRIENDLY_FERRO_WALL_COLOR )
-		EffectSetControlPointVector( friendlyIdleFx, 3, ENEMY_FERRO_WALL_COLOR )
-		//friendlyIdleFx.SetEnemyControlPointOverride( 3, 2 )
-		SetTeam( friendlyIdleFx, teamId )
-
-		OnThreadEnd(
-			function () : ( friendlyIdleFx  )
-			{
-				if( IsValid( friendlyIdleFx ) )
-					EffectStop( friendlyIdleFx )
-			}
-		)
+		StartFerroWallFX( wallFX, pillar, idleFXId, teamId )
 	}
 
 	entity soundMover = soundMoverData.groundMover
@@ -1376,11 +1366,7 @@ void function CreateFerroWallPillar( asset model, asset baseFX, vector pos, vect
 	if( pillar.e.lastWallSegment && IsValid( soundMover ) )
 		soundMover.Destroy()
 
-	if( FERRO_WALL_FX_VERSION == 2 )
-	{
-		if( IsValid( friendlyLaunchFx ) )
-			EffectStop( friendlyLaunchFx )
-	}
+	StopFerroWallFX( launchFX )
 
 	#if DEVELOPER && FERRO_WALL_DEBUG_DRAW
 		vector pillarOrigin = trigger.GetOrigin()
@@ -1412,49 +1398,9 @@ void function CreateFerroWallPillar( asset model, asset baseFX, vector pos, vect
 		}
 	}
 
-	if( FERRO_WALL_FX_VERSION == 1 )
-	{
-		if( IsValid( friendlyBasefx ) )
-			EffectStop( friendlyBasefx )
-
-		int finishedFXId = ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_FINISHED_WATER_FX_ARRAY[ modelSize ] ) : GetParticleSystemIndex( FERRO_WALL_FINISHED_FX_ARRAY[ modelSize ] )
-		friendlyFinishedFx  = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, finishedFXId, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0>)
-		EffectSetControlPointVector( friendlyFinishedFx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
-		EffectSetControlPointVector( friendlyFinishedFx, 2, FRIENDLY_FERRO_WALL_COLOR )
-		EffectSetControlPointVector( friendlyFinishedFx, 3, ENEMY_FERRO_WALL_COLOR )
-		//friendlyFinishedFx.SetEnemyControlPointOverride( 3, 2 )
-		SetTeam( friendlyFinishedFx, teamId )
-
-		OnThreadEnd(
-			function () : ( friendlyFinishedFx )
-			{
-				if( IsValid( friendlyFinishedFx ) )
-					EffectStop( friendlyFinishedFx )
-			}
-		)
-	}
-
-	if( FERRO_WALL_FX_VERSION == 2 )
-	{
-		if( IsValid( friendlyIdleFx ) )
-			EffectStop( friendlyIdleFx )
-
-		int finishedFXId = ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_FINISHED_WATER_FX_ARRAY[ modelSize ] ) : GetParticleSystemIndex( FERRO_WALL_FINISHED_FX_ARRAY[ modelSize ] )
-		friendlyFinishedFx  = StartParticleEffectOnEntityWithPos_ReturnEntity( pillar, finishedFXId, FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID, <0,0,0>, <0,0,0>)
-		EffectSetControlPointVector( friendlyFinishedFx, 1, <45, 0, FERRO_WALL_DARKZONE_OPACITY> )
-		EffectSetControlPointVector( friendlyFinishedFx, 2, FRIENDLY_FERRO_WALL_COLOR )
-		EffectSetControlPointVector( friendlyFinishedFx, 3, ENEMY_FERRO_WALL_COLOR )
-		//friendlyFinishedFx.SetEnemyControlPointOverride( 3, 2 )
-		SetTeam( friendlyFinishedFx, teamId )
-
-		OnThreadEnd(
-			function () : ( friendlyFinishedFx )
-			{
-				if( IsValid( friendlyFinishedFx ) )
-					EffectStop( friendlyFinishedFx )
-			}
-		)
-	}
+	StopFerroWallFX( wallFX )
+	int finishedFXId = ( inWater ) ? GetParticleSystemIndex( FERRO_WALL_FINISHED_WATER_FX_ARRAY[ modelSize ] ) : GetParticleSystemIndex( FERRO_WALL_FINISHED_FX_ARRAY[ modelSize ] )
+	StartFerroWallFX( wallFX, pillar, finishedFXId, teamId )
 
 	startTime = Time()
 	endTime = startTime + file.scaleDownTime
