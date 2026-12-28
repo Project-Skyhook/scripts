@@ -99,21 +99,4 @@
         pin_corner_to_sibling	BOTTOM_RIGHT
         pin_to_sibling_corner	BOTTOM_RIGHT
     }
-
-    EquipHeirloomButton
-    {
-        ControlName             RuiButton
-        classname               "MenuButton"
-        wide                    280
-        tall                    110
-        ypos                    6
-        rui                     "ui/generic_loot_button.rpak"
-        labelText               ""
-        visible                 1
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			ActionButton
-        pin_corner_to_sibling	BOTTOM_RIGHT
-        pin_to_sibling_corner	TOP_RIGHT
-    }
 }

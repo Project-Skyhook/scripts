@@ -8,7 +8,6 @@ struct
 	var               headerRui
 	var               listPanel
 	array<ItemFlavor> characterSkinList
-	var heirloomButton
 	var blurbPanel
 } file
 
@@ -37,11 +36,6 @@ void function InitCharacterSkinsPanel( var panel )
 	//AddPanelFooterOption( panel, LEFT, BUTTON_TRIGGER_LEFT, false, "", "", CustomizeCharacterMenu_PrevButton_OnActivate )
 	//AddPanelFooterOption( panel, LEFT, BUTTON_TRIGGER_RIGHT, false, "", "", CustomizeCharacterMenu_NextButton_OnActivate )
 
-	file.heirloomButton = Hud_GetChild( panel, "EquipHeirloomButton" )
-	HudElem_SetRuiArg( file.heirloomButton, "bigText", "" )
-	HudElem_SetRuiArg( file.heirloomButton, "buttonText", "" )
-	HudElem_SetRuiArg( file.heirloomButton, "descText", "" )
-	Hud_AddEventHandler( file.heirloomButton, UIE_CLICK, CustomizeCharacterMenu_HeirloomButton_OnActivate )
 	//RegisterSignal( "PROTO_StopButtonThumbnailsThink" )
 }
 
@@ -54,10 +48,6 @@ void function CharacterSkinsPanel_OnShow( var panel )
 	RunClientScript( "EnableModelTurn" )
 	thread TrackIsOverScrollBar( file.listPanel )
 	CharacterSkinsPanel_Update( panel )
-
-	//
-	AddCallback_ItemFlavorLoadoutSlotDidChange_SpecificPlayer( LocalClientEHI(), Loadout_MeleeSkin(), OnMeleeSkinChanged )
-	CustomizeCharacterMenu_UpdateHeirloomButton()
 }
 
 
@@ -69,7 +59,6 @@ void function CharacterSkinsPanel_OnHide( var panel )
 	CharacterSkinsPanel_Update( panel )
 
 	//Signal( panel, "PROTO_StopButtonThumbnailsThink" )
-	RemoveCallback_ItemFlavorLoadoutSlotDidChange_SpecificPlayer( LocalClientEHI(), Loadout_MeleeSkin(), OnMeleeSkinChanged )
 }
 
 
@@ -211,90 +200,6 @@ void function UpdateStoryBlurb( ItemFlavor skin )
 //		WaitFrame()
 //	}
 //}
-
-void function OnMeleeSkinChanged( EHI playerEHI, ItemFlavor flavor )
-{
-	CustomizeCharacterMenu_UpdateHeirloomButton()
-}
-
-ItemFlavor ornull function GetMeleeHeirloom()
-{
-	LoadoutEntry entry = Loadout_MeleeSkin()
-	if ( !LoadoutSlot_IsReady( LocalClientEHI(), entry ) )
-		return null
-
-	ItemFlavor equipped = LoadoutSlot_GetItemFlavor( LocalClientEHI(), entry )
-	if ( equipped != entry.defaultItemFlavor )
-		return equipped
-
-	foreach ( melee in GetValidItemFlavorsForLoadoutSlot( LocalClientEHI(), entry ) )
-	{
-		if ( melee != entry.defaultItemFlavor && IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), entry, melee ) )
-			return melee
-	}
-
-	return null
-}
-
-void function CustomizeCharacterMenu_UpdateHeirloomButton()
-{
-	LoadoutEntry entry = Loadout_MeleeSkin()
-	ItemFlavor ornull meleeHeirloom = GetMeleeHeirloom()
-	if ( meleeHeirloom != null )
-	{
-		expect ItemFlavor( meleeHeirloom )
-
-		Hud_Show( file.heirloomButton )
-
-		bool isEquipped = (LoadoutSlot_GetItemFlavor( LocalClientEHI(), entry ) == meleeHeirloom)
-		bool isEquippable = IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), entry, meleeHeirloom )
-		string meleeName = ItemFlavor_GetLongName( meleeHeirloom )
-
-		Hud_SetLocked( file.heirloomButton, !isEquippable )
-		Hud_ClearToolTipData( file.heirloomButton )
-
-		HudElem_SetRuiArg( file.heirloomButton, "buttonText", Localize( meleeName ) )
-		if ( !isEquippable )
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#MENU_ITEM_LOCKED" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/menu/store/reqs_locked%" )
-			Hud_Hide( file.heirloomButton )
-		}
-		else if ( isEquipped )
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#EQUIPPED_LOOT_REWARD" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/hud/check_selected%" )
-		}
-		else
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#EQUIP_LOOT_REWARD" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/borders/key_border%" )
-		}
-	}
-	else
-	{
-		Hud_Hide( file.heirloomButton )
-	}
-}
-
-void function CustomizeCharacterMenu_HeirloomButton_OnActivate( var button )
-{
-	if ( Hud_IsLocked( button ) )
-		return
-
-	LoadoutEntry entry = Loadout_MeleeSkin()
-	ItemFlavor ornull meleeHeirloom = GetMeleeHeirloom()
-
-	if ( meleeHeirloom == null )
-		return
-
-	expect ItemFlavor( meleeHeirloom )
-	ItemFlavor equipped = LoadoutSlot_GetItemFlavor( LocalClientEHI(), entry )
-	ItemFlavor meleeToEquip = equipped == meleeHeirloom ? entry.defaultItemFlavor : meleeHeirloom
-
-	PIN_Customization( GetTopLevelCustomizeContext(), meleeToEquip )
-	RequestSetItemFlavorLoadoutSlot( LocalClientEHI(), entry, meleeToEquip )
-}
 
 void function FilterCharacterSkinList( array<ItemFlavor> characterSkinList )
 {
