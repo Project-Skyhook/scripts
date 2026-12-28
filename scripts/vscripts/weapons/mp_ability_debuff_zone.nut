@@ -1449,15 +1449,12 @@ void function CreateTargetingRui( entity player )
 	}
 }
 
-void function DestroyTargetingRui( entity player )
+void function DestroyTargetingRui()
 {
-	if ( !DoesPlayerHaveWeaponSling( player ) )
+	if ( file.targetingRui != null )
 	{
-		if ( file.targetingRui != null )
-		{
-			RuiDestroyIfAlive( file.targetingRui )
-			file.targetingRui = null
-		}
+		RuiDestroyIfAlive( file.targetingRui )
+		file.targetingRui = null
 	}
 }
 

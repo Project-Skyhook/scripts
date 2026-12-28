@@ -1771,7 +1771,7 @@ struct
 	string useText
 	entity useEnt
 	array<void functionref( entity )> createPassiveRui
-	array<void functionref( entity )> destroyPassiveRui
+	array<void functionref()> destroyPassiveRui
 	entity passivePlayer
 	bool passiveThread
 } hud21
@@ -1877,7 +1877,7 @@ void function AddCallback_CreatePlayerPassiveRui( void functionref( entity ) cal
 	}
 }
 
-void function AddCallback_DestroyPlayerPassiveRui( void functionref( entity ) callbackFunc )
+void function AddCallback_DestroyPlayerPassiveRui( void functionref() callbackFunc )
 {
 	hud21.destroyPassiveRui.append( callbackFunc )
 }
@@ -1900,8 +1900,9 @@ void function PassiveRui_Think()
 
 		if ( lastClass != "" )
 		{
+			// The previous view player may already have left the client snapshot.
 			foreach ( callback in hud21.destroyPassiveRui )
-				callback( hud21.passivePlayer )
+				callback()
 		}
 		hud21.passivePlayer = player
 		lastClass = playerClass

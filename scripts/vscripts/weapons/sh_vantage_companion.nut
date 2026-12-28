@@ -2327,15 +2327,12 @@ void function TrackVantageAnimatedTacticalRuiOffhandWeapon()
 #endif
 
 #if CLIENT
-void function DestroyVantageTacticalRui( entity player )
+void function DestroyVantageTacticalRui()
 {
-	if ( !PlayerHasPassive( player, ePassives.PAS_VANTAGE ) )
+	if ( file.vantageTacticalRui != null )
 	{
-		if ( file.vantageTacticalRui != null )
-		{
-			RuiDestroy( file.vantageTacticalRui )
-			file.vantageTacticalRui = null
-		}
+		RuiDestroy( file.vantageTacticalRui )
+		file.vantageTacticalRui = null
 	}
 }
 #endif

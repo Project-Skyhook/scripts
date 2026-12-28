@@ -447,17 +447,14 @@ void function CreateSlingPassiveRui_Internal( entity player )
 	thread TrackSlingRui( player )
 }
 
-void function DestroySlingPassiveRui( entity player )
+void function DestroySlingPassiveRui()
 {
-	if ( !DoesPlayerHaveWeaponSling( player ) )
+	if ( file.slingPassiveRui != null )
 	{
-		if ( file.slingPassiveRui != null )
-		{
-			RuiDestroyIfAlive( file.slingPassiveRui )
-			file.slingPassiveRui = null
-			RuiTopology_Destroy( file.slingTopology )
-			file.slingTopology = null
-		}
+		RuiDestroyIfAlive( file.slingPassiveRui )
+		file.slingPassiveRui = null
+		RuiTopology_Destroy( file.slingTopology )
+		file.slingTopology = null
 	}
 }
 
@@ -472,7 +469,8 @@ void function TrackSlingRui( entity player )
 	bool cachedUlt = IsBallisticUltActive( player )
 	UISize screen
 	bool raised = false
-	while ( file.slingPassiveRui != null && IsValid( player ) )
+	var slingRui = file.slingPassiveRui
+	while ( file.slingPassiveRui == slingRui && IsValid( player ) )
 	{
 		// The Tempest bonus text occupies the normal sling nameplate position.
 		UISize current = GetScreenSize()

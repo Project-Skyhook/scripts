@@ -226,15 +226,12 @@ var function Valk_GetJetPackRui()
 	return file.jetPackRui
 }
 
-void function Valk_DestroyJetPackRui( entity player )
+void function Valk_DestroyJetPackRui()
 {
-	if( !PlayerHasPassive( player, ePassives.PAS_VALK ) )
+	if ( file.jetPackRui != null )
 	{
-		if ( file.jetPackRui != null )
-		{
-			RuiDestroyIfAlive( file.jetPackRui )
-			file.jetPackRui = null
-		}
+		RuiDestroyIfAlive( file.jetPackRui )
+		file.jetPackRui = null
 	}
 }
 
