@@ -145,6 +145,13 @@ void function UpgradeCoreData_Init()
 		UpgradeCore_CreateChoice( ePassives.PAS_PAS_UPGRADE_TWO, "", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_NAME", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_LONG_DESC", "#UPGRADE_RAMPART_PAS_FAST_RELOAD_SHORT_DESC", $"rui/hud/legend_upgrades/rampart_ampedreloads_icon" )
 	] )
 
+	UpgradeCore_RegisterUpgradesForCharacter( "revenant_classic", [
+		UpgradeCore_CreateChoice( ePassives.PAS_NO_REST, "", "#UPGRADE_NO_REST_NAME", "#UPGRADE_NO_REST_LONG_DESC", "#UPGRADE_NO_REST_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_no_rest" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_NIGHTMARE_FUEL, "", "#UPGRADE_NIGHTMARE_FUEL_NAME", "#UPGRADE_NIGHTMARE_FUEL_LONG_DESC", "#UPGRADE_NIGHTMARE_FUEL_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_nightmare_fuel" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_FEAR_PARALYSIS, "", "#UPGRADE_FEAR_PARALYSIS_NAME", "#UPGRADE_FEAR_PARALYSIS_LONG_DESC", "#UPGRADE_FEAR_PARALYSIS_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_fear_paralysis" ),
+		UpgradeCore_CreateChoice( ePassives.PAS_ZOMBIE_SIPHON, "", "#UPGRADE_ZOMBIE_SIPHON_NAME", "#UPGRADE_ZOMBIE_SIPHON_LONG_DESC", "#UPGRADE_ZOMBIE_SIPHON_SHORT_DESC", $"rui/hud/legend_upgrades/revenant_zombie_siphon" )
+	] )
+
 	UpgradeCore_RegisterUpgradesForCharacter( "revenant", [
 		UpgradeCore_CreateChoice( ePassives.PAS_MOD_UPGRADE_ONLY, "upgrade_ult_one", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_NAME", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_LONG_30S_DESC", "#UPGRADE_ULTIMATE_COOLDOWN_REDUCTION_SHORT_DESC", $"rui/hud/legend_upgrades/upgrade_revenant_ult_cooldown" ),
 		UpgradeCore_CreateChoice( ePassives.PAS_SQUADWIPE_SQUAD_COUNT, "", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_NAME", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_LONG_DESC", "#UPGRADE_REVENANT_PASSIVE_NEARBY_SQUADS_SHORT_DESC", $"rui/hud/legend_upgrades/ash_murdermachine_icon" ),

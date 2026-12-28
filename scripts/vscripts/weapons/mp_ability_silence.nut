@@ -459,6 +459,9 @@ void function ApplySilence( entity ent, var damageInfo )
 			return //(mk): don't silence yourself.
 		}
 
+		if ( silenceOwner.IsPlayer() && silenceOwner.HasPassive( ePassives.PAS_FEAR_PARALYSIS ) )
+			StatusEffect_AddTimed( ent, eStatusEffect.move_slow, 0.25, 2.5, 0.5 )
+
 		float effectDuration = Silence_GetEffectDuration()
 		thread SilenceThink( ent, silenceOwner, SILENCE_AREA_DURATION, effectDuration, true )
 	}

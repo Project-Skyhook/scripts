@@ -323,6 +323,9 @@ array<UpgradeCoreChoice> function UpgradeCore_GetUpgradesForCharacter( ItemFlavo
 	if ( ref.find( "character_" ) == 0 )
 		ref = ref.slice( "character_".len() )
 
+	if ( CharacterClass_IsOriginalRevenant( character ) )
+		ref = "revenant_classic"
+
 	if ( ref in file.characterUpgrades )
 		return file.characterUpgrades[ ref ]
 

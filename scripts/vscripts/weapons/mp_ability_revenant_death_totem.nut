@@ -1059,6 +1059,10 @@ void function DeathTotem_HandleUserDeathOrDesync( entity player, entity totemPro
 	player.EndSignal( "DeathTotem_ForceEnd", "CleanUpPlayerAbilities" )
 	totemProxy.EndSignal( "OnDestroy" )
 
+	entity owner = totemProxy.GetOwner()
+	bool grantStalker = IsValid( owner ) && owner.IsPlayer() && owner != player && owner.GetTeam() == player.GetTeam()
+		&& owner.HasPassive( ePassives.PAS_NO_REST ) && !player.HasPassive( ePassives.PAS_DEATH_STALKER )
+
 	// This branch's damage callback includes shields in its shadow-form kill test.
 	// Preserve the charge, but leave the equipped armor and its max capacity intact.
 	int shieldHealthBeforeDeathProtection = player.GetShieldHealth()
@@ -1102,7 +1106,7 @@ void function DeathTotem_HandleUserDeathOrDesync( entity player, entity totemPro
 
 	OnThreadEnd
 	(
-		void function() : ( player, FX_BODY, FX_EYE_L, FX_EYE_R, shieldHealthBeforeDeathProtection )
+		void function() : ( player, FX_BODY, FX_EYE_L, FX_EYE_R, shieldHealthBeforeDeathProtection, grantStalker )
 		{
 			if ( IsValid( FX_BODY ) )
 			{
@@ -1121,6 +1125,8 @@ void function DeathTotem_HandleUserDeathOrDesync( entity player, entity totemPro
 			}
 			if ( IsValid( player ) )
 			{
+				if ( grantStalker )
+					TakePassive( player, ePassives.PAS_DEATH_STALKER )
 				ShadowSquadCancelCharacterSkin( player )
 
 				if ( player in file.markedLocation )
@@ -1138,6 +1144,9 @@ void function DeathTotem_HandleUserDeathOrDesync( entity player, entity totemPro
 			}
 		}
 	)
+	if ( grantStalker )
+		GivePassive( player, ePassives.PAS_DEATH_STALKER )
+
 	float waitDurationBeforeWarning = file.deathTotemBuffDuration - DEATH_TOTEM_EXPIRATION_WARNING_DELAY_3P
 	Assert(waitDurationBeforeWarning > 0, "Warning delay can't be more than total death totem duration")
 	wait waitDurationBeforeWarning

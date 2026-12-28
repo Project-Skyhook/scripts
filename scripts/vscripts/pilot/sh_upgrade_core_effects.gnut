@@ -30,6 +30,8 @@ void function UpgradeCoreEffects_Init()
 		AddCallback_OnPlayerKilled( UpgradeCoreEffects_OnPlayerKilled )
 		AddCallback_OnClientDisconnected( UpgradeCoreEffects_OnPlayerDisconnected )
 		AddDamageCallback( "player", UpgradeCoreEffects_OnPlayerDamaged )
+		RegisterSignal( "StopNightmareFuel" )
+		AddCallback_OnPassiveChanged( ePassives.PAS_NIGHTMARE_FUEL, UpgradeCoreEffects_OnNightmareFuelChanged )
 		AddCallback_OnPassiveChanged( ePassives.PAS_FASTER_TAC_WINDUP, UpgradeCoreEffects_OnFasterTacWindupChanged )
 		AddCallback_OnPassiveChanged( ePassives.PAS_BATTERY_STACK, UpgradeCoreEffects_OnStackSizeChanged )
 		AddCallback_OnPassiveChanged( ePassives.PAS_LARGE_AMMO_STACKS, UpgradeCoreEffects_OnStackSizeChanged )
@@ -206,6 +208,9 @@ void function UpgradeCoreEffects_GiveKnockRewards( entity victim, entity attacke
 		if ( attacker.HasPassive( ePassives.PAS_KNOCK_TAC_RESET ) )
 			UpgradeCore_RefreshTactical( attacker )
 
+		if ( attacker.HasPassive( ePassives.PAS_ZOMBIE_SIPHON ) && DoesPlayerHaveDeathProtection( attacker ) && attacker.GetTeam() != victim.GetTeam() )
+			attacker.SetHealth( minint( attacker.GetMaxHealth(), attacker.GetHealth() + 25 ) )
+
 		if ( attacker.HasPassive( ePassives.PAS_SHOTGUN_KNOCK_AUTO_RELOAD ) )
 			UpgradeCoreEffects_ReloadShotgun( attacker, DamageInfo_GetWeapon( damageInfo ) )
 	}
@@ -231,6 +236,65 @@ void function UpgradeCore_RefreshTactical( entity player )
 
 	int oneCharge = tactical.GetWeaponSettingInt( eWeaponVar.ammo_min_to_fire )
 	tactical.SetWeaponPrimaryClipCount( minint( maxint( tactical.GetWeaponPrimaryClipCount(), 0 ) + oneCharge, tactical.GetWeaponPrimaryClipCountMax() ) )
+}
+
+
+void function UpgradeCoreEffects_OnNightmareFuelChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	player.Signal( "StopNightmareFuel" )
+	if ( nowHas )
+		thread UpgradeCoreEffects_NightmareFuel( player )
+}
+
+
+void function UpgradeCoreEffects_NightmareFuel( entity player )
+{
+	player.EndSignal( "OnDestroy", "StopNightmareFuel" )
+	float nextReload = 0.0
+	float climbingSince = -1.0
+	while ( player.HasPassive( ePassives.PAS_NIGHTMARE_FUEL ) )
+	{
+		wait 0.05
+		if ( !IsAlive( player ) || Bleedout_IsBleedingOut( player ) || !( player.IsWallRunning() || player.IsWallHanging() ) || player.GetVelocity().z <= 0.0 )
+		{
+			climbingSince = -1.0
+			continue
+		}
+
+		// Start like a gold bolt. Briefly releasing the wall cannot reset the cooldown.
+		if ( climbingSince < 0.0 )
+			climbingSince = Time()
+		if ( Time() < climbingSince + 0.15 || Time() < nextReload )
+			continue
+
+		nextReload = Time() + 1.0
+		UpgradeCoreEffects_ReloadClimbingWeapon( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) )
+		UpgradeCoreEffects_ReloadClimbingWeapon( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
+	}
+}
+
+
+void function UpgradeCoreEffects_ReloadClimbingWeapon( entity player, entity weapon )
+{
+	if ( !IsValid( weapon ) || weapon.GetWeaponOwner() != player || weapon.IsReloading() || !weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+		return
+
+	int clip = weapon.GetWeaponPrimaryClipCount()
+	int capacity = weapon.GetWeaponPrimaryClipCountMax() - ( weapon.HasMod( "overloaded_ammo" ) ? 2 : 0 )
+	if ( clip < 0 || clip >= capacity )
+		return
+
+	int amount = minint( capacity - clip, maxint( 1, int( float( capacity ) * 0.1 + 0.5 ) ) )
+	if ( !InfiniteAmmoEnabled() )
+	{
+		int pool = weapon.GetWeaponAmmoPoolType()
+		int reserve = player.AmmoPool_GetCount( pool )
+		amount = minint( amount, reserve )
+		if ( amount <= 0 )
+			return
+		player.AmmoPool_SetCount( pool, reserve - amount )
+	}
+	weapon.SetWeaponPrimaryClipCount( clip + amount )
 }
 
 
