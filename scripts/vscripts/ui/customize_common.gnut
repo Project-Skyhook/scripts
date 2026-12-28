@@ -234,13 +234,17 @@ ItemFlavor function CustomizeButton_GetItemFlavor( var button )
 
 string function CustomizeMenus_GetCollectedString( LoadoutEntry entry, array<ItemFlavor> itemList, bool ignoreDefaultItemForCount )
 {
-	int owned = GetUnlockedItemFlavorsForLoadoutSlot( LocalClientEHI(), entry ).len()
-	int total = itemList.len()
-
-	if ( ignoreDefaultItemForCount )
+	int owned = 0
+	int total = 0
+	EHI playerEHI = LocalClientEHI()
+	foreach ( ItemFlavor item in itemList )
 	{
-		owned--
-		total--
+		if ( ignoreDefaultItemForCount && item == entry.defaultItemFlavor )
+			continue
+
+		total++
+		if ( IsItemFlavorUnlockedForLoadoutSlot( playerEHI, entry, item ) )
+			owned++
 	}
 
 	return Localize( "#COLLECTED_ITEMS", owned, total )
