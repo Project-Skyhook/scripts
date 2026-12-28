@@ -903,11 +903,11 @@ void function Wildcard_Meter()
 #if SERVER
 bool function Wildcard_Eligible( int id, string legend )
 {
-    if ( id == WC_PHASEPULL && legend.find( "pathfinder" ) != null )
+    if ( id == WC_PHASEPULL && legend.find( "pathfinder" ) >= 0 )
         return false
     if ( id == WC_SCHMOVEMENT )
         foreach ( excluded in [ "lifeline", "ash", "sparrow", "valkyrie" ] )
-            if ( legend.find( excluded ) != null )
+            if ( legend.find( excluded ) >= 0 )
                 return false
     return true
 }

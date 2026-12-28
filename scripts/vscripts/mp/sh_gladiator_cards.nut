@@ -1205,7 +1205,7 @@ int function MasteryTrackerValue( EHI playerEHI, ItemFlavor tracker )
 {
 	MasteryProgress progress = Mastery_Decode( MasterySlot( playerEHI, "mastery." + fileLevel.masteryTrackerWeapons[tracker] ) )
 	string statRef = GetGlobalSettingsString( ItemFlavor_GetAsset( tracker ), "statRef" )
-	return statRef.find( ".kills" ) != null ? progress.kills : progress.damage
+	return statRef.find( ".kills" ) >= 0 ? progress.kills : progress.damage
 }
 
 void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
