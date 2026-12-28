@@ -307,8 +307,8 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSecParm( "Helmets", "HELMETS", SetupSurvivalLootSafe, "helmet", true ) )
 			secs.append( MakeSecParm( "Bags",    "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
 			secs.append( MakeSecParm( "Shields", "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
-			secs.append( MakeSecParm( "Meds",    "MEDS, AMMO, ORDNANCE & EVO CACHES", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife evo_pickup", true ) )
-			secs.append( MakeSecParm( "Survival Items", "SURVIVAL ITEMS & COPYCAT KITS", SetupSurvivalLootSafe, "gadget", true ) )
+			// dev.menu has five section buttons. Keep gadgets reachable with the other supplies.
+			secs.append( MakeSecParm( "Supplies", "MEDS, AMMO, ORDNANCE, EVO & SURVIVAL ITEMS", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife evo_pickup gadget", true ) )
 			break
 
 		case DEV_TAB_LEGEND:
@@ -319,6 +319,7 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 
 		case DEV_TAB_WORLD:
 			secs.append( MakeSec( "Survival",  "SURVIVAL & RING CONTROLS", SetupSurvival ) )
+			secs.append( MakeSec( "Crafting", "REPLICATORS & MATERIALS", SetupSec_Crafting, "Enable crafting in a Survival match to spawn replicators." ) )
 			secs.append( MakeSec( "Bots",      "BOTS, MODELS & PROTOTYPES", SetupSec_WorldExtras ) )
 			secs.append( MakeSec( "Level",     "MAP-SPECIFIC LEVEL COMMANDS", SetupSec_LevelCommands, "This map has not registered any custom level commands." ) )
 			break
@@ -356,6 +357,8 @@ void function SetupSec_QuickCamera()
 	SetupDevToggle( "Hide HUD", "ToggleHUD", "ToggleHUD", "hide_hud", "CAMERA", "Hides or restores all HUD elements for clean screenshots and cinematics." )
 	SetupDevToggle( "Skybox View", "script thread ToggleSkyboxView()", "script thread ToggleSkyboxView()", "skybox_view", "CAMERA", "Moves the camera into the 3D skybox." )
 	SetupDevToggle( "Show Position & Velocity", "cl_showpos 1", "cl_showpos 0", "cl_showpos", "DEBUG", "Displays live world coordinates, angles, and movement speed.", "cl_showpos", false )
+	SetupDevCommandEx( "Low Gravity (300)", "sv_gravity 300", "WORLD", "Sets the April Fools end gravity and stops any active gravity ramp." )
+	SetupDevCommandEx( "Default Gravity (750)", "sv_gravity 750", "WORLD", "Restores default gravity for the server." )
 	SetupDevCommandEx( "Start Skydive", "script thread SkydiveTest()", "PLAYER", "Launches your legend immediately into skydive mode." )
 }
 
@@ -380,6 +383,30 @@ void function SetupSec_RespawnAll()
 {
 	SetupRespawnPlayersDevMenu()
 	SetupRespawnOverrideDevMenu()
+}
+
+void function SetupSec_Crafting()
+{
+	if ( !GetCurrentPlaylistVarBool( "crafting_enabled", true ) )
+		return
+
+	if ( GetCurrentPlaylistVarBool( "skyhook_wildcard", false ) )
+	{
+		SetupDevCommandEx( "Spawn Wildcard Replicator", "dev_spawn_replicator 1", "CRAFT", "Places a Wildcard station on clear ground ahead. Requires sv_cheats 1." )
+		SetupDevCommandEx( "Drop Wildcard Replicator", "dev_spawn_replicator 1 air", "CRAFT", "Calls in a Wildcard station from above. Requires sv_cheats 1." )
+		return
+	}
+
+	string placement = "Face clear ground in Survival with sv_cheats 1. Spawning a station keeps the current playlist rules."
+	SetupDevCommandEx( "Spawn New Replicator", "dev_spawn_replicator 1", "CRAFT", placement )
+	SetupDevCommandEx( "Spawn Classic Replicator", "dev_spawn_replicator 2", "CRAFT", placement )
+	SetupDevCommandEx( "Spawn Both Replicators", "dev_spawn_replicator 3", "CRAFT", placement )
+	SetupDevCommandEx( "Drop New Replicator", "dev_spawn_replicator 1 air", "CRAFT", placement )
+	SetupDevCommandEx( "Drop Classic Replicator", "dev_spawn_replicator 2 air", "CRAFT", placement )
+	SetupDevCommandEx( "Drop Both Replicators", "dev_spawn_replicator 3 air", "CRAFT", placement )
+	string materials = "Collect crafting materials in Survival with sv_replicator_style 2 or 3. Spawning requires sv_cheats 1."
+	SetupDevCommandEx( "Spawn Material Harvester", "dev_spawn_harvester", "CRAFT", materials )
+	SetupDevCommandEx( "Spawn Supply Bin", "dev_spawn_lootbin", "CRAFT", materials )
 }
 
 void function SetupSec_WorldExtras()
@@ -444,6 +471,7 @@ void function Dev_RebuildGlobalSearchPool()
 
 	file.globalPoolTag = "SURVIVAL"
 	SetupSurvival()
+	SetupSec_Crafting()
 
 	file.globalPoolTag = "WORLD"
 	SetupSec_WorldExtras()
@@ -733,13 +761,14 @@ void function SetupDefaultDevCommandsMP()
 	{
 		SetupDevMenu( "Change Character", SetDevMenu_SurvivalCharacter )
 		SetupDevMenu( "Survival", SetDevMenu_Survival )
+		SetupSec_Crafting()
 		SetupDevMenu( "Survival Weapons", SetDevMenu_SurvivalLoot, "main_weapon" )
 		SetupDevMenu( "Survival Attachments", SetDevMenu_SurvivalLoot, "attachment" )
 		SetupDevMenu( "Survival Armor", SetDevMenu_SurvivalLoot, "armor" )
 		SetupDevMenu( "Survival Helmets", SetDevMenu_SurvivalLoot, "helmet" )
 		SetupDevMenu( "Survival Backpacks", SetDevMenu_SurvivalLoot, "backpack" )
 		SetupDevMenu( "Survival Knockdown Shields", SetDevMenu_SurvivalLoot, "incapshield" )
-		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife evo_pickup" )
+		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife evo_pickup gadget" )
 	}
 	SetupDevMenu( "Abilities", SetDevMenu_Abilities )
 	SetupDevMenu( "Respawn Player(s)", SetDevMenu_RespawnPlayers )

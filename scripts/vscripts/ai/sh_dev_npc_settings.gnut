@@ -140,6 +140,13 @@ void function SetupWeapons()
 	SetupDevCommand( "Akimbo: Mozambique", "give mp_weapon_shotgun_pistol_akimbo" )
 	SetupDevCommand( "Akimbo: Wingman", "give mp_weapon_wingman_akimbo" )
 
+	// Special weapons
+	SetupDevCommand( "Gun Run: Throwing Knife", "give mp_weapon_throwingknife" )
+	SetupDevCommand( "April Fools: Mozambrrr (Light)", "give mp_weapon_shotgun_pistol_light" )
+	SetupDevCommand( "April Fools: Mozamburst (Heavy)", "give mp_weapon_shotgun_pistol_heavy" )
+	SetupDevCommand( "April Fools: Mozambeam (Energy)", "give mp_weapon_shotgun_pistol_energy" )
+	SetupDevCommand( "April Fools: Mozamblam (Sniper)", "give mp_weapon_shotgun_pistol_sniper" )
+
 	// Grenades
 	SetupDevCommand( "Grenade: Arc Star", "give mp_weapon_grenade_emp" )
 	SetupDevCommand( "Grenade: Frag", "give mp_weapon_frag_grenade" )
