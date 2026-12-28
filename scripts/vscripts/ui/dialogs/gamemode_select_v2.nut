@@ -11,6 +11,7 @@ const int GM_TAB_LTM    = 1
 const int GM_TAB_ARENAS = 2
 const int GM_TAB_CUSTOM = 3
 
+const array<string> GM_EVENT_SIDE_MODES = [ "survival_straight_shot", "shadow_royale" ]
 const array<string> GM_HOLIDAY_MODES = [ "winter_express", "survival_april_fools", "freedm_april_fools" ]
 
 const array<string> GM_ARENA_PLAYLISTS = [ "survival_arenas", "survival_arenas_solo", "survival_arenas_duels" ]
@@ -22,6 +23,7 @@ struct GmRotationState
 	asset  mapAsset
 	int    remainingSec
 	bool   rotates
+	array<string> previewMaps
 }
 
 struct GmModeEntry
@@ -41,6 +43,11 @@ struct
 	var menu
 	var closeButton
 	var frameRui
+	var rotationPanel
+	var mixEmblem
+	var eventEmblem
+	table<var, string> cardPlaylists
+	string previewPlaylist
 
 	array<var> tabButtons
 	array<var> modeCards
@@ -132,7 +139,7 @@ string function Gm_GetDisplayNameForMapKey( string mapKey )
 	return GetUIMapName( mapKey )
 }
 
-GmRotationState function Gm_GetRotationState( string playlistName )
+GmRotationState function Gm_GetRotationState( string playlistName, bool includePreview = false )
 {
 	GmRotationState st
 	st.rotates = false
@@ -254,6 +261,12 @@ GmRotationState function Gm_GetRotationState( string playlistName )
 	st.mapAsset = GetUIMapAsset( st.mapKey )
 	st.remainingSec = durationSec - (nowUtc % durationSec)
 	st.rotates = true
+	// Sample all four slots with the same clock and pool as the map we launch.
+	if ( includePreview && pool.len() > 1 )
+	{
+		for ( int i = 0; i < 4; i++ )
+			st.previewMaps.append( pool[(slotIdx + i) % pool.len()] )
+	}
 	return st
 }
 
@@ -291,6 +304,14 @@ asset function Gm_GetLiveRankEmblem()
 
 asset function Gm_GetEmblemForPlaylist( string playlistName )
 {
+	if ( playlistName == "survival_wildcard" )
+		return $"rui/s31/89aca90da52c6ef4"
+	if ( playlistName == "freedm_tdm" )
+		return $"rui/s31/a8e12252681f7a73"
+	if ( playlistName == "freedm_gungame" )
+		return $"rui/s31/cbe63eb0ca36d9a4"
+	if ( playlistName == "control" )
+		return $"rui/s31/db14ec622bd41b8d"
 	if ( playlistName == "ranked" )
 		return Gm_GetLiveRankEmblem()
 	if ( playlistName == "shadow_royale" )
@@ -578,6 +599,9 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	var menu = GetMenu( "GamemodeSelectV2Dialog" )
 	file.menu = menu
 	file.frameRui = Hud_GetRui( Hud_GetChild( menu, "GmSelectFrame" ) )
+	file.rotationPanel = Hud_GetChild( menu, "GmRotation" )
+	file.mixEmblem = Hud_GetChild( menu, "GmMixEmblem" )
+	file.eventEmblem = Hud_GetChild( menu, "GmEventEmblem" )
 
 	SetDialog( menu, true )
 	SetClearBlur( menu, false )
@@ -600,6 +624,8 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 		Hud_AddEventHandler( btn, UIE_CLICK, OnGmTopTab_Click )
 		RuiSetString( Hud_GetRui( btn ), "buttonText", tabLabels[idx] )
 		RuiSetInt( Hud_GetRui( btn ), "subTabActive", -1 )
+		RuiSetBool( Hud_GetRui( btn ), "useCustomColors", true )
+		SetSeasonTabColors( Hud_GetRui( btn ), true )
 	}
 
 	file.modeCards = [
@@ -610,7 +636,7 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	]
 	foreach ( btn in file.modeCards )
 	{
-		Hud_AddEventHandler( btn, UIE_CLICK, OnGmModeCard_Click )
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmPlaylist_Click )
 		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
 		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
 	}
@@ -637,7 +663,7 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	]
 	foreach ( btn in file.subTiles )
 	{
-		Hud_AddEventHandler( btn, UIE_CLICK, OnGmSubTile_Click )
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmPlaylist_Click )
 		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
 		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
 	}
@@ -648,7 +674,7 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	]
 	foreach ( btn in file.practiceCards )
 	{
-		Hud_AddEventHandler( btn, UIE_CLICK, OnGmPracticeCard_Click )
+		Hud_AddEventHandler( btn, UIE_CLICK, OnGmPlaylist_Click )
 		Hud_AddEventHandler( btn, UIE_GET_FOCUS, OnGmFocus_Enter )
 		Hud_AddEventHandler( btn, UIE_LOSE_FOCUS, OnGmFocus_Leave )
 	}
@@ -671,9 +697,34 @@ void function InitGamemodeSelectV2Dialog( var newMenuArg )
 	AddMenuFooterOption( menu, LEFT, BUTTON_A, true, "#A_BUTTON_SELECT" )
 }
 
+void function Gm_UpdateRotationPreview()
+{
+	string playlist = file.previewPlaylist
+	GmRotationState rotation = Gm_GetRotationState( playlist, true )
+	bool visible = rotation.previewMaps.len() > 0
+	Hud_SetVisible( file.rotationPanel, visible )
+	if ( visible )
+	{
+		var strip = Hud_GetRui( file.rotationPanel )
+		string mode = Gm_GetModeInfo( playlist ).fullLabel
+		foreach ( index, mapKey in rotation.previewMaps )
+		{
+			string slot = "map" + (index + 1)
+			RuiSetString( strip, slot + "Name", Gm_GetDisplayNameForMapKey( mapKey ) )
+			RuiSetString( strip, slot + "Mode", mode )
+			RuiSetImage( strip, slot + "Image", GetUIMapAsset( mapKey ) )
+		}
+	}
+}
+
 void function OnGmFocus_Enter( var button )
 {
 	RuiSetBool( Hud_GetRui( button ), "isFocused", true )
+	if ( button in file.cardPlaylists )
+	{
+		file.previewPlaylist = file.cardPlaylists[button]
+		Gm_UpdateRotationPreview()
+	}
 }
 
 void function OnGmFocus_Leave( var button )
@@ -725,6 +776,7 @@ void function Gm_RotationTickerThread()
 		if ( GetActiveMenu() != file.menu )
 			break
 		Gm_UpdateLiveRotationVisuals()
+		Gm_UpdateRotationPreview()
 	}
 }
 
@@ -771,12 +823,15 @@ void function Gm_UpdateLiveRotationVisuals()
 	}
 	else if ( file.activeTab == GM_TAB_LTM )
 	{
-		array<string> ltms = Gm_LimitedTimeCards()
-		for ( int i = 0; i < ltms.len(); i++ )
+		foreach ( card in file.modeCards )
 		{
-			GmRotationState lr = Gm_GetRotationState( ltms[i] )
-			var rc = Hud_GetRui( file.modeCards[i] )
-			RuiSetImage( rc, "mapImage", lr.mapAsset )
+			if ( !(card in file.cardPlaylists) )
+				continue
+			string playlist = file.cardPlaylists[card]
+			GmRotationState lr = Gm_GetRotationState( playlist )
+			var rc = Hud_GetRui( card )
+			if ( playlist != "survival_wildcard" )
+				RuiSetImage( rc, "mapImage", lr.mapAsset )
 			RuiSetString( rc, "mapText", lr.rotates ? (lr.mapDisplay + "  |  " + Skyhook_FormatRotationTimer( lr.remainingSec )) : lr.mapDisplay )
 		}
 		foreach ( i, playlist in GM_HOLIDAY_MODES )
@@ -786,7 +841,7 @@ void function Gm_UpdateLiveRotationVisuals()
 			RuiSetString( tileRui, "subText", holiday.mapName )
 			RuiSetImage( tileRui, "tileImage", holiday.mapImage )
 		}
-		foreach ( i, playlist in [ "survival_wildcard", "shadow_royale" ] )
+		foreach ( i, playlist in GM_EVENT_SIDE_MODES )
 			RuiSetImage( Hud_GetRui( file.practiceCards[i] ), "mapImage", Gm_GetMapArtForPlaylist( playlist ) )
 	}
 }
@@ -795,7 +850,7 @@ array<string> function Gm_LimitedTimeCards()
 {
 	string selected = Lobby_GetSelectedPlaylist()
 	string holiday = GM_HOLIDAY_MODES.contains( selected ) ? selected : "winter_express"
-	return [ "survival_three_strikes", "survival_straight_shot", holiday ]
+	return [ "survival_wildcard", "survival_three_strikes", holiday ]
 }
 
 void function OnCloseModeSelectDialog()
@@ -815,6 +870,7 @@ void function OnCloseModeSelectDialog()
 
 void function Gm_SetCardData( var cardBtn, GmModeEntry info, bool isSelected, bool isComingSoon, bool showEmblem, asset emblemAsset = $"", string crestSub = "" )
 {
+	file.cardPlaylists[cardBtn] <- info.playlist
 	var rui = Hud_GetRui( cardBtn )
 	RuiSetImage( rui, "mapImage", info.mapImage )
 	RuiSetString( rui, "titleText", info.title )
@@ -861,6 +917,10 @@ void function Gm_RenderTab()
 	Hud_SetX( file.tabButtons[0], -tabWidth / 2 )
 	RuiSetInt( Hud_GetRui( Hud_GetChild( file.menu, "TabsBg" ) ), "totalWidth", int( tabWidth * 1080.0 / GetScreenSize().height ) )
 
+	file.cardPlaylists.clear()
+	Hud_SetVisible( file.mixEmblem, file.activeTab == GM_TAB_PUBLIC )
+	Hud_SetVisible( file.eventEmblem, file.activeTab == GM_TAB_LTM )
+
 	// Hide everything first
 	foreach ( b in file.modeCards )     Gm_HideBtn( b )
 	foreach ( b in file.arenaCards )    Gm_HideBtn( b )
@@ -890,6 +950,7 @@ void function Gm_RenderTab()
 		GmModeEntry mixInfo = Gm_GetModeInfo( file.activeMixSub )
 		bool mixSelected = (selPl == "freedm_tdm" || selPl == "freedm_gungame" || selPl == "control")
 		Gm_SetCardData( file.modeCards[2], mixInfo, mixSelected, false, false )
+		RuiSetImage( Hud_GetRui( file.mixEmblem ), "assetPath", Gm_GetEmblemForPlaylist( file.activeMixSub ) )
 
 		// Inline Image-Backed Sub-Mode Tiles (BR 0..2, Mixtape 3..5 — Mixtape uses live rotated maps!)
 		array<string> subPlaylists = [ "survival", "duos", "survival_solos", "freedm_tdm", "freedm_gungame", "control" ]
@@ -918,6 +979,7 @@ void function Gm_RenderTab()
 			if ( sid >= 0 && sid < subPlaylists.len() )
 			{
 				string sp = subPlaylists[sid]
+				file.cardPlaylists[tile] <- sp
 				bool isSubSel = (sid < 3) ? (file.activeBrSub == sp) : (file.activeMixSub == sp)
 				var rui = Hud_GetRui( tile )
 				if ( sid >= 3 )
@@ -934,6 +996,7 @@ void function Gm_RenderTab()
 
 		// Col 3: Practice Stack — Top = Training, Bottom = Firing Range (direct launch, brings full Steam party!)
 		var pracTrain = file.practiceCards[0]
+		file.cardPlaylists[pracTrain] <- "survival_training"
 		var rTrain = Hud_GetRui( pracTrain )
 		RuiSetImage( rTrain, "mapImage", $"rui/menu/gamemode/training" )
 		RuiSetString( rTrain, "titleText", "TRAINING" )
@@ -946,6 +1009,7 @@ void function Gm_RenderTab()
 		Hud_SetEnabled( pracTrain, true )
 
 		var pracRange = file.practiceCards[1]
+		file.cardPlaylists[pracRange] <- "survival_firingrange"
 		var rRange = Hud_GetRui( pracRange )
 		RuiSetImage( rRange, "mapImage", $"rui/menu/gamemode/firing_range" )
 		RuiSetString( rRange, "titleText", "FIRING RANGE" )
@@ -962,7 +1026,7 @@ void function Gm_RenderTab()
 	{
 		RuiSetString( file.frameRui, "titleText", "LIMITED TIME MODES" )
 		RuiSetInt( file.frameRui, "layoutMode", 0 )
-		RuiSetString( file.frameRui, "col0Hdr", "LIMITED TIME" )
+		RuiSetString( file.frameRui, "col0Hdr", "WILDCARD" )
 		RuiSetString( file.frameRui, "col1Hdr", "LIMITED TIME" )
 		RuiSetString( file.frameRui, "col2Hdr", "HOLIDAY EVENT" )
 		RuiSetString( file.frameRui, "col3Hdr", "LIMITED TIME" )
@@ -971,13 +1035,18 @@ void function Gm_RenderTab()
 		for ( int i = 0; i < ltms.len(); i++ )
 		{
 			GmModeEntry info = Gm_GetModeInfo( ltms[i] )
-			asset emb = Gm_GetEmblemForPlaylist( ltms[i] )
-			Gm_SetCardData( file.modeCards[i], info, selPl == ltms[i], false, emb != $"", emb, "" )
+			if ( info.playlist == "survival_wildcard" )
+			{
+				info.mapImage = $"rui/s31/bbc4f8c00dd30ff3"
+				RuiSetImage( Hud_GetRui( file.eventEmblem ), "assetPath", Gm_GetEmblemForPlaylist( info.playlist ) )
+			}
+			Gm_SetCardData( file.modeCards[i], info, selPl == ltms[i], false, false )
 		}
 		// The same three sub-tiles sit inside the third card on both tabs.
 		foreach ( i, playlist in GM_HOLIDAY_MODES )
 		{
 			var tile = file.subTiles[i + 3]
+			file.cardPlaylists[tile] <- playlist
 			var rui = Hud_GetRui( tile )
 			GmModeEntry holiday = Gm_GetModeInfo( playlist )
 			RuiSetString( rui, "titleText", holiday.title )
@@ -990,10 +1059,11 @@ void function Gm_RenderTab()
 			Hud_SetEnabled( tile, true )
 		}
 		// Share the last column without taking any of the other modes off the menu.
-		foreach ( i, playlist in [ "survival_wildcard", "shadow_royale" ] )
+		foreach ( i, playlist in GM_EVENT_SIDE_MODES )
 		{
 			GmModeEntry info = Gm_GetModeInfo( playlist )
 			var card = file.practiceCards[i]
+			file.cardPlaylists[card] <- playlist
 			var rui = Hud_GetRui( card )
 			RuiSetImage( rui, "mapImage", info.mapImage )
 			RuiSetString( rui, "titleText", info.title )
@@ -1046,6 +1116,20 @@ void function Gm_RenderTab()
 		Hud_SetVisible( c1, true )
 		Hud_SetEnabled( c1, true )
 	}
+
+	// Start with the selected mode only when it belongs to this tab.
+	file.previewPlaylist = ""
+	if ( file.activeTab != GM_TAB_CUSTOM )
+	{
+		var firstCard = file.activeTab == GM_TAB_ARENAS ? file.arenaCards[0] : file.modeCards[0]
+		file.previewPlaylist = file.cardPlaylists[firstCard]
+		foreach ( card, playlist in file.cardPlaylists )
+		{
+			if ( playlist == selPl )
+				file.previewPlaylist = playlist
+		}
+	}
+	Gm_UpdateRotationPreview()
 }
 
 // =============================================================================
@@ -1068,57 +1152,17 @@ void function Gm_CommitPlaylist( string playlistName )
 	CloseAllDialogs()
 }
 
-void function OnGmModeCard_Click( var button )
+void function OnGmPlaylist_Click( var button )
 {
-	int idx = int( Hud_GetScriptID( button ) )
-
-	if ( file.activeTab == GM_TAB_PUBLIC )
+	string playlist = file.cardPlaylists[button]
+	if ( file.activeTab == GM_TAB_PUBLIC && file.subTiles.contains( button ) )
 	{
-		if ( idx == 0 )
-			Gm_CommitPlaylist( file.activeBrSub )
-		else if ( idx == 1 )
-			Gm_CommitPlaylist( "ranked" )
-		else if ( idx == 2 )
-			Gm_CommitPlaylist( file.activeMixSub )
+		if ( int( Hud_GetScriptID( button ) ) < 3 )
+			file.activeBrSub = playlist
+		else
+			file.activeMixSub = playlist
 	}
-	else if ( file.activeTab == GM_TAB_LTM )
-	{
-		array<string> ltms = Gm_LimitedTimeCards()
-		if ( idx >= 0 && idx < ltms.len() )
-			Gm_CommitPlaylist( ltms[idx] )
-	}
-}
-
-void function OnGmSubTile_Click( var button )
-{
-	int sid = int( Hud_GetScriptID( button ) )
-	array<string> subPlaylists = [ "survival", "duos", "survival_solos", "freedm_tdm", "freedm_gungame", "control" ]
-	if ( sid < 0 || sid >= subPlaylists.len() )
-		return
-
-	if ( file.activeTab == GM_TAB_LTM && sid >= 3 )
-	{
-		Gm_CommitPlaylist( GM_HOLIDAY_MODES[sid - 3] )
-		return
-	}
-	string chosen = subPlaylists[sid]
-	if ( sid < 3 )
-		file.activeBrSub = chosen
-	else
-		file.activeMixSub = chosen
-
-	Gm_CommitPlaylist( chosen )
-}
-
-void function OnGmPracticeCard_Click( var button )
-{
-	int idx = int( Hud_GetScriptID( button ) )
-	if ( file.activeTab == GM_TAB_LTM )
-		Gm_CommitPlaylist( idx == 0 ? "survival_wildcard" : "shadow_royale" )
-	else if ( idx == 0 )
-		Gm_CommitPlaylist( "survival_training" )
-	else
-		Gm_CommitPlaylist( "survival_firingrange" )
+	Gm_CommitPlaylist( playlist )
 }
 
 void function OnGmArenaCard_Click( var button )

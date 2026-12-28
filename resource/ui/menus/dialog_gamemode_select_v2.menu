@@ -81,6 +81,13 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 		{
 			ControlName				RuiPanel
 			InheritProperties		Logo
+			ruiArgs
+			{
+				smallLogo			"rui/menu/season/emblem"
+				smallLogoBg			"rui/menu/season/diamond"
+				bannerLeftImage		"rui/menu/season/header_left"
+				bannerRightImage	"rui/menu/season/header_right"
+			}
 			zpos					10
 			pin_to_sibling			ScreenFrame
 			pin_corner_to_sibling	TOP_LEFT
@@ -508,6 +515,54 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			cursorVelocityModifier	0.7
 			sound_accept			"UI_Menu_GameMode_Select"
 			ruiArgs { tagText "PRIVATE MATCH" titleText "CREATE MATCH" descText "Host a private, friends-only, or public match with full map, playlist, and visibility configuration." ctaText "HOST CUSTOM MATCH  >" isAccent 0 isFocused 0 isVisible 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmMixEmblem
+		{
+			ControlName				RuiPanel
+			wide					84
+			tall					84
+			xpos					-1256
+			ypos					-631
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/rtk_image.rpak"
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmEventEmblem
+		{
+			ControlName				RuiPanel
+			wide					84
+			tall					84
+			xpos					-452
+			ypos					-631
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/rtk_image.rpak"
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmRotation
+		{
+			ControlName				RuiPanel
+			wide					625
+			tall					175
+			xpos					-1043
+			ypos					-928
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/gamemode_mixtape_rotation.rpak"
 			pin_to_sibling			GmSelectFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT

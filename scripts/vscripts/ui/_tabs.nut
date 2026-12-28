@@ -9,6 +9,7 @@ global function GetTabDataForPanel
 global function GetMenuNumTabs
 global function UpdateMenuTabs
 global function SetTabBanner
+global function SetSeasonTabColors
 global function SetTabBaseWidth
 global function HideVisibleTabBodies
 global function GetRuiLayoutBaseName
@@ -419,6 +420,19 @@ void function UpdateTabBanner( var menu, TabData tabData, int totalWidth )
 }
 
 
+void function SetSeasonTabColors( var tabButtonRUI, bool isTallTab )
+{
+	RuiSetColorAlpha( tabButtonRUI, "customDefaultTextCol", SrgbToLinear( <185, 180, 193> / 255.0 ), 1.0 )
+	RuiSetColorAlpha( tabButtonRUI, "customFocusedBGCol", SrgbToLinear( <105, 63, 151> / 255.0 ), 1.0 )
+	RuiSetColorAlpha( tabButtonRUI, "customFocusedBarCol", SrgbToLinear( <205, 162, 255> / 255.0 ), 1.0 )
+	if ( isTallTab )
+		RuiSetColorAlpha( tabButtonRUI, "customFocusedTextCol", <1.0, 1.0, 1.0>, 1.0 )
+	RuiSetColorAlpha( tabButtonRUI, "customSelectedBGCol", SrgbToLinear( <126, 53, 207> / 255.0 ), 1.0 )
+	RuiSetColorAlpha( tabButtonRUI, "customSelectedBarCol", SrgbToLinear( <177, 112, 255> / 255.0 ), 1.0 )
+	RuiSetColorAlpha( tabButtonRUI, "customSelectedTextCol", <1.0, 1.0, 1.0>, 1.0 )
+}
+
+
 void function UpdateMenuTabs()
 {
 	var menu = GetActiveMenu()
@@ -514,16 +528,7 @@ void function UpdateMenuTabs()
 
 			RuiSetBool( tabButtonRUI, "useCustomColors", isFlatTab || tabDef.useCustomColors )
 			if ( isFlatTab )
-			{
-				RuiSetColorAlpha( tabButtonRUI, "customDefaultTextCol", SrgbToLinear( <185, 180, 193> / 255.0 ), 1.0 )
-				RuiSetColorAlpha( tabButtonRUI, "customFocusedBGCol", SrgbToLinear( <105, 63, 151> / 255.0 ), 1.0 )
-				RuiSetColorAlpha( tabButtonRUI, "customFocusedBarCol", SrgbToLinear( <205, 162, 255> / 255.0 ), 1.0 )
-				if ( isTallTab )
-					RuiSetColorAlpha( tabButtonRUI, "customFocusedTextCol", <1.0, 1.0, 1.0>, 1.0 )
-				RuiSetColorAlpha( tabButtonRUI, "customSelectedBGCol", SrgbToLinear( <126, 53, 207> / 255.0 ), 1.0 )
-				RuiSetColorAlpha( tabButtonRUI, "customSelectedBarCol", SrgbToLinear( <177, 112, 255> / 255.0 ), 1.0 )
-				RuiSetColorAlpha( tabButtonRUI, "customSelectedTextCol", <1.0, 1.0, 1.0>, 1.0 )
-			}
+				SetSeasonTabColors( tabButtonRUI, isTallTab )
 			else if ( tabDef.useCustomColors )
 			{
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBGCol", SrgbToLinear( tabDef.customDefaultBGCol ), 1.0 )
