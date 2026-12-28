@@ -83,7 +83,7 @@ void function Crafting_RegisterNetworking()
 	Wildcard_RegisterNetworking()
 	ClassicCrafting_RegisterNetworking()
 	Remote_RegisterClientFunction( "ServerCallback_Replicator", "entity", "bool" )
-	Remote_RegisterClientFunction( "ServerCallback_ReplicatorPrint", "entity", "int", 0, 2, "float", 0.0, 86400.0, 32 )
+	Remote_RegisterClientFunction( "ServerCallback_ReplicatorPrint", "entity", "int", 0, 3, "float", 0.0, 86400.0, 32 )
 }
 
 void function Crafting_Init()
