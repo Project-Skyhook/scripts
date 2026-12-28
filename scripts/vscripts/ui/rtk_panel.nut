@@ -8,11 +8,11 @@ global function RTK_RenderItemList
 
 // The host controls keep VGUI focus, input and clipping. RTK bounds are relative
 // to a full screen canvas, whereas a lobby tab starts below the tab strip.
-void function RTK_PlacePanel( var parent, var control, var node, bool resize = true )
+void function RTK_PlacePanel( var parentPanel, var control, var node, bool resize = true )
 {
 	float scale = float( GetScreenSize().height ) / 1080.0
-	float offsetX = (Hud_GetWidth( parent ) - 1920.0 * scale) * 0.5
-	Hud_SetPos( control, int( offsetX + node.layoutX * scale ), int( node.layoutY * scale - Hud_GetAbsY( parent ) ) )
+	float offsetX = (Hud_GetWidth( parentPanel ) - 1920.0 * scale) * 0.5
+	Hud_SetPos( control, int( offsetX + node.layoutX * scale ), int( node.layoutY * scale - Hud_GetAbsY( parentPanel ) ) )
 	if ( resize )
 		Hud_SetSize( control, int( node.layoutWidth * scale ), int( node.layoutHeight * scale ) )
 }
@@ -76,14 +76,14 @@ void function RTK_CollectButtons( table layout, var node, array<var> buttons )
 
 // Keep focus and clipping on the existing grid. Only replace its presentation
 // when the visible RTK buttons correspond one-to-one with the loadout.
-void function RTK_RenderItemList( var parent, var list, table layout, var node, int count )
+void function RTK_RenderItemList( var parentPanel, var list, table layout, var node, int count )
 {
 	array<var> buttons = []
 	RTK_CollectButtons( layout, node, buttons )
 	if ( buttons.len() != count )
 		return
 
-	RTK_PlacePanel( parent, list, node, false )
+	RTK_PlacePanel( parentPanel, list, node, false )
 	var scrollPanel = Hud_GetChild( list, "ScrollPanel" )
 	float scale = float( GetScreenSize().height ) / 1080.0
 	foreach ( int i, var data in buttons )

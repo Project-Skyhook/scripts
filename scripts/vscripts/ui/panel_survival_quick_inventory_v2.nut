@@ -250,9 +250,9 @@ void function OnShowCharacterDetails( var panel )
 	RunClientScript( "UICallback_UpdateCharacterDetailsPanel", file.characterDetailsPanel )
 }
 
-void function PlaceUpgradeElement( var parent, string name, var node, float scale, float x, float y )
+void function PlaceUpgradeElement( var parentPanel, string name, var node, float scale, float x, float y )
 {
-	var elem = Hud_GetChild( parent, name )
+	var elem = Hud_GetChild( parentPanel, name )
 	Hud_SetPos( elem, int( (x + node.layoutX) * scale + 0.5 ), int( (y + node.layoutY) * scale + 0.5 ) )
 	Hud_SetSize( elem, int( node.layoutWidth * scale + 0.5 ), int( node.layoutHeight * scale + 0.5 ) )
 }
