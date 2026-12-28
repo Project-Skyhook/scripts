@@ -79,7 +79,7 @@ void function InitLobbyMenu( var newMenuArg )
 
 	RegisterSignal( "LobbyMenuUpdate" )
 
-	SetTabBanner( file.menu, "", $"rui/rui_screens/apex_logo" )
+	SetTabBanner( file.menu, "", $"rui/menu/season/emblem" )
 
 	AddMenuEventHandler( menu, eUIEvent.MENU_OPEN, OnLobbyMenu_Open )
 	AddMenuEventHandler( menu, eUIEvent.MENU_CLOSE, OnLobbyMenu_Close )
