@@ -809,8 +809,12 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	RuiSetBool( rui, "hasReplace", false )
 	RuiSetInt( rui, "propertyValue", -1 )
 	RuiSetInt( rui, "replacePropertyValue", -1 )
-	RuiSetBool( rui, "isEvolvingArmor", false )
-	RuiSetBool( rui, "isReplaceEvolvingArmor", false )
+	if ( data.lootType != eLootType.MAINWEAPON )
+	{
+		RuiSetBool( rui, "isEvolvingArmor", false )
+		RuiSetBool( rui, "isReplaceEvolvingArmor", false )
+		RuiDestroyNestedIfAlive( rui, "compatibleWeaponsHandle" )
+	}
 
 
 	RuiSetString( rui, "usePromptText", asMain.displayString )
@@ -900,15 +904,6 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 		RuiSetBool( rui, "hasAttach1", true )
 	}
 
-	// The weapons an attachment fits are a layout of their own.
-	RuiDestroyNestedIfAlive( rui, "compatibleWeaponsHandle" )
-	var tagsRui = RuiCreateNested( rui, "compatibleWeaponsHandle", $"ui/loot_pickup_tag_text.rpak" )
-	const int MAX_ATTACHMENT_TAGS = 6
-	for ( int index = 0; index < MAX_ATTACHMENT_TAGS; index++ )
-	{
-		RuiSetString( tagsRui, "tagText" + (index + 1), "" )
-	}
-	RuiSetInt( tagsRui, "numTags", 0 )
 	RuiSetString( rui, "typeText", "" )
 	RuiSetString( rui, "typeTextTag", "" )
 
@@ -1021,6 +1016,11 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 				RuiSetBool( rui, "hasAttach1", true )
 			}
 		}
+
+		const int MAX_ATTACHMENT_TAGS = 6
+		var tagsRui = RuiCreateNested( rui, "compatibleWeaponsHandle", $"ui/loot_pickup_tag_text.rpak" )
+		for ( int index = 0; index < MAX_ATTACHMENT_TAGS; index++ )
+			RuiSetString( tagsRui, "tagText" + (index + 1), "" )
 
 		AttachmentTagData attachmentTagData = AttachmentTags( data.ref )
 		RuiSetInt( tagsRui, "numTags", attachmentTagData.attachmentTags.len() )
