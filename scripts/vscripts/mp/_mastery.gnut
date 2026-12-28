@@ -1053,7 +1053,7 @@ void function Mastery_Flush( entity p, int placement, table<string, string> batc
 	bool br = GameRules_GetGameMode() == SURVIVAL
 	float total = 0.0
 	foreach ( gun in state.guns )
-		total += int( gun.held )
+		total += float( int( gun.held ) )
 	bool newFrame = false
 	array<MasteryWeapon> roster = Mastery_Weapons()
 	foreach ( def in roster )
