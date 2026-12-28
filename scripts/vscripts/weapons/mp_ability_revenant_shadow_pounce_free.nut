@@ -248,6 +248,7 @@ var function OnWeaponTossCancel_shadow_pounce_free( entity weapon, WeaponPrimary
 		if( !IsValid( player ) )
 			return
 
+		player.Signal( SHADOW_POUNCE_END_CHARGE_SIGNAL )
 		ShadowPounce_Cleanup( player, weapon )
 	#endif
 
@@ -596,6 +597,7 @@ void function ShadowPounce_ChargeFX_Thread( entity player, entity weapon )
 		return
 
 	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", SHADOW_POUNCE_END_CHARGE_SIGNAL )
+	EndSignal( weapon, "OnDestroy" )
 
 	entity viewModelEntity = player.GetViewModelEntity()
 	int leftHandAttachID_1P = 0
@@ -616,12 +618,24 @@ void function ShadowPounce_ChargeFX_Thread( entity player, entity weapon )
 	array <entity> fxHandCharge1P
 	if ( IsValid( viewModelEntity ) )
 	{
-		fxHandCharge1P.append( StartParticleEffectOnEntity_ReturnEntity( viewModelEntity, GetParticleSystemIndex( SHADOW_POUNCE_CHARGE_START_FX_1P ), FX_PATTACH_POINT_FOLLOW, leftHandAttachID_1P ) )
-		fxHandCharge1P.append( StartParticleEffectOnEntity_ReturnEntity( viewModelEntity, GetParticleSystemIndex( SHADOW_POUNCE_CHARGE_START_FX_1P ), FX_PATTACH_POINT_FOLLOW, rightHandAttachID_1P ) )
+		foreach ( int handID in [ leftHandAttachID_1P, rightHandAttachID_1P ] )
+		{
+			if ( handID > 0 )
+				fxHandCharge1P.append( StartParticleEffectOnEntity_ReturnEntity( viewModelEntity, GetParticleSystemIndex( SHADOW_POUNCE_CHARGE_START_FX_1P ), FX_PATTACH_POINT_FOLLOW, handID ) )
+		}
+		foreach ( string arm in [ "L_FOREARM", "R_FOREARM" ] )
+		{
+			int armID = viewModelEntity.LookupAttachment( arm )
+			if ( armID > 0 )
+				fxHandCharge1P.append( StartParticleEffectOnEntity_ReturnEntity( viewModelEntity, GetParticleSystemIndex( SHADOW_POUNCE_CHARGE_START_ARM_FX_1P ), FX_PATTACH_POINT_FOLLOW, armID ) )
+		}
 		foreach( fx in fxHandCharge1P )
 		{
-			fx.SetOwner( player )
-			fx.kv.VisibilityFlags = ( ENTITY_VISIBLE_TO_OWNER )
+			if ( IsValid( fx ) )
+			{
+				fx.SetOwner( player )
+				fx.kv.VisibilityFlags = ENTITY_VISIBLE_TO_OWNER
+			}
 		}
 		shadowPounceChargeFx.extend( fxHandCharge1P )
 	}
@@ -685,7 +699,11 @@ void function ShadowPounce_ChargeFX_Thread( entity player, entity weapon )
 	foreach( fx in fxHandCharge1P )
 	{
 		shadowPounceChargeFx.fastremovebyvalue( fx )
-		EffectStop( fx )
+		if ( IsValid( fx ) )
+		{
+			EffectStop( fx )
+			fx.Destroy()
+		}
 	}
 
 	if ( IsValid( viewModelEntity ) )

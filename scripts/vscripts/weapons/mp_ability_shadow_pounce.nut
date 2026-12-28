@@ -137,6 +137,8 @@ void function Pounce_Hold( entity player, entity weapon )
 			Pounce_AddFX( charging, player, view, POUNCE_CHARGE, hand )
 			Pounce_AddFX( effects, player, player, POUNCE_CHARGE_3P, hand )
 		}
+		foreach ( string arm in [ "L_FOREARM", "R_FOREARM" ] )
+			Pounce_AddFX( charging, player, view, POUNCE_ARMS, arm )
 	#endif
 	wait weapon.GetWeaponSettingFloat( eWeaponVar.toss_pullout_time ) + POUNCE_CHARGE_TIME
 	#if SERVER
