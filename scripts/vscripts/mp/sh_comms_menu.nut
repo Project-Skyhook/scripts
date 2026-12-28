@@ -1056,7 +1056,7 @@ void function ShowCommsMenu( int chatPage )
 	if ( usesNestedOptions )
 	{
 		RuiSetInt( rui, "commMenuType", chatPage )
-		RuiSetBool( rui, "shouldBlurBackground", true )
+		RuiSetBool( rui, "shouldBlurBackground", false )
 	}
 
 	for ( int idx = 0; idx < MAX_COMMS_MENU_OPTIONS; ++idx )
