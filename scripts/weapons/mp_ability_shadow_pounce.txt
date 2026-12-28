@@ -6,7 +6,7 @@
 	"shortprintname" "Pounce"
 	"description" "Charge and release to leap."
 	"longdesc" "Hold to charge a forward leap. Release to launch."
-	"hud_icon" "rui/hud/tactical_icons/tactical_revenant"
+	"hud_icon" "rui/hud/tactical_icons/tactical_revenant_rework"
 	"OnWeaponDeactivate" "Pounce_Deactivate"
 	"OnWeaponTossPrep" "Pounce_Prep"
 	"OnWeaponTossCancel" "Pounce_Cancel"

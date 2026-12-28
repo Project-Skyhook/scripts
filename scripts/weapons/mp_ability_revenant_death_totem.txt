@@ -8,7 +8,7 @@ WeaponData
 	"description" 									"#ABL_DEATH_TOTEM_DESC"
 	"longdesc" 										"#ABL_DEATH_TOTEM_LONGDESC"
 
-	"menu_icon"										"rui/pilot_loadout/ordnance/electric_smoke_menu"
+	"menu_icon"										"rui/hud/ultimate_icons/ultimate_revenant"
 	"hud_icon"										"rui/hud/ultimate_icons/ultimate_revenant"
 
 	"offhand_default_inventory_slot"				"4"

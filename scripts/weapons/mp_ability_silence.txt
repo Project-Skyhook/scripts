@@ -8,7 +8,7 @@ WeaponData
 	"description" 									"#ABL_SILENCE_DESC"
 	"longdesc" 										"#ABL_SILENCE_LONGDESC"
 
-	"menu_icon"										"rui/titan_loadout/passive/scorch_inferno_shield"
+	"menu_icon"										"rui/hud/tactical_icons/tactical_revenant"
 	"hud_icon"										"rui/hud/tactical_icons/tactical_revenant"
 
 	"readymessage"              					"#ABL_SILENCE"
