@@ -230,8 +230,9 @@ void function ClassicCrafting_Extract( entity siphon, entity player, int flags )
 Point ornull function ClassicCrafting_Site( vector origin, float yaw, entity ignore, bool small )
 {
 	float width = small ? 18.0 : 44.0
+	float height = small ? 80.0 : 144.0
 	vector mins = <-width, -width, 0>
-	vector maxs = <width, width, small ? 80.0 : 144.0>
+	vector maxs = <width, width, height>
 	TraceResults tr = TraceHull( origin + <0,0,56>, origin - <0,0,112>, mins, maxs, ignore, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_NONE )
 	if ( tr.startSolid || tr.fraction == 1.0 || tr.surfaceNormal.z < 0.94 )
 		return null
