@@ -5,9 +5,15 @@ global function ClientCodeCallback_MapInit
 #endif
 
 const float TROPICS_PLANE_HEIGHT = 26000.0
+const asset CANNON_HOLOGRAM = $"mdl/fx/hologram_gravity_cannon.rmdl"
+const asset CANNON_READY = $"P_gravity_canon_spawnpoint"
+const asset CANNON_BURST = $"P_grndpnd_launch"
 
 void function Tropics_MapInit()
 {
+	PrecacheModel( CANNON_HOLOGRAM )
+	PrecacheParticleSystem( CANNON_READY )
+	PrecacheParticleSystem( CANNON_BURST )
 	if ( GetMapName() == "mp_rr_tropic_island_mu2" )
 	{
 		MapZones_RegisterDataTable( $"datatable/map_zones/zones_mp_rr_tropic_island_mu2.rpak" )
@@ -24,11 +30,137 @@ void function Tropics_MapInit()
 void function CodeCallback_MapInit()
 {
 	Tropics_MapInit()
+	RegisterSignal( "TropicsCannonFire" )
+	AddCallback_EntitiesDidLoad( Tropics_SetupCannons )
 	SURVIVAL_SetPlaneHeight( TROPICS_PLANE_HEIGHT )
 	SURVIVAL_SetAirburstHeight( 2500 )
 	SURVIVAL_SetMapCenter( <5000, 9000, 0> )
 	if ( !GetCurrentPlaylistVarBool( "jump_from_plane_enabled", true ) )
 		AddCallback_EntitiesDidLoad( Tropics_GroundStart )
+}
+
+struct
+{
+	table<entity, vector> landings
+	table<entity, bool> airborne
+} cannons
+
+void function Tropics_SetupCannons()
+{
+	// Control and FreeDM boundaries cut across six MU2 routes in Survival.
+	if ( GameRules_GetGameMode() == SURVIVAL && GetMapName() == "mp_rr_tropic_island_mu2" )
+	{
+		foreach ( entity brush in GetEntArrayByClass_Expensive( "func_brush" ) )
+		{
+			string kind = GetEditorClass( brush )
+			if ( kind == "func_brush_control_wall" || kind == "func_brush_freedm_wall" )
+			{
+				brush.NotSolid()
+				brush.Hide()
+			}
+		}
+	}
+
+	// Some landings are one-way. The map supplies a destination for every launch.
+	array<entity> pads
+	foreach ( entity prop in GetEntArrayByClass_Expensive( "prop_dynamic" ) )
+	{
+		if ( prop.GetModelName() == $"mdl/props/gravity_cannon/gravity_cannon_v21_base_w.rmdl" )
+			pads.append( prop )
+	}
+
+	foreach ( entity marker in GetEntArrayByClass_Expensive( "script_ref" ) )
+	{
+		if ( GetEditorClass( marker ) != "script_gravity_cannon" )
+			continue
+
+		vector origin = marker.GetOrigin()
+		foreach ( entity pad in pads )
+		{
+			int attach = pad.LookupAttachment( "fx_center" )
+			vector center = pad.GetAttachmentOrigin( attach )
+			if ( Distance( center, origin ) > 128.0 )
+				continue
+
+			pad.SetScriptName( "gravity_cannon" )
+			pad.Anim_Play( "gravity_cannon_idle_hum" )
+			StartParticleEffectOnEntity( pad, GetParticleSystemIndex( CANNON_READY ), FX_PATTACH_POINT_FOLLOW, attach )
+
+			entity trigger = CreateEntity( "trigger_cylinder" )
+			trigger.SetOrigin( origin )
+			trigger.SetRadius( 116 )
+			trigger.SetAboveHeight( 96 )
+			trigger.SetBelowHeight( 144 )
+			trigger.kv.triggerFilterNpc = "none"
+			trigger.kv.triggerFilterPlayer = "all"
+			trigger.kv.triggerFilterNonCharacter = 0
+			trigger.SetOwner( pad )
+			trigger.SetScriptName( "gravity_cannon_launch" )
+			DispatchSpawn( trigger )
+			cannons.landings[trigger] <- StringToVector( marker.GetValueForKey( "landing_location" ) )
+			trigger.SetEnterCallback( Tropics_OnCannonEnter )
+			break
+		}
+	}
+}
+
+void function Tropics_OnCannonEnter( entity trigger, entity player )
+{
+	if ( !player.IsPlayer() || !IsAlive( player ) || player in cannons.airborne )
+		return
+	if ( player.IsPhaseShifted() || player.ContextAction_IsActive() || player.IsZiplining() || player.Player_IsFreefalling() || IsValid( player.GetParent() ) )
+		return
+
+	entity pad = trigger.GetOwner()
+	thread Tropics_FireCannon( pad )
+	thread Tropics_LaunchPlayer( player, cannons.landings[trigger] )
+}
+
+void function Tropics_FireCannon( entity pad )
+{
+	pad.EndSignal( "OnDestroy" )
+	pad.Signal( "TropicsCannonFire" )
+	pad.EndSignal( "TropicsCannonFire" )
+	pad.Anim_Play( "gravity_cannon_fireA" )
+	int attach = pad.LookupAttachment( "fx_center" )
+	StartParticleEffectInWorld( GetParticleSystemIndex( CANNON_BURST ), pad.GetAttachmentOrigin( attach ), pad.GetAttachmentAngles( attach ) )
+	EmitSoundOnEntity( pad, "JumpPad_LaunchPlayer_3p" )
+	wait pad.GetSequenceDuration( "gravity_cannon_fireA" )
+	pad.Anim_Play( "gravity_cannon_idle_hum" )
+}
+
+void function Tropics_LaunchPlayer( entity player, vector landing )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	cannons.airborne[player] <- true
+	OnThreadEnd( void function() : ( player ) { delete cannons.airborne[player] } )
+
+	// Keep the downhill end of each arc steep enough to clear the ramp.
+	vector delta = landing - player.GetOrigin()
+	float gravity = GetConVarFloat( "sv_gravity" )
+	float duration = sqrt( 2.0 * ( 0.8 * delta.Length2D() + fabs( delta.z ) ) / gravity )
+	vector velocity = delta / duration + <0, 0, 0.5 * gravity * duration>
+	player.SetVelocity( velocity )
+
+	// Slow the final approach so the sloped pad cannot bounce the player past it.
+	float deadline = Time() + duration + 0.5
+	do
+	{
+		WaitFrame()
+		if ( player.IsOnGround() || player.IsZiplining() || player.Player_IsFreefalling() || IsValid( player.GetParent() ) )
+			break
+
+		vector remaining = landing - player.GetOrigin()
+		if ( remaining.Length() < 360.0 && player.GetVelocity().z < 0 && remaining.Dot( player.GetVelocity() ) > 0 )
+		{
+			float approach = 0.45
+			player.SetVelocity( remaining / approach + <0, 0, 0.5 * gravity * approach> )
+			wait approach
+			break
+		}
+	} while ( Time() < deadline )
+	wait 0.5
 }
 
 void function Tropics_GroundStart()
