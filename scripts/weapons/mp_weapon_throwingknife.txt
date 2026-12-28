@@ -6,7 +6,6 @@
 	"is_toss_weapon" "1"
 	"menu_category" "pistol"
 	"menu_anim_class" "small"
-	"ammo_pool_type" "bullet"
 	"holster_type" "pistol"
 	"secondary_ammo_pool_type" ""
 	"trophy_system_ignores" "always"
