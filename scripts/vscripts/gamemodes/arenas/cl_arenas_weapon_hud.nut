@@ -14,6 +14,7 @@ enum eChargeBar
 	NEMESIS,
 	SENTINEL,
 	RAMPAGE,
+	SNIPER_ULT,
 }
 
 enum eSentinelBar
@@ -152,6 +153,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 
 	var rui = CreatePermanentCockpitPostFXRui( $"ui/weapon_hud_v2.rpak", HUD_Z_BASE )
 	var chargeRui
+	var nemesisRui
 	int shownCharge = eChargeBar.NONE
 	RuiSetBool( rui, "showChargeBar", false )
 	RuiSetFloat3( rui, "chargeBarBorderOverlayColor", SrgbToLinear( <255,119,0> / 255.0 ) )
@@ -289,6 +291,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		int charge = eChargeBar.NONE
 		if ( show && Nemesis_IsWeapon( weapon ) )
 			charge = eChargeBar.NEMESIS
+		else if ( show && IsValid( weapon ) && weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME )
+			charge = eChargeBar.SNIPER_ULT
 		else if ( show && ChargedWeapon_IsSupported( weapon ) )
 			charge = Rampage_IsWeapon( weapon ) ? eChargeBar.RAMPAGE : eChargeBar.SENTINEL
 
@@ -296,9 +300,10 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		{
 			// S3 does not gate a nested draw through the parent boolean.
 			// Destroy the owned child rather than leaving an empty bar behind.
-			if ( chargeRui != null )
+			if ( chargeRui != null || nemesisRui != null )
 				RuiDestroyNestedIfAlive( rui, "chargedHandle" )
 			chargeRui = null
+			nemesisRui = null
 			if ( shownCharge == eChargeBar.SENTINEL || shownCharge == eChargeBar.RAMPAGE )
 			{
 				RuiSetBool( rui, "showChargeBarBorderColor", false )
@@ -308,17 +313,19 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 			}
 
 			if ( charge == eChargeBar.NEMESIS )
-				chargeRui = Arenas_CreateNemesisChargeBar( rui )
-			else if ( charge == eChargeBar.SENTINEL || charge == eChargeBar.RAMPAGE )
-				chargeRui = Arenas_CreateSentinelChargeBar( rui, charge == eChargeBar.RAMPAGE )
+				nemesisRui = Arenas_CreateNemesisChargeBar( rui )
+			else if ( charge != eChargeBar.NONE )
+				chargeRui = Arenas_CreateSentinelChargeBar( rui, charge )
 			shownCharge = charge
-			RuiSetBool( rui, "showChargeBar", chargeRui != null )
+			RuiSetBool( rui, "showChargeBar", chargeRui != null || nemesisRui != null )
 		}
 
-		if ( chargeRui != null )
+		if ( nemesisRui != null )
+			RuiSetFloat( nemesisRui, "chargeBarFrac", Nemesis_GetCharge( weapon ) )
+		else if ( chargeRui != null )
 		{
-			if ( charge == eChargeBar.NEMESIS )
-				RuiSetFloat( chargeRui, "chargeBarFrac", Nemesis_GetCharge( weapon ) )
+			if ( charge == eChargeBar.SNIPER_ULT )
+				UpdateSniperUltChargeBar( chargeRui, player, weapon )
 			else
 				Arenas_UpdateSentinelChargeBar( rui, chargeRui, player, weapon )
 		}
@@ -339,21 +346,53 @@ var function Arenas_CreateNemesisChargeBar( var rui )
 	return chargeRui
 }
 
-var function Arenas_CreateSentinelChargeBar( var rui, bool rampage )
+var function Arenas_CreateSentinelChargeBar( var rui, int charge )
 {
+	bool rampage = charge == eChargeBar.RAMPAGE
 	var chargeRui = RuiCreateNested( rui, "chargedHandle", $"ui/weapon_hud_charged.rpak" )
 	if ( chargeRui == null )
 		return null
 
 	RuiSetFloat3( rui, "chargedAmmoOverrideColor", SrgbToLinear( (rampage ? <255,157,30> : SENTINEL_ENERGIZED_COLOR) / 255.0 ) )
 	RuiSetImage( rui, "chargedAmmoIconOverride", $"rui/hud/gametype_icons/survival/sur_ammo_sniper_charged" )
-	RuiSetImage( chargeRui, "chargeIcon", rampage ? $"rui/ordnance_icons/grenade_incendiary" : $"rui/hud/loot/loot_stim_shield_small" )
+	asset icon = rampage ? $"rui/ordnance_icons/grenade_incendiary" : $"rui/hud/loot/loot_stim_shield_small"
+	if ( charge == eChargeBar.SNIPER_ULT )
+	{
+		icon = SURVIVAL_Loot_GetLootDataByRef( "health_pickup_ultimate" ).hudIcon
+		RuiSetBool( chargeRui, "showChargeProgressBar", true )
+		RuiSetFloat3( chargeRui, "ammoColor", SrgbToLinear( ammoColors["sniper"] ) )
+		RuiSetFloat3( chargeRui, "chargeBarColorLeft", SrgbToLinear( <22,110,194> / 255.0 ) )
+		RuiSetFloat3( chargeRui, "chargeBarColorRight", SrgbToLinear( <73,161,245> / 255.0 ) )
+		RuiSetFloat3( chargeRui, "chargeBGcolor", SrgbToLinear( <130,130,130> / 255.0 ) )
+		RuiSetFloat3( chargeRui, "iconBGColor", SrgbToLinear( <130,130,130> / 255.0 ) )
+		RuiSetFloat( chargeRui, "chargeBarTimeRemaining", -1.0 )
+	}
+	RuiSetImage( chargeRui, "chargeIcon", icon )
 	RuiSetBool( chargeRui, "showChargeBar", true )
 	RuiSetBool( chargeRui, "showChargeBarBorder", true )
 	RuiSetBool( chargeRui, "showChargeIcon", true )
 	RuiSetBool( chargeRui, "showChargeIconBG", true )
 	file.sentinelBarState = -1
 	return chargeRui
+}
+
+void function UpdateSniperUltChargeBar( var chargeRui, entity player, entity weapon )
+{
+	// The ammo counter already shows whole rounds. Fill the bar to the next one.
+	int clip = maxint( 0, weapon.GetWeaponPrimaryClipCount() )
+	int unit = maxint( 1, weapon.GetWeaponSettingInt( eWeaponVar.ammo_per_shot ) )
+	bool full = clip >= weapon.GetWeaponPrimaryClipCountMax()
+	RuiSetFloat( chargeRui, "chargeBarFrac", full ? 1.0 : float( clip % unit ) / float( unit ) )
+
+	bool available = !full && SniperUlt_CanUseAccelerant( player, weapon )
+	int state = available ? eSentinelBar.READY : eSentinelBar.NEEDS_CELL
+	if ( state != file.sentinelBarState )
+	{
+		file.sentinelBarState = state
+		RuiSetFloat( chargeRui, "chargeBorderSaturation", available ? 1.0 : 0.0 )
+		RuiSetFloat( chargeRui, "chargeIconSaturation", available ? 1.0 : 0.0 )
+		RuiSetString( chargeRui, "chargeBarTextLeft", available ? Localize( "#WPN_SENTINEL_REENERGIZE_HINT" ) : "" )
+	}
 }
 
 // Charge state is shared. A weapon change recreates the child with its own consumable.

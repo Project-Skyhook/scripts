@@ -15,6 +15,7 @@ global function Sentinel_GetEnergizeTime
 global function ChargedWeapon_HasConsumable
 #if CLIENT
 global function ChargedWeapon_GetConsumable
+global function SniperUlt_CanUseAccelerant
 global function Sentinel_GetWeaponForConsumable
 #endif
 
@@ -531,13 +532,40 @@ entity function Sentinel_GetWeaponForConsumable( entity player, string ref )
 }
 
 
+bool function SniperUlt_CanUseAccelerant( entity player, entity weapon )
+{
+	if ( player != GetLocalClientPlayer() || player.GetOffhandWeapon( OFFHAND_INVENTORY ) != weapon )
+		return false
+
+	if ( WeaponDrivenConsumablesEnabled() )
+		return Consumable_CanUseConsumable( player, eConsumableType.ULTIMATE, false )
+
+	return Survival_CanUseHealthPack( player, eHealthPickupType.ULTIMATE, true, false )
+}
+
+
 void function Sentinel_TryRequestCharge( entity player )
 {
 	if ( !IsValid( player ) || player != GetLocalClientPlayer() || player != GetLocalViewPlayer() || !IsAlive( player ) )
 		return
 
 	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	if ( !ChargedWeapon_IsSupported( weapon ) || Bleedout_IsBleedingOut( player ) )
+	if ( !IsValid( weapon ) || Bleedout_IsBleedingOut( player ) )
+		return
+
+	if ( weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME )
+	{
+		if ( SniperUlt_CanUseAccelerant( player, weapon ) )
+		{
+			if ( WeaponDrivenConsumablesEnabled() )
+				Consumable_UseItemByType( player, eConsumableType.ULTIMATE )
+			else
+				Survival_UseHealthPack( player, SURVIVAL_Loot_GetHealthPickupRefFromType( eHealthPickupType.ULTIMATE ) )
+		}
+		return
+	}
+
+	if ( !ChargedWeapon_IsSupported( weapon ) )
 		return
 
 	Sentinel_LoadSettings()
