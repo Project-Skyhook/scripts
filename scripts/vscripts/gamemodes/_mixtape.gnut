@@ -168,6 +168,37 @@ array<string> function MixMods( string ref, string weaponClass )
 	return mods
 }
 
+// The infinite reserve HUD still needs a real ammo source for native reloads.
+void function MixSupplyPool( entity player, int pool )
+{
+	const int RESERVE = 180
+	if ( pool >= 0 && player.AmmoPool_GetCount( pool ) < RESERVE / 2 )
+	{
+		if ( player.AmmoPool_GetCapacity() < RESERVE )
+			player.AmmoPool_SetCapacity( RESERVE )
+		player.AmmoPool_SetCount( pool, RESERVE )
+	}
+}
+
+void function MixSupplyReserve( entity player, entity weapon )
+{
+	if ( !IsValid( weapon ) || weapon.GetWeaponClassName() == MIX_KNIFE )
+		return
+
+	if ( weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+	{
+		MixSupplyPool( player, weapon.GetWeaponAmmoPoolType() )
+		if ( Car_IsWeapon( weapon ) )
+			MixSupplyPool( player, eAmmoPoolType[Car_GetAlternateAmmoRef( weapon )] )
+	}
+	else
+	{
+		int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
+		if ( reserve > 0 && weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE ) < reserve )
+			weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
+	}
+}
+
 void function MixGive( entity player, int slot, string ref )
 {
 	string weaponClass = Mixtape_Base( ref )
@@ -180,6 +211,8 @@ void function MixGive( entity player, int slot, string ref )
 	{
 		InitEntityVars( weapon )
 		SetEntityVar( weapon, "weaponLockedSet", GetLockedSetFromName( ref ) )
+		if ( InfiniteAmmoEnabled() )
+			MixSupplyReserve( player, weapon )
 	}
 }
 
@@ -600,6 +633,7 @@ void function MixMatch()
 		if ( player in file.generation )
 			thread MixRespawn( player, 0.25 )
 
+	bool infiniteAmmo = InfiniteAmmoEnabled()
 	float last = Time()
 	while ( file.running && GetGameState() == eGameState.Playing )
 	{
@@ -609,6 +643,11 @@ void function MixMatch()
 			break
 		foreach ( entity player in GetPlayerArray_Alive() )
 		{
+			if ( infiniteAmmo && player in file.generation )
+			{
+				MixSupplyReserve( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) )
+				MixSupplyReserve( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
+			}
 			if ( !(player in file.lastHit) || now - file.lastHit[player] < 5.0 )
 				continue
 			if ( player.GetHealth() < player.GetMaxHealth() )
