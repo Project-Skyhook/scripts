@@ -107,14 +107,15 @@ void function MixGunHUD( entity player, var rui )
 		RuiSetBool( pip, "displayWeapon", false )
 		RuiSetBool( pip, "clientSquadScore", false )
 	}
-	array<string> names = [ "Wolf", "Bear", "Eagle", "Tiger" ]
+	array<asset> icons = [ $"rui/mixtape/squad_wolf", $"rui/mixtape/squad_eagle", $"rui/mixtape/squad_bear", $"rui/mixtape/squad_tiger" ]
 	array<vector> colors = [ <0.1,0.5,1>, <1,0.16,0.12>, <0.4,0.8,0.1>, <0.75,0.2,0.9> ]
 	for ( int i = 3; i >= 0; i-- )
 	{
 		int squad = (team - TEAM_IMC + i) % 4
 		int score = minint( 24, GameRules_GetTeamScore( TEAM_IMC + squad ) )
 		string slot = (i + 1).tostring()
-		RuiSetString( rui, "squadName" + slot, names[squad] )
+		RuiSetImage( rui, "squadImage" + slot, icons[squad] )
+		RuiSetString( rui, "squadName" + slot, "#TEAM_NAME_" + squad )
 		RuiSetColorAlpha( rui, "squadBorderColor" + slot, colors[i], 1.0 )
 		RuiSetBool( rui, "squadVisible" + slot, true )
 		RuiSetInt( rui, "score_" + slot, score )
@@ -262,8 +263,15 @@ void function MixDisplay()
 		RuiSetGameTime( tdmBoard, "fadeInStartTime", Time() )
 		RuiSetInt( tdmBoard, "scoreLimit", Mixtape_Limit() )
 	}
-	OnThreadEnd( function() : (timer, header, gunBoard, tdmBoard)
+	var compass = GetCompassRui()
+	bool hideCompass = compass != null && !GetCurrentPlaylistVarBool( "compass_flat_enabled", false )
+	if ( hideCompass )
+		RuiSetVisible( compass, false )
+
+	OnThreadEnd( function() : (timer, header, gunBoard, tdmBoard, compass, hideCompass)
 	{
+		if ( hideCompass && GetCompassRui() == compass )
+			RuiSetVisible( compass, true )
 		if ( ClGameState_GetRui() != null )
 			RuiSetVisible( ClGameState_GetRui(), true )
 		foreach ( rui in file.markers )
