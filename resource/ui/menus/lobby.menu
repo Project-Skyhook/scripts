@@ -56,6 +56,8 @@ resource/ui/menus/lobby.menu
 		{
 			ControlName				RuiPanel
 			InheritProperties		TabsBackgroundTallWithCapstone
+			zpos					2
+			mouseEnabled			0
 
 			pin_to_sibling			ScreenFrame
 			pin_corner_to_sibling	TOP
