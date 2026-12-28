@@ -69,7 +69,7 @@ const asset WRECKING_BALL_ANIM_MODEL 				= $"mdl/props/madmaggie_ultimate_ball/m
 const asset WRECKING_BALL_PIECE_MODEL				= $"mdl/props/madmaggie_ultimate_mine/madmaggie_ultimate_mine.rmdl" //$"mdl/props/maggie_ultimate_ball_magnet_TEMP.rmdl"
 
 /// FX/PARTICLES
-const asset WRECKING_BALL_GROUND_IMPACT_SMALL_FX	= $"earthshaker_impact_exp_OS_small"
+const asset WRECKING_BALL_GROUND_IMPACT_SMALL_FX	= $"P_mm_ball_bounce_default"
 const asset WRECKING_BALL_FINAL_EXPLODE_FX			= $"P_mm_ball_exp_default"
 const asset WRECKING_BALL_PIECE_LOOP_FX				= $"P_mm_roll_pcs_hld"
 const asset WRECKING_BALL_PIECE_FLYING_FX			= $"P_mm_roll_pcs_brk"
@@ -257,8 +257,6 @@ void function MpAbilityWreckingBall_Init()
 		RegisterSignal( "WreckingBall_LeftSpeedZone" )
 		RegisterSignal( "WreckingBall_SpeedZoneCleanup" )
 		PrecacheImpactEffectTable( "mm_ball_bounce" )
-
-			PrecacheImpactEffectTable( "mm_fireball_bounce" )
 
 		PrecacheImpactEffectTable( "mm_ball_pcs" )
 		PrecacheImpactEffectTable( "mm_ball_pcs_initialimpact" )
@@ -852,7 +850,10 @@ void function WreckingBall_GetTheBallRolling( entity ball, vector dir )
 			dir = Normalize( <dir.x, dir.y, 0> )
 			// Rising edge only = one spawn per real wall contact (not every stuck frame)
 			if ( !wasWall )
+			{
+				WreckingBall_CreateImpact( ball, wallTrace.endPos, VectorToAngles( normal ) )
 				WreckingBall_TryMitosisOnBounce( ball, wallTrace.endPos, dir )
+			}
 		}
 		file.ballWasTouchingWall[ ball ] <- hittingWall
 
@@ -918,6 +919,7 @@ void function WreckingBall_GetTheBallRolling( entity ball, vector dir )
 					EffectSetControlPointEntity( fullburn, 1, ball )
 					fullburn.SetParent( ball )
 				}
+				StartParticleEffectInWorld( GetParticleSystemIndex( WRECKING_BALL_RADIUS_FX_UPGRADE ), ball.GetCenter(), ball.GetAngles() )
 				EmitSoundOnEntity( ball, SOUND_WRECKING_BALL_UPGRADE_IGNITE )
 				file.isBallOnFire[ ball ] = true
 			}
@@ -1181,17 +1183,18 @@ void function AddWreckingBallEMPDamageDevice( entity device )
 ////// IMPACT EXPLOSION FUNCTIONS ////////
 //////////////////////////////////////////
 
-void function WreckingBall_CreateImpact( entity projectile, vector pos, vector angles, entity hitEnt )
+bool function WreckingBall_IsOnFire( entity ball )
 {
-	entity owner = projectile.GetOwner()
+	return ball in file.isBallOnFire && file.isBallOnFire[ ball ]
+}
 
+void function WreckingBall_CreateImpact( entity ball, vector pos, vector angles )
+{
 	if ( file.fxOption_playTempFX )
-
-		if( projectile in file.isBallOnFire && file.isBallOnFire[ projectile ] ) // upgrade_maggie_thermite_explosion
-			StartParticleEffectInWorld( GetParticleSystemIndex( WRECKING_BALL_GROUND_IMPACT_SMALL_FX_UPGRADE ), pos, angles )
-		else
-
-			StartParticleEffectInWorld( GetParticleSystemIndex( WRECKING_BALL_GROUND_IMPACT_SMALL_FX ), pos, angles )
+	{
+		asset impactFx = WreckingBall_IsOnFire( ball ) ? WRECKING_BALL_GROUND_IMPACT_SMALL_FX_UPGRADE : WRECKING_BALL_GROUND_IMPACT_SMALL_FX
+		StartParticleEffectInWorld( GetParticleSystemIndex( impactFx ), pos, angles )
+	}
 }
 
 bool function WreckingBall_CheckForNearbyEnemies( entity ball, vector ballPosLastFrame, array<entity> ignoreArray )
@@ -1243,22 +1246,17 @@ void function WreckingBall_CreateFinalExplosion( entity ball, bool isFirstHit )
 
 	vector explosionDir = ball.GetVelocity()
 	explosionDir = VectorToAngles( Normalize( < explosionDir.x, explosionDir.y, 0.0 > ) )
-	Warning ( "Maggie ball exploded" )
+	bool onFire = WreckingBall_IsOnFire( ball )
 	if ( CafeMod_CanSpawnEntities( 2 ) )
 	{
-		try
-		{
-			StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( WRECKING_BALL_FINAL_EXPLODE_FX ), explosionPos, explosionDir  )
-		}
-		catch ( e )
-		{
-		}
+		asset explosionFx = onFire ? WRECKING_BALL_FINAL_EXPLODE_FX_UPGRADE : WRECKING_BALL_FINAL_EXPLODE_FX
+		StartParticleEffectInWorld( GetParticleSystemIndex( explosionFx ), explosionPos, explosionDir )
 	}
 
 	if ( file.fxOption_playTempSound )
 	{
 
-		if ( ball in file.isBallOnFire && file.isBallOnFire[ ball ] ) // upgrade_maggie_thermite_explosion
+		if ( onFire )
 		{
 			EmitSoundAtPosition( TEAM_ANY, explosionPos, SOUND_WRECKING_BALL_UPGRADE_FINAL, ball )
 			EmitSoundAtPosition( TEAM_ANY, explosionPos, "thermitegrenade_flamewall_flame_burn_front", ball )
@@ -1716,11 +1714,13 @@ void function WreckingBall_SpawnRepulsorPropFromEntity( entity ent, vector throw
 	repulsorProp.e.lastAttacker = repulsorProp
 	//thread PhysicsEntCleanup( physicsEnt, repulsorProp )
 
+	// The last pucks can land after the ball and its fire state have been destroyed.
+	bool onFire = WreckingBall_IsOnFire( ent )
 	thread WreckingBall_RepulsorProp_AirThink( repulsorProp )
 	waitthread PhysicsEntDampOnFirstCollision( repulsorProp ) //physicsEnt
 	Signal( repulsorProp, "WreckingBall_PieceHitGround")
 
-	thread WreckingBall_RepulsorProp_GroundThink( ent, repulsorProp )
+	thread WreckingBall_RepulsorProp_GroundThink( onFire, repulsorProp )
 }
 
 void function PhysicsEntDampOnFirstCollision( entity physicsEnt )
@@ -1785,7 +1785,7 @@ void function WreckingBall_RepulsorProp_AirThink( entity repulsorProp )
 	WaitForever()
 }
 
-void function WreckingBall_RepulsorProp_GroundThink( entity ball, entity repulsorProp )
+void function WreckingBall_RepulsorProp_GroundThink( bool onFire, entity repulsorProp )
 {
 	if ( !IsValid( repulsorProp ) )
 		return
@@ -1814,23 +1814,10 @@ void function WreckingBall_RepulsorProp_GroundThink( entity ball, entity repulso
 		return
 	entity groundFxFire = null
 
-	if ( IsValid( ball ) )
+	if ( onFire && CafeMod_CanSpawnEntities( 2 ) )
 	{
-		if ( !( ball in file.isBallOnFire ) )
-			file.isBallOnFire[ ball ] <- false
-
-		if ( file.isBallOnFire[ ball ] && CafeMod_CanSpawnEntities( 2 ) ) // upgrade_maggie_thermite_explosion
-		{
-			try
-			{
-				groundFxFire = StartParticleEffectOnEntity_ReturnEntity( repulsorProp, GetParticleSystemIndex( WRECKING_BALL_PIECE_LOOP_FX_UPGRADE ),
-					FX_PATTACH_POINT_FOLLOW, repulsorProp.LookupAttachment( "ORIGIN" ) )
-			}
-			catch ( e )
-			{
-				groundFxFire = null
-			}
-		}
+		groundFxFire = StartParticleEffectOnEntity_ReturnEntity( repulsorProp, GetParticleSystemIndex( WRECKING_BALL_PIECE_LOOP_FX_UPGRADE ),
+			FX_PATTACH_POINT_FOLLOW, repulsorProp.LookupAttachment( "ORIGIN" ) )
 	}
 
 	entity groundFx = null
@@ -1850,8 +1837,10 @@ void function WreckingBall_RepulsorProp_GroundThink( entity ball, entity repulso
 	thread MaggieCommon_ImpactTableFX_Think( repulsorProp, "mm_ball_pcs", WRECKING_BALL_PIECE_IMPACTTABLEFX_REFIRE, file.balance_wreckingBallWakeDuration )
 
 	OnThreadEnd(
-		function() : ( repulsorProp, groundFx )
+		function() : ( repulsorProp, groundFx, groundFxFire )
 		{
+			if ( IsValid( groundFxFire ) )
+				groundFxFire.Destroy()
 			if ( IsValid( groundFx ) )
 				groundFx.Destroy()
 
@@ -2124,7 +2113,10 @@ void function CodeCallback_WreckingBallImpact( entity ball, int impactType, vect
 		}
 	}
 
-	PlayImpactFXTable( pos, ball.GetOwner(), "mm_ball_bounce" )
+	if ( WreckingBall_IsOnFire( ball ) )
+		WreckingBall_CreateImpact( ball, pos, <0,0,0> )
+	else
+		PlayImpactFXTable( pos, ball.GetOwner(), "mm_ball_bounce" )
 	// Keep impact path if engine ever calls it; wall mitoses primarily from roll-loop TraceHull
 	WreckingBall_TryMitosisOnBounce( ball, pos )
 }
