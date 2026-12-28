@@ -946,7 +946,7 @@ void function UICallback_UpdateSling( var button, var decoration, int focusSlot 
 	entity weapon = GetPlayerSlingWeapon( player )
 	bool inUlt = IsBallisticUltActive( player )
 	RuiSetBool( connector, "isNonSwappableWeapon", focusSlot >= 0 ? !CanSwapInventorySling( player, focusSlot ) : inUlt )
-	asset icon = $"rui/hud/legend_upgrades/upgrade_ballistic_sling"
+	asset icon = $""
 	string title = Localize( "#SLING_EMPTY" )
 	int tier = eLootTier.NONE
 	if ( IsValid( weapon ) )
