@@ -206,30 +206,77 @@ void function MixEquip( entity player, bool fresh )
 	player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 }
 
-vector function MixFloor( vector target, entity player )
+vector ornull function MixFloor( vector target, entity player )
 {
 	TraceResults tr = TraceHull( target + <0,0,96>, target - <0,0,224>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-	if ( !tr.startSolid && tr.fraction < 1.0 && tr.surfaceNormal.z > 0.7 )
-		return tr.endPos + <0,0,2>
-	return target
+	if ( tr.startSolid || tr.fraction >= 1.0 || tr.surfaceNormal.z <= 0.7 || (IsValid( tr.hitEnt ) && tr.hitEnt.IsPlayer()) )
+		return null
+	return tr.endPos + <0,0,2>
+}
+
+bool function MixTryPlace( entity player, vector target, vector angles )
+{
+	vector ornull origin = MixFloor( target, player )
+	vector center = origin != null ? expect vector( origin ) : target
+
+	for ( int i = 0; i < 12; i++ )
+	{
+		vector dir = AnglesToForward( <0, RandomFloatRange( 0, 360 ), 0> )
+		vector ornull candidate = MixFloor( center + dir * RandomFloatRange( 48, 180 ), player )
+		if ( candidate == null )
+			continue
+		expect vector( candidate )
+		TraceResults path = TraceHull( center + <0,0,8>, candidate + <0,0,8>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		if ( !path.startSolid && path.fraction == 1.0 )
+		{
+			origin = candidate
+			break
+		}
+	}
+	if ( origin == null )
+		return false
+	player.SetOrigin( expect vector( origin ) )
+	player.SetAngles( <0,angles.y,0> )
+	return true
 }
 
 void function MixPlace( entity player )
 {
 	int side = player.GetTeam() - TEAM_IMC + 1
-	int index = side - 1
 	if ( Mixtape_Mode() == MIX_CONTROL )
 	{
-		if ( GetMapName() == "mp_rr_aqueduct" && side == 2 )
-			index = 2
+		int index = GetMapName() == "mp_rr_aqueduct" && side == 2 ? 2 : side - 1
+		LocPair teamStart = file.spawns[index]
+		int choice = file.spawnChoice[player]
+		if ( choice >= 0 && choice < file.points.len() && Mixtape_CanSpawn( side, choice, file.owners ) )
+		{
+			if ( MixTryPlace( player, file.points[choice], teamStart.angles ) )
+				return
+		}
+		if ( !MixTryPlace( player, teamStart.origin, teamStart.angles ) )
+		{
+			int home = side == 1 ? 0 : 2
+			if ( home < file.points.len() && Mixtape_CanSpawn( side, home, file.owners ) )
+				MixTryPlace( player, file.points[home], teamStart.angles )
+		}
+		return
 	}
-	else
+
+	// Habitat has rated pilot spawns. Other rotation maps have empty spawn lumps.
+	entity point = FindSpawnPoint( player )
+	if ( IsValid( point ) && MixTryPlace( player, point.GetOrigin(), point.GetAngles() ) )
+		return
+
+	array<LocPair> remaining = clone file.spawns
+	array<entity> alive = GetPlayerArray_Alive()
+	while ( remaining.len() > 0 )
 	{
 		float best = -1.0
-		foreach ( i, spawn in file.spawns )
+		int index = 0
+		foreach ( i, spawn in remaining )
 		{
 			float distance = 100000.0
-			foreach ( entity other in GetPlayerArray_Alive() )
+			foreach ( entity other in alive )
 				if ( other.GetTeam() != player.GetTeam() )
 					distance = min( distance, Distance( spawn.origin, other.GetOrigin() ) )
 			distance += RandomFloatRange( 0, 128 )
@@ -239,29 +286,11 @@ void function MixPlace( entity player )
 				best = distance
 			}
 		}
+		LocPair start = remaining[index]
+		if ( MixTryPlace( player, start.origin, start.angles ) )
+			return
+		remaining.fastremove( index )
 	}
-	LocPair start = file.spawns[index % file.spawns.len()]
-	vector target = start.origin
-	int choice = file.spawnChoice[player]
-	if ( Mixtape_Mode() == MIX_CONTROL && choice != -1 && Mixtape_CanSpawn( side, choice, file.owners ) )
-		target = file.points[choice]
-	vector origin = MixFloor( target, player )
-	for ( int i = 0; i < 12; i++ )
-	{
-		vector dir = AnglesToForward( <0, RandomFloatRange( 0, 360 ), 0> )
-		vector candidate = MixFloor( origin + dir * RandomFloatRange( 48, 180 ), player )
-		TraceResults path = TraceHull( origin + <0,0,8>, candidate + <0,0,8>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( path.startSolid || path.fraction < 1.0 )
-			continue
-		TraceResults floor = TraceHull( candidate + <0,0,8>, candidate - <0,0,24>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
-		if ( !floor.startSolid && floor.fraction < 1.0 && floor.surfaceNormal.z > 0.7 )
-		{
-			origin = floor.endPos + <0,0,2>
-			break
-		}
-	}
-	player.SetOrigin( origin )
-	player.SetAngles( start.angles )
 }
 
 void function MixRespawn( entity player, float delay )

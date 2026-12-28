@@ -99,6 +99,19 @@ void function Sh_CustomTDM_Init()
         )
         break
 		
+    case "mp_rr_arena_habitat":
+        Shared_RegisterLocation(
+            NewLocationSettings(
+                "Habitat 4",
+                [
+                    NewLocPair(<-1162.25, -1529.05, 2243.07>, <0, -9.71, 0>),
+                    NewLocPair(<-110.08, -1664.34, 2340.24>, <0, 178.90, 0>)
+                ],
+                <0, 0, 1500>
+            )
+        )
+        break
+
     case "mp_rr_arena_skygarden":
         Shared_RegisterLocation(
             NewLocationSettings(
