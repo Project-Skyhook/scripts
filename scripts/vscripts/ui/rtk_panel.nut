@@ -58,7 +58,7 @@ bool function RTK_BindImage( var control, var node, table model )
 
 	var rui = Hud_GetRui( control )
 	RuiSetImage( rui, "assetPath", GetAssetFromString( path.slice( 9, path.len() - 5 ) ) )
-	RuiSetColorAlpha( rui, "imageColor", <1, 1, 1>, float( RTK_Property( node, "Image.alpha", model, 1.0 ) ) )
+	RuiSetColorAlpha( rui, "imageColor", <1, 1, 1>, expect float( RTK_Property( node, "Image.alpha", model, 1.0 ).tofloat() ) )
 	Hud_Show( control )
 	return true
 }
