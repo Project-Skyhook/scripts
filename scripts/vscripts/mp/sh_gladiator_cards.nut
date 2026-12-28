@@ -2155,7 +2155,7 @@ void function DoGladiatorCardCharacterCapture( CharacterCaptureState ccs )
 	WaitEndFrame() // this wait is important so the nested gladcard handle can add its onStancePIPSlotReadyFunc
 
 	#if DEVELOPER
-		if ( fileLevel.DEV_disableCameraAlpha && ccs.frameOrNull != null && !(ccs.frameOrNull in fileLevel.masteryRewards) )
+		if ( fileLevel.DEV_disableCameraAlpha && ccs.frameOrNull != null && !(expect ItemFlavor( ccs.frameOrNull ) in fileLevel.masteryRewards) )
 		{
 			string frameRpakPath     = ItemFlavor_GetHumanReadableRef( expect ItemFlavor( ccs.frameOrNull ) )
 			PakHandle framePakHandle = RequestPakFile( frameRpakPath )
