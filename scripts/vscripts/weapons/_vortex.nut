@@ -1083,7 +1083,7 @@ bool function Vortex_FireBackExplosiveRound( entity vortexWeapon, table attackPa
 	fireBoltParams.scriptExplosionDamageType = damageType
 	fireBoltParams.clientPredicted = false
 	fireBoltParams.additionalRandomSeed = sequenceID
-	entity bolt = vortexWeapon.FireWeaponBolt( fireBoltParams )
+	entity bolt = vortexWeapon.FireWeaponBoltAndReturnEntity( fireBoltParams )
 	if ( bolt )
 	{
 		bolt.kv.gravity = 0.3
@@ -1121,7 +1121,7 @@ bool function Vortex_FireBackProjectileBullet( entity vortexWeapon, table attack
 	fireBoltParams.scriptExplosionDamageType = damageType
 	fireBoltParams.clientPredicted = false
 	fireBoltParams.additionalRandomSeed = sequenceID
-	entity bolt = vortexWeapon.FireWeaponBolt( fireBoltParams )
+	entity bolt = vortexWeapon.FireWeaponBoltAndReturnEntity( fireBoltParams )
 	if ( bolt )
 	{
 		bolt.kv.gravity = 0.0
