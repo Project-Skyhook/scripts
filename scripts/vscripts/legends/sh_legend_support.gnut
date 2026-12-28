@@ -2937,7 +2937,7 @@ vector function CalcProjectileTrajectory( vector startPos, vector targetPos, flo
 	vector startToTarget = targetPos - startPos
 	vector flat = FlattenVec( startToTarget )
 	vector horizontal = Normalize( flat ) * ( Length( flat ) / travelTime )
-	float gravity = GetConVarFloat( "sv_gravity" )
+	float gravity = WORLD_GRAVITY
 	return <horizontal.x, horizontal.y, ( startToTarget.z + 0.5 * gravity * travelTime * travelTime ) / travelTime>
 }
 

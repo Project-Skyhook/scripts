@@ -865,7 +865,7 @@ playlists
 				abbreviation             "April Fools BR"
 				lobbytitle               "April Fools BR"
 				description              "Find four kinds of Mozambique as gravity drops during the match."
-				// Set sv_gravity alone for fixed gravity. Omit it to keep the server setting.
+				// Set sv_gravity alone for fixed player gravity. Omit it to keep the server setting.
 				sv_gravity               750
 				// Default gravity is 750. The optional ramp below changes it during play.
 				sv_gravity_end           300

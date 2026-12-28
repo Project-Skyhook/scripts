@@ -175,7 +175,7 @@ var function OnWeaponPrimaryAttack_ability_mortar_ring( entity weapon, WeaponPri
 	if( inRange )
 	{
 		float launchSpeed = GraphCapped( crosshairData.distanceToTarget, 0, MORTAR_MAX_FIRE_DISTANCE, MORTAR_RING_LAUNCH_SPEED_MIN, MORTAR_RING_LAUNCH_SPEED_MAX  )
-		ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed, crosshairData.airburstTarget, GetConVarFloat( "sv_gravity" ) )
+		ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed, crosshairData.airburstTarget, WORLD_GRAVITY )
 		vector arcPos = Weapon_GetGrenadeImpactPos( weapon, ZERO_VECTOR, as.fire_velocity, as.duration, -1 )
 		float distanceToArcPos =  Distance( arcPos, owner.CameraPosition() )
 		inRange = InRange( distanceToArcPos )
@@ -280,7 +280,7 @@ void function WeaponActiveThread_Client( entity owner, entity weapon )
 		if( newInRange )
 		{
 			float launchSpeed = GraphCapped( crosshairData.distanceToTarget, 0, MORTAR_MAX_FIRE_DISTANCE, MORTAR_RING_LAUNCH_SPEED_MIN, MORTAR_RING_LAUNCH_SPEED_MAX  )
-			ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed, crosshairData.airburstTarget, GetConVarFloat( "sv_gravity" ) )
+			ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed, crosshairData.airburstTarget, WORLD_GRAVITY )
 			Weapon_SetIndicatorVelocity( weapon, as.fire_velocity )
 			Weapon_SetIndicatorDuration( weapon, as.duration )
 			arcPos = Weapon_GetGrenadeImpactPos( weapon, ZERO_VECTOR, as.fire_velocity, as.duration, -1 )
@@ -422,7 +422,7 @@ void function LaunchBomb( entity player, entity weapon, vector target, vector po
 	#endif
 
 	float launchSpeed = GraphCapped( distance, 0, MORTAR_MAX_FIRE_DISTANCE, MORTAR_RING_LAUNCH_SPEED_MIN, MORTAR_RING_LAUNCH_SPEED_MAX  )
-	ArcSolution as = SolveBallisticArc( pos, launchSpeed, target, GetConVarFloat( "sv_gravity" ) )
+	ArcSolution as = SolveBallisticArc( pos, launchSpeed, target, WORLD_GRAVITY )
 	if( !as.valid )
 	{
 		Assert( false, FUNC_NAME() + "Valid arc not found" )

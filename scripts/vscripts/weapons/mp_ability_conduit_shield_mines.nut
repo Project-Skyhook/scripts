@@ -222,7 +222,7 @@ var function OnWeaponPrimaryAttack_ability_shield_mines( entity weapon, WeaponPr
 
 	//DebugDrawSphere( finalTargetPos, 20, int(COLOR_RED.x), int(COLOR_RED.y), int(COLOR_RED.z), false, 5.0 )
 	float launchSpeed = weapon.GetWeaponSettingFloat( eWeaponVar.projectile_launch_speed )
-	ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed*1.05, finalTargetPos, GetConVarFloat( "sv_gravity" ) )
+	ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed*1.05, finalTargetPos, WORLD_GRAVITY )
 	//DebugDrawSphere( attackParams.pos, 10, int(COLOR_RED.x), int(COLOR_RED.y), int(COLOR_RED.z), false, 5.0 )
 	//DebugDrawBox(attackParams.pos, <-5, -5, -2>, <5, 5, 5>, COLOR_LIGHT_RED, 1, 5.0 )
 
@@ -462,7 +462,7 @@ void function WeaponArcPreviewThread_Client( entity owner, entity weapon )
 
 		float launchSpeed  = weapon.GetWeaponSettingFloat( eWeaponVar.projectile_launch_speed )
 
-		ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed*1.05, finalTargetPos, GetConVarFloat( "sv_gravity" ) )
+		ArcSolution as = SolveBallisticArc( weapon.GetAttackPosition(), launchSpeed*1.05, finalTargetPos, WORLD_GRAVITY )
 
 		if ( !as.valid )
 		{

@@ -964,7 +964,7 @@ void function LaunchBomblet( entity player, entity weapon, vector origin, vector
 		return
 
 	vector dirFromCenter = FlattenNormalizeVec( target - origin )
-	ArcSolution as = SolveBallisticArc( origin, launchSpeed, target, GetConVarFloat( "sv_gravity" ) )
+	ArcSolution as = SolveBallisticArc( origin, launchSpeed, target, WORLD_GRAVITY )
 	vector velocity = ( as.valid ) ? as.fire_velocity : dirFromCenter * launchSpeed
 #if DEVELOPER && MORTAR_RING_MISSILE_DEBUG
 	if( !as.valid )

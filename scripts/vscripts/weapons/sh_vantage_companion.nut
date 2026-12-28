@@ -2184,7 +2184,6 @@ void function UpdateLocLineFX( entity echoEnt, int lineHandle, int endHandle )
 
 	float endTime = Distance( startTrace, tr.endPos )
 
-	float gravity = GetConVarFloat( "sv_gravity" )
 	vector gravityVector = < 0,0,0>
 	vector endTimeVector = < 1, 9999,9999 >
 	vector offsetVector = ZERO_VECTOR

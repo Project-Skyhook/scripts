@@ -138,7 +138,7 @@ void function Tropics_LaunchPlayer( entity player, vector landing )
 
 	// Keep the downhill end of each arc steep enough to clear the ramp.
 	vector delta = landing - player.GetOrigin()
-	float gravity = GetConVarFloat( "sv_gravity" )
+	float gravity = max( 1.0, GetConVarFloat( "sv_gravity" ) )
 	float duration = sqrt( 2.0 * ( 0.8 * delta.Length2D() + fabs( delta.z ) ) / gravity )
 	vector velocity = delta / duration + <0, 0, 0.5 * gravity * duration>
 	player.SetVelocity( velocity )

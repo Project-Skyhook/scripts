@@ -357,8 +357,8 @@ void function SetupSec_QuickCamera()
 	SetupDevToggle( "Hide HUD", "ToggleHUD", "ToggleHUD", "hide_hud", "CAMERA", "Hides or restores all HUD elements for clean screenshots and cinematics." )
 	SetupDevToggle( "Skybox View", "script thread ToggleSkyboxView()", "script thread ToggleSkyboxView()", "skybox_view", "CAMERA", "Moves the camera into the 3D skybox." )
 	SetupDevToggle( "Show Position & Velocity", "cl_showpos 1", "cl_showpos 0", "cl_showpos", "DEBUG", "Displays live world coordinates, angles, and movement speed.", "cl_showpos", false )
-	SetupDevCommandEx( "Low Gravity (300)", "sv_gravity 300", "WORLD", "Sets the April Fools end gravity and stops any active gravity ramp." )
-	SetupDevCommandEx( "Default Gravity (750)", "sv_gravity 750", "WORLD", "Restores default gravity for the server." )
+	SetupDevCommandEx( "Low Gravity (300)", "sv_gravity 300", "WORLD", "Sets player gravity to 300 and stops any active gravity ramp." )
+	SetupDevCommandEx( "Default Gravity (750)", "sv_gravity 750", "WORLD", "Restores default player gravity." )
 	SetupDevCommandEx( "Start Skydive", "script thread SkydiveTest()", "PLAYER", "Launches your legend immediately into skydive mode." )
 }
 

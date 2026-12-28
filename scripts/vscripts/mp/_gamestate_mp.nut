@@ -151,9 +151,36 @@ void function GameState_EntitiesDidLoad()
 {
 	SetGlobalNetInt( "gameState", GetGameState() )
 
+	AddCallback_OnPlayerRespawned( ApplyPlayerGravity )
+	thread WatchPlayerGravity()
+
 	file.shotPropulsion = GetCurrentPlaylistVarFloat( "shot_propulsion", 0.0 )
 	if ( file.shotPropulsion > 0.0 )
 		AddCallback_OnWeaponAttack( ApplyShotPropulsion )
+}
+
+void function ApplyPlayerGravity( entity player )
+{
+	// Entity gravity is a multiplier. Zero selects the engine default.
+	float gravity = GetConVarFloat( "sv_gravity" )
+	player.kv.gravity = gravity == 0.0 ? 0.000001 : gravity / WORLD_GRAVITY
+}
+
+void function WatchPlayerGravity()
+{
+	EndSignal( svGlobal.levelEnt, "OnDestroy" )
+	float previous = WORLD_GRAVITY
+	while ( true )
+	{
+		float gravity = GetConVarFloat( "sv_gravity" )
+		if ( gravity != previous )
+		{
+			foreach ( entity player in GetPlayerArray_Alive() )
+				ApplyPlayerGravity( player )
+			previous = gravity
+		}
+		wait 0.1
+	}
 }
 
 void function ApplyShotPropulsion( entity player, entity weapon, string weaponName, int ammoUsed, vector origin, vector dir )

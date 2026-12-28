@@ -1724,7 +1724,6 @@ GravityLandData function GetGravityLandData( vector startPos, vector parentVeloc
 	//float MAX_TIME_ELAPSE = 6.0
 	float timeElapsePerTrace = 0.1
 
-	float sv_gravity = GetConVarFloat( "sv_gravity" )
 	float ent_gravity = 1.0
 	float gravityScale = 1.0
 
@@ -1737,7 +1736,7 @@ GravityLandData function GetGravityLandData( vector startPos, vector parentVeloc
 
 	while ( returnData.elapsedTime <= timeLimit )
 	{
-		objectVelocity.z -= ( ent_gravity * sv_gravity * timeElapsePerTrace * gravityScale )
+		objectVelocity.z -= ( ent_gravity * WORLD_GRAVITY * timeElapsePerTrace * gravityScale )
 
 		traceEnd += objectVelocity * timeElapsePerTrace
 		returnData.points.append( traceEnd )

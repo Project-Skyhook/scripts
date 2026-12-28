@@ -1010,7 +1010,7 @@ entity function FireBallisticRoundWithDrop( entity weapon, vector pos, vector di
 		expect float( zeroDistance )
 
 		boltGravity = weapon.GetWeaponSettingFloat( eWeaponVar.projectile_gravity_scale )
-		float worldGravity = GetConVarFloat( "sv_gravity" ) * boltGravity
+		float worldGravity = WORLD_GRAVITY * boltGravity
 		float time         = zeroDistance / float( boltSpeed )
 
 		if ( DEBUG_BULLET_DROP <= 1 )
