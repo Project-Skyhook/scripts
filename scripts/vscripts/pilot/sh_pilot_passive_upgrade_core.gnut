@@ -651,8 +651,7 @@ void function UpgradeCore_OnCharacterChanged( EHI playerEHI, ItemFlavor characte
 		return
 
 	#if CLIENT
-		if ( IsValid( GetLocalViewPlayer() ) )
-			UpgradeCore_RefreshPlayerRuis( player )
+		thread UpgradeCore_RefreshAfterCharacterChange( player )
 	#endif
 
 	#if SERVER
@@ -660,14 +659,14 @@ void function UpgradeCore_OnCharacterChanged( EHI playerEHI, ItemFlavor characte
 		if ( player in file.lastCharacter && file.lastCharacter[ player ] != character )
 		{
 			int selected = UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES )
+			UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, 0 )
 			foreach ( index, upgrade in UpgradeCore_GetUpgradesForCharacter( file.lastCharacter[ player ] ) )
 			{
 				if ( ( selected & ( 1 << index ) ) != 0 )
 					UpgradeCore_RemoveUpgrade( player, upgrade )
 			}
-			UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, 0 )
+			delete file.lastCharacter[ player ]
 		}
-		file.lastCharacter[ player ] <- character
 	#endif
 }
 #endif
@@ -765,6 +764,8 @@ bool function ClientCommand_UpgradeCore_Select( entity player, array<string> arg
 	if ( !UpgradeCore_IsUpgradeSelectable( player, index ) )
 		return true
 
+	// Record the owner when a choice is applied, even if the initial loadout was already ready.
+	file.lastCharacter[ player ] <- LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) | ( 1 << index ) )
 	UpgradeCore_ApplyUpgrade( player, UpgradeCore_GetUpgradesForPlayer( player )[ index ] )
 	Remote_CallFunction_Replay( player, "ServerToClient_UpgradeCore_AcknowledgeSelection", index )
@@ -1476,6 +1477,20 @@ void function UpgradeCore_OnStateChanged( entity player, int old, int new, bool 
 	int oldUpgrades = UpgradeCore_ExtractState( old, eUpgradeCoreState.SELECTED_UPGRADES )
 	int oldLevel = UpgradeCore_LevelForXp( UpgradeCore_ExtractState( old, eUpgradeCoreState.XP ) )
 	if ( oldLevel != UpgradeCore_GetPlayerLevel( player ) || oldUpgrades != UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) )
+	{
+		UpgradeSelectionMenu_UpdateChoices( player )
+		ResetInventoryMenu( player )
+	}
+}
+
+
+// The character slot and the packed upgrade state can arrive in either order.
+void function UpgradeCore_RefreshAfterCharacterChange( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	WaitFrame()
+	UpgradeCore_RefreshPlayerRuis( player )
+	if ( player == GetLocalViewPlayer() )
 	{
 		UpgradeSelectionMenu_UpdateChoices( player )
 		ResetInventoryMenu( player )
