@@ -108,6 +108,7 @@ global const array<asset> ENTITLEMENT_ASSETS = [
 global const array<asset> MELEE_SKIN_ASSETS =
 [
 	$"settings/itemflav/melee_skin/default.rpak",
+	$"settings/itemflav/melee_skin/utility_knife.rpak",
 ]
 
 global const array<asset> WEAPON_ASSETS =
