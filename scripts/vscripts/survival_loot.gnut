@@ -239,12 +239,13 @@ string function GetNextOrdnance( entity player, string currentOrdnance = "" )
 	if ( allPlayerOrdnances.len() == 0 )
 		return ""
 
-	int ornull currentOrdnancePos = 0
+	// If the current stack was exhausted, start at the first remaining type.
+	int ornull currentOrdnancePos = -1
 	if ( currentOrdnance != "" )
 	{
 		currentOrdnancePos = allPlayerOrdnances.find( currentOrdnance )
 		if ( currentOrdnancePos == null )
-			currentOrdnancePos = 0
+			currentOrdnancePos = -1
 	}
 
 	expect int( currentOrdnancePos )

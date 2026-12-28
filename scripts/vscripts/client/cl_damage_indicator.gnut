@@ -24,7 +24,7 @@ const float DAMAGEHUD_GRENADE_DEBOUNCE_TIME = 0.4
 const float DAMAGEHUD_GRENADE_DEBOUNCE_TIME_LOWSPEED = 0.15
 const float DAMAGEHUD_GRENADE_DEBOUNCE_TIME_LOWSPEED_VELOCITYCUTOFF = 500.0
 
-const float GRENADE_INDICATOR_LIMIT = 128.0
+const int GRENADE_INDICATOR_LIMIT = 128
 
 
 struct {
@@ -49,7 +49,7 @@ struct {
 	]
 
 	int damageIndicatorCount = 0
-	array<entity> liveGrenadeIndicators
+	int liveGrenadeIndicators = 0
 } file
 
 void function ClDamageIndicator_Init()
@@ -268,7 +268,7 @@ void function ClientCodeCallback_CreateGrenadeIndicator( entity missileEnt, stri
 		return
 
 	//Called for all projectiles, not just missiles.
-	TryAddGrenadeIndicator( missileEnt )
+	TryAddGrenadeIndicator( missileEnt, weaponName )
 }
 
 
@@ -396,7 +396,7 @@ vector function GetRandomOriginWithinBounds( entity ent )
 	return ent.GetOrigin() + randomOffset
 }
 
-void function GrenadeArrowThink( entity player, entity grenade, float damageRadius, float startDelay, bool requireLos, string requiredPlayerState = "any" )
+void function GrenadeArrowThink( entity player, entity grenade, float damageRadius, float startDelay, bool requireLos, string requiredPlayerState = "any", bool useHud = false )
 {
 	EndSignal( grenade, "OnDeath" ) //On death added primarily for frag_drones
 	EndSignal( grenade, "OnDestroy" )
@@ -404,44 +404,46 @@ void function GrenadeArrowThink( entity player, entity grenade, float damageRadi
 
 	wait startDelay
 
-	asset grenadeModel = GetIndicatorModel( grenade )
-	vector grenadeOffset = <-5,0,0>
-
-	entity arrow = CreateClientSidePropDynamic( <0,0,0>, <0,0,0>, GRENADE_INDICATOR_ARROW_MODEL )
-	entity mdl = CreateClientSidePropDynamic( <0,0,0>, <0,0,0>, grenadeModel )
-	EndSignal( arrow, "OnDestroy")
-
-	if (file.liveGrenadeIndicators.len() + 1 > GRENADE_INDICATOR_LIMIT)
-		return
-
-	file.liveGrenadeIndicators.append(arrow)
-
-	OnThreadEnd(
-		function() : ( arrow, mdl )
-		{
-			if ( IsValid( arrow ) )
-			{
-				file.liveGrenadeIndicators.removebyvalue(arrow)
-				arrow.Destroy()
-			}
-			if ( IsValid( mdl ) )
-			{
-				mdl.Destroy()
-			}
-		}
-	)
-
 	entity cockpit = player.GetCockpit()
-	if ( !cockpit )
+	if ( !cockpit || file.liveGrenadeIndicators >= GRENADE_INDICATOR_LIMIT )
 		return
 
 	EndSignal( cockpit, "OnDestroy" )
 
-	arrow.SetParent( cockpit, "CAMERA_BASE" )
-	arrow.SetAttachOffsetOrigin( <25,0,-4> )
+	entity arrow = null
+	entity mdl = null
+	var rui = null
+	if ( useHud )
+	{
+		rui = RuiCreate( $"ui/grenade_threat_indicator.rpak", clGlobal.topoFullscreenHudPermanent, RUI_DRAW_HUD, 0 )
+		RuiSetGameTime( rui, "startTime", Time() )
+		RuiSetFloat( rui, "damageRadius", damageRadius )
+		RuiTrackFloat3( rui, "pos", grenade, RUI_TRACK_ABSORIGIN_FOLLOW )
+	}
+	else
+	{
+		arrow = CreateClientSidePropDynamic( <0,0,0>, <0,0,0>, GRENADE_INDICATOR_ARROW_MODEL )
+		mdl = CreateClientSidePropDynamic( <0,0,0>, <0,0,0>, GetIndicatorModel( grenade ) )
+		EndSignal( arrow, "OnDestroy" )
+		arrow.SetParent( cockpit, "CAMERA_BASE" )
+		arrow.SetAttachOffsetOrigin( <25,0,-4> )
+		mdl.SetParent( arrow, "BACK" )
+		mdl.SetAttachOffsetOrigin( <-5,0,0> )
+	}
 
-	mdl.SetParent( arrow, "BACK" )
-	mdl.SetAttachOffsetOrigin( grenadeOffset )
+	file.liveGrenadeIndicators++
+	OnThreadEnd(
+		function() : ( arrow, mdl, rui )
+		{
+			file.liveGrenadeIndicators--
+			if ( rui != null )
+				RuiDestroy( rui )
+			if ( IsValid( arrow ) )
+				arrow.Destroy()
+			if ( IsValid( mdl ) )
+				mdl.Destroy()
+		}
+	)
 
 	float lastVisibleTime = 0
 	bool shouldBeVisible = true
@@ -483,7 +485,7 @@ void function GrenadeArrowThink( entity player, entity grenade, float damageRadi
 					vector traceOffset = GetIndicatorTraceOffset( grenade )
 					TraceResults result = TraceLine( grenade.GetOrigin() + traceOffset, GetRandomOriginWithinBounds( player ), grenade, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
 
-					if ( result.fraction == 1.0 )
+					if ( result.fraction == 1.0 || result.hitEnt == player )
 						tracePassed = true
 				}
 
@@ -499,7 +501,10 @@ void function GrenadeArrowThink( entity player, entity grenade, float damageRadi
 			}
 		}
 
-		if ( shouldBeVisible || Time() - lastVisibleTime < 0.25 )
+		bool visible = shouldBeVisible || Time() - lastVisibleTime < 0.25
+		if ( useHud )
+			RuiSetVisible( rui, visible )
+		else if ( visible )
 		{
 			arrow.EnableDraw()
 			mdl.EnableDraw()
@@ -612,7 +617,7 @@ void function SCB_AddGrenadeIndicatorForEntity( int team, int ownerHandle, int e
 	//TryAddGrenadeIndicator( ent ) // TODO: make function handle non-grenade ents
 }
 
-void function TryAddGrenadeIndicator( entity grenade )
+void function TryAddGrenadeIndicator( entity grenade, string weaponName )
 {
 	#if DEVELOPER
 		if ( !level.clientScriptInitialized )
@@ -658,31 +663,9 @@ void function TryAddGrenadeIndicator( entity grenade )
 
 	float padding = player.IsTitan() ? 204.0 : 65.0
 
-	//AddGrenadeIndicator( grenade, radius + padding, startDelay, false )
-	ShowGrenadeArrow( player, grenade, radius + padding, startDelay )
-
-	//thread ShowRuiGrenadeThreatIndicator( grenade, float( radius ) + padding )
+	bool isOrdnance = SURVIVAL_Loot_IsRefValid( weaponName ) && SURVIVAL_Loot_GetLootDataByRef( weaponName ).lootType == eLootType.ORDNANCE
+	thread GrenadeArrowThink( player, grenade, radius + padding, startDelay, true, "any", isOrdnance )
 }
-
-void function ShowRuiGrenadeThreatIndicator( entity grenade, float radius )
-{
-	var rui = RuiCreate( $"ui/grenade_threat_indicator.rpak", clGlobal.topoFullscreenHudPermanent, RUI_DRAW_HUD, 0 )
-	//var rui = CreateCockpitRui( $"ui/grenade_threat_indicator.rpak", 0 )
-	RuiSetGameTime( rui, "startTime", Time() )
-	RuiSetFloat( rui, "damageRadius", radius )
-	//RuiTrackFloat3( rui, "pos", grenade, RUI_TRACK_ABSORIGIN_FOLLOW )`
-	RuiTrackFloat3( rui, "pos", grenade, RUI_TRACK_POINT_FOLLOW, grenade.LookupAttachment( "BACK" ) )
-
-	OnThreadEnd(
-		function() : ( rui )
-		{
-			RuiDestroy( rui )
-		}
-	)
-
-	grenade.WaitSignal( "OnDestroy" )
-}
-
 
 
 void function InitDamageArrows()

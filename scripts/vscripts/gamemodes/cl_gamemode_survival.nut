@@ -1087,6 +1087,22 @@ void function OnHealthPickupTypeChanged( entity player, int oldKitType, int kitT
 }
 
 
+void function UpdateOrdnanceHud( entity player )
+{
+	array<string> ordnance = SURVIVAL_GetAllPlayerOrdnance( player )
+	entity equipped = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
+	string ref = IsValid( equipped ) ? equipped.GetWeaponClassName() : ""
+
+	// The inventory can arrive before the weapon on pickup or after the last throw.
+	if ( !ordnance.contains( ref ) )
+		ref = ordnance.len() > 0 ? ordnance[0] : ""
+
+	RuiSetImage( file.dpadMenuRui, "ordnanceIcon", ref == "" ? $"" : SURVIVAL_Loot_GetLootDataByRef( ref ).hudIcon )
+	RuiSetInt( file.dpadMenuRui, "ordnanceCount", ref == "" ? 0 : SURVIVAL_CountItemsInInventory( player, ref ) )
+	RuiSetInt( file.dpadMenuRui, "ordnanceTypeCount", ordnance.len() )
+}
+
+
 void function UpdateDpadHud( entity player )
 {
 	if ( !IsValid( player ) || file.pilotRui == null || file.dpadMenuRui == null )
@@ -1128,19 +1144,7 @@ void function UpdateDpadHud( entity player )
 #endif
 	RuiSetInt( file.dpadMenuRui, "healthTypeCount", GetCountForLootType( eLootType.HEALTH ) )
 
-	entity ordnanceWeapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
-	int ammo              = 0
-	asset ordnanceIcon    = $""
-
-	if ( IsValid( ordnanceWeapon ) )
-	{
-		ammo = SURVIVAL_CountItemsInInventory( player, ordnanceWeapon.GetWeaponClassName() )
-		ordnanceIcon = ordnanceWeapon.GetWeaponSettingAsset( eWeaponVar.hud_icon )
-	}
-
-	RuiSetImage( file.dpadMenuRui, "ordnanceIcon", ordnanceIcon )
-	RuiSetInt( file.dpadMenuRui, "ordnanceCount", ammo )
-	RuiSetInt( file.dpadMenuRui, "ordnanceTypeCount", GetCountForLootType( eLootType.ORDNANCE ) )
+	UpdateOrdnanceHud( player )
 
 	bool hasGadgetSlot = GadgetSlot_IsEnabled()
 	RuiSetBool( file.dpadMenuRui, "gadgetUIEnabled", hasGadgetSlot )
@@ -2692,6 +2696,7 @@ void function TrackPrimaryWeapon( entity player )
 	player.EndSignal( "Sur_EndTrackPrimary" )
 	player.EndSignal( "OnDeath" )
 
+	entity oldOrdnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
 	entity oldWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
 	int oldBitField  = 0
 
@@ -2702,6 +2707,14 @@ void function TrackPrimaryWeapon( entity player )
 
 	while ( IsAlive( player ) )
 	{
+		// Equipping a different grenade from the backpack need not change the active weapon.
+		entity ordnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
+		if ( ordnance != oldOrdnance && file.dpadMenuRui != null && player == GetLocalViewPlayer() )
+		{
+			oldOrdnance = ordnance
+			UpdateOrdnanceHud( player )
+		}
+
 		entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
 		if ( IsValid( weapon ) && weapon.IsWeaponMelee() )
 		{
