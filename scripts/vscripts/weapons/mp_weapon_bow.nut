@@ -210,7 +210,9 @@ var function OnWeaponPrimaryAttack_weapon_bow( entity weapon, WeaponPrimaryAttac
 	// This engine exposes raw draw progress. Apply the bow's cubic speed curve here.
 	float power = Bow_DrawPower( weapon )
 	float speedScale = 1.0 + power * (shatter ? 0.6 : 1.7)
-	weapon.SetSoundCodeControllerValue( 100.0 * power )
+	#if SERVER
+		weapon.SetSoundCodeControllerValue( 100.0 * power )
+	#endif
 	weapon.FireWeapon_Default( attackParams.pos, attackParams.dir, speedScale, 1.0, shatter )
 
 	float grace = weapon.HasMod( BOW_TEMPO ) ? 0.45 : 0.30
