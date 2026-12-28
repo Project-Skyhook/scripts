@@ -67,7 +67,7 @@ void function ArenasInventory_Apply()
 			controls.append( Hud_GetChild( grid, "GridButton" + row + "x" + column ) )
 	}
 	var tabs = Hud_GetChild( GetParentMenu( inventory ), "TabsCommon" )
-	controls.append( Hud_GetChild( tabs, "Background" ) )
+	controls.append( Hud_GetChild( GetParentMenu( inventory ), "InventoryTabStrip" ) )
 	for ( int tab = 0; Hud_HasChild( tabs, "Tab" + tab ); tab++ )
 		controls.append( Hud_GetChild( tabs, "Tab" + tab ) )
 
