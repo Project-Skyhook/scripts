@@ -986,6 +986,9 @@ string function ItemQuality_GetQualityName( int quality )
 {
 	switch ( quality )
 	{
+		case eQuality.CUSTOM:
+			return "#LOOT_TIER_CUSTOM"
+
 		case 4:
 			return "#LOOT_TIER5"
 

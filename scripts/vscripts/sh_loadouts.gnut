@@ -1613,6 +1613,11 @@ array<ItemFlavor> function GetLoadoutItemsSortedForMenu( LoadoutEntry entry, int
 
 		int aQuality = ItemFlavor_HasQuality( a ) ? ItemFlavor_GetQuality( a ) : -1
 		int bQuality = ItemFlavor_HasQuality( b ) ? ItemFlavor_GetQuality( b ) : -1
+		// Preserve published quality IDs while sorting Mythic above Custom.
+		if ( aQuality == eQuality.HEIRLOOM )
+			aQuality = eQuality._COUNT
+		if ( bQuality == eQuality.HEIRLOOM )
+			bQuality = eQuality._COUNT
 		if ( aQuality > bQuality )
 			return -1
 		else if ( aQuality < bQuality )

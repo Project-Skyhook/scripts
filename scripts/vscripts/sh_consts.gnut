@@ -2290,6 +2290,7 @@ global enum eQuality
 	EPIC,
 	LEGENDARY,
 	HEIRLOOM,
+	CUSTOM,
 	_COUNT,
 }
 

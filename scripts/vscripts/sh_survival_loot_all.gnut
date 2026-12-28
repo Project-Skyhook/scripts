@@ -1251,6 +1251,9 @@ vector function GetFXRarityColorForTier( int tier )
 // use this for lootbox loot
 vector function GetFXRarityColorForUnlockable( int tier )
 {
+	if ( tier == eQuality.CUSTOM )
+		return <177, 112, 255>
+
 #if SERVER
 		Warning( "Server is attempting to get a loot rarity color. This does not support accessibility features such as color blind mode." )
 		switch ( tier )
