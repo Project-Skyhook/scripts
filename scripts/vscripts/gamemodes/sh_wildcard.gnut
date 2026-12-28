@@ -475,46 +475,64 @@ void function Wildcard_Trails( entity station )
         wait 0.1
 }
 
+// The station belongs to the server. Only this player's spent appearance is local.
+struct WildcardStationView
+{
+    int beam = -1
+    int logo = -1
+    entity spent
+}
+
 void function Wildcard_StationFX( entity station )
 {
     station.EndSignal( "OnDestroy" )
-    array<int> fx = [ -1, -1 ]
+    WildcardStationView view
     OnThreadEnd(
-        function() : ( station, fx )
+        function() : ( station, view )
         {
-            Wildcard_StopFX( fx[0], fx[1] )
-            if ( IsValid( station ) )
-                station.SetSkin( 0 )
+            Wildcard_ClearStationView( station, view )
         }
     )
     while ( IsValid( station ) )
     {
         bool ready = file.owned.len() < 3 && file.roundUsed < Wildcard_Round()
-        if ( ready && fx[0] == -1 )
+        if ( ready && view.beam == -1 )
         {
-            fx[0] = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( BEAM ), station.GetOrigin(), station.GetAngles() + <0,180,0> )
-            if ( EffectDoesExist( fx[0] ) )
-                EffectSetControlPointVector( fx[0], 4, <64,224,208> )
-            fx[1] = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( LOGO ), station.GetOrigin(), station.GetAngles() )
-            station.SetSkin( 0 )
+            Wildcard_ClearStationView( station, view )
+            view.beam = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( BEAM ), station.GetOrigin(), station.GetAngles() + <0,180,0> )
+            if ( EffectDoesExist( view.beam ) )
+                EffectSetControlPointVector( view.beam, 4, <64,224,208> )
+            view.logo = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( LOGO ), station.GetOrigin(), station.GetAngles() )
         }
-        else if ( !ready && fx[0] != -1 )
+        else if ( !ready && !IsValid( view.spent ) )
         {
-            Wildcard_StopFX( fx[0], fx[1] )
-            station.SetSkin( 1 )
-            fx[0] = -1
-            fx[1] = -1
+            Wildcard_ClearStationView( station, view )
+            view.spent = CreateClientSidePropDynamicClone( station, station.GetModelName() )
+            if ( IsValid( view.spent ) )
+            {
+                view.spent.SetSkin( 1 )
+                station.SetInvisibleForLocalPlayer( 0 )
+            }
         }
         wait 0.2
     }
 }
 
-void function Wildcard_StopFX( int beam, int logo )
+void function Wildcard_ClearStationView( entity station, WildcardStationView view )
 {
-    if ( beam != -1 && EffectDoesExist( beam ) )
-        EffectStop( beam, false, true )
-    if ( logo != -1 && EffectDoesExist( logo ) )
-        EffectStop( logo, false, true )
+    if ( view.beam != -1 && EffectDoesExist( view.beam ) )
+        EffectStop( view.beam, false, true )
+    if ( view.logo != -1 && EffectDoesExist( view.logo ) )
+        EffectStop( view.logo, false, true )
+    view.beam = -1
+    view.logo = -1
+    if ( IsValid( view.spent ) )
+    {
+        if ( IsValid( station ) )
+            station.SetVisibleForLocalPlayer( 0 )
+        view.spent.Destroy()
+        view.spent = null
+    }
 }
 
 void function ServerCallback_WildcardOffer( entity station, int serial, int left, int right )
