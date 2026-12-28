@@ -278,21 +278,21 @@ void function LayoutInventoryUpgrades()
 	// Keep the pinned inventory and the scroll grid in VGUI. RTK supplies
 	// the art and hit bounds within each of the two pinned controls.
 	float scale = width / 468.0
-	float x = (468.0 - layout.UpgradesTree.layoutWidth) * 0.5
-	float y = (488.0 - layout["Wrapper/Background"].layoutHeight) * 0.5
+	float x = (468.0 - expect float( layout.UpgradesTree.layoutWidth )) * 0.5
+	float y = (488.0 - expect float( layout["Wrapper/Background"].layoutHeight )) * 0.5
 	for ( int i = 0; i < tiers.len(); i++ )
 	{
-		string path = layout.UpgradesTree.layoutChildren[i]
-		var tier = layout[path]
+		string path = expect string( layout.UpgradesTree.layoutChildren[i] )
+		float tierY = expect float( layout[path].layoutY )
 		var row = Hud_GetChild( tree, "Tier" + i )
-		Hud_SetPos( row, int( x * scale + 0.5 ), int( (y + tier.layoutY) * scale + 0.5 ) )
+		Hud_SetPos( row, int( x * scale + 0.5 ), int( (y + tierY) * scale + 0.5 ) )
 		foreach ( name in ["Background", "Outline", "Icon", "LeftArrow", "RightArrow"] )
-			PlaceUpgradeElement( row, name, layout[path + "/EvoShield/" + name], scale, 0.0, -tier.layoutY )
+			PlaceUpgradeElement( row, name, layout[path + "/EvoShield/" + name], scale, 0.0, -tierY )
 
 		// The connector belongs to the next shield but extends above its
 		// clipping rectangle. Draw it at the bottom of the preceding row.
 		if ( i + 1 < tiers.len() )
-			PlaceUpgradeElement( row, "Connector", layout[layout.UpgradesTree.layoutChildren[i + 1] + "/EvoShield/ConnectorLine"], scale, 0.0, -tier.layoutY )
+			PlaceUpgradeElement( row, "Connector", layout[layout.UpgradesTree.layoutChildren[i + 1] + "/EvoShield/ConnectorLine"], scale, 0.0, -tierY )
 		if ( !tiers[i].hasUpgrades )
 			continue
 		foreach ( int side, string prefix in ["Left", "Right"] )
@@ -301,9 +301,9 @@ void function LayoutInventoryUpgrades()
 			int index = (i - 1) * UPGRADE_CORE_UPGRADES_PER_LEVEL + side
 			PlaceUpgradeElement( tree, "UpgradeChoice" + index, layout[skill], scale, x, y )
 			foreach ( name in ["Background", "Gradient", "Border", "Outline", "Connector"] )
-				PlaceUpgradeElement( row, prefix + name, layout[skill], scale, 0.0, -tier.layoutY )
+				PlaceUpgradeElement( row, prefix + name, layout[skill], scale, 0.0, -tierY )
 			foreach ( name in ["Icon", "Lock"] )
-				PlaceUpgradeElement( row, prefix + name, layout[skill + "/" + name], scale, 0.0, -tier.layoutY )
+				PlaceUpgradeElement( row, prefix + name, layout[skill + "/" + name], scale, 0.0, -tierY )
 		}
 	}
 

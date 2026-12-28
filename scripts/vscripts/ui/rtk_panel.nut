@@ -31,7 +31,7 @@ var function RTK_GetControl( table layout, string property )
 {
 	if ( !("" in layout) || !(property in layout[""]) )
 		return null
-	string target = layout[""][property]
+	string target = expect string( layout[""][property] )
 	if ( target.len() <= 7 || target.slice( 0, 7 ) != "@panel/" )
 		return null
 	string path = split( target.slice( 7 ), ":" )[0]
@@ -40,7 +40,7 @@ var function RTK_GetControl( table layout, string property )
 
 string function RTK_GetText( var node )
 {
-	string text = node["Label.text"]
+	string text = expect string( node["Label.text"] )
 	if ( "Label.allCaps" in node && node["Label.allCaps"] == "true" )
 		text = text.toupper()
 	return text
@@ -48,7 +48,7 @@ string function RTK_GetText( var node )
 
 bool function RTK_BindImage( var control, var node, table model )
 {
-	string path = RTK_Property( node, "Image.assetPath", model, "" )
+	string path = expect string( RTK_Property( node, "Image.assetPath", model, "" ) )
 	bool visible = RTK_Property( node, "visible", model, true ).tostring() == "true"
 	if ( !visible || path.len() <= 14 || path.slice( 0, 9 ) != "ui_image/" || path.slice( path.len() - 5 ) != ".rpak" )
 	{
@@ -90,6 +90,6 @@ void function RTK_RenderItemList( var parentPanel, var list, table layout, var n
 	{
 		var button = Hud_GetChild( scrollPanel, "GridButton" + i )
 		Hud_SetSize( button, int( data.layoutWidth * scale ), int( data.layoutHeight * scale ) )
-		RuiSetString( Hud_GetRui( button ), "buttonText", data.text )
+		RuiSetString( Hud_GetRui( button ), "buttonText", expect string( data.text ) )
 	}
 }
