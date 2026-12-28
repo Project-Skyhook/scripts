@@ -25,7 +25,7 @@ void function Mixtape_InitClient()
 {
 	if ( Mixtape_Mode() != MIX_GUN_RUN )
 	{
-		foreach ( i, button in [ KEY_1, KEY_2, KEY_3, KEY_4, KEY_5 ] )
+		foreach ( int i, int button in [ KEY_1, KEY_2, KEY_3, KEY_4, KEY_5 ] )
 		{
 			RegisterButtonPressedCallback( button, void function( entity player ) : ( i )
 			{
@@ -38,7 +38,7 @@ void function Mixtape_InitClient()
 	}
 	if ( Mixtape_Mode() == MIX_CONTROL )
 	{
-		foreach ( i, button in [ KEY_DOWN, KEY_LEFT, KEY_UP, KEY_RIGHT ] )
+		foreach ( int i, int button in [ KEY_DOWN, KEY_LEFT, KEY_UP, KEY_RIGHT ] )
 		{
 			RegisterButtonPressedCallback( button, void function( entity player ) : ( i )
 			{
