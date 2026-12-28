@@ -372,7 +372,6 @@ global function Player_IsSlipping
 global function Player_Launch
 global function Player_FastHolster
 global function Weapon_Holster
-global function Weapon_SetTargetingLaserEnabled
 global function Player_IsInsideUpdraft
 global function Entity_GetChildren
 global function JetDrive_Begin
@@ -2111,10 +2110,6 @@ void function Weapon_Holster( entity weapon )
 		if ( owner.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
 			owner.ClearOffhand( eActiveInventorySlot.mainHand )
 	#endif
-}
-
-void function Weapon_SetTargetingLaserEnabled( entity weapon, bool enabled )
-{
 }
 
 array<entity> function Entity_GetChildren( entity ent )

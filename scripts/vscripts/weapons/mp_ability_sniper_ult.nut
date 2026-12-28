@@ -79,6 +79,88 @@ struct
 
 const bool SNIPERULT_DEBUG_DRAW = false
 
+#if CLIENT
+// The weapon's targeting_laser settings describe a world effect only. Follow
+// replicated aim so remote shooters and rechambering don't need a new zoom event.
+const asset SNIPER_GLINT_FRIENDLY = $"P_van_sniper_glint"
+const asset SNIPER_GLINT_ENEMY = $"P_van_sniper_glint_enemy"
+const float SNIPER_LASER_RANGE = 30000.0
+
+struct SniperLaser
+{
+	int handle = -1
+	entity weapon
+	int attachment
+	asset effect
+}
+
+void function SniperUlt_OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	player.Signal( "SniperUlt_EndLaser" )
+	if ( nowHas )
+		thread SniperUlt_LaserThread( player )
+}
+
+void function SniperUlt_StopLaser( SniperLaser laser )
+{
+	if ( laser.handle != -1 && EffectDoesExist( laser.handle ) )
+		EffectStop( laser.handle, true, false )
+	laser.handle = -1
+	laser.weapon = null
+}
+
+void function SniperUlt_LaserThread( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "SniperUlt_EndLaser" )
+	SniperLaser laser
+	OnThreadEnd(
+		function() : ( laser )
+		{
+			SniperUlt_StopLaser( laser )
+		}
+	)
+
+	while ( true )
+	{
+		WaitFrame()
+		entity viewer = GetLocalViewPlayer()
+		entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+		bool aiming = IsValid( viewer ) && IsAlive( player ) && player.GetZoomFrac() > 0.0
+			&& (viewer != player || player.IsThirdPersonShoulderModeOn())
+			&& IsValid( weapon ) && weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME
+			&& weapon.GetWeaponActivity() != ACT_VM_HOLSTER
+		int attachment = aiming ? weapon.LookupAttachment( "laser_fx" ) : -1
+		if ( attachment <= 0 )
+		{
+			if ( laser.handle != -1 )
+				SniperUlt_StopLaser( laser )
+			continue
+		}
+
+		asset effect = IsFriendlyTeam( viewer.GetTeam(), player.GetTeam() ) ? SNIPER_GLINT_FRIENDLY : SNIPER_GLINT_ENEMY
+		if ( laser.handle == -1 || laser.weapon != weapon || laser.attachment != attachment
+			|| laser.effect != effect || !EffectDoesExist( laser.handle ) )
+		{
+			SniperUlt_StopLaser( laser )
+			laser.weapon = weapon
+			laser.attachment = attachment
+			laser.effect = effect
+			laser.handle = StartParticleEffectOnEntity( weapon, GetParticleSystemIndex( effect ), FX_PATTACH_POINT_FOLLOW, attachment )
+		}
+
+		if ( laser.handle != -1 && EffectDoesExist( laser.handle ) )
+		{
+			vector eye = player.EyePosition()
+			TraceResults hit = TraceLine( eye, eye + player.GetViewVector() * SNIPER_LASER_RANGE, [ player, weapon ], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+			// The rope follows CP0 to CP1. Its endpoint sprite follows CP2.
+			EffectSetControlPointVector( laser.handle, 1, hit.endPos )
+			EffectSetControlPointVector( laser.handle, 2, hit.endPos )
+		}
+	}
+}
+#endif
+
 void function SniperUlt_Init()
 {
 	///////////////////////////////////
@@ -95,6 +177,10 @@ void function SniperUlt_Init()
 
 	//HEALING DENIAL
 	#if CLIENT
+		PrecacheParticleSystem( SNIPER_GLINT_FRIENDLY )
+		PrecacheParticleSystem( SNIPER_GLINT_ENEMY )
+		RegisterSignal( "SniperUlt_EndLaser" )
+		AddCallback_OnPassiveChanged( ePassives.PAS_VANTAGE, SniperUlt_OnPassiveChanged )
 		RegisterSignal( "SniperUlt_StopHealingDeniedFXSignal" )
 
 		//Status Effects
@@ -116,8 +202,6 @@ void function OnWeaponActivate_ability_sniper_ult( entity weapon )
 	bool serverOrPredicted = IsServer() || ( InPrediction() && IsFirstTimePredicted() )
 	if ( serverOrPredicted )
 	{
-		Weapon_SetTargetingLaserEnabled( weapon, false )
-
 		if ( !weapon.w.initialized )
 			thread SniperUlt_FirstDraw_Thread( weapon )
 	}
@@ -181,42 +265,25 @@ void function DelayedWeaponHide_Thread( entity weapon )
 
 void function OnWeaponStartZoomIn_ability_sniper_ult( entity weapon )
 {
-	entity weaponOwner = weapon.GetWeaponOwner()
-
-	if ( !IsValid( weaponOwner ) )
-		return
-
-	bool serverOrPredicted = IsServer() || ( InPrediction() && IsFirstTimePredicted() )
-	if ( serverOrPredicted )
-	{
-		#if CLIENT
-		if ( weaponOwner == GetLocalViewPlayer() )
+	#if CLIENT
+		entity weaponOwner = weapon.GetWeaponOwner()
+		if ( IsValid( weaponOwner ) && weaponOwner == GetLocalViewPlayer() && InPrediction() && IsFirstTimePredicted() )
 		{
 			StopSoundOnEntity( weapon, SNIPERULT_ZOOM_OUT )
 		}
-		#endif
-		Weapon_SetTargetingLaserEnabled( weapon, true )
-	}
+	#endif
 }
 
 void function OnWeaponStartZoomOut_ability_sniper_ult( entity weapon )
 {
-	entity weaponOwner = weapon.GetWeaponOwner()
-	if ( !IsValid( weaponOwner ) )
-		return
-
-	bool serverOrPredicted = IsServer() || ( InPrediction() && IsFirstTimePredicted() )
-	if ( serverOrPredicted )
-	{
-		#if CLIENT
-		if ( weaponOwner == GetLocalViewPlayer() )
+	#if CLIENT
+		entity weaponOwner = weapon.GetWeaponOwner()
+		if ( IsValid( weaponOwner ) && weaponOwner == GetLocalViewPlayer() && InPrediction() && IsFirstTimePredicted() )
 		{
 			StopSoundOnEntity( weapon, SNIPERULT_ZOOM_IN )
 			StopSoundOnEntity( weaponOwner, SNIPER_RECON_UI_START_SOUND )
 		}
-		#endif
-		Weapon_SetTargetingLaserEnabled( weapon, false )
-	}
+	#endif
 }
 
 void function OnWeaponZoomFOVToggle_ability_sniper_ult( entity weapon, float targetFOV )
