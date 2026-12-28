@@ -44,6 +44,7 @@ struct
 		[ TEAM_IMC ] = false
 	}
 
+	float shotPropulsion
 	float timeLimitOverride = -1.0
 	float customWinnerDeterminedLength = -1.0
 	float customResolutionDuration = -1.0
@@ -149,6 +150,22 @@ void function WaittillGameStateOrHigher( int state )
 void function GameState_EntitiesDidLoad()
 {
 	SetGlobalNetInt( "gameState", GetGameState() )
+
+	file.shotPropulsion = GetCurrentPlaylistVarFloat( "shot_propulsion", 0.0 )
+	if ( file.shotPropulsion > 0.0 )
+		AddCallback_OnWeaponAttack( ApplyShotPropulsion )
+}
+
+void function ApplyShotPropulsion( entity player, entity weapon, string weaponName, int ammoUsed, vector origin, vector dir )
+{
+	if ( GetGameState() != eGameState.Playing || !IsAlive( player ) || !player.IsPlayer() || !IsValid( weapon ) )
+		return
+	if ( ammoUsed <= 0 || weapon.IsTossWeapon() )
+		return
+	if ( weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) && weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
+		return
+
+	player.SetVelocity( player.GetVelocity() - Normalize( dir ) * file.shotPropulsion )
 }
 
 void function SetSwitchSidesBased( bool state )

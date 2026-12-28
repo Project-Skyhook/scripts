@@ -873,6 +873,7 @@ playlists
 				visible                  1
 				is_limited_time          1
 				april_fools_weapons      1
+				shot_propulsion          200  // Backward velocity per shot. Set to 0 to disable.
 			}
 			gamemodes { survival { maps {
 				mp_rr_canyonlands_mu1                 1
@@ -1344,6 +1345,7 @@ playlists
 				visible                  1
 				is_limited_time          1
 				april_fools_weapons      1
+				shot_propulsion          200  // Backward velocity per shot. Set to 0 to disable.
 			}
 			gamemodes { custom_tdm { maps {
 				mp_rr_aqueduct           1
