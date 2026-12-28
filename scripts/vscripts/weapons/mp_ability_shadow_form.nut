@@ -8,7 +8,6 @@ global function IsForgedShadowsShield
 global function ShadowShield_IsAllowedStickyEnt
 
 #if SERVER
-global function ShadowForm_ApplyShadowSkin
 global function IsForgedShadowShieldActive
 #endif
 #if CLIENT
@@ -456,6 +455,7 @@ void function ShadowForm_Start( entity player, entity weapon )
 
 		// VFX 3P
 		array<entity> fxArray
+		int effectVisibility = ShadowForm_EffectVisibility( player )
 		int chestAttachID = player.LookupAttachment( "CHESTFOCUS" )
 		int eyeLAttachID = player.LookupAttachment( "EYE_L" )
 		int eyeRAttachID = player.LookupAttachment( "EYE_R" )
@@ -466,14 +466,14 @@ void function ShadowForm_Start( entity player, entity weapon )
 		{
 			// Shadow Trail effect
 			entity shadowTrailFX = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( SHADOW_FORM_TRAIL_FX_3P ), FX_PATTACH_POINT_FOLLOW, chestAttachID )
-			shadowTrailFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+			shadowTrailFX.kv.VisibilityFlags = effectVisibility
 			shadowTrailFX.SetOwner( player )
 			fxArray.append( shadowTrailFX )
 
 			// Shadow body effects
 			entity FX_BODY
 			FX_BODY                    = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( SHADOW_FORM_BODY_FX_3P ), FX_PATTACH_POINT_FOLLOW, chestAttachID )
-			FX_BODY.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+			FX_BODY.kv.VisibilityFlags = effectVisibility
 			FX_BODY.SetOwner( player )
 			fxArray.append( FX_BODY )
 		}
@@ -482,7 +482,7 @@ void function ShadowForm_Start( entity player, entity weapon )
 		{
 			entity FX_EYE_L
 			FX_EYE_L                    = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( SHADOW_FORM_EYE_FX_3P ), FX_PATTACH_POINT_FOLLOW, eyeLAttachID )
-			FX_EYE_L.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+			FX_EYE_L.kv.VisibilityFlags = effectVisibility
 			FX_EYE_L.SetOwner( player )
 			fxArray.append( FX_EYE_L )
 		}
@@ -491,7 +491,7 @@ void function ShadowForm_Start( entity player, entity weapon )
 		{
 			entity FX_EYE_R
 			FX_EYE_R                    = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( SHADOW_FORM_EYE_FX_3P ), FX_PATTACH_POINT_FOLLOW, eyeRAttachID )
-			FX_EYE_R.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+			FX_EYE_R.kv.VisibilityFlags = effectVisibility
 			FX_EYE_R.SetOwner( player )
 			fxArray.append( FX_EYE_R )
 		}
@@ -504,14 +504,14 @@ void function ShadowForm_Start( entity player, entity weapon )
 			foreach ( fx in FX_FOREARM_3P )
 			{
 				fx.SetOwner( player )
-				fx.kv.VisibilityFlags = ENTITY_VISIBLE_EXCLUDE_PARENT_PLAYER | ENTITY_VISIBLE_TO_EVERYONE
+				fx.kv.VisibilityFlags = effectVisibility
 			}
 			fxArray.extend( FX_FOREARM_3P )
 		}
 
 		thread ShadowForm_CreateShieldAroundPlayer( player )
 
-		ShadowForm_ApplyShadowSkin( player )
+		SetShadowAbilitiesSkin( player )
 		file.shadowFormEffectID[player] <- StatusEffect_AddTimed( player, eStatusEffect.shadow_form, 1.0, file.duration, 0.0 )
 		{}
 
@@ -594,6 +594,17 @@ void function ShadowForm_Start( entity player, entity weapon )
 	while( StatusEffect_HasSeverity( player, eStatusEffect.shadow_form ) )
 	{
 		#if SERVER
+			int visibility = ShadowForm_EffectVisibility( player )
+			if ( visibility != effectVisibility )
+			{
+				effectVisibility = visibility
+				foreach ( fx in fxArray )
+				{
+					if ( IsValid( fx ) )
+						fx.SetVisibilityFlags( effectVisibility )
+				}
+			}
+
 			// Give Fortified while in Ult
 			if( !PlayerHasPassive( player, ePassives.PAS_FORTIFIED ) )
 				GivePassive( player, ePassives.PAS_FORTIFIED )
@@ -739,7 +750,7 @@ void function ShadowForm_ShieldRegenDelay( entity player )
 	thread ShadowForm_CreateShieldAroundPlayer( player )
 }
 
-int function ShadowForm_ShieldVisibility( entity player )
+int function ShadowForm_EffectVisibility( entity player )
 {
 	int flags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
 	if ( player.IsThirdPersonShoulderModeOn() )
@@ -799,7 +810,7 @@ void function ShadowForm_CreateShieldAroundPlayer( entity player )
 
 	// Forged Shadows Shield FX
 	entity shadowShieldFX = StartParticleEffectOnEntity_ReturnEntity( shadowShield, GetParticleSystemIndex( SHADOW_FORM_SHIELD_FX_3P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
-	shadowShieldFX.kv.VisibilityFlags = ShadowForm_ShieldVisibility( player )
+	shadowShieldFX.kv.VisibilityFlags = ShadowForm_EffectVisibility( player )
 	shadowShieldFX.SetOwner( player )
 	shadowShieldFX.SetParent( shadowShield )
 	CopyRealmsFromTo( player, shadowShieldFX )
@@ -809,7 +820,7 @@ void function ShadowForm_CreateShieldAroundPlayer( entity player )
 
 	// Shadow Form Activation Burst
 	entity activationBurstFX = StartParticleEffectOnEntity_ReturnEntity( shadowShield, GetParticleSystemIndex( SHADOW_FORM_SHIELD_ACTIVATION_FX_3P ), FX_PATTACH_ABSORIGIN_FOLLOW, ATTACHMENTID_INVALID )
-	activationBurstFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	activationBurstFX.kv.VisibilityFlags = ShadowForm_EffectVisibility( player )
 	activationBurstFX.SetOwner( player )
 	CopyRealmsFromTo( player, activationBurstFX )
 
@@ -875,7 +886,7 @@ void function ShadowForm_CreateShieldAroundPlayer( entity player )
 			}
 			else
 			{
-				file.forgedShadowShieldFX[player].SetVisibilityFlags( ShadowForm_ShieldVisibility( player ) )
+				file.forgedShadowShieldFX[player].SetVisibilityFlags( ShadowForm_EffectVisibility( player ) )
 			}
 		}
 
@@ -1008,7 +1019,7 @@ void function Shield_DamageFX_Thread( entity player, entity shadowShield )
 	{
 		hitEffect3P.SetOwner( player )
 		hitEffect3P.SetParent( shadowShield )
-		hitEffect3P.kv.VisibilityFlags = ENTITY_VISIBLE_TO_EVERYONE | ENTITY_VISIBLE_EXCLUDE_PARENT_PLAYER
+		hitEffect3P.kv.VisibilityFlags = ShadowForm_EffectVisibility( player )
 		CopyRealmsFromTo( player, hitEffect3P )
 	}
 	hitEffects.extend( hitEffects3P )
@@ -1034,7 +1045,7 @@ void function Shield_BreakFX_Thread( entity player, entity attacker, entity shad
 	EndSignal( player, "OnDeath", "OnDestroy", "ExitShadowForm" )
 
 	entity shieldBreakFX = StartParticleEffectOnEntity_ReturnEntity( player, GetParticleSystemIndex( SHADOW_FORM_SHIELD_BREAK_FX_3P ), FX_PATTACH_POINT_FOLLOW, player.LookupAttachment( "CHESTFOCUS" ) )
-	shieldBreakFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY | ENTITY_VISIBLE_TO_ENEMY
+	shieldBreakFX.kv.VisibilityFlags = ShadowForm_EffectVisibility( player )
 	shieldBreakFX.SetOwner( player )
 	CopyRealmsFromTo( player, shieldBreakFX )
 
@@ -1164,23 +1175,6 @@ void function ShadowForm_ExtendTimer( entity player )
 	}
 }
 
-void function ShadowForm_ApplyShadowSkin( entity player )
-{
-	//////////////////////////////////////
-	// Apply the shadow skin material if we have it
-	//////////////////////////////////////
-
-	int skinIdx = player.GetSkinIndexByName( "ShadowSquad_reborn_3p" )
-	if ( skinIdx > 0 )
-	{
-		player.SetSkin( skinIdx )
-		player.SetCamo( 0 )
-	}
-	else //otherwise just tint the player full black till we get the skin
-	{
-		player.kv.rendercolor = <0, 0, 0>
-	}
-}
 #endif
 
 #if CLIENT
