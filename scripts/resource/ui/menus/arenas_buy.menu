@@ -413,7 +413,7 @@ scripts/resource/ui/menus/arenas_buy.menu
 			ypos        -3
 			zpos        502
 			wide        4
-			tall        442
+			tall        569
 
 			drawColor	"255 255 255 255"
 			visible     1
@@ -421,7 +421,7 @@ scripts/resource/ui/menus/arenas_buy.menu
 
 			ruiArgs
 			{
-				basicImage "rui/arenas_store_purchase_frame_l"
+				basicImage "rui/arenas/arenas_store_purchase_frame_l"
 			}
 
 			pin_to_sibling          Weapon_Tab_0
@@ -439,7 +439,7 @@ scripts/resource/ui/menus/arenas_buy.menu
             ypos        -5
             zpos        502
             wide        4
-            tall        442
+            tall        571
 
             drawColor	"255 255 255 255"
             visible     1
@@ -447,7 +447,7 @@ scripts/resource/ui/menus/arenas_buy.menu
 
             ruiArgs
             {
-                basicImage "rui/arenas_store_purchase_frame_r"
+                basicImage "rui/arenas/arenas_store_purchase_frame_r"
             }
 
             pin_to_sibling          Weapon_Tab_2
