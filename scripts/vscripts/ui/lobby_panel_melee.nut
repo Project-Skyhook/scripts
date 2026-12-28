@@ -24,6 +24,7 @@ void function InitMeleePanel( var panel )
 
 void function MeleePanel_OnShow( var panel )
 {
+	UI_SetPresentationType( ePresentationType.COLLECTION_EVENT )
 	LoadoutEntry entry = Loadout_MeleeSkin()
 	array<ItemFlavor> items = GetValidItemFlavorsForLoadoutSlot( LocalClientEHI(), entry )
 	var headerPanel = Hud_GetChild( panel, "Header" )
@@ -106,6 +107,7 @@ void function PreviewMelee( ItemFlavor item )
 	{
 		RunClientScript( "ClearBattlePassItem" )
 		RunMenuClientFunction( "ClearAllCharacterPreview" )
+		UI_SetPresentationType( ePresentationType.COLLECTION_EVENT )
 	}
 	else if ( isDefault )
 	{
