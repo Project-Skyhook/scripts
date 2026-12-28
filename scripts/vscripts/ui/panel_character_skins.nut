@@ -123,7 +123,9 @@ void function PreviewCharacterSkin( ItemFlavor flav )
 
 void function UpdateStoryBlurb( ItemFlavor skin )
 {
-	bool showCredit = ItemFlavor_GetAsset( skin ) == $"settings/itemflav/character_skin/revenant/system_failure.rpak"
+	asset skinAsset = ItemFlavor_GetAsset( skin )
+	bool showCredit = skinAsset == $"settings/itemflav/character_skin/revenant/system_failure.rpak"
+		|| skinAsset == $"settings/itemflav/character_skin/revenant/crucible.rpak"
 	bool hasStory = showCredit || CharacterSkin_HasStoryBlurb( skin )
 	Hud_SetVisible( file.blurbPanel, hasStory )
 	if ( !hasStory )
