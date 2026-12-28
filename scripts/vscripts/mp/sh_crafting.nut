@@ -7,6 +7,7 @@ global function Crafting_Count
 global function Crafting_SpawnReplicator
 #elseif CLIENT
 global function ServerCallback_Replicator
+global function ServerCallback_ReplicatorPrint
 global function Crafting_OptionCount
 global function Crafting_SetOption
 global function Crafting_GetPrompts
@@ -34,6 +35,8 @@ const vector CLASSIC_COLOR = <30,224,193>
 const float USE_DISTANCE = 144.0
 const float MENU_TIMEOUT = 20.0
 const float DOOR_DURATION = 0.8
+const float CLASSIC_PRINT_DURATION = 10.0
+const float DISPENSER_PRINT_DURATION = 1.0
 
 enum eRecipe
 {
@@ -80,6 +83,7 @@ void function Crafting_RegisterNetworking()
 	Wildcard_RegisterNetworking()
 	ClassicCrafting_RegisterNetworking()
 	Remote_RegisterClientFunction( "ServerCallback_Replicator", "entity", "bool" )
+	Remote_RegisterClientFunction( "ServerCallback_ReplicatorPrint", "entity", "int", 0, 2, "float", 0.0, 86400.0, 32 )
 }
 
 void function Crafting_Init()
@@ -212,6 +216,12 @@ bool function Crafting_IsReserved( entity player, entity loot )
 bool function Crafting_CanUse( entity player, entity station )
 {
 	return IsAlive( player ) && !Bleedout_IsBleedingOut( player ) && (!IsValid( player.GetParent() ) || player.GetParent() == station) && Distance( player.GetOrigin(), station.GetOrigin() ) <= USE_DISTANCE
+}
+
+string function Crafting_DoorName( int door )
+{
+	array<string> poses = ["C", "A", "B"]
+	return poses[door]
 }
 
 #if SERVER
@@ -434,12 +444,6 @@ void function Crafting_OnUse( entity station, entity player, int useFlags )
 	thread Crafting_WatchSession( player, session )
 }
 
-string function Crafting_DoorName( int door )
-{
-	array<string> poses = ["C", "A", "B"]
-	return poses[door]
-}
-
 bool function Crafting_CanAnimate( entity player, string suffix )
 {
 	entity proxy = player.GetFirstPersonProxy()
@@ -589,15 +593,20 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 	EffectSetControlPointVector( pulse, 1, color )
 	entity printer = StartParticleEffectOnEntityWithPos_ReturnEntity( station, GetParticleSystemIndex( PRINT_FX ), FX_PATTACH_POINT_FOLLOW, nozzle, <0,0,0>, <0,0,0> )
 	EffectSetControlPointVector( printer, 1, color )
+	StationData stationData = file.stations[station]
+	if ( classic && stationData.printing == 0 )
+		EmitSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
+	stationData.printing++
+
+	// The dispenser has no build phase, but still waits for the one-second eject cue.
+	float duration = classic ? CLASSIC_PRINT_DURATION : DISPENSER_PRINT_DURATION
+	Remote_CallFunction_NonReplay( player, "ServerCallback_ReplicatorPrint", station, door, Time() + duration )
+	wait duration
+
+	stationData.printing--
 	if ( classic )
 	{
-		StationData data = file.stations[station]
-		if ( data.printing == 0 )
-			EmitSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
-		data.printing++
-		wait 10.0
-		data.printing--
-		if ( data.printing == 0 )
+		if ( stationData.printing == 0 )
 			StopSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
 		EmitSoundAtPosition( TEAM_ANY, station.GetAttachmentOrigin( nozzle ), "Crafting_Replicator_CraftingFinish", station )
 	}
@@ -612,8 +621,11 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 		ClassicCrafting_GrantEvo( player )
 	else if ( items[0] == "expired_banners" )
 	{
-		foreach ( mate in Crafting_ExpiredBanners( player ) )
-			RespawnBeacon_CollectBanner( player, mate )
+		if ( IsValid( player ) )
+		{
+			foreach ( mate in Crafting_ExpiredBanners( player ) )
+				RespawnBeacon_CollectBanner( player, mate )
+		}
 	}
 	else
 	{
@@ -765,6 +777,45 @@ void function Crafting_Hologram( entity station )
 	)
 	while ( !file.used.contains( station ) )
 		wait 0.2
+}
+
+void function ServerCallback_ReplicatorPrint( entity station, int door, float endTime )
+{
+	entity player = GetLocalClientPlayer()
+	if ( IsValid( station ) && IsAlive( player ) && player == GetLocalViewPlayer() && endTime > Time() )
+		thread Crafting_ShowPrintTimer( station, player, door, endTime )
+}
+
+void function Crafting_ShowPrintTimer( entity station, entity player, int door, float endTime )
+{
+	station.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	bool classic = Crafting_IsClassic( station )
+	float duration = classic ? CLASSIC_PRINT_DURATION : DISPENSER_PRINT_DURATION
+	int nozzle = station.LookupAttachment( "FX_DOOR_OPEN_" + Crafting_DoorName( door ) )
+	var timer = CreateWaypointRui( $"ui/waypoint_status_timer_entpos.rpak", 200 )
+	OnThreadEnd(
+		function() : ( timer )
+		{
+			RuiDestroy( timer )
+		}
+	)
+
+	RuiSetFloat3( timer, "targetPos", station.GetAttachmentOrigin( nozzle ) + <0,0,16> )
+	RuiTrackFloat3( timer, "playerAngles", player, RUI_TRACK_CAMANGLES_FOLLOW )
+	RuiSetString( timer, "topLabelText", Localize( "#CRAFTING_FEATURE_GENERIC_TITLE" ) )
+	RuiSetImage( timer, "iconImage", $"rui/hud/gametype_icons/survival/crafting_workbench" )
+	RuiSetFloat3( timer, "iconColor", SrgbToLinear( (classic ? CLASSIC_COLOR : STATION_COLOR) / 255.0 ) )
+	RuiSetFloat( timer, "iconSize", 56.0 )
+	RuiSetFloat( timer, "iconSizePinned", 56.0 )
+	RuiSetFloat( timer, "pingOpacity", 1.0 )
+	RuiSetBool( timer, "useInactiveScalar", false )
+	RuiSetGameTime( timer, "startTime", endTime - duration )
+	RuiSetGameTime( timer, "countdownGoalTime", endTime )
+	PlayerMatchState_RuiTrackInt( timer, "matchStateCurrent", player )
+	wait max( 0.0, endTime - Time() )
 }
 
 void function ServerCallback_Replicator( entity station, bool used )
