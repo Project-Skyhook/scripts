@@ -532,7 +532,7 @@ WeaponData
 		// R2 easter egg, to keep
 		rcee
 		{
-			"ui1_enable"		"0"
+			"ui4_enable"		"0"
 			"ui3_enable"		"1"
 			"ammo_min_to_fire"	"0"
 			"dof_zoom_nearDepthStart"						"* 0.0"
@@ -578,8 +578,9 @@ WeaponData
 
 	}
 
-	"ui1_enable"		"1"
-	UiData1
+	// Optics disable the iron sight in slot 1. Keep the lower display independent.
+	"ui4_enable"		"1"
+	UiData4
 	{
 		"ui"							"ui/lstar_screens"
 		"mesh"							"models/weapons/attachments/lstar_rui_lower"

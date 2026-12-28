@@ -645,9 +645,19 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 
 void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon )
 {
+	bool usesPool = weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool )
+	int reserve = usesPool ? player.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() )
+		: weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
 	int clip = maxint( 0, weapon.GetWeaponPrimaryClipCount() )
 	int capacity = maxint( clip, weapon.GetWeaponPrimaryClipCountMax() )
-	if ( weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME )
+	if ( usesPool && !weapon.UsesClipsForAmmo() )
+	{
+		// The L-STAR fires directly from its pool. Count those rounds only once.
+		clip = maxint( 0, reserve )
+		capacity = maxint( clip, player.AmmoPool_GetCapacity() )
+		reserve = 0
+	}
+	else if ( weapon.GetWeaponClassName() == SNIPERULT_WEAPON_NAME )
 	{
 		// Sniper's Mark regenerates charge between whole shots.
 		int unit = weapon.GetWeaponSettingInt( eWeaponVar.ammo_per_shot )
@@ -669,9 +679,6 @@ void function Arenas_UpdateWeaponHudAmmo( var rui, entity player, entity weapon 
 	// Infinity is a gameplay property, never a guessed large reserve count.
 	bool infinite = GetCurrentPlaylistVarBool( "survival_infinite_ammo", false )
 		|| weapon.GetWeaponSettingBool( eWeaponVar.ammo_no_remove_from_stockpile )
-	int reserve = weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool )
-		? player.AmmoPool_GetCount( weapon.GetWeaponAmmoPoolType() )
-		: weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
 	RuiSetFloat( rui, "maxAmmo", UsesAbilityWeaponHud( weapon ) ? 0.0 : (infinite ? -1.0 : float( maxint( 0, reserve ) )) )
 	RuiSetFloat( rui, "remainingAmmoFrac", 1.0 )
 	if ( Car_IsWeapon( weapon ) )
