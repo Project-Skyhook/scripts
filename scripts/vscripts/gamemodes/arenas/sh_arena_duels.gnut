@@ -105,7 +105,6 @@ void function ArenaDuels_OnClientReady( entity player )
 	clGlobal.hideScoreboardFunc = ArenaDuels_HideLeaderboard
 	AddScoreboardShowCallback( ArenaDuels_OnLeaderboardVisibilityChanged )
 	AddScoreboardHideCallback( ArenaDuels_OnLeaderboardVisibilityChanged )
-	Arenas_WeaponHudInit( player )
 	thread Arenas_SetWaitingBannerImages()
 	thread ArenaDuels_DrawHud( player )
 	thread ArenaDuels_DrawBoundary( player )

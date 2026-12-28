@@ -46,9 +46,9 @@ struct
 #endif
 } file
 
-void function Arenas_WeaponHudInit( entity localPlayer )
+void function Arenas_WeaponHudInit( entity localPlayer, var rui )
 {
-	thread Arenas_TrackWeaponHud( localPlayer )
+	thread Arenas_TrackWeaponHud( localPlayer, rui )
 	if ( IsArenaMode() && !IsArenaDuelsMode() )
 		thread Arenas_TrackTacticalChargeCount( localPlayer )
 }
@@ -131,27 +131,11 @@ bool function UsesAbilityWeaponHud( entity weapon )
 	return weaponClass == MOBILE_HMG_WEAPON_NAME || weaponClass == MOUNTED_TURRET_WEAPON_NAME || weaponClass == SNIPERULT_WEAPON_NAME
 }
 
-// Ordinary modes keep their native HUD until a private weapon is present.
-bool function Arenas_UsesAddedWeaponHud( entity player )
-{
-	if ( !IsValid( player ) )
-		return false
-	foreach ( int slot in [0,1] )
-	{
-		entity weapon = player.GetNormalWeapon( slot )
-		if ( Car_IsWeapon( weapon ) || Nemesis_IsWeapon( weapon ) || ChargedWeapon_IsSupported( weapon )
-			|| (IsValid( weapon ) && IsAkimboRef( weapon.GetWeaponClassName() )) )
-			return true
-	}
-	return UsesAbilityWeaponHud( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) )
-}
-
-void function Arenas_TrackWeaponHud( entity localPlayer )
+void function Arenas_TrackWeaponHud( entity localPlayer, var rui )
 {
 	localPlayer.EndSignal( "OnDestroy" )
 	WaitFrame()
 
-	var rui = CreatePermanentCockpitPostFXRui( $"ui/weapon_hud_v2.rpak", HUD_Z_BASE )
 	var chargeRui
 	var nemesisRui
 	int shownCharge = eChargeBar.NONE
@@ -165,8 +149,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 #if DEVELOPER
 	file.debugRui = rui
 #endif
-	var stock = ClWeaponStatus_GetWeaponHudRui( localPlayer )
-	OnThreadEnd( void function() : ( rui, stock )
+	OnThreadEnd( void function() : ( rui )
 	{
 		if ( file.rui == rui )
 		{
@@ -178,8 +161,6 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		if ( file.debugRui == rui )
 			file.debugRui = null
 #endif
-		if ( stock != null )
-			RuiSetVisible( stock, true )
 	} )
 
 	entity previousPlayer
@@ -189,6 +170,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 	entity retainedPrimaryPlayer
 	entity retainedPrimaryWeapon
 	string previousMods
+	string previousRef
+	int previousGrade = 0
 	bool visible = false
 	int tempestSeconds = 0
 	RuiSetBool( rui, "isVisible", false )
@@ -199,17 +182,14 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 	{
 		entity player = GetLocalViewPlayer()
 		bool tempest = IsValid( player ) && DoesPlayerHaveAutoLoaderBuff( player )
-		bool privateHud = IsArenaMode() || tempest || Arenas_UsesAddedWeaponHud( player )
 		int seconds = tempest ? maxint( 1, int( ceil( StatusEffect_GetTimeRemaining( player, eStatusEffect.has_auto_loader ) ) ) ) : 0
 		if ( tempestSeconds != seconds )
 		{
 			tempestSeconds = seconds
 			OnPrimaryWeaponStatusUpdate_FastReloadIcon( rui, seconds )
 		}
-		if ( stock != null )
-			RuiSetVisible( stock, !privateHud )
 		int state = GetGameState()
-		bool show = privateHud && GetHudDefaultVisibility() && !IsViewingDeathScreen() && !file.shopOpen && (IsArenaDuelsMode() || !IsScoreboardShown()) && IsValid( player ) && IsAlive( player )
+		bool show = GetHudDefaultVisibility() && !IsViewingDeathScreen() && !file.shopOpen && (IsArenaDuelsMode() || !IsScoreboardShown()) && IsValid( player ) && IsAlive( player ) && !player.IsTitan()
 			&& (state == eGameState.Prematch || state == eGameState.Playing)
 		if ( IsArenaDuelsMode() )
 			show = show && state == eGameState.Playing && player.GetPlayerNetInt( DUELS_STATE ) != eArenaDuelState.WAITING
@@ -270,7 +250,10 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 		if ( show )
 		{
 			string mods = IsValid( weapon ) ? weapon.GetMods().join( " " ) : ""
+			string weaponRef = IsValid( weapon ) ? GetWeaponClassNameWithLockedSet( weapon ) : ""
+			int grade = IsValid( weapon ) ? weapon.GetGrade() : 0
 			if ( player != previousPlayer || weapon != previousWeapon || mods != previousMods
+				|| weaponRef != previousRef || grade != previousGrade
 				|| primary != previousPrimary || secondary != previousSecondary )
 			{
 				if ( IsValid( weapon ) )
@@ -282,6 +265,8 @@ void function Arenas_TrackWeaponHud( entity localPlayer )
 				previousPrimary = primary
 				previousSecondary = secondary
 				previousMods = mods
+				previousRef = weaponRef
+				previousGrade = grade
 			}
 			if ( IsValid( weapon ) )
 				Arenas_UpdateWeaponHudAmmo( rui, player, weapon )
@@ -484,6 +469,8 @@ void function Arenas_ClearWeaponHud( var rui, entity player )
 	RuiSetBool( rui, "noMainWeaponEquiped", true )
 	RuiSetInt( rui, "weaponTabSelected", -1 )
 	RuiSetString( rui, "weaponName", "" )
+	RuiSetString( rui, "skinName", "" )
+	RuiSetInt( rui, "skinTier", 0 )
 	RuiSetString( rui, "weaponNameTab0", "" )
 	RuiSetString( rui, "weaponNameTab1", "" )
 	RuiSetFloat3( rui, "ammoColorTab0", SrgbToLinear( <0.3,0.3,0.3> ) )
@@ -581,6 +568,17 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiSetBool( rui, "hideInfiniteAmmoSymbol", isSniperUlt )
 
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+	string skinName = ""
+	int skinTier = 0
+	if ( SURVIVAL_Loot_IsRefValid( data.ref ) && data.lootType == eLootType.MAINWEAPON && weapon.GetGrade() > 0 )
+	{
+		ItemFlavor weaponSkin = GetItemFlavorByNetworkIndex_DEPRECATED( weapon.GetGrade() )
+		skinName = ItemFlavor_GetLongName( weaponSkin )
+		if ( ItemFlavor_HasQuality( weaponSkin ) )
+			skinTier = ItemFlavor_GetQuality( weaponSkin ) + 1
+	}
+	RuiSetString( rui, "skinName", skinName )
+	RuiSetInt( rui, "skinTier", skinTier )
 	int weaponTier = isSheila ? eLootTier.EPIC : data.tier
 	RuiSetInt( rui, "weaponTier", weaponTier )
 	bool locked = Akimbo_IsWeapon( weapon )
@@ -712,6 +710,20 @@ void function Arenas_UpdateWeaponHudFireMode( var rui, entity player, entity wea
 		selected = single ? 1 : 0
 		name = single ? "#FIRE_MODE_SINGLE" : "#FIRE_MODE_AUTO"
 		icon = single ? $"rui/hud/weapon_toggle/single_shot" : $"rui/hud/weapon_toggle/automatic_fire"
+	}
+	else if ( Akimbo_CanBePaired( weapon ) )
+	{
+		name = "#AKIMBO_EQUIP_ANOTHER"
+		icon = $"rui/hud/weapon_toggle/automatic_fire"
+	}
+	else if ( DoesModExist( weapon, "vertical_firestar" ) || DoesModExist( weapon, "double_link_mod" ) )
+	{
+		bool firestar = DoesModExist( weapon, "vertical_firestar" )
+		bool alternate = weapon.HasMod( firestar ? "vertical_firestar" : "double_link_mod" )
+		modes = 2
+		selected = alternate ? 1 : 0
+		name = firestar ? (alternate ? "#FIRE_MODE_LINE" : "#FIRE_MODE_WALL") : (alternate ? "#FIRE_MODE_SPLIT" : "#FIRE_MODE_COMBINED")
+		icon = alternate ? $"rui/hud/weapon_toggle/automatic_fire" : $"rui/hud/weapon_toggle/single_shot"
 	}
 	else
 	{

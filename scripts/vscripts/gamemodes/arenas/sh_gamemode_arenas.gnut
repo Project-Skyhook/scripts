@@ -515,7 +515,6 @@ void function ShGamemodeArenas_Init()
 		thread Arenas_SetWaitingBannerImages()
 		thread Arenas_DisableCompass()
 	} )
-	AddCallback_OnClientScriptInit( Arenas_WeaponHudInit )
 	#if DEVELOPER
 		AddLocalPlayerTookDamageTypeCallback( eDamageSourceId.deathField, Arenas_AuditClientRingDamage )
 	#endif
