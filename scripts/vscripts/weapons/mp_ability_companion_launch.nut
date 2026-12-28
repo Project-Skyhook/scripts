@@ -51,8 +51,6 @@ const JET_DRIVE_LAUNCH_FX = $"P_Vantage_thrusters_launch" //"P_valk_launch_eng"
 const JET_DRIVE_DOUBLE_JUMP_FX = $"P_Vantage_thrusters_jump" //"P_valk_launch_eng"
 const JET_DRIVE_SCREEN_FX = $"P_van_tac_launch_screen"
 
-const string TAKE_OFF_IMPACT_FX_TABLE = "pilot_bodyslam"
-
 //Mods
 const string IS_LAUNCHING_MOD = "vantage_is_launching_mod"
 const string IS_LAUNCHING_ONEHAND_MOD = "vantage_is_launching_onehand_mod"
@@ -132,7 +130,6 @@ void function Companion_Launch_Init()
 	PrecacheParticleSystem( JET_DRIVE_LAUNCH_FX )
 	PrecacheParticleSystem( JET_DRIVE_DOUBLE_JUMP_FX )
 	PrecacheParticleSystem( JET_DRIVE_SCREEN_FX )
-	PrecacheImpactEffectTable( TAKE_OFF_IMPACT_FX_TABLE )
 
 	RegisterSignal( "VantageLaunched_Signal" )
 	RegisterSignal( "JetDrive_EndPrelaunch" )
@@ -799,7 +796,7 @@ void function JetDrive_Thread( entity player, entity companion, vector goal, boo
 
 	PlayBattleChatterLineToSpeakerAndTeam( player, "bc_tactical" )
 	CreateJetDriveJetEffects( player, JET_DRIVE_LAUNCH_FX, jumpJetFXs )
-	PlayImpactFXTable( player.GetOrigin(), player, TAKE_OFF_IMPACT_FX_TABLE )
+	Player_PlayLaunchImpact( player )
 	//HolsterAndDisableWeapons( player )
 	Player_DisableWeaponTypes( player, JET_DRIVE_DISABLE_WEAPON_TYPES )
 	player.Zipline_Stop()

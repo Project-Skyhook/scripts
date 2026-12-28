@@ -370,6 +370,9 @@ global function Player_IsSkywardFollowing
 global function Player_IsSkydiving
 global function Player_IsSlipping
 global function Player_Launch
+#if SERVER
+global function Player_PlayLaunchImpact
+#endif
 global function Player_FastHolster
 global function Weapon_Holster
 global function Player_IsInsideUpdraft
@@ -2088,6 +2091,21 @@ void function Player_Launch( entity player, vector velocity, bool _unused = true
 		player.SetVelocity( velocity )
 	#endif
 }
+
+#if SERVER
+// Trace the takeoff surface instead of triggering an explosion inside the player.
+void function Player_PlayLaunchImpact( entity player )
+{
+	vector origin = player.GetOrigin()
+	vector start = origin + <0, 0, 8>
+	TraceResults ground = TraceLine( start, origin - <0, 0, 16>, player, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+	if ( !ground.startSolid && ground.fraction < 1.0 && IsValid( ground.hitEnt ) && !ground.hitSky )
+	{
+		player.DispatchImpactEffects( ground.hitEnt, start, ground.endPos, ground.surfaceNormal,
+			ground.surfaceProp, ground.staticPropID, DMG_BLAST, GetImpactTableIndex( "pilot_bodyslam" ), player, 0 )
+	}
+}
+#endif
 
 bool function Player_IsInsideUpdraft( entity player )
 {

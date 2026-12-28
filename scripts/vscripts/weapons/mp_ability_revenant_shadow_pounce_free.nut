@@ -36,9 +36,6 @@ const asset SHADOW_POUNCE_LAUNCH_FX_3P = $"P_rev_reborn_3p_tac_activation_hands"
 const asset SHADOW_POUNCE_LAUNCH_BURST_FX_3P = $"P_rev_reborn_3p_tac_activate_jump"
 const asset SHADOW_POUNCE_TRAIL_FX_3P = $"P_rev_tac_jump_3P_body_trail"
 
-// IMPACT TABLE
-const string SHADOW_POUNCE_LAUNCH_IMPACT_FX_TABLE = "shadow_pounce_launch"
-
 // Strings
 const string SHADOW_POUNCE_END_CHARGE_SIGNAL = "shadow_pounce_end_charge"
 const string SHADOW_POUNCE_TARGET_INDICATOR_MOD = "shadow_pounce_target_indicator"
@@ -114,8 +111,6 @@ void function MpAbilityShadowPounceFree_Init()
 	PrecacheParticleSystem( SHADOW_POUNCE_LAUNCH_FX_3P )
 	PrecacheParticleSystem( SHADOW_POUNCE_LAUNCH_BURST_FX_3P )
 	PrecacheParticleSystem( SHADOW_POUNCE_TRAIL_FX_3P )
-
-	PrecacheImpactEffectTable( SHADOW_POUNCE_LAUNCH_IMPACT_FX_TABLE )
 
 	RegisterSignal( SHADOW_POUNCE_END_CHARGE_SIGNAL )
 
@@ -467,7 +462,7 @@ void function ShadowPounce_Server_Thread( entity player, entity weapon )
 	)
 
 	//Impact FX
-	PlayImpactFXTable( player.GetOrigin(), player, SHADOW_POUNCE_LAUNCH_IMPACT_FX_TABLE )
+	Player_PlayLaunchImpact( player )
 
 	TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_ABILITY_REVENANT_POUNCE_START, player, player.GetOrigin(), player.GetTeam(), player )
 
