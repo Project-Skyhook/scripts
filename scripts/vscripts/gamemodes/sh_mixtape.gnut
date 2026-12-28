@@ -26,7 +26,7 @@ int function Mixtape_Limit()
 
 void function Mixtape_RegisterNetwork()
 {
-	RegisterNetworkedVariable( "mixRotation", SNDC_GLOBAL, SNVT_INT, 0 )
+	RegisterNetworkedVariable( "mixRotation", SNDC_GLOBAL, SNVT_UNSIGNED_INT, 0 )
 	RegisterNetworkedVariable( "mixEndTime", SNDC_GLOBAL, SNVT_TIME, 0.0 )
 	RegisterNetworkedVariable( "mixLevel", SNDC_PLAYER_GLOBAL, SNVT_INT, 0 )
 	RegisterNetworkedVariable( "mixRespawn", SNDC_PLAYER_EXCLUSIVE, SNVT_TIME, 0.0 )
