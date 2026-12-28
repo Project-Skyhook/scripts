@@ -149,6 +149,8 @@ struct FileLevelStruct
 		var                              backgroundRuiTopo
 		var                              backgroundRui
 		var                              scrollingBGRui
+		array<var>                       classShelfRuis
+		array<var>                       classShelfTopologies
 		array<var>                       ruiPlayerBarRuis
 		array<var>                       gCardRuiHandles
 		array<NestedGladiatorCardHandle> nestedGladiatorCardHandles
@@ -910,18 +912,19 @@ void function LayoutCompactCharacterButtons()
 		int rowY = top + row * rowPitch
 		for ( int group = first; group < last; group++ )
 		{
-			var shelf = Hud_GetChild( fileLevel.portraitsPanel, "ClassShelf" + group )
-			Hud_SetVisible( shelf, groups[group].len() > 0 )
 			if ( groups[group].len() == 0 ) continue
 			int groupWidth = groups[group].len() * pitch - 6
 			int slotWidth = maxint( minimumShelfWidth, groupWidth )
 			int left = offset + (slotWidth - groupWidth) / 2
-			// Shelf offsets are relative to Anchor (960,720). RuiButton uses
-			// distances back from PortraitAnchor (1920,1080) instead.
-			Hud_SetPinSibling( shelf, "Anchor" )
-			Hud_SetX( shelf, int( left * scale ) )
-			Hud_SetY( shelf, int( (rowY + portraitHeight + 5 - 720) * scale ) )
-			CharacterSelect_SetupClassShelf( Hud_GetRui( shelf ), group, groupWidth )
+			// Full-screen class labels crowd the last four buttons out of the menu draw.
+			// Render them with the footer, centered on the bottom edge of each class.
+			vector origin = <left * scale, (rowY + portraitHeight + 5 - 540) * scale, 0>
+			var topology = RuiTopology_CreatePlane( origin, <screen.width, 0, 0>, <0, screen.height, 0>, false )
+			var shelf = RuiCreate( $"ui/character_button_shelf.rpak", topology, RUI_DRAW_POSTEFFECTS, 299 )
+			fileLevel.classShelfTopologies.append( topology )
+			fileLevel.classShelfRuis.append( shelf )
+			RuiSetResolution( shelf, screen.width / scale, 1080.0 )
+			CharacterSelect_SetupClassShelf( shelf, group, groupWidth )
 			foreach ( int column, int index in groups[group] )
 			{
 				var button = fileLevel.characterButtons[index]
@@ -1183,6 +1186,13 @@ void function DeleteMenuEntities()
 		fileLevel.backgroundModelSmoke.Destroy()
 	if ( IsValid( fileLevel.backgroundModelGeo ) )
 		fileLevel.backgroundModelGeo.Destroy()
+
+	foreach ( var shelf in fileLevel.classShelfRuis )
+		RuiDestroyIfAlive( shelf )
+	fileLevel.classShelfRuis.clear()
+	foreach ( var topology in fileLevel.classShelfTopologies )
+		RuiTopology_Destroy( topology )
+	fileLevel.classShelfTopologies.clear()
 
 	// Fullscreen Ruis
 	foreach( var rui in fileLevel.ruiPlayerBarRuis )
