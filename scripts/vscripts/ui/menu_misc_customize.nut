@@ -38,7 +38,7 @@ void function InitMiscCustomizeMenu( var newMenuArg ) //
 
 void function MiscCustomizeMenu_OnOpen()
 {
-	SetTabBanner( file.menu, Localize( "#MISC_CUSTOMIZATION" ).toupper(), $"rui/rui_screens/apex_logo" )
+	SetTabBanner( file.menu, Localize( "#MISC_CUSTOMIZATION" ).toupper(), $"rui/menu/season/emblem" )
 
 	AddCallback_OnTopLevelCustomizeContextChanged( file.menu, MiscCustomizeMenu_Update )
 	MiscCustomizeMenu_Update( file.menu )
