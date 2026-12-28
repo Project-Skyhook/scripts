@@ -440,6 +440,7 @@ entity function FindSpawnPoint( entity player )
 
 	SpawnPoints_InitRatings( player, file.friendlyRatingCap )
 	file.spawnpointRatingFunc( TD_PILOT, spawnpoints, team, player )
+	// Native sorting consumes the active ratings for both pilot lists.
 	SpawnPoints_SortPilot()
 	spawnpoints = SpawnPoints_GetPilot()
 	if ( spawnpoints.len() == 0 )
@@ -450,8 +451,6 @@ entity function FindSpawnPoint( entity player )
 		chosen = GetFirstValidSpawnpoint( spawnpoints, team, false )
 	if ( !IsValid( chosen ) )
 		chosen = spawnpoints[ 0 ]
-
-	SpawnPoints_DiscardRatings()
 
 	if ( IsValid( chosen ) )
 	{
@@ -474,7 +473,6 @@ entity function FindStartSpawnPoint( entity player )
 	SpawnPoints_SortPilotStart()
 
 	entity chosen = GetFirstValidSpawnpoint( spawnpoints, team, false )
-	SpawnPoints_DiscardRatings()
 
 	if ( !IsValid( chosen ) )
 		return FindSpawnPoint( player )
