@@ -567,7 +567,7 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	RuiSetBool( rui, "useHudOverrideIcon", isSniperUlt )
 	RuiSetBool( rui, "hideInfiniteAmmoSymbol", isSniperUlt )
 
-	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+	LootData data = WeaponHud_GetLootData( weapon )
 	string skinName = ""
 	int skinTier = 0
 	if ( SURVIVAL_Loot_IsRefValid( data.ref ) && data.lootType == eLootType.MAINWEAPON && weapon.GetGrade() > 0 )
@@ -582,6 +582,7 @@ void function Arenas_PopulateWeaponHud( var rui, entity player, entity weapon, e
 	int weaponTier = isSheila ? eLootTier.EPIC : data.tier
 	RuiSetInt( rui, "weaponTier", weaponTier )
 	bool locked = Akimbo_IsWeapon( weapon )
+		|| (data.ref == weaponClass && GetWeaponClassNameWithLockedSet( weapon ) != weaponClass)
 		|| (SURVIVAL_Loot_IsRefValid( data.ref ) && SURVIVAL_Weapon_IsAttachmentLocked( data.ref ))
 	vector rarityColor = SrgbToLinear( <0.3,0.3,0.3> )
 	if ( weaponTier > 0 && (locked || weaponTier > 1) )
@@ -787,6 +788,27 @@ string function Arenas_WeaponHudName( entity weapon )
 	return GetWeaponInfoFileKeyField_GlobalString( weaponClass, "shortprintname" )
 }
 
+LootData function WeaponHud_GetLootData( entity weapon )
+{
+	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+	string baseRef = weapon.GetWeaponClassName()
+	// Mixtape can equip a tier that has no separate loot row. Keep its base ammo and slots.
+	if ( !SURVIVAL_Loot_IsRefValid( data.ref ) && SURVIVAL_Loot_IsRefValid( baseRef ) )
+	{
+		data = clone SURVIVAL_Loot_GetLootDataByRef( baseRef )
+		string ref = GetWeaponClassNameWithLockedSet( weapon )
+		if ( ref == baseRef + WEAPON_LOCKEDSET_SUFFIX_WHITESET )
+			data.tier = eLootTier.COMMON
+		else if ( ref == baseRef + WEAPON_LOCKEDSET_SUFFIX_BLUESET )
+			data.tier = eLootTier.RARE
+		else if ( ref == baseRef + WEAPON_LOCKEDSET_SUFFIX_PURPLESET )
+			data.tier = eLootTier.EPIC
+		else if ( ref == baseRef + WEAPON_LOCKEDSET_SUFFIX_GOLD )
+			data.tier = eLootTier.LEGENDARY
+	}
+	return data
+}
+
 vector function Arenas_WeaponHudColor( entity weapon )
 {
 	if ( !IsValid( weapon ) )
@@ -798,7 +820,7 @@ vector function Arenas_WeaponHudColor( entity weapon )
 		return SrgbToLinear( GetKeyColor( COLORID_FRAME_LOOT_TIER0 + eLootTier.EPIC ) / 255.0 )
 	if ( Car_IsWeapon( weapon ) )
 		return SrgbToLinear( ammoColors[Car_GetActiveAmmoRef( weapon )] )
-	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+	LootData data = WeaponHud_GetLootData( weapon )
 	// S9 care-package weapons use their red special-ammo presentation even
 	// when no normal ammo ref exists. Keep gold rarity separate from ammo.
 	if ( data.tier == eLootTier.HEIRLOOM )
