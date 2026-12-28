@@ -317,6 +317,7 @@ global enum eAttachmentTag
 	LAUNCHER
 	ALL
 	BARREL
+	MARKSMAN
 }
 
 global const table<string, int> weaponClassToTag = {
@@ -325,6 +326,7 @@ global const table<string, int> weaponClassToTag = {
 	shotgun   = eAttachmentTag.SHOTGUN
 	lmg       = eAttachmentTag.LMG
 	sniper    = eAttachmentTag.SNIPER
+	marksman  = eAttachmentTag.MARKSMAN
 	smg       = eAttachmentTag.SMG
 	launcher  = eAttachmentTag.LAUNCHER
 }
@@ -3530,6 +3532,8 @@ string function GetStringForTagId( int tagId )
 			return "#TAG_BARREL"
 		case eAttachmentTag.SNIPER:
 			return "#TAG_SNIPER"
+		case eAttachmentTag.MARKSMAN:
+			return "#TAG_MARKSMAN"
 		case eAttachmentTag.ASSAULT:
 			return "#TAG_ASSAULT"
 		case eAttachmentTag.PISTOL:

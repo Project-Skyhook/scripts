@@ -1116,6 +1116,7 @@ bool function HasWeaponForTag( entity player, int tagId )
 			case eAttachmentTag.SHOTGUN:
 			case eAttachmentTag.LMG:
 			case eAttachmentTag.SNIPER:
+			case eAttachmentTag.MARKSMAN:
 			case eAttachmentTag.SMG:
 			case eAttachmentTag.LAUNCHER:
 				if ( weaponClassToTag[weaponData.lootTags[0]] == tagId )
