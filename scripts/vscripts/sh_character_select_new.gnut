@@ -130,6 +130,7 @@ struct FileLevelStruct
 		var        buttonHintRui
 		array<var> characterButtons
 		array<var> characterButtonRuis
+		array<var> portraitTopologies
 		int        colorCorrection
 
 		int localClientLockstepIndex
@@ -770,6 +771,7 @@ void function _OpenCharacterSelectNewMenu( var menu )
 
 void function UpdateMenuElementHandles( var menu )
 {
+	ClearClassShelves()
 	fileLevel.menu = menu
 	fileLevel.whiteFlash = Hud_GetChild( menu, "WhiteFlash" )
 	fileLevel.portraitsPanel = Hud_GetChild( menu, "PortraitsPanel" )
@@ -802,14 +804,12 @@ void function UpdateMenuElementHandles( var menu )
 		if ( button in fileLevel.buttonEventHandlersAdded_Focus )
 		{
 			Hud_RemoveEventHandler( button, UIE_GET_FOCUS, OnLoadoutButton_Focused )
+			Hud_RemoveEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 			delete fileLevel.buttonEventHandlersAdded_Focus[ button ]
 		}
 		Hud_AddEventHandler( button, UIE_GET_FOCUS, OnLoadoutButton_Focused )
+		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 		fileLevel.buttonEventHandlersAdded_Focus[ button ] <- true
-
-		//Hud_RemoveEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
-
-		//Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 
 		Hud_SetVisible( button, false )
 	}
@@ -857,16 +857,8 @@ void function UpdateMenuButtons()
 	fileLevel.buttonCharacters = GetCharacterButtonOrder( allCharacters, NUM_CHARACTER_SELECT_BUTTONS )
 	foreach ( int buttonIndex, ItemFlavor itemFlav in fileLevel.buttonCharacters )
 	{
-		var button    = fileLevel.characterButtons[buttonIndex]
-		var buttonRui = fileLevel.characterButtonRuis[buttonIndex]
-
 		if ( lockedCharacters.contains( itemFlav ) )
 			fileLevel.lockedButtonIndexies.append( buttonIndex )
-
-		RuiSetImage( buttonRui, "portraitImage", CharacterSelect_GetModernPortrait( itemFlav ) )
-		RuiSetImage( buttonRui, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( itemFlav ) )
-		RuiSetString( buttonRui, "portraitName", Localize( ItemFlavor_GetLongName( itemFlav ) ) )
-		RuiSetImage( buttonRui, "roleImage", CharacterClass_GetCharacterRoleImage( itemFlav ) )
 	}
 
 	LayoutCompactCharacterButtons()
@@ -875,6 +867,14 @@ void function UpdateMenuButtons()
 
 void function ClearClassShelves()
 {
+	foreach ( int index, var topology in fileLevel.portraitTopologies )
+	{
+		RuiDestroyIfAlive( fileLevel.characterButtonRuis[index] )
+		RuiTopology_Destroy( topology )
+		if ( IsValid( fileLevel.characterButtons[index] ) )
+			fileLevel.characterButtonRuis[index] = Hud_GetRui( fileLevel.characterButtons[index] )
+	}
+	fileLevel.portraitTopologies.clear()
 	foreach ( var shelf in fileLevel.classShelfRuis )
 		RuiDestroyIfAlive( shelf )
 	fileLevel.classShelfRuis.clear()
@@ -896,18 +896,33 @@ void function LayoutCompactCharacterButtons()
 		groups[CharacterSelect_GetModernDisplayRole( character )].append( index )
 	// The label artwork has a minimum footprint even for a one-legend class.
 	// Center each run of portraits inside that space and keep both rows centered.
-	int cellWidth = 77
-	int portraitWidth = 128
-	int portraitHeight = 83
-	// The angled match button extends past both sides of the shelf cell.
-	int portraitOverhang = (portraitWidth - cellWidth + 1) / 2
-	int pitch = cellWidth + 6
+	int portraitWidth = 77
+	int portraitHeight = 88
+	int pitch = portraitWidth + 6
 	int minimumShelfWidth = 268
 	int groupGap = 32
 	int rowPitch = 139
 	int top = fileLevel.detailsPanelVisible ? 570 : 710
 	UISize screen = GetScreenSize()
 	float scale = float( screen.height ) / 1080.0
+	// Drawing all square cards in VGUI exhausts the menu draw before the last
+	// portrait and details. Keep input on the buttons and draw with the class shelves.
+	vector right = <int( portraitWidth * scale ), 0, 0>
+	vector down = <0, int( portraitHeight * scale ), 0>
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
+	{
+		RuiSetBool( Hud_GetRui( fileLevel.characterButtons[index] ), "isVisible", false )
+		var plane = RuiTopology_CreatePlane( <0, 0, 0>, right, down, false )
+		var portrait = RuiCreate( $"ui/character_select_class_button.rpak", plane, RUI_DRAW_POSTEFFECTS, 300 )
+		fileLevel.portraitTopologies.append( plane )
+		fileLevel.characterButtonRuis[index] = portrait
+		RuiSetResolution( portrait, float( portraitWidth ), float( portraitHeight ) )
+		RuiSetFloat2( portrait, "actualRes", <portraitWidth, portraitHeight, 0> )
+		RuiSetImage( portrait, "portraitImage", CharacterSelect_GetModernPortrait( character ) )
+		RuiSetImage( portrait, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( character ) )
+		RuiSetString( portrait, "portraitName", Localize( ItemFlavor_GetLongName( character ) ) )
+	}
+
 	array<array<var> > rows = [[], []]
 	for ( int row = 0; row < 2; row++ )
 	{
@@ -941,8 +956,10 @@ void function LayoutCompactCharacterButtons()
 			{
 				var button = fileLevel.characterButtons[index]
 				Hud_SetPinSibling( button, "PortraitAnchor" )
-				Hud_SetX( button, int( (960 - left + portraitOverhang - column * pitch) * scale ) )
+				Hud_SetX( button, int( (960 - left - column * pitch) * scale ) )
 				Hud_SetY( button, int( (1080 - rowY) * scale ) )
+				vector position = <screen.width * 0.5 + (left + column * pitch) * scale, rowY * scale, 0>
+				RuiTopology_UpdatePos( fileLevel.portraitTopologies[index], position, right, down )
 				RuiSetImage( fileLevel.characterButtonRuis[index], "roleImage", CharacterSelect_GetModernRoleIcon( group ) )
 				rows[row].append( button )
 			}
@@ -1355,12 +1372,22 @@ void function UpdateForFocusOnButtonIndex( int buttonIndex )
 	//UpdateButtonStates()
 }
 
+void function OnLoadoutButton_LostFocus( var button )
+{
+	int index = fileLevel.characterButtons.find( button )
+	if ( index >= 0 && index < fileLevel.portraitTopologies.len() )
+		RuiSetBool( fileLevel.characterButtonRuis[index], "isFocused", false )
+}
+
 void function OnLoadoutButton_Focused( var button )
 {
+	int index = fileLevel.characterButtons.find( button )
+	if ( index >= 0 && index < fileLevel.portraitTopologies.len() )
+		RuiSetBool( fileLevel.characterButtonRuis[index], "isFocused", true )
+
 	if ( fileLevel.isBrowseMode && ((Time() - fileLevel.isBrowseModeStartTime) < 0.1) )
 		return
 
-	int index = fileLevel.characterButtons.find( button )
 	UpdateForFocusOnButtonIndex( index )
 }
 
@@ -1780,7 +1807,11 @@ void function UpdateButtonStates()
 			// Button not used, make sure it's hidden and disabled
 
 			if ( i >= fileLevel.buttonCharacters.len() || currentLockStepIndex < 0 || Time() >= GetGlobalNetTime( "squadPresentationStartTime" ) )
+			{
 				Hud_SetVisible( button, false )
+				if ( i < fileLevel.portraitTopologies.len() )
+					RuiSetBool( fileLevel.characterButtonRuis[i], "isVisible", false )
+			}
 
 			Hud_SetEnabled( button, false )
 
@@ -1810,6 +1841,10 @@ void function UpdateButtonStates()
 		}
 
 		bool isLocked = fileLevel.lockedButtonIndexies.contains( i )
+		RuiSetBool( buttonRui, "isVisible", true )
+		RuiSetBool( buttonRui, "isFocused", Hud_IsFocused( button ) )
+		RuiSetBool( buttonRui, "isLocked", isLocked )
+		RuiSetBool( buttonRui, "isDisabled", isLocked )
 		if ( isLocked )
 		{
 			Hud_SetLocked( button, true )
