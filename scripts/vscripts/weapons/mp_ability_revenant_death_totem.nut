@@ -9,6 +9,7 @@ global function OnWeaponPrimaryAttack_ability_revenant_death_totem
 
 #if CLIENT
 	global function OnCreateClientOnlyModel_ability_revenant_death_totem
+	global function TotemSkull
 	global function DeathTotem_OnBeginPlacement
 	global function DeathTotem_OnEndPlacement
 	global function DeathTotem_GetOwnedTotemCountOnClient
@@ -1725,7 +1726,6 @@ void function OnWeaponActivate_ability_revenant_death_totem( entity weapon )
 		if ( IsValid( weaponOwner ) && weaponOwner == GetLocalViewPlayer() && (!InPrediction() || IsFirstTimePredicted()) )
 		{
 			DeathTotem_OnBeginPlacement( weaponOwner, 0, true )
-			weapon.Signal( "TotemSkullStop" )
 			thread TotemSkull( weaponOwner, weapon )
 		}
 	#endif
@@ -1889,6 +1889,7 @@ string function TotemSkullClip( entity view )
 
 	switch ( view.GetCurrentSequenceName() )
 	{
+		case "animseq/weapons/empty_handed/ptpov_revenant_shadow_form/fire_shadowform_skull.rseq":
 		case "animseq/weapons/empty_handed/arena_revenant_totem/fire_totem_skull.rseq":
 			return "animseq/props/revenant_totem/revenant_totem/arena_revenant_totem_fire_skull.rseq"
 	}
@@ -1897,6 +1898,7 @@ string function TotemSkullClip( entity view )
 
 void function TotemSkull( entity player, entity weapon )
 {
+	weapon.Signal( "TotemSkullStop" )
 	player.EndSignal( "OnDestroy", "OnDeath" )
 	weapon.EndSignal( "OnDestroy", "TotemSkullStop" )
 	entity view = player.GetViewModelEntity()
@@ -1914,7 +1916,7 @@ void function TotemSkull( entity player, entity weapon )
 	while ( player == GetLocalViewPlayer() && weapon.GetWeaponOwner() == player )
 	{
 		WaitFrame()
-		if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != weapon )
+		if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != weapon && player.GetActiveWeapon( eActiveInventorySlot.altHand ) != weapon )
 			return
 		string clip = TotemSkullClip( view )
 		if ( current != clip )
@@ -1929,10 +1931,14 @@ void function TotemSkull( entity player, entity weapon )
 				if ( !IsValid( prop ) )
 					return
 				models.append( prop )
-				prop.SetParent( view, "SPINE_C", false )
 				prop.SetModelScale( view.GetModelScale() )
 				prop.RenderWithViewModels( true )
 				prop.Anim_Play( clip )
+				prop.SetCycle( view.GetCycle() )
+				// The full prop track places REF above the base of the Totem.
+				vector offset = GetAttachmentOriginOffset( prop, "REF", <0,0,0> )
+				prop.SetParent( view, "SPINE_C", false )
+				prop.SetLocalOrigin( offset )
 				prop.EnableRenderAlways()
 				prop.Show()
 			}

@@ -254,6 +254,11 @@ void function OnWeaponActivate_ability_shadow_form( entity weapon )
 	if( !IsValid( player ) )
 		return
 
+	#if CLIENT
+		if ( player == GetLocalViewPlayer() && ( !InPrediction() || IsFirstTimePredicted() ) )
+			thread TotemSkull( player, weapon )
+	#endif
+
 	#if SERVER
 		if ( IsValid( weapon.GetOwner() ) )
 		{
