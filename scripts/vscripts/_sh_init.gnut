@@ -93,6 +93,9 @@ void function SV_CL_Init()
 	ShEHI_LevelInit_End()
 	MpWeaponFragDrone_Init()
 	MpWeaponSentinel_Init()
+	#if CLIENT
+		MpWeaponBow_Init()
+	#endif
 	ClientSidePickups_Init()
 	GrappleWeaponInit()
 	ShInfoCords_Init()

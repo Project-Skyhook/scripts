@@ -278,9 +278,6 @@ void function CodeCallback_MapSpawn() // original script entry point
 	PrecacheWeapon( $"mp_weapon_3030" )
 	PrecacheWeapon( $"mp_weapon_bow" )
 	PrecacheWeapon( $"mp_weapon_throwingknife" )
-	#if CLIENT
-		MpWeaponBow_Init()
-	#endif
 	PrecacheWeapon( $"mp_weapon_incap_shield" )
 	PrecacheWeapon( $"mp_ability_care_package" )
 	PrecacheWeapon( $"mp_ability_hunt_mode" )
