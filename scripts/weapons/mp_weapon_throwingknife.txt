@@ -187,7 +187,7 @@
 	"active_crosshair_count" "1"
 	"rui_crosshair_index" "0"
 	"printname" "Throwing Knife"
-	"shortprintname" "Throwing Knife"
+	"shortprintname" "Knife"
 	"description" "Throw a knife to win Gun Run."
 	"longdesc" "Throw a knife to win Gun Run."
 	"activitymodifier" "ordnance"
