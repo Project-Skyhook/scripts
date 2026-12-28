@@ -176,7 +176,6 @@ struct FileLevelStruct
 		int championSquad1EHI = -1
 		int championSquad2EHI = -1
 
-		bool isUpdatePlayerModelRunning = false
 	#endif
 }
 FileLevelStruct& fileLevel
@@ -265,8 +264,6 @@ void function CharacterSelectNewMenu_Init()
 
 	#if CLIENT
 		RegisterSignal( "UpdateScene" )
-		RegisterSignal( "UpdatingModel" )
-		RegisterSignal( "PlayerModelUpdated" )
 		RegisterSignal( "UpdatingAnim" )
 		RegisterSignal( "CharacterSelectClosing" )
 		RegisterSignal( "LocalPlayerPickingSounds" )
@@ -760,6 +757,7 @@ void function _OpenCharacterSelectNewMenu( var menu )
 
 	if ( fileLevel.isBrowseMode )
 	{
+		fileLevel.desiredMenuState = eNewCharacterSelectMenuState.PICKING
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterClass() )
 		int buttonIndex = GetButtonIndexForCharacter( character )
 		if ( buttonIndex >= 0)
@@ -875,8 +873,19 @@ void function UpdateMenuButtons()
 	UpdateButtonStates()
 }
 
+void function ClearClassShelves()
+{
+	foreach ( var shelf in fileLevel.classShelfRuis )
+		RuiDestroyIfAlive( shelf )
+	fileLevel.classShelfRuis.clear()
+	foreach ( var topology in fileLevel.classShelfTopologies )
+		RuiTopology_Destroy( topology )
+	fileLevel.classShelfTopologies.clear()
+}
+
 void function LayoutCompactCharacterButtons()
 {
+	ClearClassShelves()
 	array<array<int> > groups
 	for ( int role = 0; role < CHARACTER_SELECT_DISPLAY_ROLE_COUNT; role++ )
 	{
@@ -887,13 +896,16 @@ void function LayoutCompactCharacterButtons()
 		groups[CharacterSelect_GetModernDisplayRole( character )].append( index )
 	// The label artwork has a minimum footprint even for a one-legend class.
 	// Center each run of portraits inside that space and keep both rows centered.
-	int portraitWidth = 77
-	int portraitHeight = 88
-	int pitch = portraitWidth + 6
+	int cellWidth = 77
+	int portraitWidth = 128
+	int portraitHeight = 83
+	// The angled match button extends past both sides of the shelf cell.
+	int portraitOverhang = (portraitWidth - cellWidth + 1) / 2
+	int pitch = cellWidth + 6
 	int minimumShelfWidth = 268
 	int groupGap = 32
 	int rowPitch = 139
-	int top = 710
+	int top = fileLevel.detailsPanelVisible ? 570 : 710
 	UISize screen = GetScreenSize()
 	float scale = float( screen.height ) / 1080.0
 	array<array<var> > rows = [[], []]
@@ -929,7 +941,7 @@ void function LayoutCompactCharacterButtons()
 			{
 				var button = fileLevel.characterButtons[index]
 				Hud_SetPinSibling( button, "PortraitAnchor" )
-				Hud_SetX( button, int( (960 - left - column * pitch) * scale ) )
+				Hud_SetX( button, int( (960 - left + portraitOverhang - column * pitch) * scale ) )
 				Hud_SetY( button, int( (1080 - rowY) * scale ) )
 				RuiSetImage( fileLevel.characterButtonRuis[index], "roleImage", CharacterSelect_GetModernRoleIcon( group ) )
 				rows[row].append( button )
@@ -1037,6 +1049,7 @@ void function CloseCharacterSelectNewMenu()
 
 void function OnCharacterSelectNewMenuClosed_RemoveCallbacks()
 {
+	ClearClassShelves()
 	RemoveCallback_ItemFlavorLoadoutSlotDidChange_AnyPlayer( Loadout_CharacterClass(), OnTeammateLoadoutSelectionChanged, false )
 	foreach( ItemFlavor character in GetAllCharacters() )
 	{
@@ -1186,13 +1199,6 @@ void function DeleteMenuEntities()
 		fileLevel.backgroundModelSmoke.Destroy()
 	if ( IsValid( fileLevel.backgroundModelGeo ) )
 		fileLevel.backgroundModelGeo.Destroy()
-
-	foreach ( var shelf in fileLevel.classShelfRuis )
-		RuiDestroyIfAlive( shelf )
-	fileLevel.classShelfRuis.clear()
-	foreach ( var topology in fileLevel.classShelfTopologies )
-		RuiTopology_Destroy( topology )
-	fileLevel.classShelfTopologies.clear()
 
 	// Fullscreen Ruis
 	foreach( var rui in fileLevel.ruiPlayerBarRuis )
@@ -1486,6 +1492,7 @@ void function OnLoadoutButton_RightClick()
 	if ( !fileLevel.detailsPanelVisible )
 		EmitSoundOnEntity( GetLocalClientPlayer(), "UI_Menu_Legend_Details" )
 	fileLevel.detailsPanelVisible = !fileLevel.detailsPanelVisible
+	LayoutCompactCharacterButtons()
 	UpdateButtonStates()
 }
 #endif //CLIENT
@@ -2070,7 +2077,7 @@ void function UpdateSceneThink()
 		}
 
 		// Don't update the model or animation if we are seeing a lock-in sequence
-		if ( currentPickIndex != fileLevel.localClientLockstepIndex && fileLevel.lastLockedPlayer != GetTeammateForPickingIndex( currentPickIndex ) && Time() - fileLevel.lockSequenceAnimTime < READY_ANIM_MIN_DURATION )
+		if ( !fileLevel.isBrowseMode && currentPickIndex != fileLevel.localClientLockstepIndex && fileLevel.lastLockedPlayer != GetTeammateForPickingIndex( currentPickIndex ) && Time() - fileLevel.lockSequenceAnimTime < READY_ANIM_MIN_DURATION )
 		{
 			shouldUpdateAnim = false
 			shouldUpdateModel = false
@@ -2106,9 +2113,6 @@ void function UpdateSceneThink()
 			shouldUpdateAnim = true
 			playedPickingAnimForCharacter = false
 			playedReadyAnimForCharacter = false
-
-			// Update the model
-			thread UpdatePlayerModel( expect ItemFlavor(currentCharacterOrNull) )
 		}
 
 		if ( shouldUpdateAnim )
@@ -2120,7 +2124,7 @@ void function UpdateSceneThink()
 			if ( currentMenuState == eNewCharacterSelectMenuState.LOCKED )
 				playedReadyAnimForCharacter = true
 
-			thread UpdatePlayerAnim( expect ItemFlavor(currentCharacterOrNull), currentMenuState )
+			thread UpdatePlayerModel( expect ItemFlavor(currentCharacterOrNull), currentMenuState )
 		}
 	}
 }
@@ -2131,36 +2135,21 @@ void function SetChromaCharacter( ItemFlavor character )
 	Chroma_SetBaseLayer( CHROMALOOP_SMOKE, CHROMATRANS_VERTICAL, CharacterClass_GetChromaGradient( character ), 0.5 )
 }
 
-void function UpdatePlayerModel( ItemFlavor character )
+void function UpdatePlayerModel( ItemFlavor character, int currentMenuState )
 {
-	//Signal( fileLevel.signalDummy, "UpdatingModel" )
-	//EndSignal( fileLevel.signalDummy, "UpdatingModel" )
-
-	//fileLevel.isUpdatePlayerModelRunning = true
-	//OnThreadEnd( void function() {
-	//	fileLevel.isUpdatePlayerModelRunning = false
-	//} )
-//
-	if ( !fileLevel.menuEntsExist )
+	if ( !fileLevel.menuEntsExist || !IsValid( fileLevel.characterModel ) )
 		return
 
-	if ( !IsValid( fileLevel.characterModel ) )
+	// A delayed loadout response must not replace a newer preview.
+	Signal( fileLevel.signalDummy, "UpdatingAnim" )
+	EndSignal( fileLevel.signalDummy, "UpdatingAnim" )
+	EndSignal( fileLevel.signalDummy, "CharacterSelectClosing" )
+
+	entity ornull pickingPlayer = fileLevel.isBrowseMode ? GetLocalClientPlayer() : GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
+	if ( pickingPlayer == null )
 		return
 
-	entity ornull pickingPlayer = GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
-	if ( pickingPlayer == null )//&& !fileLevel.isBrowseMode )
-		return
-	//else
-	//	pickingPlayer = GetLocalClientPlayer()
-
-	// Apply Model and Skin
-	//expect entity( pickingPlayer )
 	ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( expect entity( pickingPlayer ) ), Loadout_CharacterSkin( character ) )
-
-
-
-	//ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( pickingPlayer ), Loadout_CharacterSkin( character ) )
-
 	if ( !IsValid( fileLevel.characterModel ) )
 		return
 
@@ -2168,8 +2157,6 @@ void function UpdatePlayerModel( ItemFlavor character )
 	CharacterSkin_Apply( fileLevel.characterModel, characterSkin )
 
 	fileLevel.characterModel.Show()
-
-	//Signal( fileLevel.signalDummy, "PlayerModelUpdated" )
 
 	// Model swap effect
 	vector rarityColor           = ItemFlavor_GetQualityColor( characterSkin )
@@ -2220,31 +2207,12 @@ void function UpdatePlayerModel( ItemFlavor character )
 	RuiSetString( fileLevel.scrollingBGRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
 	RuiSetFloat( fileLevel.scrollingBGRui, "startTime", Time() )
 	RuiSetBool( fileLevel.scrollingBGRui, "is16x10", GetNearestAspectRatio( screenSize.width, screenSize.height ) == 1.6 )
+
+	UpdatePlayerAnim( character, currentMenuState )
 }
 
 void function UpdatePlayerAnim( ItemFlavor character, int currentMenuState )
 {
-	if ( !fileLevel.menuEntsExist )
-		return
-
-	Signal( fileLevel.signalDummy, "UpdatingAnim" )
-	EndSignal( fileLevel.signalDummy, "UpdatingAnim" )
-	EndSignal( fileLevel.signalDummy, "CharacterSelectClosing" )
-
-	//if ( fileLevel.isUpdatePlayerModelRunning )
-	//	WaitSignal( fileLevel.signalDummy, "PlayerModelUpdated" )
-
-	//entity ornull pickingPlayer = GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
-	//if ( pickingPlayer == null && !fileLevel.isBrowseMode )
-	//	return
-	//else
-	//	pickingPlayer = GetLocalClientPlayer()
-
-	//expect entity( pickingPlayer )
-
-	//
-	//ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( pickingPlayer ), Loadout_CharacterSkin( character ) )
-
 	if ( currentMenuState == eNewCharacterSelectMenuState.PICKING )
 	{
 		printt( "| PICKING ANIM", fileLevel.characterModel.GetModelName() )
