@@ -4,6 +4,7 @@ global function OnWeaponAttemptOffhandSwitch_ability_shadow_form
 global function OnWeaponOwnerChanged_ability_shadow_form
 global function MpAbilityShadowForm_Init
 global function IsInForgedShadows
+global function GetForgedShadowsTimeRemaining
 global function IsForgedShadowsShield
 global function ShadowShield_IsAllowedStickyEnt
 
@@ -292,6 +293,11 @@ bool function IsInForgedShadows( entity player )
 		return true
 
 	return false
+}
+
+float function GetForgedShadowsTimeRemaining( entity player )
+{
+	return StatusEffect_GetTimeRemaining( player, eStatusEffect.shadow_form )
 }
 
 bool function IsForgedShadowsShield( entity ent )
@@ -591,7 +597,7 @@ void function ShadowForm_Start( entity player, entity weapon )
 	)
 	#endif
 
-	while( StatusEffect_HasSeverity( player, eStatusEffect.shadow_form ) )
+	while ( IsInForgedShadows( player ) )
 	{
 		#if SERVER
 			int visibility = ShadowForm_EffectVisibility( player )
@@ -635,7 +641,7 @@ void function ShadowForm_Expiration_Thread( entity player )
 		}
 	)
 
-	while ( StatusEffect_GetTimeRemaining( player, eStatusEffect.shadow_form ) > SHADOW_FORM_EXPIRATION_WARNING_TIME )
+	while ( GetForgedShadowsTimeRemaining( player ) > SHADOW_FORM_EXPIRATION_WARNING_TIME )
 		WaitFrame()
 
 	EmitSoundOnEntityOnlyToPlayer( player, player, SHADOW_FORM_EXPIRATION_WARNING_1P )
@@ -958,11 +964,11 @@ void function Shield_OnPostDamaged( entity shadowShield, var damageInfo )
 
 	if( IsAlive( owner ) )
 	{
-		Remote_CallFunction_Replay( owner, "ServerToClient_UpdateDamageRUI", false, false, Clamp( shadowShield.GetHealth() - DamageInfo_GetDamage( damageInfo ), 0.0, file.shieldHealth) )
+		float remaining = Clamp( shadowShield.GetHealth() - DamageInfo_GetDamage( damageInfo ), 0.0, file.shieldHealth )
+		owner.SetPlayerNetFloat( SHADOW_FORM_HEALTH_NETVAR, remaining )
+		Remote_CallFunction_Replay( owner, "ServerToClient_UpdateDamageRUI", false, false, remaining )
 
-		bool shadowShieldDestroyed = ( shadowShield.GetHealth() - DamageInfo_GetDamage( damageInfo ) ) <= 0
-
-		if( shadowShieldDestroyed )
+		if ( remaining <= 0.0 )
 		{
 			if( owner in file.forgedShadowShield )
 				delete file.forgedShadowShield[owner]
@@ -978,7 +984,6 @@ void function Shield_OnPostDamaged( entity shadowShield, var damageInfo )
 
 			thread Shield_BreakFX_Thread( owner, attacker, shadowShield )
 
-			owner.SetPlayerNetFloat( SHADOW_FORM_HEALTH_NETVAR, 0 )
 			thread ShadowForm_ShieldRegenDelay( owner )
 		}
 	}
@@ -1128,7 +1133,7 @@ void function ExecutionerHealOnKillOrAssist( entity player, entity victim )
 		return
 	if( !PlayerHasPassive( player, ePassives.PAS_REVENANT_REWORK ) )
 		return
-	if( !StatusEffect_HasSeverity( player, eStatusEffect.shadow_form ) )
+	if ( !IsInForgedShadows( player ) )
 		return
 	if ( IsFriendlyTeam( player.GetTeam(), victim.GetTeam() ) )
 		return
@@ -1143,7 +1148,7 @@ void function ShadowForm_ExtendTimer( entity player )
 {
 	if( ( player in file.shadowFormEffectID ) && ( IsInForgedShadows( player ) ) )
 	{
-		float timeRemaining = StatusEffect_GetTimeRemaining( player, eStatusEffect.shadow_form )
+		float timeRemaining = GetForgedShadowsTimeRemaining( player )
 		StatusEffect_SetDuration( player, file.shadowFormEffectID[player], Clamp( ( timeRemaining + file.extensionTime ), 0, file.duration ) )
 		thread ShadowForm_Expiration_Thread( player )
 
@@ -1209,9 +1214,10 @@ void function ShadowForm_TimerThink( entity player )
 {
 	EndSignal( player, "OnDeath", "OnDestroy", "BleedOut_OnStartDying", "ShadowForm_EndShadowScreenFx" )
 
-	// Leave a margin above the bar without moving the compass or other HUD elements.
+	// The shared status timer ends just above a quarter of the screen height.
+	const float SHIELD_BAR_Y = 0.25
 	UISize screen = GetScreenSize()
-	var topology = RuiTopology_CreatePlane( <0, screen.height * 0.01, 0>, <screen.width, 0, 0>, <0, screen.height, 0>, false )
+	var topology = RuiTopology_CreatePlane( <0, screen.height * SHIELD_BAR_Y, 0>, <screen.width, 0, 0>, <0, screen.height, 0>, false )
 	var rui = RuiCreate( $"ui/shadow_form_time_bar.rpak", topology, RUI_DRAW_POSTEFFECTS, HUD_Z_BASE )
 	OnThreadEnd(
 		function() : ( rui, topology )
@@ -1230,7 +1236,7 @@ void function ShadowForm_TimerThink( entity player )
 		if ( current.width != screen.width || current.height != screen.height )
 		{
 			screen = current
-			RuiTopology_UpdatePos( topology, <0, screen.height * 0.01, 0>, <screen.width, 0, 0>, <0, screen.height, 0> )
+			RuiTopology_UpdatePos( topology, <0, screen.height * SHIELD_BAR_Y, 0>, <screen.width, 0, 0>, <0, screen.height, 0> )
 			resolution = GetCurrentVirtualScreenSize( true )
 			RuiSetResolution( rui, float( resolution.width ), float( resolution.height ) )
 		}
@@ -1332,7 +1338,8 @@ void function MpAbilityShadowForm_PopulateRui( entity player,  var rui )
 {
 	if( rui != null )
 	{
-		RuiSetFloat( rui, "mitigatedDamageRemaining", file.mitigatedDamageRemaining )
+		float remaining = player == GetLocalClientPlayer() ? file.mitigatedDamageRemaining : player.GetPlayerNetFloat( SHADOW_FORM_HEALTH_NETVAR )
+		RuiSetFloat( rui, "mitigatedDamageRemaining", remaining )
 		RuiSetFloat( rui, "maxMitigatedDamage", file.shieldHealth )
 		RuiSetBool( rui, "enableDmgFlash", file.enableDmgFlash )
 		RuiSetBool( rui, "enableHealFlash", file.enableHealFlash )

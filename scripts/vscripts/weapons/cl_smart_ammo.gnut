@@ -126,6 +126,7 @@ void function SmartAmmo_LockedOntoWarningHUD_Update()
 	{
 		//entity soul = GetSoulFromPlayer( player )
 		vector borderColor = <1,1,1>
+		bool forgedShadows = IsInForgedShadows( player )
 
 		if ( file.statusWarning != "" )
 		{
@@ -222,10 +223,11 @@ void function SmartAmmo_LockedOntoWarningHUD_Update()
 		//	RuiSetBool( file.lockon_hud, "westLock", false )
 		//	RuiSetBool( file.lockon_hud, "eastLock", false )
 		//}
-		else if ( StatusEffect_GetSeverity( player, eStatusEffect.hunt_mode ) > 0.0 )
+		else if ( forgedShadows || StatusEffect_GetSeverity( player, eStatusEffect.hunt_mode ) > 0.0 )
 		{
-			RuiSetString( file.lockon_hud, "lockMessage", "#HUNT_MODE_STATUS" )
-			RuiSetGameTime( file.lockon_hud, "lockEndTime", Time() + StatusEffect_GetTimeRemaining( player, eStatusEffect.hunt_mode) )
+			float remaining = forgedShadows ? GetForgedShadowsTimeRemaining( player ) : StatusEffect_GetTimeRemaining( player, eStatusEffect.hunt_mode )
+			RuiSetString( file.lockon_hud, "lockMessage", forgedShadows ? "#FORGED_SHADOWS_STATUS" : "#HUNT_MODE_STATUS" )
+			RuiSetGameTime( file.lockon_hud, "lockEndTime", Time() + remaining )
 			RuiSetBool( file.lockon_hud, "isVisible", true )
 			RuiSetBool( file.lockon_hud, "northLock", false )
 			RuiSetBool( file.lockon_hud, "southLock", false )
@@ -233,7 +235,7 @@ void function SmartAmmo_LockedOntoWarningHUD_Update()
 			RuiSetBool( file.lockon_hud, "eastLock", false )
 
 			//SrgbToLinear( <255,237,76> / 255.0 ) // can't get the ultimate highlight color from bakery becase it takes way too long to do every frame.
-			RuiSetFloat3( file.lockon_hud, "borderColor", <1, 0.846873462, 0.0722718611> )
+			RuiSetFloat3( file.lockon_hud, "borderColor", forgedShadows ? <1, 0, 0> : <1, 0.846873462, 0.0722718611> )
 		}
 		else if ( StatusEffect_GetSeverity( player, eStatusEffect.device_blocked ) )
 		{
