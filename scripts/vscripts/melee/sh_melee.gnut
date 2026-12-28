@@ -71,7 +71,7 @@ const float MELEE_KNOCKBACK_DURATION = 0.25
 ///////////////////////
 struct FileStruct_LifetimeLevel
 {
-	LoadoutEntry meleeSlot
+	LoadoutEntry& meleeSlot
 	table<string, string> offhandByPrimary
 	table<ItemFlavor, int> cosmeticFlavorSortOrdinalMap
 }
