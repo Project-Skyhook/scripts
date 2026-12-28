@@ -4,6 +4,8 @@ global function Arenas_DebugPrintState
 global function Arenas_CleanupRoundLoot
 global function Arenas_ReplaceWeaponAtSlot
 global function Arenas_PrepareDuelPlayer
+global function Arenas_BleedoutEnabled
+global function Arenas_TryStartBleedout
 
 // GAME LOOP:
 //   WaitingForPlayers -> Prematch -> [BuyPhase -> CombatPhase -> RoundEnd] x N -> MatchEnd
@@ -1035,6 +1037,7 @@ bool function Arenas_PrepareBuyPlayer( entity player )
 		return false
 	}
 	player.UnfreezeControlsOnServer()
+	player.SetPlayerNetBool( "usedSelfRevive", false )
 	player.SetMinimapZoomScale( ARENAS_PREMATCH_MINIMAP_ZOOM, 0.0 )
 	Arenas_ResetPlayerForRound( player )
 	player.Server_DisableAbilities()
@@ -1190,6 +1193,35 @@ void function Arenas_ResetPlayerForRound( entity player, bool deployMelee = true
 	}
 }
 
+
+bool function Arenas_BleedoutEnabled()
+{
+	return file.currentPhase == eArenaPhase.COMBAT && GetCurrentPlaylistVarBool( "bleedout_enabled", false ) && PlayerRevivingEnabled()
+}
+
+void function Arenas_TryStartBleedout( entity victim, entity attacker, var damageInfo )
+{
+	if ( !( victim in file.playerData ) || !IsAlive( victim ) || Bleedout_IsBleedingOut( victim ) )
+		return
+
+	int sourceId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+	if ( sourceId == eDamageSourceId.bleedout || IsInstantDeath( damageInfo ) || DamageInfo_GetForceKill( damageInfo ) )
+		return
+
+	// The self-revive check includes the victim and already downed teammates.
+	if ( !Bleedout_AnyOtherSquadmatesAliveAndNotBleedingOut( victim ) && !Bleedout_CanTeammatesSelfRevive( victim ) )
+		return
+
+	Bleedout_StartPlayerBleedout( victim, attacker, damageInfo )
+	victim.SetShieldHealth( 0 )
+	DamageInfo_SetDamage( damageInfo, 1 )
+
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() )
+	{
+		foreach ( entity viewer in GetPlayerArray() )
+			Remote_CallFunction_Replay( viewer, "ServerCallback_OnEnemyDowned", attacker, victim, DamageInfo_GetCustomDamageType( damageInfo ), sourceId )
+	}
+}
 
 bool function Arenas_HasSelfReviveShield( entity player )
 {
@@ -3366,8 +3398,7 @@ void function Arenas_OnPlayerKilled( entity victim, entity attacker, var damageI
 		}
 	}
 
-	// Note: Team elimination check happens in the combat phase loop
-	// via GetPlayerArrayOfTeam_Alive() polling
+	thread Arenas_CheckTeamEliminated()
 }
 
 void function Arenas_SpectateAfterDeath( entity player )
@@ -3478,17 +3509,18 @@ void function Arenas_OnPlayerDamaged( entity victim, var damageInfo )
 }
 
 // ============================================================================
-// TEAM ELIMINATION CHECK (for disconnects during combat)
+// TEAM ELIMINATION CHECK (for deaths and disconnects during combat)
 // ============================================================================
 void function Arenas_CheckTeamEliminated()
 {
-	wait 0.1 // Brief yield to let disconnect process
+	wait 0.1 // Let the departing player leave the alive list.
 
-	if ( file.currentPhase != eArenaPhase.COMBAT )
+	if ( !Arenas_BleedoutEnabled() )
 		return
 
-	// The combat loop will naturally detect the elimination
-	// via GetPlayerArrayOfTeam_Alive() returning 0
+	// A death or disconnect can remove the last rescuer without a new knock.
+	CheckForTeamBleedout( file.leftTeam )
+	CheckForTeamBleedout( file.rightTeam )
 }
 
 // ============================================================================

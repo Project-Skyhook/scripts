@@ -30,6 +30,7 @@ global function Bleedout_CanTeammatesSelfRevive
 global function Bleedout_ForceStop
 global function Bleedout_ReviveForceStop
 global function Bleedout_PlayerDiesFromBleedout
+global function CheckForTeamBleedout
 
 global table<string, string> EliminatedPlayers = {}
 
