@@ -9,7 +9,6 @@ struct
 	var               listPanel
 	array<ItemFlavor> characterSkinList
 	var blurbPanel
-	array<var> skinCredit
 } file
 
 void function InitCharacterSkinsPanel( var panel )
@@ -18,7 +17,6 @@ void function InitCharacterSkinsPanel( var panel )
 	file.listPanel = Hud_GetChild( panel, "CharacterSkinList" )
 	file.headerRui = Hud_GetRui( Hud_GetChild( panel, "Header" ) )
 	file.blurbPanel = Hud_GetChild( panel, "SkinBlurb" )
-	file.skinCredit = GetPanelElementsByClassname( panel, "SkinCredit" )
 
 	SetPanelTabTitle( panel, "#SKINS" )
 	RuiSetString( file.headerRui, "title", Localize( "#OWNED" ).toupper() )
@@ -80,8 +78,6 @@ void function CharacterSkinsPanel_Update( var panel )
 
 	RunMenuClientFunction( "ClearAllCharacterPreview" )
 	Hud_SetVisible( file.blurbPanel, false )
-	foreach ( var part in file.skinCredit )
-		Hud_SetVisible( part, false )
 
 	// setup, but only if we're active
 	if ( IsPanelActive( file.panel ) && IsTopLevelCustomizeContextValid() )
@@ -128,10 +124,7 @@ void function PreviewCharacterSkin( ItemFlavor flav )
 void function UpdateStoryBlurb( ItemFlavor skin )
 {
 	bool showCredit = ItemFlavor_GetAsset( skin ) == $"settings/itemflav/character_skin/revenant/system_failure.rpak"
-	foreach ( var part in file.skinCredit )
-		Hud_SetVisible( part, showCredit )
-
-	bool hasStory = !showCredit && CharacterSkin_HasStoryBlurb( skin )
+	bool hasStory = showCredit || CharacterSkin_HasStoryBlurb( skin )
 	Hud_SetVisible( file.blurbPanel, hasStory )
 	if ( !hasStory )
 		return
@@ -142,9 +135,9 @@ void function UpdateStoryBlurb( ItemFlavor skin )
 	var rui = Hud_GetRui( file.blurbPanel )
 	RuiSetString( rui, "characterName", ItemFlavor_GetShortName( character ) )
 	RuiSetString( rui, "skinNameText", ItemFlavor_GetLongName( skin ) )
-	RuiSetString( rui, "bodyText", CharacterSkin_GetStoryBlurbBodyText( skin ) )
-	RuiSetImage( rui, "portraitIcon", ItemFlavor_GetIcon( character ) )
-	RuiSetFloat3( rui, "characterColor", SrgbToLinear( colorData.ultimateColor ) )
+	RuiSetString( rui, "bodyText", showCredit ? "#character_skin_revenant_system_failure_CREDIT" : CharacterSkin_GetStoryBlurbBodyText( skin ) )
+	RuiSetImage( rui, "portraitIcon", showCredit ? $"" : ItemFlavor_GetIcon( character ) )
+	RuiSetFloat3( rui, "characterColor", SrgbToLinear( showCredit ? ItemFlavor_GetQualityColor( skin ) / 255.0 : colorData.ultimateColor ) )
 	RuiSetGameTime( rui, "startTime", Time() )
 }
 
