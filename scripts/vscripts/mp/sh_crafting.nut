@@ -36,7 +36,7 @@ const float USE_DISTANCE = 144.0
 const float MENU_TIMEOUT = 20.0
 const float DOOR_DURATION = 0.8
 const float CLASSIC_PRINT_DURATION = 10.0
-const float DISPENSER_PRINT_DURATION = 1.0
+const float DISPENSER_PRINT_DURATION = 5.0
 
 enum eRecipe
 {
@@ -598,7 +598,6 @@ void function Crafting_Print( entity station, entity player, int door, array<str
 		EmitSoundOnEntity( station, "Crafting_Replicator_CraftingLoop" )
 	stationData.printing++
 
-	// The dispenser has no build phase, but still waits for the one-second eject cue.
 	float duration = classic ? CLASSIC_PRINT_DURATION : DISPENSER_PRINT_DURATION
 	Remote_CallFunction_NonReplay( player, "ServerCallback_ReplicatorPrint", station, door, Time() + duration )
 	wait duration
@@ -803,7 +802,9 @@ void function Crafting_ShowPrintTimer( entity station, entity player, int door, 
 		}
 	)
 
-	RuiSetFloat3( timer, "targetPos", station.GetAttachmentOrigin( nozzle ) + <0,0,16> )
+	RuiSetFloat3( timer, "targetPos", station.GetAttachmentOrigin( nozzle ) )
+	RuiSetBool( timer, "hasFocus", true )
+	RuiSetImage( timer, "animImage", $"" )
 	RuiTrackFloat3( timer, "playerAngles", player, RUI_TRACK_CAMANGLES_FOLLOW )
 	RuiSetString( timer, "topLabelText", Localize( "#CRAFTING_FEATURE_GENERIC_TITLE" ) )
 	RuiSetImage( timer, "iconImage", $"rui/hud/gametype_icons/survival/crafting_workbench" )
