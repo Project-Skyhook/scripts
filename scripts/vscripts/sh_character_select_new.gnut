@@ -152,6 +152,8 @@ struct FileLevelStruct
 		var                              scrollingBGRui
 		array<var>                       classShelfRuis
 		array<var>                       classShelfTopologies
+		array<var>                       upgradeRuis
+		array<var>                       upgradeTopologies
 		array<var>                       ruiPlayerBarRuis
 		array<var>                       gCardRuiHandles
 		array<NestedGladiatorCardHandle> nestedGladiatorCardHandles
@@ -881,6 +883,12 @@ void function ClearClassShelves()
 	foreach ( var topology in fileLevel.classShelfTopologies )
 		RuiTopology_Destroy( topology )
 	fileLevel.classShelfTopologies.clear()
+	foreach ( var card in fileLevel.upgradeRuis )
+		RuiDestroyIfAlive( card )
+	fileLevel.upgradeRuis.clear()
+	foreach ( var plane in fileLevel.upgradeTopologies )
+		RuiTopology_Destroy( plane )
+	fileLevel.upgradeTopologies.clear()
 }
 
 void function LayoutCompactCharacterButtons()
@@ -908,6 +916,27 @@ void function LayoutCompactCharacterButtons()
 	UISize screen = GetScreenSize()
 	float scale = float( screen.height ) / 1080.0
 	Hud_SetY( fileLevel.detailsPanel, -int( footerHeight * scale ) )
+
+	// The skill layout draws beyond a small VGUI panel. Scale the whole
+	// authored 500 x 480 surface and keep the two rows above the portraits.
+	if ( !fileLevel.detailsPanelVisible && UpgradeCore_IsEnabled() )
+	{
+		float cardScale = 0.64 * scale
+		float leftCenter = min( screen.width * 0.5 + 457 * scale, screen.width - 503 * scale )
+		for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+		{
+			float centerX = leftCenter + (i % UPGRADE_CORE_UPGRADES_PER_LEVEL) * 284 * scale
+			float centerY = (358 + (i / UPGRADE_CORE_UPGRADES_PER_LEVEL) * 226) * scale
+			vector origin = <centerX - 250 * cardScale, centerY - 240 * cardScale, 0>
+			var plane = RuiTopology_CreatePlane( origin, <500 * cardScale, 0, 0>, <0, 480 * cardScale, 0>, false )
+			var card = RuiCreate( $"ui/character_skill_display.rpak", plane, RUI_DRAW_POSTEFFECTS, 300 )
+			RuiSetResolution( card, 500.0, 480.0 )
+			RuiSetVisible( card, false )
+			fileLevel.upgradeTopologies.append( plane )
+			fileLevel.upgradeRuis.append( card )
+		}
+	}
+
 	// Drawing all square cards in VGUI exhausts the menu draw before the last
 	// portrait and details. Keep input on the buttons and draw with the class shelves.
 	vector right = <int( portraitWidth * scale ), 0, 0>
@@ -1315,17 +1344,13 @@ void function UpdateUpgradePreview( ItemFlavor ornull character )
 	if ( character != null && !fileLevel.detailsPanelVisible && UpgradeCore_IsEnabled() )
 		upgrades = UpgradeCore_GetUpgradesForCharacter( expect ItemFlavor( character ) )
 
-	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+	foreach ( int i, var rui in fileLevel.upgradeRuis )
 	{
-		var panel = Hud_GetChild( fileLevel.portraitsPanel, "Upgrade" + i )
-		Hud_SetVisible( panel, i < upgrades.len() )
+		RuiSetVisible( rui, i < upgrades.len() )
 		if ( i >= upgrades.len() )
 			continue
 
 		UpgradeCoreChoice choice = upgrades[i]
-		var rui = Hud_GetRui( panel )
-		// Fit the lobby skill card into its smaller 275 x 220 preview slot.
-		RuiSetResolution( rui, 400.0, 320.0 )
 		RuiSetGameTime( rui, "initTime", Time() )
 		RuiSetImage( rui, "skillIcon", choice.icon )
 		RuiSetString( rui, "skillType", Localize( "#HUD_LEVEL_N", string( 2 + i / UPGRADE_CORE_UPGRADES_PER_LEVEL ) ) )
