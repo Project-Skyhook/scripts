@@ -17,6 +17,7 @@ global function ServerToClient_OnRedeployBalloonZiplineStop
 
 global const string REDEPLOY_BALLOON_WEAPON_REF = "mp_ability_redeploy_balloon"
 
+const int REDEPLOY_BALLOON_CLACKER_SKIN = 1
 const string REDEPLOY_BALLOON_INFLATABLE_SCRIPTNAME = "redeploy_balloon_inflatable"
 
 const asset REDEPLOY_BALLOON_INFLATABLE_MODEL = $"mdl/props/evac_tower_balloon/evac_tower_balloon.rmdl"
@@ -137,6 +138,8 @@ bool function RedeployBalloon_ConditionalCheck( string ref, entity player )
 
 void function OnWeaponActivate_redeploy_balloon( entity weapon )
 {
+	weapon.SetWeaponSkin( REDEPLOY_BALLOON_CLACKER_SKIN )
+
 	#if CLIENT
 		entity player = weapon.GetWeaponOwner()
 		if ( player != GetLocalViewPlayer() )
@@ -271,6 +274,7 @@ void function RedeployBalloon_Deploy( entity owner, vector origin, vector angles
 void function RedeployBalloon_Rise( vector origin, vector topPos, vector angles )
 {
 	entity rocket = CreatePropDynamic( REDEPLOY_BALLOON_ROCKET_MODEL, origin, angles, SOLID_VPHYSICS, 10000 )
+	rocket.Anim_Play( "evac_tower_idle" )
 	entity mover  = CreateScriptMover( origin, angles )
 	rocket.DisallowZiplines()
 	rocket.DisableGrappleAttachment()
@@ -356,6 +360,7 @@ void function RedeployBalloon_Active( RedeployBalloonData balloon, int team, vec
 	// The end of the zipline falls down with the weight
 	entity mover  = CreateScriptMover( topPos )
 	entity weight = CreatePropDynamic( REDEPLOY_BALLOON_WEIGHT_MODEL, topPos, <0, 0, 0>, SOLID_VPHYSICS, 10000 )
+	weight.Anim_Play( "evac_tower_idle" )
 	weight.DisallowZiplines()
 	weight.DisableGrappleAttachment()
 	weight.DisableHibernation()
@@ -590,6 +595,7 @@ void function RedeployBalloon_Placement_Thread( entity weapon, entity player )
 	player.EndSignal( "RedeployBalloon_StopPlacement" )
 
 	entity proxy = CreateClientSidePropDynamic( <0, 0, 0>, <0, 0, 0>, REDEPLOY_BALLOON_ROCKET_MODEL )
+	proxy.Anim_Play( "evac_tower_idle" )
 	proxy.kv.renderamt = 255
 	proxy.kv.rendermode = 3
 	proxy.kv.rendercolor = "255 255 255 255"
