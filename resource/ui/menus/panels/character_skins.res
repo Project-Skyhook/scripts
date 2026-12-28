@@ -48,7 +48,7 @@
         ControlName             Label
         classname               SkinCredit
         xpos                    -96
-        ypos                    50
+        ypos                    -50
         zpos                    1
         wide                    308
         tall                    94
@@ -65,7 +65,7 @@
         ControlName             Label
         classname               SkinCredit
         xpos                    -400
-        ypos                    50
+        ypos                    -50
         zpos                    2
         wide                    4
         tall                    94
@@ -82,7 +82,7 @@
         ControlName             Label
         classname               SkinCredit
         xpos                    -108
-        ypos                    60
+        ypos                    -60
         zpos                    2
         wide                    278
         tall                    38
@@ -100,7 +100,7 @@
         ControlName             Label
         classname               SkinCredit
         xpos                    -108
-        ypos                    100
+        ypos                    -100
         zpos                    2
         wide                    278
         tall                    30
