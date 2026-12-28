@@ -135,7 +135,7 @@ void function UpdateStoryBlurb( ItemFlavor skin )
 	RuiSetString( rui, "characterName", ItemFlavor_GetShortName( character ) )
 	RuiSetString( rui, "skinNameText", ItemFlavor_GetLongName( skin ) )
 	RuiSetString( rui, "bodyText", CharacterSkin_GetStoryBlurbBodyText( skin ) )
-	RuiSetImage( rui, "portraitIcon", CharacterClass_GetGalleryPortrait( character ) )
+	RuiSetImage( rui, "portraitIcon", ItemFlavor_GetIcon( character ) )
 	RuiSetFloat3( rui, "characterColor", SrgbToLinear( colorData.ultimateColor ) )
 	RuiSetGameTime( rui, "startTime", Time() )
 }
