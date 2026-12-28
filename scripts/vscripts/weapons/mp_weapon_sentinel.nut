@@ -611,7 +611,8 @@ void function Sentinel_BoltDotThread( entity player, entity weapon )
 	player.EndSignal( "OnDeath" )
 	player.EndSignal( "OnDestroy" )
 
-	table<string, var> dot = { rui = null }
+	table<string, var> dot = {}
+	dot.rui <- null
 	OnThreadEnd(
 		function() : ( dot )
 		{
