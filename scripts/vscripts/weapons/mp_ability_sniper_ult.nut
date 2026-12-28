@@ -201,10 +201,7 @@ void function OnWeaponActivate_ability_sniper_ult( entity weapon )
 {
 	bool serverOrPredicted = IsServer() || ( InPrediction() && IsFirstTimePredicted() )
 	if ( serverOrPredicted )
-	{
-		if ( !weapon.w.initialized )
-			thread SniperUlt_FirstDraw_Thread( weapon )
-	}
+		thread SniperUlt_Draw_Thread( weapon )
 
 	entity weaponOwner = weapon.GetOwner()
 	#if SERVER
@@ -216,14 +213,14 @@ void function OnWeaponActivate_ability_sniper_ult( entity weapon )
 
 }
 
-void function SniperUlt_FirstDraw_Thread( entity weapon )
+void function SniperUlt_Draw_Thread( entity weapon )
 {
 	weapon.EndSignal( "OnDestroy" )
 
 	// The offhand switch starts its raise after the activation callback.
 	WaitFrame()
 	if ( weapon.GetWeaponActivity() == ACT_VM_RAISE )
-		weapon.w.initialized = weapon.StartCustomActivity( "ACT_VM_DRAWFIRST", WCAF_NONE )
+		weapon.StartCustomActivity( "ACT_VM_DRAWFIRST", WCAF_NONE )
 }
 
 void function OnWeaponDeactivate_ability_sniper_ult( entity weapon )
