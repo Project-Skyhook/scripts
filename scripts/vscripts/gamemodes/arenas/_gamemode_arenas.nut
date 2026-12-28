@@ -1467,11 +1467,11 @@ void function Arenas_DevMode_SetupPlayers()
 		}
 
 		player.UnfreezeControlsOnServer()
-		Arenas_ResetPlayerForRound( player )
+		Arenas_ResetPlayerForRound( player, false )
 		Arenas_TeleportToSpawn( player )
 
 		// Give wingman + full ammo
-		player.GiveWeapon( "mp_weapon_wingman", WEAPON_INVENTORY_SLOT_PRIMARY_0, [] )
+		player.GiveWeapon_NoDeploy( "mp_weapon_wingman", WEAPON_INVENTORY_SLOT_PRIMARY_0, [] )
 		entity weapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 		if ( IsValid( weapon ) )
 		{
@@ -2509,10 +2509,8 @@ entity function Arenas_GiveWeaponAtSlot( entity player, string ref, int slot, bo
     entity weapon
     try
     {
-        if ( activate )
-            weapon = player.GiveWeapon( Arenas_GetBaseWeaponFromRef( ref ), slot, Arenas_GetWeaponModsFromRef( ref ) )
-        else
-            weapon = player.GiveWeapon_NoDeploy( Arenas_GetBaseWeaponFromRef( ref ), slot, Arenas_GetWeaponModsFromRef( ref ) )
+        // The caller selects the finished loadout once. Only pairs queue their own draw.
+        weapon = player.GiveWeapon_NoDeploy( Arenas_GetBaseWeaponFromRef( ref ), slot, Arenas_GetWeaponModsFromRef( ref ) )
     }
     catch ( error )
     {
@@ -2574,7 +2572,7 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
         {
             try
             {
-                restored = player.GiveWeapon( Arenas_GetBaseWeaponFromRef( previousRef ), slot, previousMods )
+                restored = player.GiveWeapon_NoDeploy( Arenas_GetBaseWeaponFromRef( previousRef ), slot, previousMods )
             }
             catch ( error )
             {
@@ -2599,7 +2597,7 @@ bool function Arenas_ReplaceWeaponAtSlot( entity player, int slot, string target
     {
         activeSlot = WEAPON_INVENTORY_SLOT_PRIMARY_2
         if ( !IsValid( player.GetNormalWeapon( activeSlot ) ) )
-            GiveLoadoutMelee( player, activate )
+            GiveLoadoutMelee( player, false )
     }
     // A newly granted pair has already queued both hands. A second main
     // selection here can interrupt its first draw during the same frame.
