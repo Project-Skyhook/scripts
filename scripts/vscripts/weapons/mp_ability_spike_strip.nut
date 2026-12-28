@@ -1930,17 +1930,14 @@ void function SpikeStrip_OnGainFocus( entity ent )
 
 	if ( player == ent.GetOwner() && ent.GetTargetName() == SPIKE_STRIP_USE_ENTITY_NAME )
 	{
-
-		{
-			CustomUsePrompt_SetText( Localize( "#WPN_SPIKES_PICKUP" ) )
-		}
+		CustomUsePrompt_SetText( Localize( "#WPN_SPIKES_PICKUP" ) )
 		CustomUsePrompt_Show( ent )
 	}
 }
 
 void function SpikeStrip_OnLoseFocus( entity ent )
 {
-	CustomUsePrompt_ClearForAny()
+	CustomUsePrompt_ClearForEntity( ent )
 }
 
 void function MinimapPackage_SpikeStrip( entity ent, var rui )

@@ -1769,6 +1769,7 @@ struct
 {
 	int desaturateCount
 	var useRui
+	string useText
 	entity useEnt
 	array<void functionref( entity )> createPassiveRui
 	array<void functionref( entity )> destroyPassiveRui
@@ -1822,13 +1823,14 @@ void function IssueReloadCommand( entity player )
 void function CustomUsePrompt_Show( entity focusedEnt )
 {
 	if ( hud21.useRui == null )
-		hud21.useRui = CreateCockpitPostFXRui( $"ui/extended_use_hint.rpak", HUD_Z_BASE )
-	RuiSetVisible( hud21.useRui, true )
+		hud21.useRui = CreateCockpitPostFXRui( $"ui/passive_barricade_hud.rpak", HUD_Z_BASE )
+	RuiSetString( hud21.useRui, "hintText", hud21.useText )
 	hud21.useEnt = focusedEnt
 }
 
 void function CustomUsePrompt_SetText( string text )
 {
+	hud21.useText = text
 	if ( hud21.useRui != null )
 		RuiSetString( hud21.useRui, "hintText", text )
 }
@@ -1840,6 +1842,7 @@ void function CustomUsePrompt_ClearForAny()
 		RuiDestroyIfAlive( hud21.useRui )
 		hud21.useRui = null
 	}
+	hud21.useText = ""
 	hud21.useEnt = null
 }
 
@@ -2861,7 +2864,8 @@ void function DeployableModelHighlightNewcastle( entity model )
 
 void function CustomUsePrompt_ClearForEntity( entity ent )
 {
-	CustomUsePrompt_ClearForAny()
+	if ( hud21.useEnt == ent )
+		CustomUsePrompt_ClearForAny()
 }
 
 void function CustomUsePrompt_Hide()
