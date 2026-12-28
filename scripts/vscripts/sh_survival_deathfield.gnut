@@ -198,7 +198,23 @@ DeathFieldStageData function GetDeathFieldStage( int index )
         InitDeathFieldDataAndStageData()
         
     if(file.deathFieldStages.len() > index)
+    {
+#if CLIENT
+        // Round maps supply their own radii and timings through SetDeathFieldParams.
+        // The playlist defaults describe only one of the six maps.
+        if ( IsArenaMode() && !IsArenaDuelsMode() && index == SURVIVAL_GetCurrentDeathFieldStage() )
+        {
+            float startTime = GetGlobalNetTime( "nextCircleStartTime" ) + MARGIN_WAIT_TIME
+            float endTime = GetGlobalNetTime( "circleCloseTime" )
+            if ( endTime > startTime )
+            {
+                file.deathFieldStages[index].endRadius = DeathField_GetRadiusForTime( endTime )
+                file.deathFieldStages[index].shrinkDuration = endTime - startTime
+            }
+        }
+#endif
         return file.deathFieldStages[ index ]
+    }
 
     printt("WARNING: Requested death field stage out of populated range!!")    
     return CreateDeathFieldStageData(index, true)
@@ -1562,6 +1578,14 @@ void function SurveyZoneCleanupOnDestroy( entity surveyZoneEnt )
 	file.surveyMinimapEnts.fastremovebyvalue( surveyZoneEnt )
 }
 
+float function Cl_DeathFieldStartRadius( int stage, float startTime )
+{
+	if ( IsArenaMode() && !IsArenaDuelsMode() )
+		return DeathField_GetRadiusForTime( startTime )
+
+	return stage > 0 ? file.deathFieldStages[stage - 1].endRadius : file.deathFieldData.currentRadius
+}
+
 void function Cl_DeathFieldThink( entity deathField )
 {
 	deathField.SetDoDestroyCallback( true )
@@ -1576,7 +1600,6 @@ void function Cl_DeathFieldThink( entity deathField )
 	table<string, int> e
 	e["fx"] <- ringFX
 
-	float startRadius         = file.deathFieldData.currentRadius
 	entity deathfieldSoundEnt = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", deathField.GetOrigin(), <0, 0, 0> )
 
 	OnThreadEnd(
@@ -1611,13 +1634,8 @@ void function Cl_DeathFieldThink( entity deathField )
 			continue
 		}
 
-		DeathFieldStageData deathFieldData = file.deathFieldStages[stage]
-		if ( stage > 0 )
-		{
-			DeathFieldStageData prevData = file.deathFieldStages[stage - 1]
-			startRadius = prevData.endRadius
-		}
-
+		DeathFieldStageData deathFieldData = GetDeathFieldStage( stage )
+		float startRadius = Cl_DeathFieldStartRadius( stage, startTime )
 
 		float duration  = deathFieldData.shrinkDuration
 		float endRadius = deathFieldData.endRadius
@@ -1847,20 +1865,14 @@ vector function SURVIVAL_GetDeathFieldCenter()
 float function SURVIVAL_GetDeathFieldCurrentRadius()
 {
 	#if CLIENT
-		float startRadius = file.deathFieldData.currentRadius
-
 		int i = SURVIVAL_GetCurrentDeathFieldStage()
 
 		if ( i == -1 )
-			return startRadius
+			return file.deathFieldData.currentRadius
 
 		float startTime = GetGlobalNetTime( "nextCircleStartTime" ) + MARGIN_WAIT_TIME
-		DeathFieldStageData data = file.deathFieldStages[i]
-		if ( i > 0 )
-		{
-			DeathFieldStageData prevData = file.deathFieldStages[i - 1]
-			startRadius = prevData.endRadius
-		}
+		DeathFieldStageData data = GetDeathFieldStage( i )
+		float startRadius = Cl_DeathFieldStartRadius( i, startTime )
 
 		float duration = data.shrinkDuration
 		float endRadius = data.endRadius
