@@ -274,8 +274,8 @@ void function Arenas_RunOnboarding()
 {
 	svGlobal.levelEnt.EndSignal( "OnDestroy" )
 	wait PreGame_GetWaitingForPlayersDelayMin()
-	// The shared MinPlayersReached flag is only checked while a player is still
-	// connecting, so it can miss the last one. Keep counting here instead.
+	// Unlike the shared waiting sequence, Arenas has no timeout.
+	// Keep checking the live roster until it meets the playlist minimum.
 	while ( GetPlayerArray().len() < GetCurrentPlaylistVarInt( "min_players", 1 ) )
 		wait 0.1
 

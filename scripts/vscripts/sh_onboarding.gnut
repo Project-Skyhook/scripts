@@ -81,8 +81,6 @@ global function Survival_CharacterSelectEnabled
 void function SV_CL_Onboarding_Init()
 {
 #if SERVER
-	FlagInit( "MinPlayersReached", false )
-
 	AddCallback_OnPlayerKilled( OnPlayerKilled )
 	AddCallback_OnClientConnected( OnClientConnected )
 	if ( GameRules_GetGameMode() == SURVIVAL )
@@ -123,20 +121,19 @@ void function Sequence_WaitingForPlayers()
 
 	bool shouldNotWaitForever = maximumTimeToSpendToWaitForPlayers > 0.0 && !PreGame_GetWaitingForPlayersWaitForeverEnabled()
 
-	while ( !Flag( "MinPlayersReached" ) )
+	// A joining client can enter the player array after the connection callback.
+	int minPlayers = maxint( 1, GetCurrentPlaylistVarInt( "min_players", 1 ) )
+	while ( true )
 	{
-		const float LOOP_INTERVAL = 0.1
+		int connectedPlayerCount = UpdateConnectedPlayerCount()
+		if ( connectedPlayerCount >= minPlayers )
+			break
+		if ( shouldNotWaitForever && timeSpentWaitingForPlayers >= maximumTimeToSpendToWaitForPlayers && connectedPlayerCount > 0 )
+			break
 
+		const float LOOP_INTERVAL = 0.1
 		timeSpentWaitingForPlayers += LOOP_INTERVAL
 		wait LOOP_INTERVAL
-
-		int connectedPlayerCount = GetPlayerArray().len()
-
-		if ( shouldNotWaitForever
-			&& timeSpentWaitingForPlayers >= maximumTimeToSpendToWaitForPlayers
-			&& connectedPlayerCount > 0
-			)
-			break
 	}
 
 	// Update to make client aware of the countdown
@@ -564,19 +561,17 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 	Remote_CallFunction_NonReplay( victim, "ServerCallback_YouDied", attacker, GetHealthFrac( victim ), DamageInfo_GetDamageSourceIdentifier( damageInfo ), DamageInfo_GetDamage( damageInfo ) )
 }
 
+int function UpdateConnectedPlayerCount()
+{
+	int count = GetPlayerArray().len()
+	if ( GetGlobalNetInt( "connectedPlayerCount" ) != count )
+		SetGlobalNetInt( "connectedPlayerCount", count )
+	return count
+}
+
 void function OnClientConnected( entity player )
 {
-	// Min players logic
-	int connectedPlayerCount = GetPlayerArray().len()
-
-	SetGlobalNetInt( "connectedPlayerCount", connectedPlayerCount )
-
-	int minPlayers = GetCurrentPlaylistVarInt( "min_players", 1 )
-
-	if ( connectedPlayerCount >= minPlayers && !Flag( "MinPlayersReached" ) )
-		FlagSet( "MinPlayersReached" )
-	// Min players logic end
-
+	UpdateConnectedPlayerCount()
 	UpdatePlayerCounts()
 
 	array<entity> playerTeam = GetPlayerArrayOfTeam( player.GetTeam() )
