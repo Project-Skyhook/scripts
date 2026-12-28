@@ -982,6 +982,7 @@ void function UICallback_UpdateSling( var button, var decoration, int focusSlot 
 		tip.actionHint2 = Localize( "%[X_BUTTON|MOUSE2]%" ) + " " + Localize( "#PROMPT_SWAP" ) + " - " + Localize( "#MENU_WEAPON_SLOT_CONSOLE1" )
 	}
 	Hud_SetToolTipData( button, tip )
+	RunUIScript( "SurvivalQuickInventory_SetClientUpdateDefaultTooltipData", button )
 }
 
 void function UICallback_SwapSling( bool secondSlot )
@@ -1088,6 +1089,7 @@ void function UpdateInventoryChoice( entity player, var row, var tree, int index
 	tip.descText = Localize( choice.desc ) + "\n" + Localize( selected ? "#EQUIPPED_LOOT_REWARD" : (available ? "#CORE_UPGRADE_HOLD_TO_SELECT" : "#LOCKED") )
 	tip.tooltipStyle = eTooltipStyle.DEFAULT
 	Hud_SetToolTipData( button, tip )
+	RunUIScript( "SurvivalQuickInventory_SetClientUpdateDefaultTooltipData", button )
 }
 
 
