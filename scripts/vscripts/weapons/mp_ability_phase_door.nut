@@ -717,6 +717,9 @@ bool function PhaseDoor_IsPlayableExit( entity player, vector origin )
 			return PhaseDoor_RejectExit( "SEALED_LANDING" )
 		// Check the exit and fall segment against authored gameplay blockers.
 		// TraceLine ignores triggers, so collision clearance alone misses these.
+		// Keep the quarter points on short drops. On long falls, also sample
+		// between them so the feet and torso checks stay within 35 units.
+		int fallSteps = 4 * maxint( 1, int( ceil( (origin.z - floor.endPos.z) / 256.0 ) ) )
 		array<string> blockedClasses = [ "trigger_hurt", "trigger_out_of_bounds", "trigger_networked_out_of_bounds", "trigger_no_object_placement", "trigger_no_object_placement_special", "trigger_networked_block_all_op" ]
 		foreach ( string classname in blockedClasses )
 		{
@@ -724,9 +727,19 @@ bool function PhaseDoor_IsPlayableExit( entity player, vector origin )
 			{
 				if ( !IsValid( blocker ) )
 					continue
-				for ( int i = 0; i <= 4; i++ )
+				int steps = fallSteps
+				if ( steps > 4 && LengthSqr( blocker.GetAngles() ) == 0.0 )
 				{
-					vector point = origin + (floor.endPos - origin) * (float(i) / 4.0)
+					// Only the vertical column below this exit can intersect the fall.
+					vector basePos = blocker.GetOrigin()
+					vector low = basePos + blocker.GetBoundingMins()
+					vector high = basePos + blocker.GetBoundingMaxs()
+					if ( origin.x < low.x || origin.x > high.x || origin.y < low.y || origin.y > high.y || origin.z + 36.0 < low.z || floor.endPos.z + 1.0 > high.z )
+						steps = 4
+				}
+				for ( int i = 0; i <= steps; i++ )
+				{
+					vector point = origin + (floor.endPos - origin) * (float(i) / float(steps))
 					if ( blocker.ContainsPoint( point + <0,0,1> ) || blocker.ContainsPoint( point + <0,0,36> ) )
 						return PhaseDoor_RejectExit( classname )
 				}
