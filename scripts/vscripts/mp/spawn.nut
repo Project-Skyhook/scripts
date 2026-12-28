@@ -431,10 +431,9 @@ entity function GetFirstValidSpawnpoint( array<entity> spawnpoints, int team, bo
 entity function FindSpawnPoint( entity player )
 {
 	int team = player.GetTeam()
+	// Only native pilot spawns support rating and visibility. Maps with only
+	// info_player_start markers use the mode's authored spawn locations.
 	array<entity> spawnpoints = SpawnPoints_GetPilot()
-	if ( spawnpoints.len() == 0 )
-		spawnpoints = clone svSpawnGlobals.allNormalAndStartSpawnpoints
-
 	if ( spawnpoints.len() == 0 )
 		return null
 
@@ -444,7 +443,7 @@ entity function FindSpawnPoint( entity player )
 	SpawnPoints_SortPilot()
 	spawnpoints = SpawnPoints_GetPilot()
 	if ( spawnpoints.len() == 0 )
-		spawnpoints = clone svSpawnGlobals.allNormalAndStartSpawnpoints
+		return null
 
 	entity chosen = GetFirstValidSpawnpoint( spawnpoints, team, true )
 	if ( !IsValid( chosen ) )
