@@ -1818,8 +1818,8 @@ void function ShowShieldCoreHologram( entity loot, int tier, int skin )
 	loot.EndSignal( "OnDestroy" )
 	loot.EndSignal( "OnItemPickup" )
 	WaitFrame()
-	entity parent = loot.GetParent()
-	if ( IsValid( parent ) && parent.GetNetworkedClassName() == "prop_death_box" )
+	entity lootParent = loot.GetParent()
+	if ( IsValid( lootParent ) && lootParent.GetNetworkedClassName() == "prop_death_box" )
 		return
 
 	if ( loot.GetSurvivalProperty() <= 0 )
