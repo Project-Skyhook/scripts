@@ -902,9 +902,12 @@ void function LayoutCompactCharacterButtons()
 	int minimumShelfWidth = 268
 	int groupGap = 32
 	int rowPitch = 139
-	int top = fileLevel.detailsPanelVisible ? 570 : 710
+	// Match details share the screen with the squad strip and pick timer.
+	int footerHeight = fileLevel.isBrowseMode ? 0 : 88
+	int top = fileLevel.detailsPanelVisible ? 570 - footerHeight : 710
 	UISize screen = GetScreenSize()
 	float scale = float( screen.height ) / 1080.0
+	Hud_SetY( fileLevel.detailsPanel, -int( footerHeight * scale ) )
 	// Drawing all square cards in VGUI exhausts the menu draw before the last
 	// portrait and details. Keep input on the buttons and draw with the class shelves.
 	vector right = <int( portraitWidth * scale ), 0, 0>
@@ -1903,7 +1906,6 @@ void function UpdateButtonStates()
 
 		// Update selecting status
 		RuiSetBool( playerRui, "isSelecting", currentLockStepIndex == i )
-		RuiSetBool( playerRui, "showingCharacterDetails", fileLevel.detailsPanelVisible )
 		RuiSetFloat( playerRui, "gcardsStartTime", GetGlobalNetTime( "squadPresentationStartTime" ) )
 
 		if ( i == currentLockStepIndex )
