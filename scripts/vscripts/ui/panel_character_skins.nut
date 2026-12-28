@@ -307,6 +307,11 @@ void function FilterCharacterSkinList( array<ItemFlavor> characterSkinList )
 
 bool function ShouldDisplayCharacterSkin( ItemFlavor characterSkin )
 {
+	asset skin = ItemFlavor_GetAsset( characterSkin )
+	if ( skin == $"settings/itemflav/character_skin/revenant/epicp_v23_outurbanb.rpak"
+		|| skin == $"settings/itemflav/character_skin/revenant/epicp_v23_voidsinister.rpak" )
+		return false
+
 	if ( GladiatorCardCharacterSkin_ShouldHideIfLocked( characterSkin ) )
 	{
 		if ( !IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), Loadout_CharacterClass(), characterSkin ) )
