@@ -1531,6 +1531,7 @@ playlists
 				// Can change loadouts:
 				dev_loadout_changeable_at_any_time             1
 				sur_dev_unrestricted_character_changes         1
+				character_reselect_enabled                     1
 
 				// Bots:
 				sur_bots_spawn_with_random_weapons             1

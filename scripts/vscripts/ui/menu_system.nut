@@ -182,9 +182,11 @@ void function UpdateSystemPanel( var panel )
 		else
 			SetButtonData( panel, buttonIndex++, file.leaveMatchButtonData[ panel ] )
 
+		if ( IsFiringRangeGameMode() || GetCurrentPlaylistName() == "survival_dev" )
+			SetButtonData( panel, buttonIndex++, file.changeCharacterButtonData[ panel ] )
+
 		if ( IsFiringRangeGameMode() )
 		{
-			SetButtonData( panel, buttonIndex++, file.changeCharacterButtonData[ panel ] )
 		//	SetButtonData( panel, buttonIndex++, file.thirdPersonButtonData[ panel ] )
 
 			if ( (GetTeamSize( GetTeam() ) > 1) && FiringRangeHasFriendlyFire() )
