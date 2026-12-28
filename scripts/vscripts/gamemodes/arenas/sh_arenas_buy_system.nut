@@ -3,6 +3,7 @@ global function ShArenasBuy_RegisterNetworkingV2
 global function Arenas_IsShopWeaponEligible
 global function Arenas_GetShopWeaponChain
 global function Arenas_GetShopWeaponTier
+global function GetShopAbilityPriceRef
 
 #if(CLIENT)
 global function Arenas_GetPrivateSprite
@@ -195,6 +196,20 @@ int function GetAvailableWeaponColumns( )
 int function GetAvailableWeaponRows( )
 {
 	return GetCurrentPlaylistVarInt( "arenas_available_weapon_rows", ARENAS_WEAPON_AVAILABLE_ROWS )
+}
+
+// The shop table still prices these slots under the previous weapon names.
+// Only translate the price lookup. Grants and finite ammo use the equipped weapon.
+string function GetShopAbilityPriceRef( string weaponRef )
+{
+	switch ( weaponRef )
+	{
+		case "mp_ability_revenant_shadow_pounce_free": return "mp_ability_silence"
+		case "mp_ability_shadow_form": return "mp_ability_revenant_death_totem"
+		case "mp_ability_horizon_black_hole": return "mp_weapon_black_hole"
+		case "mp_weapon_mobile_hmg": return "mp_weapon_mounted_turret_placeable"
+	}
+	return weaponRef
 }
 
 bool function Arenas_IsShopWeaponEligible( string ref, LootData data, array<string> disabledWeapons )
@@ -2295,7 +2310,7 @@ int function GetArenasStoreItemPurchaseLimit( entity player, string ref )
 {
 	string refToUse = ref
 	if ( ref == "tactical_upgrade" || ref == "arenas_full_ultimate" )
-		refToUse = GetOffhandWeaponRef( player, ref )
+		refToUse = GetShopAbilityPriceRef( GetOffhandWeaponRef( player, ref ) )
 	else if ( ref == "buy_passive" )
 	{
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
@@ -2322,7 +2337,7 @@ int function GetArenasStoreItemCost( entity player, string ref )
 {
 	string refToUse = ref
 	if ( ref == "tactical_upgrade" || ref == "arenas_full_ultimate" )
-		refToUse = GetOffhandWeaponRef( player, ref )
+		refToUse = GetShopAbilityPriceRef( GetOffhandWeaponRef( player, ref ) )
 	else if ( ref == "buy_passive" )
 	{
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
@@ -2349,7 +2364,7 @@ int function Arenas_GetItemCostByRef( entity player, string itemRef )
 {
 	string refToUse = itemRef
 	if ( itemRef == "tactical_upgrade" || itemRef == "arenas_full_ultimate" )
-		refToUse = GetOffhandWeaponRef( player, itemRef )
+		refToUse = GetShopAbilityPriceRef( GetOffhandWeaponRef( player, itemRef ) )
 	else if ( itemRef == "buy_passive" )
 	{
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )

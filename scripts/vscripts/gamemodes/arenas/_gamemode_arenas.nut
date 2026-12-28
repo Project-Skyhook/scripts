@@ -3688,6 +3688,7 @@ ArenasPurchaseSpec function Arenas_GetPurchaseSpec( entity player, string reques
 				Warning( "[Arenas Ammo] Tactical config is absent from the target install: " + storeRef )
 				return spec
 			}
+			storeRef = GetShopAbilityPriceRef( storeRef )
 			row = GetDataTableRowMatchingStringValue( items, refColumn, storeRef )
 			if ( row < 0 )
 				return spec
@@ -4507,13 +4508,13 @@ void function Arenas_RefillFiniteTactical( entity player, entity weapon, int rou
 
 bool function Arenas_HasFiniteTacticalSupport( string ref )
 {
-	array<string> supported = ["mp_weapon_grenade_bangalore", "mp_ability_area_sonar_scan", "mp_weapon_dirty_bomb", "mp_weapon_bubble_bunker", "mp_weapon_deployable_medic", "mp_ability_holopilot", "mp_ability_heal", "mp_ability_grapple", "mp_ability_phase_walk", "mp_weapon_tesla_trap", "mp_ability_crypto_drone", "mp_ability_silence", "mp_ability_translocation", "mp_weapon_cover_wall", "mp_ability_item_spawner", "mp_ability_space_elevator_tac", "mp_ability_phase_door"]
+	array<string> supported = ["mp_weapon_grenade_bangalore", "mp_ability_area_sonar_scan", "mp_weapon_dirty_bomb", "mp_weapon_bubble_bunker", "mp_weapon_deployable_medic", "mp_ability_holopilot", "mp_ability_heal", "mp_ability_grapple", "mp_ability_phase_walk", "mp_weapon_tesla_trap", "mp_ability_crypto_drone", "mp_ability_silence", "mp_ability_revenant_shadow_pounce_free", "mp_ability_translocation", "mp_weapon_cover_wall", "mp_ability_item_spawner", "mp_ability_space_elevator_tac", "mp_ability_phase_door"]
 	return supported.contains( ref )
 }
 
 bool function Arenas_HasFiniteUltimateSupport( string ref )
 {
-	array<string> supported = ["mp_weapon_grenade_creeping_bombardment", "mp_ability_hunt_mode", "mp_weapon_grenade_gas", "mp_weapon_grenade_defensive_bombardment", "mp_ability_care_package", "mp_ability_mirage_ultimate", "mp_weapon_jump_pad", "mp_weapon_zipline", "mp_weapon_phase_tunnel", "mp_weapon_trophy_defense_system", "mp_ability_crypto_drone_emp", "mp_ability_revenant_death_totem", "mp_ability_black_market", "mp_weapon_mounted_turret_placeable", "mp_ability_panic_button", "mp_ability_transport_portal"]
+	array<string> supported = ["mp_weapon_grenade_creeping_bombardment", "mp_ability_hunt_mode", "mp_weapon_grenade_gas", "mp_weapon_grenade_defensive_bombardment", "mp_ability_care_package", "mp_ability_mirage_ultimate", "mp_weapon_jump_pad", "mp_weapon_zipline", "mp_weapon_phase_tunnel", "mp_weapon_trophy_defense_system", "mp_ability_crypto_drone_emp", "mp_ability_revenant_death_totem", "mp_ability_shadow_form", "mp_ability_black_market", "mp_weapon_mounted_turret_placeable", "mp_weapon_mobile_hmg", "mp_ability_horizon_black_hole", "mp_ability_panic_button", "mp_ability_transport_portal"]
 	return supported.contains( ref )
 }
 
