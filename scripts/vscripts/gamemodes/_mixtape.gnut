@@ -520,7 +520,7 @@ void function MixControl( float dt )
 	{
 		file.remainder[i] += owned[i+1] * dt * 0.5
 		int value = int( file.remainder[i] )
-		file.remainder[i] -= value
+		file.remainder[i] -= float( value )
 		int team = TEAM_IMC + i
 		int score = minint( Mixtape_Limit(), GameRules_GetTeamScore( team ) + value )
 		GameRules_SetTeamScore( team, score )
