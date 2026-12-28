@@ -200,6 +200,17 @@
    visible 0
    enabled 1
   }
+  HoldToUseElem
+  {
+   ControlName RuiPanel
+   wide 64
+   tall 64
+   visible 0
+   enabled 1
+   scaleImage 1
+   rui "ui/extended_use_hint_menu.rpak"
+   zpos 2000
+  }
   FooterButtons
   {
    ControlName CNestedPanel

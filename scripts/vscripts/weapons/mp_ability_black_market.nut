@@ -1110,7 +1110,7 @@ void function MarketEvent( int event, int a, int b, int c, int d, int e )
 	switch ( event )
 	{
 		case BLACK_MARKET_EVENT_PAGE:
-			MarketPage( a, b, c != 0 )
+			MarketPage( a, b, c != 0, d != 0 )
 			return
 		case BLACK_MARKET_EVENT_ITEM:
 			MarketItem( a, b, c )
@@ -1495,7 +1495,7 @@ void function BlackMarket_SendPage( entity player, entity market, int requestedP
 	int page = stop > start ? currentPage.number : BLACK_MARKET_EMPTY_PAGE
 	if ( player.GetTeam() == market.GetTeam() )
 		page = page | BLACK_MARKET_OWN_TEAM_PAGE_FLAG
-	BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_PAGE, page, remaining, stop < grouped.len() ? 1 : 0 )
+	BlackMarket_SendEvent( player, BLACK_MARKET_EVENT_PAGE, page, remaining, stop < grouped.len() ? 1 : 0, SURVIVAL_CountPrimaryWeapons( player ) > 1 ? 1 : 0 )
 	for ( int index = start; index < stop; ++index )
 	{
 		BlackMarketListing listing = grouped[index]
@@ -1505,14 +1505,22 @@ void function BlackMarket_SendPage( entity player, entity market, int requestedP
 	file.marketPageItems[ player ] <- currentPage
 }
 
-void function BlackMarket_TakeListing( entity player, entity market, BlackMarketListing listing )
+void function BlackMarket_TakeListing( entity player, entity market, BlackMarketListing listing, bool swap )
 {
 	entity source = listing.source
 	if ( !BlackMarket_IsNearbySource( player, market, source ) || !SURVIVAL_Loot_IsLootIndexValid( listing.lootIndex ) )
 		return
 
 	LootData data = SURVIVAL_Loot_GetLootDataByIndex( listing.lootIndex )
+	// The menu has already timed the hold. A world-use thread would finish
+	// outside the purchase and miss both bin consumption and quota accounting.
+	bool needsSwap = data.lootType == eLootType.MAINWEAPON && SURVIVAL_CountPrimaryWeapons( player ) > 1
+	if ( swap != needsSwap )
+		return
+
 	int pickupFlags = data.lootType == eLootType.AMMO ? PICKUP_FLAG_DONT_COUNT_TOWARD_BLACK_MARKET_QUOTA : 0
+	if ( swap )
+		pickupFlags = PICKUP_FLAG_FROM_MENU
 	if ( DoBlackMarketPrePickupLogic( player, market, source, pickupFlags ) < 0 )
 		return
 
@@ -1587,7 +1595,9 @@ bool function BlackMarket_PageCommand( entity player, array<string> args )
 
 bool function BlackMarket_TakeCommand( entity player, array<string> args )
 {
-	if ( args.len() != 2 || args[0].len() == 0 || args[0].len() > 3 || args[1].len() > 4 || !Arenas_IsIntegerArgument( args[0] ) || !Arenas_IsIntegerArgument( args[1] ) || !(player in file.marketPageItems) )
+	if ( args.len() != 3 && (args.len() != 4 || args[3] != "swap") )
+		return true
+	if ( args[0].len() == 0 || args[0].len() > 3 || args[1].len() > 4 || !Arenas_IsIntegerArgument( args[0] ) || !Arenas_IsIntegerArgument( args[1] ) || !(player in file.marketPageItems) )
 		return true
 	entity market = GetBlackMarketInUseByPlayer( player )
 	if ( !BlackMarket_CanAccess( player, market ) || !BlackMarket_AcceptRequest( player ) )
@@ -1597,14 +1607,15 @@ bool function BlackMarket_TakeCommand( entity player, array<string> args )
 	if ( int( args[1] ) != page.number || row < 0 || row >= page.items.len() )
 		return true
 
-	BlackMarket_TakeListing( player, market, page.items[row] )
+	if ( args[2] == string( page.items[row].lootIndex ) )
+		BlackMarket_TakeListing( player, market, page.items[row], args.len() == 4 )
 	BlackMarket_SendPage( player, market, page.number )
 	return true
 }
 #endif
 
 #if CLIENT
-void function MarketPage( int page, int remaining, bool hasNext )
+void function MarketPage( int page, int remaining, bool hasNext, bool swapWeapons )
 {
 	entity player = GetLocalClientPlayer()
 	if ( !IsValid( player ) )
@@ -1623,7 +1634,7 @@ void function MarketPage( int page, int remaining, bool hasNext )
 	bool ownTeam = IsBitFlagSet( page, BLACK_MARKET_OWN_TEAM_PAGE_FLAG )
 	page = page & BLACK_MARKET_EMPTY_PAGE
 	bool hasItems = page != BLACK_MARKET_EMPTY_PAGE
-	RunUIScript( "UI_BlackMarketPage", hasItems ? page : 0, remaining, GetBlackMarketUseLimit( player ), hasNext, hasItems, ownTeam, player.GetPlayerName(), portrait, background )
+	RunUIScript( "UI_BlackMarketPage", hasItems ? page : 0, remaining, GetBlackMarketUseLimit( player ), hasNext, hasItems, ownTeam, player.GetPlayerName(), portrait, background, swapWeapons )
 }
 
 void function MarketItem( int row, int lootIndex, int count )

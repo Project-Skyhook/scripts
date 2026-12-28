@@ -18,6 +18,7 @@ struct
 	array<string> categoryTitles
 	int page
 	int remaining
+	bool swapWeapons
 } file
 
 void function InitArenasBlackMarket( var menu )
@@ -100,17 +101,19 @@ bool function BlackMarket_IsHeader( var panel, int index )
 	return index >= 0 && index < file.displayRows.len() && file.displayRows[index] < 0
 }
 
-void function UI_BlackMarketPage( int page, int remaining, int limit, bool hasNext, bool hasItems, bool ownTeam, string name, asset portrait, asset background )
+void function UI_BlackMarketPage( int page, int remaining, int limit, bool hasNext, bool hasItems, bool ownTeam, string name, asset portrait, asset background, bool swapWeapons )
 {
 	ArenasUI_EnsureMenusInitialized()
 	if ( !IsFullyConnected() )
 		return
 	// Clear the old selection while its rows still exist, and request focus
 	// before refreshing. The new page may be empty or contain only one item.
+	Signal( uiGlobal.signalDummy, "StartGroundItemExtendedUse" )
 	ListPanel_ClearSelection( file.list )
 	ListPanel_FocusFirstItem( file.list, true )
 	file.page = page
 	file.remaining = remaining
+	file.swapWeapons = swapWeapons
 	RuiSetInt( file.backer, "blackMarketStage", remaining <= 0 ? 2 : remaining == 1 ? 1 : 0 )
 	file.lootIndices.clear()
 	file.counts.clear()
@@ -257,6 +260,8 @@ void function BlackMarket_BindItem( var panel, var button, int index )
 	ToolTipData tooltip
 	tooltip.titleText = item.pickupString
 	tooltip.descText = item.desc
+	if ( weapon && file.swapWeapons && file.remaining > 0 )
+		tooltip.descText = Localize( "#LOOT_ACTION_HOLD", "%[A_BUTTON|MOUSE1]%", Localize( "#LOOT_ACTION_SWAP" ) ) + "\n" + Localize( item.desc )
 	Hud_SetToolTipData( button, tooltip )
 }
 
@@ -300,12 +305,26 @@ void function BlackMarket_OnTake( var panel, var button, int index )
 	if ( index < 0 || index >= file.displayRows.len() )
 		return
 	int row = file.displayRows[index]
-	if ( row >= 0 )
-		ClientCommand( "ArenasBlackMarketTake " + row + " " + file.page )
+	if ( row < 0 || Hud_IsLocked( button ) )
+		return
+
+	int lootIndex = file.lootIndices[row]
+	string command = "ArenasBlackMarketTake " + row + " " + file.page + " " + lootIndex
+	if ( file.swapWeapons && SURVIVAL_Loot_GetLootDataByIndex( lootIndex ).lootType == eLootType.MAINWEAPON )
+		thread BlackMarket_HoldSwap( panel, button, index, command )
+	else
+		ClientCommand( command )
+}
+
+void function BlackMarket_HoldSwap( var panel, var button, int index, string command )
+{
+	if ( Survival_HoldListItem( panel, Hud_GetChild( file.menu, "HoldToUseElem" ), button, index, 0.4 ) )
+		ClientCommand( command + " swap" )
 }
 
 void function BlackMarket_OnPage( var button )
 {
+	Signal( uiGlobal.signalDummy, "StartGroundItemExtendedUse" )
 	ClientCommand( "ArenasBlackMarketPage " + (file.page + int( Hud_GetScriptID( button ) )) )
 }
 
@@ -339,6 +358,7 @@ void function UI_CloseBlackMarket()
 
 void function BlackMarket_OnClose()
 {
+	Signal( uiGlobal.signalDummy, "StartGroundItemExtendedUse" )
 	DeregisterButtonPressedCallback( KEY_ESCAPE, BlackMarket_OnCloseInput )
 	DeregisterButtonPressedCallback( KEY_TAB, BlackMarket_OnCloseInput )
 	ListPanel_SetActive( file.list, false )

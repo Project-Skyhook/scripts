@@ -10,6 +10,7 @@ global function SurvivalGroundItem_BeginUpdate
 global function SurvivalGroundItem_EndUpdate
 
 global function ClientCallback_StartGroundItemExtendedUse
+global function Survival_HoldListItem
 
 struct
 {
@@ -250,10 +251,19 @@ void function ClientCallback_StartGroundItemExtendedUse( var button, int positio
 
 void function StartGroundItemExtendedUse( var button, int position, float duration )
 {
+	if ( !Survival_HoldListItem( file.groundList, file.holdToUseElem, button, position, duration ) )
+		return
+
+	EmitUISound( "ui_menu_store_purchase_success" )
+	RunClientScript( "UICallback_GroundItemAction", button, position, true )
+}
+
+bool function Survival_HoldListItem( var panel, var elem, var button, int position, float duration )
+{
 	Signal( uiGlobal.signalDummy, "StartGroundItemExtendedUse" )
 	EndSignal( uiGlobal.signalDummy, "StartGroundItemExtendedUse" )
 
-	var elem = file.holdToUseElem
+	var menu = GetActiveMenu()
 	Hud_Show( elem )
 	HideGameCursor()
 
@@ -276,23 +286,20 @@ void function StartGroundItemExtendedUse( var button, int position, float durati
 		}
 	)
 
-	while ( ( InputIsButtonDown( MOUSE_LEFT ) || InputIsButtonDown( BUTTON_A ) ) && Time() < uiEndTime && ( GetMouseFocus() == button || GetDpadNavigationActive() ) )
+	int key = IsControllerModeActive() ? BUTTON_A : MOUSE_LEFT
+	while ( IsFullyConnected() && !IsLobby() && GetActiveMenu() == menu && ListPanel_GetButtonAtIndex( panel, position ) == button )
 	{
+		if ( !InputIsButtonDown( key ) || !(GetDpadNavigationActive() ? Hud_IsFocused( button ) : GetMouseFocus() == button) )
+			return false
+		if ( Time() >= uiEndTime )
+			return true
+
 		vector screenPos = ConvertCursorToScreenPos()
 		Hud_SetPos( elem, screenPos.x - Hud_GetWidth( elem )*0.5, screenPos.y - Hud_GetHeight( elem )*0.5 )
 		WaitFrame()
 	}
 
-	if ( Time() < uiEndTime )
-		return
-
-	if ( IsLobby() )
-		return
-
-	EmitUISound( "ui_menu_store_purchase_success" )
-
-	if ( IsConnected() )
-		RunClientScript( "UICallback_GroundItemAction", button, position, true )
+	return false
 }
 
 void function OnGroundItemAltClick( var panel, var button, int position )
