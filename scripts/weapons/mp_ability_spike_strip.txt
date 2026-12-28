@@ -29,7 +29,7 @@
 	"show_grenade_indicator_to_owner" "0"
 	"zoom_effects" "0"
 	"impact_effect_table" "none"
-	"bounce_effect_table" "spike_strip_impacts"
+	"bounce_effect_table" "bounce_small_nosound"
 	"projectile_trail_effect_0" "P_ferro_tac_projectile"
 	"vortex_absorb_effect" "wpn_vortex_projectile_frag_FP"
 	"vortex_absorb_effect_third_person" "wpn_vortex_projectile_frag"

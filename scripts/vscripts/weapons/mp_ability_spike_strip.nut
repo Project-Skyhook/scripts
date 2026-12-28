@@ -57,7 +57,6 @@ global const string SPIKE_STRIP_CORE_SPIKE_NAME = "core_spike_target_name"
 const string SPIKE_STRIP_USE_ENTITY_NAME = "core_spike_use_entity"
 const string KILL_CLIENT_THREAD_SIGNAL = "spike_strip_kill_client_thread"
 global const string SPIKE_STRIP_WEAPON_NAME = "mp_ability_spike_strip"
-const string SPIKE_STRIP_EXPLOSION_IMPACT_TABLE = "exp_ferro_tac_SM"
 
 //Tunables
 const int SPIKE_STRIP_MAX_TRAPS = 2
@@ -169,7 +168,6 @@ void function MpAbilitySpikeStrip_Init()
 	PrecacheParticleSystem( SPIKE_STRIP_SPIKE_FX )
 	PrecacheParticleSystem( SPIKE_STRIP_ORB_1P_FX )
 	PrecacheParticleSystem( SPIKE_STRIP_ORB_IDLE_3P_FX )
-	PrecacheImpactEffectTable( SPIKE_STRIP_EXPLOSION_IMPACT_TABLE )
 	RegisterSignal( KILL_CLIENT_THREAD_SIGNAL )
 
 #if SERVER
@@ -354,20 +352,7 @@ void function OnProjectileCollision_ability_spike_strip( entity projectile, vect
 	}
 
 	#if SERVER
-		Explosion(
-			pos,
-			owner,
-			owner,
-			0	,
-			0,
-			0,
-			1,
-			0,
-			pos,
-			0,
-			damageTypes.explosive,
-			eDamageSourceId.mp_ability_spike_strip,
-			"exp_ferro_tac_SM" )
+		// The core effect already plays the landing splash for each team.
 		EmitSoundAtPosition( TEAM_ANY, pos, SPIKE_STRIP_EXPLOSION_SFX, projectile )
 
 		StartParticleEffectInWorld( GetParticleSystemIndex( SPIKE_STRIP_CREATE_FX ), pos, ZERO_VECTOR )
