@@ -57,11 +57,8 @@ WeaponData
 
 	// Effects
 	"impact_effect_table"							"exp_ability_silence"
-	// Season 4 split this by view, while this Season 3 engine exposes the
-	// unsuffixed code-constant. Keep both contracts so the projectile creates
-	// the trail here without losing the source-season settings.
+	"projectile_ricochet_max_count"					"0"
 	"projectile_trail_effect_0"						"P_Bdagger_trail"
-	"projectile_trail_effect_0"					"P_Bdagger_trail"
 	"projectile_trail_attachment" 					"FX_CENTER"
 	"projectile_adjust_to_gun_barrel"				"1"
 	"projectile_adjust_to_hand"						"0"

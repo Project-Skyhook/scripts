@@ -23,7 +23,6 @@ const asset FX_SILENCE_READY_3P = $"P_wpn_bSilence_glow_3P"
 
 const asset FX_SILENCE_SMOKE_CENTER = $"P_bSilent_orb"
 const asset FX_SILENCE_SMOKE = $"P_bSilent_fill"
-const vector FX_SILENCE_SMOKE_OFFSET = <0,0,-20>
 
 const asset FX_SILENCE_REV_VICTIM_3P = $"P_bSilent_body"
 const asset SHADOW_SCREEN_FX = $"P_Bshadow_screen"
@@ -127,7 +126,6 @@ bool function ShouldStickToHitEnt( entity hitEnt )
 void function OnProjectileCollision_ability_silence( entity projectile, vector pos, vector normal, entity hitEnt, int hitbox, bool isCritical)
 {
 	projectile.proj.projectileBounceCount++
-	bool isPassthrough = false
 	if ( projectile.proj.projectileBounceCount <= projectile.GetProjectileWeaponSettingInt( eWeaponVar.projectile_ricochet_max_count )
 			&& DotProduct( normal, <0, 0, 1> ) < SILENCE_BOUNCE_DOT_MAX )
 	{
@@ -136,11 +134,10 @@ void function OnProjectileCollision_ability_silence( entity projectile, vector p
 
 	#if SERVER
 		entity player = projectile.GetOwner()
-		vector projectileOrigin = projectile.GetOrigin()
 		if ( IsValid( player ) )
 		{
 			const float CROUCH_COVER_HEIGHT_CLEARANCE = 41
-			TraceResults trace = TraceLine( projectileOrigin, projectileOrigin + normal * CROUCH_COVER_HEIGHT_CLEARANCE, [projectile, hitEnt], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
+			TraceResults trace = TraceLine( pos, pos + normal * CROUCH_COVER_HEIGHT_CLEARANCE, [projectile, hitEnt], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
 			vector origin = trace.endPos
 			TraceResults downTrace = TraceLine( origin, origin + <0,0,-CROUCH_COVER_HEIGHT_CLEARANCE>, [projectile], TRACE_MASK_SOLID, TRACE_COLLISION_GROUP_BLOCK_WEAPONS )
 			if ( downTrace.fraction < 1.0 )
@@ -160,14 +157,14 @@ void function OnProjectileCollision_ability_silence( entity projectile, vector p
 				mover.RemoveFromAllRealms()
 				mover.AddToOtherEntitysRealms( player )
 			}
-			thread CreateSilenceField( player, origin, mover, normal )
+			thread CreateSilenceField( player, origin, mover )
 		}
 		projectile.GrenadeExplode( normal )
 	#endif
 }
 
 #if SERVER
-void function CreateSilenceField( entity player, vector origin, entity mover, vector normal )
+void function CreateSilenceField( entity player, vector origin, entity mover )
 {
 	player.EndSignal( "OnDestroy", "CleanUpPlayerAbilities" )
 	if ( IsValid( mover ) )
@@ -179,10 +176,8 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 				mover.Destroy()
 		} )
 	}
-	wait 0.25
-	if ( !IsValid( player ) )	//Defensive fix - shouldn't be necessary R5DEV-123707
-		return
 
+	// Start on impact. Use the clearance trace for the orb, damage and ping blockers alike.
 	entity inflictor = CreateDamageInflictorHelper( SILENCE_AREA_DURATION )
 	inflictor.SetScriptName( "arenas_silence_damage_inflictor" )
 	inflictor.EndSignal( "OnDestroy" )
@@ -310,17 +305,17 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 								entity fx
 								if ( !IsValid( mover ) )
 								{
-									fx = StartParticleEffectInWorld_ReturnEntity( index, radiusOrigin + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
-									EffectSetControlPointVector( fx, 1, center + FX_SILENCE_SMOKE_OFFSET )
+									fx = StartParticleEffectInWorld_ReturnEntity( index, radiusOrigin, <0,0,0> )
+									EffectSetControlPointVector( fx, 1, center )
 								}
 								else
 								{
-									fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, dif + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
-									EffectAddTrackingForControlPoint( fx, 1, mover, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, mover.LookupAttachment( "REF" ) ) //probably needs and offset too
+									fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, dif, <0,0,0> )
+									EffectAddTrackingForControlPoint( fx, 1, mover, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, mover.LookupAttachment( "REF" ) )
 								}
 
 								smokeFXs[i][0] = fx
-								smokeFXs[i][1] = CreateTraceBlockerVolume( (radiusOrigin + FX_SILENCE_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
+								smokeFXs[i][1] = CreateTraceBlockerVolume( radiusOrigin, (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
 
 								if ( IsValid( mover ) )
 									smokeFXs[i][1].SetParent( mover )
@@ -336,7 +331,7 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 							}
 							else
 							{
-								vector org = radiusOrigin + FX_SILENCE_SMOKE_OFFSET
+								vector org = radiusOrigin
 								if ( !IsValid( mover ) )
 								{
 									if ( IsValid( smokeFXs[i][0] ) )
@@ -359,17 +354,17 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 
 					if ( !IsValid( mover ) )
 					{
-						fx = StartParticleEffectInWorld_ReturnEntity( index, offsetCenter + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
-						EffectSetControlPointVector( fx, 1, center + FX_SILENCE_SMOKE_OFFSET)
+						fx = StartParticleEffectInWorld_ReturnEntity( index, offsetCenter, <0,0,0> )
+						EffectSetControlPointVector( fx, 1, center)
 					}
 					else
 					{
-						fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, offsetVector + FX_SILENCE_SMOKE_OFFSET, <0,0,0> )
-						EffectAddTrackingForControlPoint( fx, 1, mover, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, mover.LookupAttachment( "REF" ) ) //probably needs and offset too
+						fx = StartParticleEffectOnEntityWithPos_ReturnEntity( mover, index, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, -1, offsetVector, <0,0,0> )
+						EffectAddTrackingForControlPoint( fx, 1, mover, FX_PATTACH_ABSORIGIN_FOLLOW_NOROTATE, mover.LookupAttachment( "REF" ) )
 					}
 
 					smokeFXs[i][0] = fx
-					smokeFXs[i][1] = CreateTraceBlockerVolume( (offsetCenter + FX_SILENCE_SMOKE_OFFSET), (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
+					smokeFXs[i][1] = CreateTraceBlockerVolume( offsetCenter, (radius * 0.45), true, CONTENTS_BLOCK_PING, team, SILENCE_TRACE_SCRIPTNAME )
 
 					if ( IsValid( mover ) )
 						smokeFXs[i][1].SetParent( mover )
@@ -385,7 +380,7 @@ void function CreateSilenceField( entity player, vector origin, entity mover, ve
 				}
 				else
 				{
-					vector org = offsetCenter + FX_SILENCE_SMOKE_OFFSET
+					vector org = offsetCenter
 					if ( !IsValid( mover ) )
 					{
 						if ( IsValid( smokeFXs[i][0] ) )
