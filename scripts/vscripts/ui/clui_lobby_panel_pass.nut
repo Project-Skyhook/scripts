@@ -2587,6 +2587,18 @@ void function UIToClient_ItemPresentation( SettingsAssetGUID itemFlavorGUID, int
 		}
 	}
 
+	// The armory anchor is already at weapon height. Reward scenes start at floor level.
+	if ( ItemFlavor_GetType( flav ) == eItemType.melee_skin )
+	{
+		if ( sceneRefName == "customize_weapon_ref" )
+			fileLevel.sceneRefOrigin += <0, 0, 2.0>
+		else
+		{
+			fileLevel.sceneRefOrigin += <0, 0, 29.0>
+			scale *= 2.6
+		}
+	}
+
 	fileLevel.sceneRefAngles = sceneRef.GetAngles()
 
 	ShowBattlepassItem( flav, level, scale, loadscreenPreviewBox, shouldPlayAudioPreview )
@@ -2955,9 +2967,7 @@ void function ShowBattlePassItem_WeaponCharm( ItemFlavor item, float scale )
 
 void function ShowBattlePassItem_MeleeSkin( ItemFlavor item, float scale )
 {
-	const float MELEE_SKIN_SCALE = 2.6
-
-	vector origin = fileLevel.sceneRefOrigin + <0, 0, 29.0>
+	vector origin = fileLevel.sceneRefOrigin
 	vector angles = fileLevel.sceneRefAngles
 
 	entity mover = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", origin, angles )
@@ -2972,7 +2982,7 @@ void function ShowBattlePassItem_MeleeSkin( ItemFlavor item, float scale )
 	if ( animSeq != $"" )
 		model.Anim_Play( animSeq )
 
-	model.SetModelScale( scale * MELEE_SKIN_SCALE )
+	model.SetModelScale( scale )
 	model.SetParent( mover )
 
 	model.SetLocalOrigin( GetAttachmentOriginOffset( model, "MENU_ROTATE", extraRotation ) )

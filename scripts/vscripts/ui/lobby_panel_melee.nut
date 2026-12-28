@@ -120,7 +120,7 @@ void function PreviewMelee( ItemFlavor item )
 	else
 	{
 		RunMenuClientFunction( "ClearAllCharacterPreview" )
-		UI_SetPresentationType( ePresentationType.BATTLE_PASS )
-		RunClientScript( "UIToClient_ItemPresentation", ItemFlavor_GetGUID( item ), -1, 1.0, false, null, false, "battlepass_right_ref" )
+		UI_SetPresentationType( ePresentationType.WEAPON_CATEGORY )
+		RunClientScript( "UIToClient_ItemPresentation", ItemFlavor_GetGUID( item ), -1, 1.5, false, null, false, "customize_weapon_ref" )
 	}
 }
