@@ -7,45 +7,6 @@ global function SetupSurvivalIncapShieldBot
 global function SetupAbilities
 global function SetupWeapons
 
-#if SERVER
-global function DEV_GiveCurrentAmmo
-
-void function DEV_GiveCurrentAmmo( entity player )
-{
-	if ( !IsValid( player ) || !IsAlive( player ) )
-		return
-
-	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	if ( !IsValid( weapon ) || weapon.IsWeaponOffhand() || (weapon.GetWeaponTypeFlags() & WPT_PRIMARY) == 0 )
-		return
-
-	if ( !weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
-	{
-		int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
-		if ( reserve > 0 )
-			weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
-		return
-	}
-
-	int pool = weapon.GetWeaponAmmoPoolType()
-	string ref = AmmoType_GetRefFromIndex( pool )
-	if ( ref == "" || !SURVIVAL_Loot_IsRefValid( ref ) )
-		return
-
-	LootData ammo = SURVIVAL_Loot_GetLootDataByRef( ref )
-	int count = player.AmmoPool_GetCount( pool )
-	int amount = minint( player.AmmoPool_GetCapacity() - count, SURVIVAL_GetInventorySlotCountForPlayer( player, ammo ) )
-	if ( amount <= 0 )
-		return
-
-	// The pool change updates the backpack. Only simulate the inventory add.
-	if ( GetCurrentPlaylistVarInt( "survival_menu_enabled", 1 ) == 1 )
-		amount = SURVIVAL_AddToPlayerInventory( player, ref, amount, false )
-	if ( amount > 0 )
-		player.AmmoPool_SetCount( pool, count + amount )
-}
-#endif
-
 void function SetupChangeSurvivalCharacterClass()
 {
 // TODO: FIX [Undefined variable "SetupDevFunc"]
