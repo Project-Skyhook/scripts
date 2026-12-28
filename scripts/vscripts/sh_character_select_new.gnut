@@ -1321,6 +1321,8 @@ void function UpdateUpgradePreview( ItemFlavor ornull character )
 
 		UpgradeCoreChoice choice = upgrades[i]
 		var rui = Hud_GetRui( panel )
+		// Fit the lobby skill card into its smaller 275 x 220 preview slot.
+		RuiSetResolution( rui, 400.0, 320.0 )
 		RuiSetGameTime( rui, "initTime", Time() )
 		RuiSetImage( rui, "skillIcon", choice.icon )
 		RuiSetString( rui, "skillType", Localize( "#HUD_LEVEL_N", string( 2 + i / UPGRADE_CORE_UPGRADES_PER_LEVEL ) ) )
