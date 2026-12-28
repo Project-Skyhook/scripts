@@ -250,11 +250,12 @@ void function OnShowCharacterDetails( var panel )
 	RunClientScript( "UICallback_UpdateCharacterDetailsPanel", file.characterDetailsPanel )
 }
 
-void function PlaceUpgradeElement( var parentPanel, string name, var node, float scale, float x, float y )
+void function PlaceUpgradeElement( var parentPanel, string name, var panelData, float scale, float x, float y )
 {
+	table node = expect table( panelData )
 	var elem = Hud_GetChild( parentPanel, name )
-	Hud_SetPos( elem, int( (x + node.layoutX) * scale + 0.5 ), int( (y + node.layoutY) * scale + 0.5 ) )
-	Hud_SetSize( elem, int( node.layoutWidth * scale + 0.5 ), int( node.layoutHeight * scale + 0.5 ) )
+	Hud_SetPos( elem, int( (x + (expect float( node.layoutX ))) * scale + 0.5 ), int( (y + (expect float( node.layoutY ))) * scale + 0.5 ) )
+	Hud_SetSize( elem, int( (expect float( node.layoutWidth )) * scale + 0.5 ), int( (expect float( node.layoutHeight )) * scale + 0.5 ) )
 }
 
 void function LayoutInventoryUpgrades()
@@ -272,18 +273,25 @@ void function LayoutInventoryUpgrades()
 	}
 	table layout = RTK_BindLayout( "ui_rtk/menus/legend_upgrades/legend_upgrades_inventory.rpak", 416, 448, tiers )
 	table core = RTK_Layout( "ui_rtk/menus/legend_upgrades/components/legend_upgrades_inventory_armor_core.rpak", 375, 130 )
-	if ( !("UpgradesTree" in layout) || layout.UpgradesTree.layoutChildren.len() != tiers.len() || !("Container" in core) )
+	if ( !("UpgradesTree" in layout) || !("Container" in core) )
 		return
 
+	table upgrades = expect table( layout.UpgradesTree )
+	array paths = expect array( upgrades.layoutChildren )
+	if ( paths.len() != tiers.len() )
+		return
+
+	table background = expect table( layout["Wrapper/Background"] )
 	// Keep the pinned inventory and the scroll grid in VGUI. RTK supplies
 	// the art and hit bounds within each of the two pinned controls.
 	float scale = width / 468.0
-	float x = (468.0 - expect float( layout.UpgradesTree.layoutWidth )) * 0.5
-	float y = (488.0 - expect float( layout["Wrapper/Background"].layoutHeight )) * 0.5
+	float x = (468.0 - expect float( upgrades.layoutWidth )) * 0.5
+	float y = (488.0 - expect float( background.layoutHeight )) * 0.5
 	for ( int i = 0; i < tiers.len(); i++ )
 	{
-		string path = expect string( layout.UpgradesTree.layoutChildren[i] )
-		float tierY = expect float( layout[path].layoutY )
+		string path = expect string( paths[i] )
+		table tier = expect table( layout[path] )
+		float tierY = expect float( tier.layoutY )
 		var row = Hud_GetChild( tree, "Tier" + i )
 		Hud_SetPos( row, int( x * scale + 0.5 ), int( (y + tierY) * scale + 0.5 ) )
 		foreach ( name in ["Background", "Outline", "Icon", "LeftArrow", "RightArrow"] )
@@ -292,8 +300,11 @@ void function LayoutInventoryUpgrades()
 		// The connector belongs to the next shield but extends above its
 		// clipping rectangle. Draw it at the bottom of the preceding row.
 		if ( i + 1 < tiers.len() )
-			PlaceUpgradeElement( row, "Connector", layout[layout.UpgradesTree.layoutChildren[i + 1] + "/EvoShield/ConnectorLine"], scale, 0.0, -tierY )
-		if ( !tiers[i].hasUpgrades )
+		{
+			string nextPath = expect string( paths[i + 1] )
+			PlaceUpgradeElement( row, "Connector", layout[nextPath + "/EvoShield/ConnectorLine"], scale, 0.0, -tierY )
+		}
+		if ( !(expect bool( tiers[i].hasUpgrades )) )
 			continue
 		foreach ( int side, string prefix in ["Left", "Right"] )
 		{
