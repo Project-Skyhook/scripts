@@ -322,7 +322,6 @@ Scripts:
 
 	mp/sh_game_state_dialog.nut
 	mp/sh_comms_menu.nut
-	gamemodes/sh_wildcard.gnut
 	mp/sh_crafting.nut
 	mp/sh_crafting_classic.nut
 
@@ -528,6 +527,7 @@ Scripts:
 When: "SERVER || CLIENT"
 Scripts:
 [
+	gamemodes/sh_wildcard.gnut
 	sh_sneak_peek.gnut
 	pilot/sh_pilot_passive_voices.gnut
 	mp/sh_desertlands_train.nut
