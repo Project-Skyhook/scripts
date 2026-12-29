@@ -36,6 +36,7 @@ global function SURVIVAL_LootTierForLootGroup
 global function ApplyPlayerWeaponCosmeticsToWeapon
 global function Survival_UpdatePlayerPrimaryWeaponNetVars
 global function InfiniteAmmoEnabled
+global function SURVIVAL_SupplyInfiniteReserve
 global function Survival_SetInventoryEnabled
 global function LootZones_GetRefForOrigin
 
@@ -70,6 +71,37 @@ struct {
 bool function InfiniteAmmoEnabled()
 {
 	return GetCurrentPlaylistVarBool( "survival_infinite_ammo", false )
+}
+
+// The infinite reserve HUD still needs a real ammo source for native reloads.
+void function SupplyInfiniteAmmoPool( entity player, int pool )
+{
+	const int RESERVE = 180
+	if ( pool >= 0 && player.AmmoPool_GetCount( pool ) < RESERVE / 2 )
+	{
+		if ( player.AmmoPool_GetCapacity() < RESERVE )
+			player.AmmoPool_SetCapacity( RESERVE )
+		player.AmmoPool_SetCount( pool, RESERVE )
+	}
+}
+
+void function SURVIVAL_SupplyInfiniteReserve( entity player, entity weapon )
+{
+	if ( !IsValid( weapon ) || weapon.GetWeaponClassName() == MIX_KNIFE )
+		return
+
+	if ( weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+	{
+		SupplyInfiniteAmmoPool( player, weapon.GetWeaponAmmoPoolType() )
+		if ( Car_IsWeapon( weapon ) )
+			SupplyInfiniteAmmoPool( player, eAmmoPoolType[Car_GetAlternateAmmoRef( weapon )] )
+	}
+	else
+	{
+		int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
+		if ( reserve > 0 && weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE ) < reserve )
+			weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
+	}
 }
 
 void function SV_Survival_Loot_Init()
@@ -229,6 +261,10 @@ void function OnWeaponReload( entity player )
 
 		if ( ammoToRemove > 0 )
 			SURVIVAL_RemoveFromPlayerInventory( player, ammoRef, ammoToRemove )
+	}
+	else if ( IsArenaMode() && IsWeaponInPrimarySlot( player, weapon ) )
+	{
+		SURVIVAL_SupplyInfiniteReserve( player, weapon )
 	}
 }
 
@@ -1716,6 +1752,8 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 	if ( IsValid( weapon ) )
 	{
 		SetWeaponLockedSet( weapon, GetLockedSetFromName( newEquip ) )
+		if ( IsArenaMode() && InfiniteAmmoEnabled() )
+			SURVIVAL_SupplyInfiniteReserve( player, weapon )
 		ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
 		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, GetSlotForWeapon( player, weapon ) )
 	}

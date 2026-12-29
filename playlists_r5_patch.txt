@@ -1687,6 +1687,7 @@ playlists
 				character_passives_enabled                     1
 				// Tactical, ultimate and legend passives; set 0 to disable.
 				arenas_abilities_enabled                       1
+				survival_infinite_ammo                         1
 				arenas_inventory_menu                           1
 				arenas_ground_attachments                      1
 				loot_show_installed_attachments                1
