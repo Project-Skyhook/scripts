@@ -1132,7 +1132,8 @@ void function InitMenuEntities()
 	model.SetAlive( true )
 
 	refEnt = GetEntByScriptName( "customize_weapon_ref" )
-	ModelData_SetBaseOrigin( file.customizeWeapon, refEnt.GetOrigin() )
+	// Keep the upright weapon level with the camera and clear of the skin list and tabs.
+	ModelData_SetBaseOrigin( file.customizeWeapon, refEnt.GetOrigin() + <-3, 12, 3> )
 	ModelData_SetBaseAngles( file.customizeWeapon, WEAPON_BASE_ANGLES )
 	ModelData_SetBaseRotationDelta( file.customizeWeapon, WEAPON_BASE_ROTATION_DELTA )
 	model = CreateMenuModel( file.customizeWeapon, $"mdl/dev/empty_model.rmdl" )
@@ -1927,7 +1928,9 @@ void function SetWeaponSkinLocalOffset( entity weaponModel, bool useCharmAttachm
 {
 	string attachmentName = "MENU_ROTATE"
 	vector originOffset   = <0, 0, 0>
-	vector angleOffset    = <0, 0, 0>
+	// Align the weapon's menu axes to the turntable even when the pivot moves to the charm.
+	vector menuAngles = weaponModel.GetAttachmentAngles( weaponModel.LookupAttachment( attachmentName ) )
+	vector angleOffset = AnglesCompose( AnglesInverse( menuAngles ), weaponModel.GetAngles() )
 
 	if ( useCharmAttachment )
 	{
