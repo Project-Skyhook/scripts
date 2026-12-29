@@ -1,0 +1,13 @@
+#base "mp_weapon_melee_survival.txt"
+
+WeaponData
+{
+	"printname"										"#melee_skin_baseball_bat_NAME"
+	"shortprintname"								"#melee_skin_baseball_bat_NAME"
+	"description"									"#melee_skin_baseball_bat_NAME"
+	"longdesc"										"#melee_skin_baseball_bat_NAME"
+	"viewmodel"										"mdl/weapons/baseball_bat/ptpov_baseball_bat.rmdl"
+	"playermodel"									"mdl/weapons/baseball_bat/w_baseball_bat.rmdl"
+	"is_heirloom"									"1"
+	"deployfirst_time"								"3.0"
+}

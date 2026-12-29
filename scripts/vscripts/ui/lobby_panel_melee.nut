@@ -121,6 +121,7 @@ void function PreviewMelee( ItemFlavor item )
 	{
 		RunMenuClientFunction( "ClearAllCharacterPreview" )
 		UI_SetPresentationType( ePresentationType.WEAPON_CATEGORY )
-		RunClientScript( "UIToClient_ItemPresentation", ItemFlavor_GetGUID( item ), -1, 1.5, false, null, false, "customize_weapon_ref" )
+		float scale = MeleeSkin_GetMainWeaponClassname( item ) == "mp_weapon_baseball_bat_primary" ? 0.62 : 1.5
+		RunClientScript( "UIToClient_ItemPresentation", ItemFlavor_GetGUID( item ), -1, scale, false, null, false, "customize_weapon_ref" )
 	}
 }
