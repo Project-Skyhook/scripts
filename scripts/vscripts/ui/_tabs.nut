@@ -420,12 +420,12 @@ void function UpdateTabBanner( var menu, TabData tabData, int totalWidth )
 }
 
 
-void function SetSeasonTabColors( var tabButtonRUI, bool isTallTab )
+void function SetSeasonTabColors( var tabButtonRUI, bool hasFocusedText )
 {
 	RuiSetColorAlpha( tabButtonRUI, "customDefaultTextCol", SrgbToLinear( <185, 180, 193> / 255.0 ), 1.0 )
 	RuiSetColorAlpha( tabButtonRUI, "customFocusedBGCol", SrgbToLinear( <105, 63, 151> / 255.0 ), 1.0 )
 	RuiSetColorAlpha( tabButtonRUI, "customFocusedBarCol", SrgbToLinear( <205, 162, 255> / 255.0 ), 1.0 )
-	if ( isTallTab )
+	if ( hasFocusedText )
 		RuiSetColorAlpha( tabButtonRUI, "customFocusedTextCol", <1.0, 1.0, 1.0>, 1.0 )
 	RuiSetColorAlpha( tabButtonRUI, "customSelectedBGCol", SrgbToLinear( <126, 53, 207> / 255.0 ), 1.0 )
 	RuiSetColorAlpha( tabButtonRUI, "customSelectedBarCol", SrgbToLinear( <177, 112, 255> / 255.0 ), 1.0 )
@@ -522,13 +522,16 @@ void function UpdateMenuTabs()
 			RuiSetString( tabButtonRUI, "buttonText", tabDef.title )
 			string layoutName = GetRuiLayoutBaseName( tabButton )
 			bool isTallTab = layoutName == "tab_button_tall"
+			bool isCustomizeTab = layoutName == "tab_button_character_customize"
 			bool isFlatTab = isTallTab || layoutName == "tab_button_short"
-			if ( isFlatTab )
+			bool hasSubTabs = isFlatTab || layoutName == "tab_button_icon"
+			bool useSeasonColors = hasSubTabs || isCustomizeTab
+			if ( hasSubTabs )
 				RuiSetInt( tabButtonRUI, "subTabActive", -1 )
 
-			RuiSetBool( tabButtonRUI, "useCustomColors", isFlatTab || tabDef.useCustomColors )
-			if ( isFlatTab )
-				SetSeasonTabColors( tabButtonRUI, isTallTab )
+			RuiSetBool( tabButtonRUI, "useCustomColors", useSeasonColors || tabDef.useCustomColors )
+			if ( useSeasonColors )
+				SetSeasonTabColors( tabButtonRUI, isTallTab || isCustomizeTab )
 			else if ( tabDef.useCustomColors )
 			{
 				RuiSetColorAlpha( tabButtonRUI, "customDefaultBGCol", SrgbToLinear( tabDef.customDefaultBGCol ), 1.0 )

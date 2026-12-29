@@ -4598,9 +4598,9 @@ Scheme
             ruiArgs
             {
                 smallLogo			"rui/rui_screens/apex_logo"
-                smallLogoBg			"rui/events/s25bp/season_lobby_diamond"
-                bannerLeftImage		"rui/events/s25bp/season_lobby_bg"
-                bannerRightImage	"rui/events/s25bp/season_lobby_rightside_bg"
+                smallLogoBg			"rui/menu/season/diamond"
+                bannerLeftImage		"rui/menu/season/header_left"
+                bannerRightImage	"rui/menu/season/header_right"
                 smallLogoSize		"96 96"
                 smallLogoScale		1.0
                 callToActionWidth	190.0
