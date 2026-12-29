@@ -781,12 +781,13 @@ void function Arenas_UpdateWeaponHudFireMode( var rui, entity player, entity wea
 			name = "#FIRE_MODE_AUTO"
 			icon = $"rui/hud/weapon_toggle/automatic"
 		}
-		if ( weapon.HasMod( "hopup_energy_choke" ) )
+		if ( weapon.GetWeaponClassName() == "mp_weapon_energy_shotgun" || weapon.HasMod( "hopup_energy_choke" ) )
 		{
+			bool enabled = weapon.IsChargeWeapon()
 			modes = 2
-			selected = weapon.HasMod( "choke" ) ? 0 : 1
-			name = weapon.HasMod( "choke" ) ? "#ENERGY_CHOKE_ENABLED" : "#ENERGY_CHOKE_DISABLED"
-			icon = weapon.HasMod( "choke" ) ? $"rui/hud/weapon_toggle/choke_enabled" : $"rui/hud/weapon_toggle/choke_disabled"
+			selected = enabled ? 0 : 1
+			name = enabled ? "#ENERGY_CHOKE_ENABLED" : "#ENERGY_CHOKE_DISABLED"
+			icon = enabled ? $"rui/hud/weapon_toggle/choke_enabled" : $"rui/hud/weapon_toggle/choke_disabled"
 		}
 	}
 	RuiSetInt( rui, "numFireModes", modes )

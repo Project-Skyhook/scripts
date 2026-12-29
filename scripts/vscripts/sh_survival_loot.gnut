@@ -587,6 +587,10 @@ void function SURVIVAL_Loot_InitShared()
 	table< string, array<string> > weaponsByClass
 	foreach ( LootData wData in allWeapons )
 	{
+		// The Peacekeeper's built-in choke must not occupy or drop a hop-up.
+		if ( wData.baseWeapon == "mp_weapon_energy_shotgun" && wData.baseMods.contains( "hopup_energy_choke" ) )
+			wData.baseMods.removebyvalue( "hopup_energy_choke" )
+
 		if ( !(wData.lootTags[0] in weaponsByClass) )
 			weaponsByClass[wData.lootTags[0]] <- []
 
@@ -621,6 +625,8 @@ void function SURVIVAL_Loot_InitShared()
 		foreach ( data in allWeapons )
 		{
 			if ( aData.compatibleWeapons.contains( data.baseWeapon ) )
+				continue
+			if ( data.baseWeapon == "mp_weapon_energy_shotgun" && attachmentName == "hopup_energy_choke" )
 				continue
 
 			int col = GetDataTableColumnByName( attachmentMatrix, data.baseWeapon )

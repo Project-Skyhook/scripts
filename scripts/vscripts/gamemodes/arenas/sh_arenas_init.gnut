@@ -604,7 +604,13 @@ void function Arenas_RefreshInventory()
 bool function Arenas_ToggleBuiltInChoke( entity player, entity weapon )
 {
 	string name = weapon.GetWeaponClassName()
-	if ( name != "mp_weapon_energy_shotgun" && name != "mp_weapon_doubletake" )
+	if ( name == "mp_weapon_energy_shotgun" )
+	{
+		WeaponModCommand_Toggle( "choke_disabled" )
+		return true
+	}
+
+	if ( name != "mp_weapon_doubletake" )
 		return false
 
 	if ( DoesModExist( weapon, "hopup_energy_choke" ) )

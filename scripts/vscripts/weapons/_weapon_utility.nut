@@ -525,9 +525,8 @@ void function EnergyChargeWeapon_StopCharge( entity weapon, EnergyChargeWeaponDa
 		float chargeTime          = weapon.GetWeaponSettingFloat( eWeaponVar.charge_time )
 		int chargeLevels          = weapon.GetWeaponSettingInt( eWeaponVar.charge_levels )
 		int chargeLevelBase       = weapon.GetWeaponSettingInt( eWeaponVar.charge_level_base )
-		float weaponMinChargeTime = chargeTime / (chargeLevels - chargeLevelBase).tofloat()
-
-		if ( Time() - weapon.w.startChargeTime >= weaponMinChargeTime )
+		// The choke can be disabled while the charge sound is winding down.
+		if ( chargeLevels > chargeLevelBase && Time() - weapon.w.startChargeTime >= chargeTime / float( chargeLevels - chargeLevelBase ) )
 		{
 			weapon.EmitWeaponSound( expect string( weapon.GetWeaponInfoFileKeyField( "sound_energy_charge_end" ) ) )
 		}
