@@ -16,6 +16,19 @@ resource/ui/menus/postgame.menu
 		infocus_bgcolor_override	"0 0 0 0"
 		outoffocus_bgcolor_override	"0 0 0 0"
 
+        MasteryCelebration
+        {
+            ControlName           RuiPanel
+            xpos                  c-960
+            ypos                  c-540
+            wide                  1920
+            tall                  1080
+            zpos                  450
+            visible               0
+            enabled               0
+            rui                   "ui/mastery_weapon_celebration.rpak"
+        }
+
         ScreenFrame
         {
             ControlName				Label

@@ -1047,6 +1047,9 @@ void function ApplyProgress( MasteryWeapon def, MasteryProgress progress, Gun gu
 
 void function Mastery_Flush( entity p, int placement, table<string, string> batch )
 {
+	// Replace the match summary even when no weapon earned XP this round.
+	batch["mastery.latest"] <- ""
+	batch["mastery.celebrations"] <- ""
 	if ( !(p in file.players) )
 		return
 	Combat state = file.players[p]
@@ -1054,6 +1057,8 @@ void function Mastery_Flush( entity p, int placement, table<string, string> batc
 	float total = 0.0
 	foreach ( gun in state.guns )
 		total += float( int( gun.held ) )
+	array<string> recent = []
+	array<string> celebrations = []
 	bool newFrame = false
 	array<MasteryWeapon> roster = Mastery_Weapons()
 	foreach ( def in roster )
@@ -1064,10 +1069,19 @@ void function Mastery_Flush( entity p, int placement, table<string, string> batc
 		int xp = CalculateXP( gun, br, placement, total )
 		string raw = SkyhookStats_GetPlayerLoadoutSlot( p.GetEntIndex(), "mastery." + def.classname )
 		MasteryProgress progress = Mastery_Decode( raw )
+		int previousLevel = Mastery_Level( progress.xp )
 		ApplyProgress( def, progress, gun, xp, batch )
+		recent.append( def.token )
+		bool celebrate = Mastery_Level( progress.xp ) > previousLevel
+		foreach ( id in def.rewards )
+			celebrate = celebrate || ("mastery.reward." + id) in batch
+		if ( celebrate )
+			celebrations.append( def.token )
 		if ( ("mastery.reward." + def.rewards[5]) in batch )
 			newFrame = true
 	}
+	batch["mastery.latest"] = recent.join( "," )
+	batch["mastery.celebrations"] = celebrations.join( "," )
 	if ( newFrame )
 	{
 		foreach ( def in roster )

@@ -13,10 +13,24 @@
         paintbackground         1
     }
 
+        MasteryArrows
+        {
+            ControlName           RuiPanel
+            xpos                  c-300
+            ypos                  45
+            wide                  600
+            tall                  68
+            zpos                  0
+            visible               1
+            enabled               0
+            rui                   "ui/mastery_arrows_bg.rpak"
+        }
+
     MasteryButton
     {
         ControlName             RuiButton
         classname               MenuButton
+        zpos                    1
         xpos                    c-300
         ypos                    45
         wide                    600

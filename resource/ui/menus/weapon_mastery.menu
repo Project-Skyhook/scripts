@@ -217,6 +217,19 @@
 			drawColor             "21 32 46 240"
 		}
 
+		Mastered
+		{
+			ControlName           RuiPanel
+			xpos                  c-688
+			ypos                  351
+			wide                  85
+			tall                  49
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
 		WeaponIcon
 		{
 			ControlName           RuiPanel
@@ -472,6 +485,32 @@
 			rui                   "ui/card_badge_button.rpak"
 		}
 
+		Mark0
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  415
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
+		Emblem0
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  415
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/mastery_weapon_trial_icon.rpak"
+		}
+
 		Index0
 		{
 			ControlName           Label
@@ -509,7 +548,7 @@
 			ControlName           Label
 			xpos                  c+495
 			ypos                  397
-			wide                  315
+			wide                  247
 			tall                  32
 			visible               1
 			enabled               0
@@ -525,7 +564,7 @@
 			ControlName           Label
 			xpos                  c-315
 			ypos                  426
-			wide                  1125
+			wide                  1055
 			tall                  59
 			visible               1
 			enabled               0
@@ -579,6 +618,32 @@
 			drawColor             "26 38 53 240"
 		}
 
+		Mark1
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  519
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
+		Emblem1
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  519
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/mastery_weapon_trial_icon.rpak"
+		}
+
 		Index1
 		{
 			ControlName           Label
@@ -616,7 +681,7 @@
 			ControlName           Label
 			xpos                  c+495
 			ypos                  501
-			wide                  315
+			wide                  247
 			tall                  32
 			visible               1
 			enabled               0
@@ -632,7 +697,7 @@
 			ControlName           Label
 			xpos                  c-315
 			ypos                  530
-			wide                  1125
+			wide                  1055
 			tall                  59
 			visible               1
 			enabled               0
@@ -699,6 +764,32 @@
 			rui                   "ui/card_badge_button.rpak"
 		}
 
+		Mark2
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  623
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
+		Emblem2
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  623
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/mastery_weapon_trial_icon.rpak"
+		}
+
 		Index2
 		{
 			ControlName           Label
@@ -736,7 +827,7 @@
 			ControlName           Label
 			xpos                  c+495
 			ypos                  605
-			wide                  315
+			wide                  247
 			tall                  32
 			visible               1
 			enabled               0
@@ -752,7 +843,7 @@
 			ControlName           Label
 			xpos                  c-315
 			ypos                  634
-			wide                  1125
+			wide                  1055
 			tall                  59
 			visible               1
 			enabled               0
@@ -806,6 +897,32 @@
 			drawColor             "26 38 53 240"
 		}
 
+		Mark3
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  727
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
+		Emblem3
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  727
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/mastery_weapon_trial_icon.rpak"
+		}
+
 		Index3
 		{
 			ControlName           Label
@@ -843,7 +960,7 @@
 			ControlName           Label
 			xpos                  c+495
 			ypos                  709
-			wide                  315
+			wide                  247
 			tall                  32
 			visible               1
 			enabled               0
@@ -859,7 +976,7 @@
 			ControlName           Label
 			xpos                  c-315
 			ypos                  738
-			wide                  1125
+			wide                  1055
 			tall                  59
 			visible               1
 			enabled               0
@@ -913,6 +1030,32 @@
 			drawColor             "26 38 53 240"
 		}
 
+		Mark4
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  831
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/basic_image.rpak"
+		}
+
+		Emblem4
+		{
+			ControlName           RuiPanel
+			xpos                  c+760
+			ypos                  831
+			wide                  56
+			tall                  50
+			zpos                  2
+			visible               0
+			enabled               0
+			rui                   "ui/mastery_weapon_trial_icon.rpak"
+		}
+
 		Index4
 		{
 			ControlName           Label
@@ -950,7 +1093,7 @@
 			ControlName           Label
 			xpos                  c+495
 			ypos                  813
-			wide                  315
+			wide                  247
 			tall                  32
 			visible               1
 			enabled               0
@@ -966,7 +1109,7 @@
 			ControlName           Label
 			xpos                  c-315
 			ypos                  842
-			wide                  1125
+			wide                  1055
 			tall                  59
 			visible               1
 			enabled               0

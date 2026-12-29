@@ -242,6 +242,29 @@ void function UpdatePostGameSummaryDisplayData()
 }
 
 
+void function ShowMasteryCelebrations()
+{
+	array<string> tokens = split( SkyhookStats_GetLoadoutSlot( "mastery.celebrations" ), "," )
+	var panel = Hud_GetChild( file.menu, "MasteryCelebration" )
+	foreach ( def in Mastery_Weapons() )
+	{
+		if ( !tokens.contains( def.token ) )
+			continue
+
+		MasteryProgress stats = Mastery_Decode( SkyhookStats_GetLoadoutSlot( "mastery." + def.classname ) )
+		var rui = Hud_GetRui( panel )
+		RuiSetImage( rui, "weaponIcon", GetWeaponInfoFileKeyFieldAsset_Global( def.classname, "hud_icon" ) )
+		RuiSetString( rui, "weaponName", Localize( GetWeaponInfoFileKeyField_GlobalString( def.classname, "shortprintname" ) ) )
+		RuiSetString( rui, "weaponLevel", string( Mastery_Level( stats.xp ) ) )
+		RuiSetFloat( rui, "startTime", Time() )
+		Hud_Show( panel )
+		if ( !SkippableWait( 3.0 ) )
+			break
+	}
+	Hud_Hide( panel )
+}
+
+
 var function DisplayPostGameSummary( bool isFirstTime )
 {
 	EndSignal( uiGlobal.signalDummy, "PGDisplay" )
@@ -277,7 +300,7 @@ var function DisplayPostGameSummary( bool isFirstTime )
 	UpdatePostGameSummaryDisplayData()
 
 	Hud_SetVisible( file.continueButton, isFirstTime )
-	Hud_SetVisible( file.combinedCard, true ) //
+	Hud_SetVisible( file.combinedCard, false )
 
 	file.disableNavigateBack = isFirstTime
 	ResetSkippableWait()
@@ -288,6 +311,10 @@ var function DisplayPostGameSummary( bool isFirstTime )
 			UpdateFooterOptions()
 		}
 	)
+
+	if ( isFirstTime )
+		ShowMasteryCelebrations()
+	Hud_SetVisible( file.combinedCard, true )
 
 	// Update the pilot model to be the character the player used in the last match
 	int characterPDefEnumIndex = player.GetPersistentVarAsInt( "characterForXP" )
@@ -797,6 +824,7 @@ void function OnShowPostGameMenu()
 
 void function OnHidePostGameMenu()
 {
+	Hud_Hide( Hud_GetChild( file.menu, "MasteryCelebration" ) )
 	Signal( uiGlobal.signalDummy, "PGDisplay" )
 
 	PostGame_ClearDisplay()

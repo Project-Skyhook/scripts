@@ -16,6 +16,7 @@ void function InitArmoryPanel( var panel )
 
 	SetPanelTabTitle( panel, "#MASTERY_ARSENAL" )
 	var mastery = Hud_GetChild( panel, "MasteryButton" )
+	RuiSetInt( Hud_GetRui( Hud_GetChild( panel, "MasteryArrows" ) ), "width", Hud_GetWidth( mastery ) )
 	SetButtonRuiText( mastery, Localize( "#MASTERY_TITLE" ).toupper() )
 	Hud_AddEventHandler( mastery, UIE_CLICK, Mastery_OnActivate )
 

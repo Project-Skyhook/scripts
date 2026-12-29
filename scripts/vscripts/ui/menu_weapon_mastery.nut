@@ -40,11 +40,12 @@ void function ShowMastery()
 {
 	file.saved.clear()
 	file.completed = 0
-	string json = SkyhookStats_GetLoadoutJson()
+	array<string> recent = split( SkyhookStats_GetLoadoutSlot( "mastery.latest" ), "," )
 	foreach ( def in Mastery_Weapons() )
 	{
-		array<string> match = RegexpFindSimple( json, "\"mastery\\." + def.classname + "\"\\s*:\\s*\"([0-9,]+)\"" )
-		MasteryProgress progress = Mastery_Decode( match.len() > 0 ? match[0] : "" )
+		MasteryProgress progress = Mastery_Decode( SkyhookStats_GetLoadoutSlot( "mastery." + def.classname ) )
+		if ( !recent.contains( def.token ) )
+			progress.earned = 0
 		file.saved[def.classname] <- progress
 		if ( Mastery_Complete( def, progress ) )
 			file.completed++
@@ -75,6 +76,9 @@ void function PopulateGroup()
 		Hud_SetEnabled( button, i < file.weapons.len() )
 		if ( i < file.weapons.len() )
 		{
+			Hud_SetNavDown( button, Hud_GetChild( file.menu, i + 1 < file.weapons.len() ? "Gun" + (i + 1) : "Page0" ) )
+			if ( i == 0 )
+				Hud_SetNavUp( button, Hud_GetChild( file.menu, "Group" + file.group ) )
 			MasteryWeapon def = file.weapons[i]
 			int level = Mastery_Level( file.saved[def.classname].xp )
 			SetButtonRuiText( button, format( "%02d    %s", level, GunTitle( def ).toupper() ) )
@@ -141,6 +145,9 @@ void function DrawMastery()
 	int current = stats.xp - Mastery_XPAtLevel( level )
 	int cost = Mastery_XPAtLevel( level + 1 ) - Mastery_XPAtLevel( level )
 	string progress = cost == 0 ? "MAX" : format( "%d / %d XP", current, cost )
+	var mastered = Hud_GetChild( file.menu, "Mastered" )
+	Hud_SetVisible( mastered, Mastery_Complete( def, stats ) )
+	RuiSetImage( Hud_GetRui( mastered ), "basicImage", $"rui/menu/mastery/weaponmastery_trial_master_icon_small" )
 	Label( "WeaponTitle", format( "%03d     %s", level, GunTitle( def ).toupper() ) )
 	Label( "XP", format( "%s      +%d XP", progress, stats.earned ) )
 	ProgressBar( "Level", cost > 0 ? float( current ) / float( cost ) : 1.0 )
@@ -149,8 +156,17 @@ void function DrawMastery()
 	Label( "Stats", format( "%s  %d     %s  %d     %s  %d", Localize( "#KILLS" ), stats.kills, Localize( "#MASTERY_DAMAGE_HEADER" ), stats.damage, Localize( "#MASTERY_HEADSHOTS_HEADER" ), stats.heads ) )
 
 	array<string> pages = ["#MASTERY_TRIALS", "#EOG_REWARDS_LABEL", "#MASTERY_XP_BREAKDOWN"]
+	var selectedButton = Hud_GetChild( file.menu, "Gun" + file.selected )
 	foreach ( i, token in pages )
-		SetButtonRuiText( Hud_GetChild( file.menu, "Page" + i ), (file.page == i ? "> " : "") + Localize( token ).toupper() )
+	{
+		var page = Hud_GetChild( file.menu, "Page" + i )
+		Hud_SetNavDown( page, selectedButton )
+		if ( i == 0 )
+			Hud_SetNavLeft( page, selectedButton )
+		if ( i == pages.len() - 1 )
+			Hud_SetNavRight( page, selectedButton )
+		SetButtonRuiText( page, (file.page == i ? "> " : "") + Localize( token ).toupper() )
+	}
 
 	array<string> rewards = [Localize( "#RANKED_REWARD_SHORT_BADGE" ), Localize( "#TRACKERS" ) + "  /  " + Localize( "#KILLS" ),
 		Localize( "#RANKED_REWARD_SHORT_BADGE" ), Localize( "#TRACKERS" ) + "  /  " + Localize( "#MASTERY_DAMAGE_HEADER" ), Localize( "#APEX_PACK" )]
@@ -194,6 +210,14 @@ void function DrawMastery()
 			if ( preview )
 				CreateNestedGladiatorCardBadge( rui, "badge", LocalClientEHI(), GetItemFlavorByGUID( guid ), -1, null, i == 0 ? 0 : 1 )
 			Hud_SetVisible( button, preview )
+		}
+		var mark = Hud_GetChild( file.menu, "Mark" + i )
+		Hud_SetVisible( mark, file.page != 2 && !done )
+		Hud_SetVisible( Hud_GetChild( file.menu, "Emblem" + i ), file.page != 2 && done )
+		if ( file.page != 2 && !done )
+		{
+			bool showLock = locked || file.page == 1
+			RuiSetImage( Hud_GetRui( mark ), "basicImage", showLock ? $"rui/menu/mastery/mastery_lock_large" : $"rui/menu/mastery/weaponmastery_trial_icon" )
 		}
 		Label( "Index" + i, file.page == 2 || preview ? "" : string( required ) )
 		Label( "Title" + i, title.toupper() )
