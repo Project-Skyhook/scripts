@@ -558,10 +558,13 @@ void function TrackOffhandWeaponSlot( entity player, var rui, int slot )
 
 	entity lastWeapon               = null
 	bool wasVisible                 = file.slotVisible[slot]
+	int lastTacticalClipSize        = 0
 	while ( IsAlive( player ) )
 	{
 		entity weapon = player.GetOffhandWeapon( slot )
-		if ( weapon != lastWeapon || file.slotVisible[slot] != wasVisible )
+		// Extra charges change the tactical's capacity without replacing the weapon.
+		int tacticalClipSize = slot == OFFHAND_TACTICAL && IsValid( weapon ) ? weapon.GetWeaponSettingInt( eWeaponVar.ammo_clip_size ) : 0
+		if ( weapon != lastWeapon || file.slotVisible[slot] != wasVisible || tacticalClipSize != lastTacticalClipSize )
 		{
 			if ( IsValid( weapon ) && file.slotVisible[slot] )
 			{
@@ -590,6 +593,7 @@ void function TrackOffhandWeaponSlot( entity player, var rui, int slot )
 			func( player, rui, slot )
 
 		lastWeapon = weapon
+		lastTacticalClipSize = tacticalClipSize
 		wasVisible = file.slotVisible[slot]
 		WaitFrame()
 	}
