@@ -89,12 +89,10 @@ void function SkyhookPersistence_Init()
 	Bleedout_AddCallback_OnPlayerStartBleedout( SkyhookPersistence_OnPlayerBleedout )
 	Bleedout_AddCallback_OnPlayerGotFirstAid( SkyhookPersistence_OnPlayerRevived )
 
-	// Start unlocked for every new match; Survival/BR playlists lock once character select / match begins.
+	// Start unlocked for every new match; Survival/BR playlists lock once active gameplay begins.
 	SkyhookServer_SetMatchJoinLocked( false )
 
 	AddCallback_GameStateEnter( eGameState.WaitingForPlayers, SkyhookPersistence_OnWaitingForPlayers )
-	AddCallback_GameStateEnter( eGameState.PickLoadout, SkyhookPersistence_LockIfSurvivalMatch )
-	AddCallback_GameStateEnter( eGameState.Prematch, SkyhookPersistence_LockIfSurvivalMatch )
 	AddCallback_GameStateEnter( eGameState.Playing, SkyhookPersistence_OnPlayingStarted )
 	AddCallback_GameStateEnter( eGameState.WinnerDetermined, SkyhookPersistence_OnMatchEnded )
 	AddCallback_GameStateEnter( eGameState.Postmatch, SkyhookPersistence_OnMatchEnded )
@@ -110,8 +108,9 @@ bool function SkyhookPersistence_ShouldLockOnMatchStart()
 	if ( pl == "" )
 		return false
 
-	// Allow mid-match joins in respawn / mixtape / practice / custom arena modes
-	if ( pl.find( "tdm" ) >= 0 || pl.find( "gungame" ) >= 0 || pl.find( "_gg" ) >= 0 ||
+	// Allow mid-match joins in respawn / mixtape / practice / arenas / custom modes
+	if ( pl.find( "arena" ) >= 0 ||
+		pl.find( "tdm" ) >= 0 || pl.find( "gungame" ) >= 0 || pl.find( "_gg" ) >= 0 ||
 		pl.find( "ctf" ) >= 0 || pl.find( "control" ) >= 0 ||
 		pl.find( "holiday" ) >= 0 || pl.find( "winter_express" ) >= 0 ||
 		pl.find( "firing" ) >= 0 || pl.find( "training" ) >= 0 ||
