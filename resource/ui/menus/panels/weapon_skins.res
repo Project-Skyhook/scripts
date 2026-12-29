@@ -119,6 +119,7 @@
          labelText               ""
          visible					0
          enabled                 0
+         navDown                 MasteryButton
 
          cursorVelocityModifier  0.7
 
@@ -126,4 +127,20 @@
          pin_corner_to_sibling	TOP_RIGHT
          pin_to_sibling_corner	TOP_RIGHT
      }
+
+    MasteryButton
+    {
+        ControlName             RuiButton
+        classname               MenuButton
+        wide                    280
+        tall                    64
+        ypos                    8
+        zpos                    1
+        rui                     "ui/generic_bar_button.rpak"
+        cursorVelocityModifier  0.7
+        navUp                   CharmsButton
+        pin_to_sibling          CharmsButton
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   BOTTOM_RIGHT
+    }
  }

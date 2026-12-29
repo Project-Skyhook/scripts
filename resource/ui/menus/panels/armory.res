@@ -45,7 +45,7 @@
         InheritProperties		WeaponCategoryButton
         classname               WeaponCategoryButtonClass
         scriptID				0
-        xpos                    347
+        xpos                    c-565
         ypos                    137
         tabPosition             1
         cursorVelocityModifier  0.7
@@ -95,6 +95,7 @@
         InheritProperties		WeaponCategoryButton
         classname               WeaponCategoryButtonClass
         scriptID				3
+        xpos                    -168
         ypos                    35
         cursorVelocityModifier  0.7
         ruiArgs
@@ -146,6 +147,8 @@
 
         navUp                   WeaponCategoryButton2
         navLeft                 WeaponCategoryButton4
+        navRight                WeaponCategoryButton6
+        navDown                 MiscCustomizeButton
 
         pin_to_sibling			WeaponCategoryButton4
         pin_corner_to_sibling	TOP_LEFT
@@ -164,6 +167,7 @@
             isNameAtTop         1
         }
 
+        navUp                   WeaponCategoryButton2
         navLeft                 WeaponCategoryButton5
 
         pin_to_sibling			WeaponCategoryButton5
@@ -176,6 +180,7 @@
         InheritProperties		MiscCustomizeButton
         classname               MiscCustomizeButtonClass
         scriptID				6
+        xpos                    168
         ypos                    35
         visible                 0
         cursorVelocityModifier  0.7

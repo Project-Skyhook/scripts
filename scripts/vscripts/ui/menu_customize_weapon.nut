@@ -59,7 +59,7 @@ void function CustomizeWeaponMenu_OnOpen()
 
 void function CustomizeWeaponMenu_OnShow()
 {
-	UI_SetPresentationType( ePresentationType.WEAPON_SKIN )
+	UI_SetPresentationType( IsCharmsMenuActive() ? ePresentationType.WEAPON_CHARMS : ePresentationType.WEAPON_SKIN )
 }
 
 

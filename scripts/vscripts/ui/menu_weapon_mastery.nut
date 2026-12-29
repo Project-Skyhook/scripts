@@ -1,4 +1,5 @@
 global function InitWeaponMasteryMenu
+global function OpenWeaponMasteryForWeapon
 
 struct
 {
@@ -7,6 +8,7 @@ struct
 	int selected = 0
 	int page = 0
 	int completed = 0
+	string requestedWeapon = ""
 	table<string, MasteryProgress> saved
 	array<MasteryWeapon> weapons
 } file
@@ -36,6 +38,13 @@ void function MasteryBack()
 	CloseActiveMenu()
 }
 
+void function OpenWeaponMasteryForWeapon( string classname )
+{
+	file.requestedWeapon = Mastery_Class( classname )
+	file.page = 0
+	AdvanceMenu( file.menu )
+}
+
 void function ShowMastery()
 {
 	file.saved.clear()
@@ -43,6 +52,8 @@ void function ShowMastery()
 	array<string> recent = split( SkyhookStats_GetLoadoutSlot( "mastery.latest" ), "," )
 	foreach ( def in Mastery_Weapons() )
 	{
+		if ( def.classname == file.requestedWeapon )
+			file.group = def.group
 		MasteryProgress progress = Mastery_Decode( SkyhookStats_GetLoadoutSlot( "mastery." + def.classname ) )
 		if ( !recent.contains( def.token ) )
 			progress.earned = 0
@@ -51,6 +62,7 @@ void function ShowMastery()
 			file.completed++
 	}
 	PopulateGroup()
+	file.requestedWeapon = ""
 	Hud_SetFocused( Hud_GetChild( file.menu, "Gun" + file.selected ) )
 }
 
@@ -67,7 +79,11 @@ void function PopulateGroup()
 	file.weapons.clear()
 	foreach ( def in Mastery_Weapons() )
 		if ( def.group == file.group )
+		{
+			if ( def.classname == file.requestedWeapon )
+				file.selected = file.weapons.len()
 			file.weapons.append( def )
+		}
 
 	for ( int i = 0; i < 5; i++ )
 	{

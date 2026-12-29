@@ -12,6 +12,7 @@ struct PanelData
 	var ownedRui
 	var listPanel
 	var charmsButton
+	var masteryButton
 
 	ItemFlavor ornull weaponOrNull
 	array<ItemFlavor> weaponSkinList
@@ -49,6 +50,10 @@ void function InitWeaponSkinsPanel( var panel )
 	Hud_SetEnabled( pd.charmsButton, true )
 	CharmsButton_Update( pd.charmsButton )
 	AddButtonEventHandler( pd.charmsButton, UIE_CLICK, CharmsButton_OnClick )
+
+	pd.masteryButton = Hud_GetChild( panel, "MasteryButton" )
+	SetButtonRuiText( pd.masteryButton, Localize( "#MASTERY_TITLE" ).toupper() )
+	AddButtonEventHandler( pd.masteryButton, UIE_CLICK, WeaponMastery_OnClick )
 
 	AddPanelEventHandler( panel, eUIEvent.PANEL_SHOW, WeaponSkinsPanel_OnShow )
 	AddPanelEventHandler( panel, eUIEvent.PANEL_HIDE, WeaponSkinsPanel_OnHide )
@@ -146,6 +151,11 @@ void function CharmsButton_OnRightStickClick( var button )
 void function CharmsButton_OnClick( var button )
 {
 	CharmsMenuEnableOrDisable()
+}
+
+void function WeaponMastery_OnClick( var button )
+{
+	OpenWeaponMasteryForWeapon( WeaponItemFlavor_GetClassname( file.currentWeapon ) )
 }
 
 void function OnInputModeChanged( bool controllerModeActive )
@@ -306,6 +316,12 @@ void function WeaponSkinsPanel_Update( var panel )// TODO: IMPLEMENT
 		foreach ( int flavIdx, ItemFlavor flav in itemList )
 		{
 			var button = Hud_GetChild( scrollPanel, "GridButton" + flavIdx )
+			Hud_SetNavRight( button, pd.charmsButton )
+			if ( flavIdx == 0 )
+			{
+				Hud_SetNavLeft( pd.charmsButton, button )
+				Hud_SetNavLeft( pd.masteryButton, button )
+			}
 			CustomizeButton_UpdateAndMarkForUpdating( button, [entry], flav, previewFunc, null, false, customButtonUpdateFunc, confirmationFunc )
 		}
 

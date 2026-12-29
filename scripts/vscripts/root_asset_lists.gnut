@@ -135,6 +135,13 @@ global const array<asset> WEAPON_ASSETS =
 	$"settings/itemflav/loot/main_weapon/energy_ar.rpak",
 	$"settings/itemflav/loot/main_weapon/lstar.rpak",
 	$"settings/itemflav/loot/main_weapon/chargerifle.rpak",
+	$"settings/itemflav/loot/main_weapon/sentinel.rpak",
+	$"settings/itemflav/loot/main_weapon/volt_smg.rpak",
+	$"settings/itemflav/loot/main_weapon/3030repeater.rpak",
+	$"settings/itemflav/loot/main_weapon/compound_bow.rpak",
+	$"settings/itemflav/loot/main_weapon/car.rpak",
+	$"settings/itemflav/loot/main_weapon/nemesis.rpak",
+	$"settings/itemflav/loot/main_weapon/dragon.rpak",
 ]
 
 // Character mods declare their settings assets in mod.vdf. The SDK resolves
