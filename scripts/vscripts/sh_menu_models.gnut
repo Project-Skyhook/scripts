@@ -41,6 +41,7 @@ global struct MenuModelData
 	float[2]    baseRotationDelta = [0, 0]
 	float[2]    rotationDelta
 	float       maxTurnSpeed = DEFAULT_MAX_TURN_SPEED
+	bool        freeRotation = false
 	string      bodyAnim
 
 	ItemFlavor& skinFlavor
@@ -452,6 +453,15 @@ bool function TurntableUpdateAnglesFromInput( MenuModelData modelData, float max
 
 	if ( currentRotationDelta[0] == rotationDelta[0] && currentRotationDelta[1] == rotationDelta[1] )
 		return false
+
+	if ( modelData.freeRotation )
+	{
+		// Apply this frame's drag about the screen axes, starting at the current pose.
+		entity mover = ModelData_GetMover( modelData )
+		vector turn = <0, rotationDelta[0], -rotationDelta[1]>
+		mover.SetAngles( AnglesCompose( turn, mover.GetAngles() ) )
+		return true
+	}
 
 	if ( useCurrentMoverAnglesAsDelta )
 	{

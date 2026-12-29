@@ -2611,17 +2611,14 @@ void function MeleePreviewTurntable( entity mover )
 {
 	MenuModelData modelData
 	ModelData_SetMover( modelData, mover )
-	ModelData_SetBaseAngles( modelData, mover.GetAngles() )
+	modelData.freeRotation = true
+	modelData.rotationDelta[0] = 0.0
 	modelData.rotationDelta[1] = 0.0
 	bool autoRotate = true
 
 	while ( IsValid( mover ) )
 	{
-		// Take over at the current angle on the first drag or stick movement.
-		if ( autoRotate )
-			modelData.rotationDelta[0] = AngleDiff( modelData.baseAngles.y, mover.GetAngles().y )
-
-		bool turned = TurntableUpdateAnglesFromInput( modelData, 360.0, 60.0 )
+		bool turned = TurntableUpdateAnglesFromInput( modelData, 360.0, 360.0 )
 		if ( autoRotate && turned )
 		{
 			mover.NonPhysicsStop()
