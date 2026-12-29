@@ -655,18 +655,7 @@ void function UpgradeCore_OnCharacterChanged( EHI playerEHI, ItemFlavor characte
 	#endif
 
 	#if SERVER
-		// Upgrades belong to one legend. Switching keeps the level but gives the points back.
-		if ( player in file.lastCharacter && file.lastCharacter[ player ] != character )
-		{
-			int selected = UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES )
-			UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, 0 )
-			foreach ( index, upgrade in UpgradeCore_GetUpgradesForCharacter( file.lastCharacter[ player ] ) )
-			{
-				if ( ( selected & ( 1 << index ) ) != 0 )
-					UpgradeCore_RemoveUpgrade( player, upgrade )
-			}
-			delete file.lastCharacter[ player ]
-		}
+		UpgradeCore_SyncUpgradeOwner( player, character )
 	#endif
 }
 #endif
@@ -676,6 +665,28 @@ void function UpgradeCore_OnCharacterChanged( EHI playerEHI, ItemFlavor characte
 ///////////////////////////////////////////////////////////////////////
 // Players and upgrades
 ///////////////////////////////////////////////////////////////////////
+void function UpgradeCore_SyncUpgradeOwner( entity player, ItemFlavor character )
+{
+	if ( player in file.lastCharacter && ItemFlavor_GetGUID( file.lastCharacter[ player ] ) == ItemFlavor_GetGUID( character ) )
+		return
+
+	// Choice indices are local to one legend. Never interpret unowned bits as the new legend's perks.
+	int selected = UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES )
+	if ( selected != 0 )
+		UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, 0 )
+
+	if ( selected != 0 && player in file.lastCharacter )
+	{
+		foreach ( index, upgrade in UpgradeCore_GetUpgradesForCharacter( file.lastCharacter[ player ] ) )
+		{
+			if ( ( selected & ( 1 << index ) ) != 0 )
+				UpgradeCore_RemoveUpgrade( player, upgrade )
+		}
+	}
+	file.lastCharacter[ player ] <- character
+}
+
+
 void function UpgradeCore_OnPlayerConnected( entity player )
 {
 	// Harvesters the team already emptied stay empty for someone who reconnects.
@@ -724,6 +735,11 @@ void function UpgradeCore_ReapplyUpgrades( entity player )
 	// The character's weapons aren't set up yet in the frame of the spawn.
 	WaitFrame()
 
+	// A respawn can see the new loadout before the character-change callback.
+	if ( !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return
+	UpgradeCore_SyncUpgradeOwner( player, LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) )
+
 	foreach ( upgrade in UpgradeCore_GetSelectedUpgrades( player ) )
 		UpgradeCore_ApplyUpgrade( player, upgrade )
 }
@@ -760,12 +776,14 @@ bool function ClientCommand_UpgradeCore_Select( entity player, array<string> arg
 	if ( args.len() != 1 || !IsValid( player ) || !IsAlive( player ) )
 		return true
 
+	if ( !LoadoutSlot_IsReady( ToEHI( player ), Loadout_CharacterClass() ) )
+		return true
+	UpgradeCore_SyncUpgradeOwner( player, LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) )
+
 	int index = int( args[0] )
 	if ( !UpgradeCore_IsUpgradeSelectable( player, index ) )
 		return true
 
-	// Record the owner when a choice is applied, even if the initial loadout was already ready.
-	file.lastCharacter[ player ] <- LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
 	UpgradeCore_SetState( player, eUpgradeCoreState.SELECTED_UPGRADES, UpgradeCore_GetState( player, eUpgradeCoreState.SELECTED_UPGRADES ) | ( 1 << index ) )
 	UpgradeCore_ApplyUpgrade( player, UpgradeCore_GetUpgradesForPlayer( player )[ index ] )
 	Remote_CallFunction_Replay( player, "ServerToClient_UpgradeCore_AcknowledgeSelection", index )
