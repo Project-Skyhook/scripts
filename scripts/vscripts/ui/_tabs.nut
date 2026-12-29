@@ -628,8 +628,8 @@ void function UpdateMenuTabs()
 				RuiSetColorAlpha( background, "gradientColor", <0, 0, 0>, 0.0 )
 				RuiSetFloat( background, "darkenAlpha", 0.65 )
 			}
-			if ( Tab_IsRootLevel( tabData ) )
-				UpdateTabBanner( menu, tabData, int( totalWidth * 1080.0 / GetScreenSize().height ) )
+			if ( Tab_IsRootLevel( tabData ) || tabData.bannerTitle != "" )
+				UpdateTabBanner( parentPanel, tabData, int( totalWidth * 1080.0 / GetScreenSize().height ) )
 			continue
 		}
 

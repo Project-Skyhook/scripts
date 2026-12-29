@@ -60,7 +60,7 @@
 			wide                  990
 			tall                  52
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             "#MASTERY_TITLE"
 			font                  DefaultBold_36
@@ -76,7 +76,7 @@
 			wide                  636
 			tall                  42
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -336,7 +336,7 @@
 			wide                  760
 			tall                  53
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -352,7 +352,7 @@
 			wide                  516
 			tall                  53
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -396,7 +396,7 @@
 			wide                  1250
 			tall                  43
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -508,7 +508,7 @@
 			zpos                  2
 			visible               0
 			enabled               0
-			rui                   "ui/mastery_weapon_trial_icon.rpak"
+			rui                   "ui/basic_image.rpak"
 		}
 
 		Index0
@@ -519,7 +519,7 @@
 			wide                  98
 			tall                  46
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -535,7 +535,7 @@
 			wide                  810
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -551,7 +551,7 @@
 			wide                  247
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -567,7 +567,7 @@
 			wide                  1055
 			tall                  59
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -641,7 +641,7 @@
 			zpos                  2
 			visible               0
 			enabled               0
-			rui                   "ui/mastery_weapon_trial_icon.rpak"
+			rui                   "ui/basic_image.rpak"
 		}
 
 		Index1
@@ -652,7 +652,7 @@
 			wide                  98
 			tall                  46
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -668,7 +668,7 @@
 			wide                  810
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -684,7 +684,7 @@
 			wide                  247
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -700,7 +700,7 @@
 			wide                  1055
 			tall                  59
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -787,7 +787,7 @@
 			zpos                  2
 			visible               0
 			enabled               0
-			rui                   "ui/mastery_weapon_trial_icon.rpak"
+			rui                   "ui/basic_image.rpak"
 		}
 
 		Index2
@@ -798,7 +798,7 @@
 			wide                  98
 			tall                  46
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -814,7 +814,7 @@
 			wide                  810
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -830,7 +830,7 @@
 			wide                  247
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -846,7 +846,7 @@
 			wide                  1055
 			tall                  59
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -920,7 +920,7 @@
 			zpos                  2
 			visible               0
 			enabled               0
-			rui                   "ui/mastery_weapon_trial_icon.rpak"
+			rui                   "ui/basic_image.rpak"
 		}
 
 		Index3
@@ -931,7 +931,7 @@
 			wide                  98
 			tall                  46
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -947,7 +947,7 @@
 			wide                  810
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -963,7 +963,7 @@
 			wide                  247
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -979,7 +979,7 @@
 			wide                  1055
 			tall                  59
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -1053,7 +1053,7 @@
 			zpos                  2
 			visible               0
 			enabled               0
-			rui                   "ui/mastery_weapon_trial_icon.rpak"
+			rui                   "ui/basic_image.rpak"
 		}
 
 		Index4
@@ -1064,7 +1064,7 @@
 			wide                  98
 			tall                  46
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_36
@@ -1080,7 +1080,7 @@
 			wide                  810
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -1096,7 +1096,7 @@
 			wide                  247
 			tall                  32
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_24
@@ -1112,7 +1112,7 @@
 			wide                  1055
 			tall                  59
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  Default_24
@@ -1157,7 +1157,7 @@
 			wide                  1258
 			tall                  40
 			visible               1
-			enabled               0
+			enabled               1
 			zpos                  3
 			labelText             ""
 			font                  DefaultBold_20

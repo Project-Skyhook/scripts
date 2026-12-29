@@ -15,7 +15,7 @@ resource/ui/menus/panels/tabs_settings.res
 	LeftNavButton
 	{
 		ControlName				RuiPanel
-		xpos                    -80
+		xpos                    0
 		wide                    76
 		tall					28
 		visible					1
@@ -23,8 +23,8 @@ resource/ui/menus/panels/tabs_settings.res
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab0
-		pin_corner_to_sibling	BOTTOM_RIGHT
-		pin_to_sibling_corner	BOTTOM_LEFT
+		pin_corner_to_sibling	RIGHT
+		pin_to_sibling_corner	LEFT
 	}
 
 	Tab0
@@ -32,7 +32,7 @@ resource/ui/menus/panels/tabs_settings.res
 		ControlName				RuiButton
 		InheritProperties		TabButtonSettings
 		scriptID				0
-		xpos                    -475
+		xpos                    0
 		pin_to_sibling			Anchor
 		pin_corner_to_sibling	TOP_LEFT
 		pin_to_sibling_corner	TOP
@@ -132,7 +132,7 @@ resource/ui/menus/panels/tabs_settings.res
 	RightNavButton
 	{
 		ControlName				RuiPanel
-		xpos                    56
+		xpos                    0
 		wide                    76
 		tall					28
 		visible					1
@@ -140,7 +140,7 @@ resource/ui/menus/panels/tabs_settings.res
 		activeInputExclusivePaint	gamepad
 
 		pin_to_sibling			Tab7
-		pin_corner_to_sibling	BOTTOM_LEFT
-		pin_to_sibling_corner	BOTTOM_RIGHT
+		pin_corner_to_sibling	LEFT
+		pin_to_sibling_corner	RIGHT
 	}
 }

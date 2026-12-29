@@ -21,11 +21,21 @@
         labelText       ""
     }
 
+    TabsBackground
+    {
+        ControlName             RuiPanel
+        InheritProperties       TabsBackgroundTallWithCapstone
+        zpos                    1
+        pin_to_sibling          PanelFrame
+        pin_corner_to_sibling   TOP
+        pin_to_sibling_corner   TOP
+    }
+
     TabsCommon
     {
         ControlName				CNestedPanel
         classname				"TabsCommonClass"
-        zpos					1
+        zpos					2
         wide					f0
         tall					84
         visible					1
@@ -120,7 +130,7 @@
         {
             ControlName				CNestedPanel
             InheritProperties       SettingsContentPanel
-            tall                    980
+            tall                    1043
             tabPosition             1
 
             controlSettingsFile		"resource/ui/menus/panels/controls.res"
@@ -199,8 +209,6 @@
         {
             ControlName				CNestedPanel
             InheritProperties       SettingsContentPanel
-            //tall                    952 [$WINDOWS]
-            tall                    940 [$WINDOWS]
             tabPosition             1
 
             controlSettingsFile		"resource/ui/menus/panels/audio.res" [$WINDOWS]
@@ -239,8 +247,7 @@
         {
             ControlName				CNestedPanel
             InheritProperties       SettingsContentPanel
-            tall                    1227 [$WINDOWS]
-            tall                    1162 [$GAMECONSOLE]
+            tall                    1611
 
             tabPosition             1
 

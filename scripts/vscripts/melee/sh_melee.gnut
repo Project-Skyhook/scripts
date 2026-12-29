@@ -89,8 +89,22 @@ void function Melee_RegisterDamageSources()
 {
 	foreach ( asset settings in MELEE_SKIN_ASSETS )
 	{
-		RegisterDamageSourceId( GetGlobalSettingsString( settings, "mainWeaponClassname" ) )
-		RegisterDamageSourceId( GetGlobalSettingsString( settings, "offhandWeaponClassname" ) )
+		string primary
+		string offhand
+		try
+		{
+			primary = GetGlobalSettingsString( settings, "mainWeaponClassname" )
+			offhand = GetGlobalSettingsString( settings, "offhandWeaponClassname" )
+		}
+		catch ( e )
+		{
+			if ( settings == MELEE_SKIN_ASSETS[0] )
+				throw e
+			continue
+		}
+
+		RegisterDamageSourceId( primary )
+		RegisterDamageSourceId( offhand )
 	}
 }
 #endif

@@ -4,11 +4,8 @@ global function GameplayPanel_GetConVarData
 
 struct
 {
-	table<var, string> buttonTitles
-	table<var, string> buttonDescriptions
-	var				   panel
-	var                detailsPanel
-	var                itemDescriptionBox
+	var panel
+	bool syncingColors
 
 	array<ConVarData>    conVarDataList
 } file
@@ -22,45 +19,44 @@ void function InitHudOptionsPanel( var panel )
 	var contentPanel = Hud_GetChild( panel, "ContentPanel" )
 	file.panel = panel
 
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchLootPromptStyle" ), "#HUD_SETTING_LOOTPROMPTYSTYLE", "#HUD_SETTING_LOOTPROMPTYSTYLE_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchShotButtonHints" ), "#HUD_SHOW_BUTTON_HINTS", "#HUD_SHOW_BUTTON_HINTS_DESC", $"rui/menu/settings/settings_hud" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchPilotDamageIndicators" ), "#HUD_PILOT_DAMAGE_INDICATOR_STYLE", "#HUD_PILOT_DAMAGE_INDICATOR_STYLE_DESC", $"rui/menu/settings/settings_hud" )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchDamageIndicatorStyle" ), "#HUD_SETTING_HITINDICATORSTYLE", "#HUD_SETTING_HITINDICATORSTYLE_DESC", $"rui/menu/settings/settings_hud" )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchDamageTextStyle" ), "#HUD_SETTING_DAMAGETEXTSTYLE", "#HUD_SETTING_DAMAGETEXTSTYLE_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchPingOpacity" ), "#HUD_SETTING_PINGOPACITY", "#HUD_SETTING_PINGOPACITY_DESC", $"rui/menu/settings/settings_hud" )
+
+	var reticleColorButton = Hud_GetChild( contentPanel, "BtnAimColorMenu" )
+	SetupSettingsButton( reticleColorButton, "#HUD_RETICLE", "#HUD_RETICLE_DESC", $"rui/menu/settings/settings_hud" )
+	AddButtonEventHandler( reticleColorButton, UIE_CHANGE, OnColorChoiceChanged )
+
+	var laserColorButton = Hud_GetChild( contentPanel, "BtnLaserColorMenu" )
+	SetupSettingsButton( laserColorButton, "#HUD_LASER_SIGHT", "#HUD_LASER_SIGHT_DESC", $"rui/menu/settings/settings_hud" )
+	AddButtonEventHandler( laserColorButton, UIE_CHANGE, OnColorChoiceChanged )
+
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchWeaponAutoCycle" ), "#SETTING_WEAPON_AUTOCYCLE", "#SETTING_WEAPON_AUTOCYCLE_DESC", $"rui/menu/settings/settings_hud" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchDamageClosesMenu" ), "#SETTING_DAMAGE_CLOSES_DEATHBOX_MENU", "#SETTING_DAMAGE_CLOSES_DEATHBOX_MENU_DESC", $"rui/menu/settings/settings_hud" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchChainHeal" ), "#SETTING_CHAIN_HEAL", "#SETTING_CHAIN_HEAL_DESC", $"rui/menu/settings/settings_hud" )
+
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchAutoSprint" ), "#MENU_ALWAYS_SPRINT", "#SETTING_AUTOSPRINT_DESC", $"rui/menu/settings/settings_hud" )
+
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchLootPromptStyle" ), "#HUD_SETTING_LOOTPROMPTYSTYLE", "#HUD_SETTING_LOOTPROMPTYSTYLE_DESC", $"rui/menu/settings/settings_hud" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchShotButtonHints" ), "#HUD_SHOW_BUTTON_HINTS", "#HUD_SHOW_BUTTON_HINTS_DESC", $"rui/menu/settings/settings_hud" )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchShowObituary" ), "#HUD_SHOW_OBITUARY", "#HUD_SHOW_OBITUARY_DESC", $"rui/menu/settings/settings_hud" )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchRotateMinimap" ), "#HUD_ROTATE_MINIMAP", "#HUD_ROTATE_MINIMAP_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchWeaponAutoCycle" ), "#SETTING_WEAPON_AUTOCYCLE", "#SETTING_WEAPON_AUTOCYCLE_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchChainHeal" ), "#SETTING_CHAIN_HEAL", "#SETTING_CHAIN_HEAL_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchAutoSprint" ), "#SETTING_AUTOSPRINT", "#SETTING_AUTOSPRINT_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchPilotDamageIndicators" ), "#HUD_PILOT_DAMAGE_INDICATOR_STYLE", "#HUD_PILOT_DAMAGE_INDICATOR_STYLE_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchDamageClosesMenu" ), "#SETTING_DAMAGE_CLOSES_DEATHBOX_MENU", "#SETTING_DAMAGE_CLOSES_DEATHBOX_MENU_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchStreamerMode" ), "#HUD_STREAMER_MODE", "#HUD_STREAMER_MODE_DESC", $"rui/menu/settings/settings_hud" )
-	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchAnalytics" ), "#HUD_PIN_OPT_IN", "#HUD_PIN_OPT_IN_DESC", $"rui/menu/settings/settings_hud" )
-
-	Hud_SetVisible( Hud_GetChild( contentPanel, "AccessibilityHeader" ), IsAccessibilityAvailable() )
-	Hud_SetVisible( Hud_GetChild( contentPanel, "AccessibilityHeaderText" ), IsAccessibilityAvailable() )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchPingOpacity" ), "#HUD_SETTING_PINGOPACITY", "#HUD_SETTING_PINGOPACITY_DESC", $"rui/menu/settings/settings_hud" )
 
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchColorBlindMode" ), "#COLORBLIND_MODE", "#OPTIONS_MENU_COLORBLIND_TYPE_DESC", $"rui/menu/settings/settings_hud", true )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchSubtitles" ), "#SUBTITLES", "#OPTIONS_MENU_SUBTITLES_DESC", $"rui/menu/settings/settings_hud" )
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchSubtitlesSize" ), "#SUBTITLE_SIZE", "#OPTIONS_MENU_SUBTITLE_SIZE_DESC", $"rui/menu/settings/settings_hud" )
-
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchAccessibility" ), "#MENU_CHAT_ACCESSIBILITY", "#OPTIONS_MENU_ACCESSIBILITY_DESC", $"rui/menu/settings/settings_hud" )
 	Hud_SetVisible( Hud_GetChild( contentPanel, "SwchAccessibility" ), IsAccessibilityAvailable() )
-
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchChatSpeechToText" ), "#MENU_CHAT_SPEECH_TO_TEXT", "#OPTIONS_MENU_CHAT_SPEECH_TO_TEXT_DESC", $"rui/menu/settings/settings_hud" )
 	Hud_SetVisible( Hud_GetChild( contentPanel, "SwchChatSpeechToText" ), IsAccessibilityAvailable() )
 	#if PC_PROG
 		SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchChatMessages" ), "#MENU_CHAT_TEXT_TO_SPEECH", "#OPTIONS_MENU_CHAT_TEXT_TO_SPEECH_DESC", $"rui/menu/settings/settings_hud" )
 		Hud_SetVisible( Hud_GetChild( contentPanel, "SwitchChatMessages" ), IsAccessibilityAvailable() )
-	#endif //PC_PROG
+	#endif
 
-	var reticleColorButton = Hud_GetChild( contentPanel, "BtnAimColorMenu" )
-	SetupSettingsButton( reticleColorButton, "Reticle Color", "Choose the color of the reticle when aiming through a sight.", $"rui/menu/settings/settings_hud" )
-	AddButtonEventHandler( reticleColorButton, UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "AimColorOptionsMenu" ) ) )
-
-	var laserColorButton = Hud_GetChild( contentPanel, "BtnLaserColorMenu" )
-	SetupSettingsButton( laserColorButton, "#HUD_LASER_SIGHT", "#HUD_LASER_SIGHT_DESC", $"rui/menu/settings/settings_hud" )
-	AddButtonEventHandler( laserColorButton, UIE_CLICK, OpenLaserColorOptions )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchStreamerMode" ), "#HUD_STREAMER_MODE", "#HUD_STREAMER_MODE_DESC", $"rui/menu/settings/settings_hud" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwitchAnalytics" ), "#HUD_PIN_OPT_IN", "#HUD_PIN_OPT_IN_DESC", $"rui/menu/settings/settings_hud" )
 
 	AddPanelFooterOption( panel, LEFT, BUTTON_B, true, "#B_BUTTON_BACK", "#B_BUTTON_BACK" )
 	AddPanelFooterOption( panel, LEFT, BUTTON_BACK, true, "#BACKBUTTON_RESTORE_DEFAULTS", "#RESTORE_DEFAULTS", OpenConfirmRestoreHUDDefaultsDialog )
@@ -156,14 +152,46 @@ void function RestoreHUDDefaults()
 		SetConVarToDefault( "hudchat_visibility" )
 	#endif //PC_PROG
 
+	SyncColorChoices()
 	SaveSettingsConVars( file.conVarDataList )
 
 	EmitUISound( "menu_advocategift_open" )
 }
 
+void function SyncColorChoices()
+{
+	var content = Hud_GetChild( file.panel, "ContentPanel" )
+	file.syncingColors = true
+	Hud_SetDialogListSelectionIndex( Hud_GetChild( content, "BtnAimColorMenu" ), strip( GetConVarString( "reticle_color" ) ) == "" ? 0 : 1 )
+	Hud_SetDialogListSelectionIndex( Hud_GetChild( content, "BtnLaserColorMenu" ), strip( GetConVarString( "laserSightColor" ) ) == "" ? 0 : 1 )
+	file.syncingColors = false
+}
+
+void function OnColorChoiceChanged( var button )
+{
+	if ( file.syncingColors || GetActiveMenu() != GetMenu( "MiscMenu" ) )
+		return
+
+	bool laser = Hud_GetHudName( button ) == "BtnLaserColorMenu"
+	if ( Hud_GetDialogListSelectionIndex( button ) == 0 )
+	{
+		SetConVarToDefault( laser ? "laserSightColor" : "reticle_color" )
+		if ( !laser )
+			SetConVarToDefault( "reticle_color_mode" )
+	}
+	else if ( laser )
+	{
+		OpenLaserColorOptions( button )
+	}
+	else
+	{
+		AdvanceMenu( GetMenu( "AimColorOptionsMenu" ) )
+	}
+}
 
 void function OnHudOptionsPanel_Show( var panel )
 {
+	SyncColorChoices()
 	ScrollPanel_SetActive( panel, true )
 }
 

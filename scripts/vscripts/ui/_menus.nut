@@ -1623,6 +1623,9 @@ void function InitMenus()
 	AddMenu( "GamepadLayoutMenu", $"resource/ui/menus/gamepadlayout.menu", InitGamepadLayoutMenu )
 
 	#if PC_PROG
+		var audioTweakMenu = AddMenu( "AudioTweakMenu", $"resource/ui/menus/audio_tweak.menu", InitAudioTweakMenu, "#MENU_AUDIOTWEAK_HEADER" )
+		AddPanel( audioTweakMenu, "AudioTweakPanel", InitAudioTweakPanel )
+
 		var controlsADSPC = AddMenu( "ControlsAdvancedLookMenuPC", $"resource/ui/menus/controls_ads_pc.menu", InitADSControlsMenuPC, "#CONTROLS_ADVANCED_LOOK" )
 		AddPanel( controlsADSPC, "ADSControlsPanel", InitADSControlsPanelPC )
 	#endif

@@ -93,7 +93,7 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					SwchHoldToCrouch
-        navDown					SwchTriggerDeadzone
+        navDown					SwchVibration
         ConVar					"gamepad_toggle_ads"
         list
         {
@@ -103,7 +103,8 @@
 
         childGroupAlways        ChoiceButtonAlways
     }
-    SwchTriggerDeadzone
+
+    SwchVibration
     {
         ControlName				RuiButton
         InheritProperties		SwitchButton
@@ -112,7 +113,26 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					SwchToggleGamepadADS
-        navDown					SwchLookSensitivity
+        navDown					SwchTriggerDeadzone
+        ConVar					"joy_rumble"
+        list
+        {
+            "#SETTING_OFF"		0
+            "#SETTING_ON"		1
+        }
+
+        childGroupAlways        ChoiceButtonAlways
+    }
+    SwchTriggerDeadzone
+    {
+        ControlName				RuiButton
+        InheritProperties		SwitchButton
+        style					DialogListButton
+        pin_to_sibling			SwchVibration
+        pin_corner_to_sibling	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
+        navUp					SwchVibration
+        navDown					SldCursorVelocity
         ConVar					"gamepad_trigger_threshold"
         list
         {
@@ -133,7 +153,7 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
 
-        navDown					SwchTriggerDeadzone
+        navUp					SwchTriggerDeadzone
         navDown					SwchLookSensitivity
         minValue				1300.0
         maxValue				4300.0
@@ -170,7 +190,7 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					SldCursorVelocity
-        navDown					BtnLookSensitivityMenu
+        navDown					SwchLookSensitivityADS
         ConVar					"gamepad_aim_speed"
         list
         {
@@ -199,17 +219,6 @@
         labelText				"#CONTROLS_ADVANCED_LOOK_ENABLED"
         visible                 0
     }
-    BtnLookSensitivityMenu
-    {
-        ControlName				RuiButton
-        InheritProperties		SettingBasicButton
-
-        pin_to_sibling			SwchLookSensitivity
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-        navUp					SwchLookSensitivity
-        navDown					SwchLookAiming
-    }
     SwchLookSensitivityADS
     {
         ControlName				RuiButton
@@ -219,7 +228,7 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					SwchLookSensitivity
-        navDown					SwchLookAiming
+        navDown					BtnLookSensitivityMenu
         ConVar					"gamepad_aim_speed_ads_0"
         list
         {
@@ -236,9 +245,34 @@
 
         childGroupAlways        MultiChoiceButtonAlways
 
-        visible 0
+        visible 1
     }
     SwchLookSensitivityADS_AdvLabel
+    {
+        ControlName				Label
+        InheritProperties		AdvControlsLabel
+        pin_to_sibling			SwchLookSensitivityADS
+        pin_corner_to_sibling	CENTER
+        pin_to_sibling_corner	CENTER
+        xpos					0
+        ypos					0
+        font					DefaultBold_27_DropShadow
+        labelText				"#CONTROLS_ADVANCED_LOOK_ENABLED"
+        visible                 0
+    }
+
+    BtnLookSensitivityMenu
+    {
+        ControlName				RuiButton
+        InheritProperties		SettingBasicButton
+
+        pin_to_sibling			SwchLookSensitivityADS
+        pin_corner_to_sibling	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
+        navUp					SwchLookSensitivityADS
+        navDown					SwchLookAiming
+    }
+    BtnLookSensitivityMenu_AdvLabel
     {
         ControlName				Label
         InheritProperties		AdvControlsLabel
@@ -256,7 +290,7 @@
         ControlName				RuiButton
         InheritProperties		SwitchButton
         style					DialogListButton
-        pin_to_sibling			SwchLookSensitivityADS
+        pin_to_sibling			BtnLookSensitivityMenu
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					BtnLookSensitivityMenu
@@ -347,7 +381,7 @@
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
         navUp					SwchMoveDeadzone
-        navDown					SwchVibration
+        navDown					BtnControllerOpenAdvancedMenu
         ConVar					"joy_inverty"
         list
         {
@@ -357,34 +391,15 @@
 
         childGroupAlways        ChoiceButtonAlways
     }
-    SwchVibration
-    {
-        ControlName				RuiButton
-        InheritProperties		SwitchButton
-        style					DialogListButton
-        pin_to_sibling			SwchLookInvert
-        pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	BOTTOM_LEFT
-        navUp					SwchLookInvert
-        navDown					BtnControllerOpenAdvancedMenu
-        ConVar					"joy_rumble"
-        list
-        {
-            "#SETTING_OFF"		0
-            "#SETTING_ON"		1
-        }
-
-        childGroupAlways        ChoiceButtonAlways
-    }
 
     BtnControllerOpenAdvancedMenu
     {
         ControlName				RuiButton
         InheritProperties		SettingBasicButton
-        pin_to_sibling			SwchVibration
+        pin_to_sibling			SwchLookInvert
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
-        navUp					SwchVibration
+        navUp					SwchLookInvert
         visible                 1
     }
 
@@ -401,7 +416,7 @@
 
         pin_to_sibling			BtnControllerOpenAdvancedMenu
         pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
 	}
 
 //    LblAdvControllerOff

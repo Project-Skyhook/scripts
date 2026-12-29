@@ -26,7 +26,25 @@ resource/ui/menus/postgame.menu
             zpos                  450
             visible               0
             enabled               0
-            rui                   "ui/mastery_weapon_celebration.rpak"
+            rui                   "ui/basic_image.rpak"
+        }
+
+        MasteryCelebrationText
+        {
+            ControlName           Label
+            xpos                  c-520
+            ypos                  c-52
+            wide                  1040
+            tall                  104
+            zpos                  450
+            visible               0
+            enabled               1
+            labelText             ""
+            textAlignment         center
+            font                  DefaultBold_36
+            fgcolor_override      "251 179 68 255"
+            bgcolor_override      "14 22 34 240"
+            paintbackground       1
         }
 
         ScreenFrame

@@ -158,23 +158,9 @@ void function ScrollPanel_InitPanel( var panel )
 
 	data.paddingVert = ContentScaledYAsInt( data.paddingVert )
 
-	int panelWidth  = Hud_GetWidth( panel )
-	int panelHeight = Hud_GetHeight( panel )
-
 	data.contentPanel = Hud_GetChild( panel, "ContentPanel" )
 
-	if ( Hud_HasChild( data.contentPanel, "PanelBottom" ) )
-	{
-		var contentBottomElement = Hud_GetChild( data.contentPanel, "PanelBottom" )
-		UIPos uiPos = REPLACEHud_GetParentRelativePos( contentBottomElement )
-		printt( "AbsY", uiPos.x, uiPos.y )
-		if ( uiPos.y > 0 )
-			Hud_SetHeight( data.contentPanel, uiPos.y )
-	}
-
-	data.contentHeight = Hud_GetHeight( data.contentPanel )
-
-	data.panelHeight = panelHeight
+	MeasureScrollPanel( data )
 
 	data.panelSize = REPLACEHud_GetSize( panel )
 	data.panelAbsPos = REPLACEHud_GetAbsPos( panel )
@@ -362,10 +348,26 @@ ScrollPanelData function GetDataForPanel( var panel )
 }
 
 
+void function MeasureScrollPanel( ScrollPanelData data )
+{
+	if ( Hud_HasChild( data.contentPanel, "PanelBottom" ) )
+	{
+		var bottom = Hud_GetChild( data.contentPanel, "PanelBottom" )
+		UIPos pos = REPLACEHud_GetParentRelativePos( bottom )
+		if ( pos.y > 0 )
+			Hud_SetHeight( data.contentPanel, pos.y )
+	}
+
+	data.contentHeight = Hud_GetHeight( data.contentPanel )
+	data.panelHeight = Hud_GetHeight( data.panel )
+}
+
+
 void function ScrollPanel_Refresh( var panel )
 {
 	ScrollPanelData data = GetDataForPanel( panel )
 
+	MeasureScrollPanel( data )
 	UpdatePanelElements( data, true )
 }
 

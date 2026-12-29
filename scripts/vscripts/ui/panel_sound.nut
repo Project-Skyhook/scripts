@@ -1,4 +1,8 @@
 global function InitSoundPanel
+#if PC_PROG
+global function InitAudioTweakMenu
+global function InitAudioTweakPanel
+#endif
 global function RestoreSoundDefaults
 global function SoundPanel_GetConVarData
 
@@ -45,10 +49,17 @@ void function InitSoundPanel( var panel )
 
 	file.miles_language = GetConVarString( "miles_language" )
 
-	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldDialogueVolume" ), "#MENU_DIALOGUE_VOLUME_CLASSIC", "#OPTIONS_MENU_DIALOGUE_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
-	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldSFXVolume" ), "#MENU_SFX_VOLUME_CLASSIC", "#OPTIONS_MENU_SFX_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
-	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldMusicVolume" ), "#MENU_MUSIC_VOLUME_CLASSIC", "#OPTIONS_MENU_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
-	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldLobbyMusicVolume" ), "#MENU_LOBBY_MUSIC_VOLUME", "#OPTIONS_MENU_LOBBY_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	#if PC_PROG
+		var tweakButton = Hud_GetChild( contentPanel, "BtnOpenAudioTweak" )
+		SetupSettingsButton( tweakButton, "#OPTIONS_MENU_AUDIOTWEAK_OPEN", "#OPTIONS_MENU_AUDIOTWEAK_OPEN_DESC", $"rui/menu/settings/settings_audio" )
+		AddButtonEventHandler( tweakButton, UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "AudioTweakMenu" ) ) )
+	#else
+		SetupSettingsSlider( Hud_GetChild( contentPanel, "SldDialogueVolume" ), "#MENU_DIALOGUE_VOLUME_CLASSIC", "#OPTIONS_MENU_DIALOGUE_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+		SetupSettingsSlider( Hud_GetChild( contentPanel, "SldSFXVolume" ), "#MENU_SFX_VOLUME_CLASSIC", "#OPTIONS_MENU_SFX_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+		SetupSettingsSlider( Hud_GetChild( contentPanel, "SldMusicVolume" ), "#MENU_MUSIC_VOLUME_CLASSIC", "#OPTIONS_MENU_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+		SetupSettingsSlider( Hud_GetChild( contentPanel, "SldLobbyMusicVolume" ), "#MENU_LOBBY_MUSIC_VOLUME", "#OPTIONS_MENU_LOBBY_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	#endif
+
 	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchChatSpeechToText" ), "#MENU_CHAT_SPEECH_TO_TEXT", "#OPTIONS_MENU_CHAT_SPEECH_TO_TEXT_DESC", $"rui/menu/settings/settings_audio" )
 	Hud_SetVisible( Hud_GetChild( contentPanel, "SwchChatSpeechToText" ), IsAccessibilityAvailable() )
 	#if PC_PROG
@@ -65,7 +76,6 @@ void function InitSoundPanel( var panel )
 		var slider = Hud_GetChild( contentPanel, "SldVoiceChatVolume" )
 		SetupSettingsSlider( slider, "#VOICE_CHAT_VOLUME", "#OPTIONS_MENU_VOICE_CHAT_DESC", $"rui/menu/settings/settings_audio" )
 		AddButtonEventHandler( slider, UIE_CHANGE, OnVoiceChatVolumeSettingChanged )
-		SetupSettingsButton( Hud_GetChild( contentPanel, "SwchSoundWithoutFocus" ), "#SOUND_WITHOUT_FOCUS", "#OPTIONS_MENU_SOUND_WITHOUT_FOCUS", $"rui/menu/settings/settings_audio" )
 		SetupSettingsButton( Hud_GetChild( contentPanel, "SwchSpeakerConfig" ), "#WINDOWS_AUDIO_CONFIGURATION", "", $"rui/menu/settings/settings_audio" )
 	#elseif(CONSOLE_PROG)
 		var button = Hud_GetChild( contentPanel, "SwchMuteVoiceChat" )
@@ -95,12 +105,55 @@ void function InitSoundPanel( var panel )
 }
 
 
+#if PC_PROG
+void function InitAudioTweakMenu( var menu )
+{
+	AddMenuEventHandler( menu, eUIEvent.MENU_OPEN, OnAudioTweakOpen )
+	AddMenuEventHandler( menu, eUIEvent.MENU_CLOSE, OnAudioTweakClose )
+}
+
+
+void function InitAudioTweakPanel( var panel )
+{
+	var contentPanel = Hud_GetChild( panel, "ContentPanel" )
+	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldDialogueVolume" ), "#MENU_DIALOGUE_VOLUME_CLASSIC", "#OPTIONS_MENU_DIALOGUE_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldSFXVolume" ), "#MENU_SFX_VOLUME_CLASSIC", "#OPTIONS_MENU_SFX_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldMusicVolume" ), "#MENU_MUSIC_VOLUME_CLASSIC", "#OPTIONS_MENU_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	SetupSettingsSlider( Hud_GetChild( contentPanel, "SldLobbyMusicVolume" ), "#MENU_LOBBY_MUSIC_VOLUME", "#OPTIONS_MENU_LOBBY_MUSIC_VOLUME_DESC", $"rui/menu/settings/settings_audio" )
+	SetupSettingsButton( Hud_GetChild( contentPanel, "SwchSoundWithoutFocus" ), "#SOUND_WITHOUT_FOCUS", "#OPTIONS_MENU_SOUND_WITHOUT_FOCUS", $"rui/menu/settings/settings_audio" )
+
+	AddPanelFooterOption( panel, LEFT, BUTTON_B, true, "#B_BUTTON_BACK", "#B_BUTTON_BACK" )
+	AddPanelFooterOption( panel, LEFT, -1, false, "#FOOTER_CHOICE_HINT", "" )
+}
+
+
+void function OnAudioTweakOpen()
+{
+	SetBlurEnabled( true )
+	ShowPanel( Hud_GetChild( GetMenu( "AudioTweakMenu" ), "AudioTweakPanel" ) )
+}
+
+
+void function OnAudioTweakClose()
+{
+	HidePanel( Hud_GetChild( GetMenu( "AudioTweakMenu" ), "AudioTweakPanel" ) )
+	SavePlayerSettings()
+}
+#endif
+
+
 void function OnSoundPanel_Show( var panel )
 {
 	ScrollPanel_SetActive( panel, true )
-	Hud_SetEnabled( file.audioLanguageButton, IsAudioLanguageChangeAllowed() )
+	bool canChangeLanguage = IsAudioLanguageChangeAllowed()
+	Hud_SetEnabled( file.audioLanguageButton, canChangeLanguage )
 
 	#if PC_PROG
+	var master = Hud_GetChild( file.contentPanel, "SldMasterVolume" )
+	var advanced = Hud_GetChild( file.contentPanel, "BtnOpenAudioTweak" )
+	Hud_SetNavDown( master, canChangeLanguage ? file.audioLanguageButton : advanced )
+	Hud_SetNavUp( advanced, canChangeLanguage ? file.audioLanguageButton : master )
+
 	OnVoiceChatVolumeSettingChanged( panel )
 	thread UpdateVoiceMeter()
 	#endif

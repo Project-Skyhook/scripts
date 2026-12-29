@@ -155,8 +155,7 @@
         InheritProperties		SubheaderBackgroundWide
         xpos					0
         ypos					6
-        pin_to_sibling			SwchColorBlindMode
-        //pin_to_sibling			SldFOV
+        pin_to_sibling			SwchSprintCameraSmoothing
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
     }
@@ -496,7 +495,7 @@
 
         pin_to_sibling			SwchRagdolls
         pin_corner_to_sibling	TOP_LEFT
-        pin_to_sibling_corner	TOP_LEFT
+        pin_to_sibling_corner	BOTTOM_LEFT
 	}
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

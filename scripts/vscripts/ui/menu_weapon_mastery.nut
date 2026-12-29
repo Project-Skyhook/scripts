@@ -16,6 +16,12 @@ struct
 void function InitWeaponMasteryMenu( var menu )
 {
 	file.menu = menu
+	for ( int i = 0; i < 5; i++ )
+	{
+		var emblem = Hud_GetChild( menu, "Emblem" + i )
+		if ( !Hud_SetRuiVariant( emblem, "ui/mastery_weapon_trial_icon", [] ) )
+			RuiSetImage( Hud_GetRui( emblem ), "basicImage", $"rui/menu/buttons/battlepass/badge" )
+	}
 	AddMenuEventHandler( menu, eUIEvent.MENU_SHOW, ShowMastery )
 	AddMenuEventHandler( menu, eUIEvent.MENU_NAVIGATE_BACK, MasteryBack )
 	AddMenuFooterOption( menu, LEFT, BUTTON_B, true, "#B_BUTTON_BACK", "#B_BUTTON_BACK" )
@@ -163,7 +169,8 @@ void function DrawMastery()
 	string progress = cost == 0 ? "MAX" : format( "%d / %d XP", current, cost )
 	var mastered = Hud_GetChild( file.menu, "Mastered" )
 	Hud_SetVisible( mastered, Mastery_Complete( def, stats ) )
-	RuiSetImage( Hud_GetRui( mastered ), "basicImage", $"rui/menu/mastery/weaponmastery_trial_master_icon_small" )
+	asset badge = $"rui/menu/mastery/weaponmastery_trial_master_icon_small"
+	RuiSetImage( Hud_GetRui( mastered ), "basicImage", RuiImageExists( badge ) ? badge : $"rui/menu/buttons/battlepass/badge" )
 	Label( "WeaponTitle", format( "%03d     %s", level, GunTitle( def ).toupper() ) )
 	Label( "XP", format( "%s      +%d XP", progress, stats.earned ) )
 	ProgressBar( "Level", cost > 0 ? float( current ) / float( cost ) : 1.0 )
@@ -233,7 +240,10 @@ void function DrawMastery()
 		if ( file.page != 2 && !done )
 		{
 			bool showLock = locked || file.page == 1
-			RuiSetImage( Hud_GetRui( mark ), "basicImage", showLock ? $"rui/menu/mastery/mastery_lock_large" : $"rui/menu/mastery/weaponmastery_trial_icon" )
+			asset icon = showLock ? $"rui/menu/mastery/mastery_lock_large" : $"rui/menu/mastery/weaponmastery_trial_icon"
+			if ( !RuiImageExists( icon ) )
+				icon = showLock ? $"rui/menu/buttons/lock" : $"rui/hud/gametype_icons/obj_foreground_diamond"
+			RuiSetImage( Hud_GetRui( mark ), "basicImage", icon )
 		}
 		Label( "Index" + i, file.page == 2 || preview ? "" : string( required ) )
 		Label( "Title" + i, title.toupper() )

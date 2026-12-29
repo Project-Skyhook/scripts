@@ -25,7 +25,7 @@
 
         ypos                    0
 
-        navDown					SldMouseSensitivityZoomed
+        navDown					BtnLookSensitivityMenu
 		
         minValue				0.200000
         maxValue				20.000000
@@ -104,7 +104,7 @@
         pin_to_sibling			BtnLookSensitivityMenu
         pin_corner_to_sibling	TOP_LEFT
         pin_to_sibling_corner	BOTTOM_LEFT
-        navUp					SldMouseSensitivityZoomed
+        navUp					BtnLookSensitivityMenu
         navDown					SwchMouseInvertY
         ConVar 					"m_acceleration"
         TextInsetWidth          120
@@ -149,7 +149,7 @@
         pin_corner_to_sibling   TOP_LEFT
         pin_to_sibling_corner   BOTTOM_LEFT
         navUp                   SwchMouseInvertY
-        navDown                 BtnGamepadLayout
+
         ConVar                  "chroma_enable"
 
         list
@@ -168,7 +168,7 @@
         ControlName				RuiPanel
 
         wide					1040
-        tall					480
+        tall					384
 
         zpos                    0
         visible					1
@@ -195,7 +195,7 @@
         ypos					32
         zpos					100
         wide					1040
-        tall					480
+        tall					384
         autoResize				0
         pinCorner				0
         visible					1
@@ -219,7 +219,7 @@
         ypos                    0
         zpos                    101
         wide                    1040
-        tall                    480
+        tall                    384
 
         pin_to_sibling			listpanel_keybindlist
         pin_corner_to_sibling	CENTER

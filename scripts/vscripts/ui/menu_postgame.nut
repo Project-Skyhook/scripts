@@ -40,6 +40,8 @@ struct
 
 	var continueButton
 
+	var masteryCelebration
+	bool hasMasteryAnimation
 	var combinedCard
 	var decorationRui
 	var menuHeaderRui
@@ -59,6 +61,11 @@ void function InitPostGameMenu( var newMenuArg )
 
 	file.menu = GetMenu( "PostGameMenu" )
 	var menu = file.menu
+
+	file.masteryCelebration = Hud_GetChild( menu, "MasteryCelebration" )
+	file.hasMasteryAnimation = Hud_SetRuiVariant( file.masteryCelebration, "ui/mastery_weapon_celebration", [] )
+	if ( !file.hasMasteryAnimation )
+		file.masteryCelebration = Hud_GetChild( menu, "MasteryCelebrationText" )
 
 	file.combinedCard = Hud_GetChild( menu, "CombinedCard" )
 	file.menuHeaderRui = Hud_GetRui( Hud_GetChild( menu, "MenuHeader" ) )
@@ -245,18 +252,27 @@ void function UpdatePostGameSummaryDisplayData()
 void function ShowMasteryCelebrations()
 {
 	array<string> tokens = split( SkyhookStats_GetLoadoutSlot( "mastery.celebrations" ), "," )
-	var panel = Hud_GetChild( file.menu, "MasteryCelebration" )
+	var panel = file.masteryCelebration
 	foreach ( def in Mastery_Weapons() )
 	{
 		if ( !tokens.contains( def.token ) )
 			continue
 
 		MasteryProgress stats = Mastery_Decode( SkyhookStats_GetLoadoutSlot( "mastery." + def.classname ) )
-		var rui = Hud_GetRui( panel )
-		RuiSetImage( rui, "weaponIcon", GetWeaponInfoFileKeyFieldAsset_Global( def.classname, "hud_icon" ) )
-		RuiSetString( rui, "weaponName", Localize( GetWeaponInfoFileKeyField_GlobalString( def.classname, "shortprintname" ) ) )
-		RuiSetString( rui, "weaponLevel", string( Mastery_Level( stats.xp ) ) )
-		RuiSetFloat( rui, "startTime", Time() )
+		string weaponName = Localize( GetWeaponInfoFileKeyField_GlobalString( def.classname, "shortprintname" ) )
+		string level = string( Mastery_Level( stats.xp ) )
+		if ( file.hasMasteryAnimation )
+		{
+			var rui = Hud_GetRui( panel )
+			RuiSetImage( rui, "weaponIcon", GetWeaponInfoFileKeyFieldAsset_Global( def.classname, "hud_icon" ) )
+			RuiSetString( rui, "weaponName", weaponName )
+			RuiSetString( rui, "weaponLevel", level )
+			RuiSetFloat( rui, "startTime", Time() )
+		}
+		else
+		{
+			Hud_SetText( panel, format( "%s    /    %s    /    %s", Localize( "#MASTERY_TITLE" ), weaponName, Localize( "#EOG_XP_BAR_LEVEL", level ) ) )
+		}
 		Hud_Show( panel )
 		if ( !SkippableWait( 3.0 ) )
 			break
@@ -824,7 +840,7 @@ void function OnShowPostGameMenu()
 
 void function OnHidePostGameMenu()
 {
-	Hud_Hide( Hud_GetChild( file.menu, "MasteryCelebration" ) )
+	Hud_Hide( file.masteryCelebration )
 	Signal( uiGlobal.signalDummy, "PGDisplay" )
 
 	PostGame_ClearDisplay()

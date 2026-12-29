@@ -23,7 +23,7 @@
             zpos                  0
             visible               1
             enabled               0
-            rui                   "ui/mastery_arrows_bg.rpak"
+            rui                   "ui/basic_image.rpak"
         }
 
     MasteryButton

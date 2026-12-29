@@ -50,33 +50,35 @@ void function InitSettingsPanel( var panel )
 	file.panel = panel
 	file.detailsPanel = Hud_GetChild( panel, "DetailsPanel" )
 
+	SetTabBanner( panel, Localize( "#SETTINGS" ).toupper(), $"rui/menu/season/emblem" )
 	SetTabRightSound( panel, "UI_Menu_SettingsTab_Select" )
 	SetTabLeftSound( panel, "UI_Menu_SettingsTab_Select" )
 
 	AddPanelFooterOption( panel, LEFT, BUTTON_B, true, "#B_BUTTON_CLOSE", "#CLOSE" )
 
 	{
-		AddTab( panel, Hud_GetChild( panel, "HudOptionsPanel" ), "#HUD" )
+		SetTabBaseWidth( AddTab( panel, Hud_GetChild( panel, "HudOptionsPanel" ), "#HUD" ), 214 )
 		AddPanelEventHandler( Hud_GetChild( panel, "HudOptionsPanel" ), eUIEvent.PANEL_SHOW, OnSettingsTab_Show )
 		file.panelDefaultImages.append( $"rui/menu/settings/settings_hud" )
 	}
 
 	#if PC_PROG
 		{
-			AddTab( panel, Hud_GetChild( panel, "ControlsPCPanelContainer" ), "#MOUSE_KEYBOARD" )
+			SetTabBaseWidth( AddTab( panel, Hud_GetChild( panel, "ControlsPCPanelContainer" ), "#MOUSE_KEYBOARD" ), 330 )
 			AddPanelEventHandler( Hud_GetChild( panel, "ControlsPCPanelContainer" ), eUIEvent.PANEL_SHOW, OnSettingsTab_Show )
 			file.panelDefaultImages.append( $"rui/menu/settings/settings_pc" )
 		}
 	#endif
 
 	{
-		AddTab( panel, Hud_GetChild( panel, "ControlsGamepadPanel" ), "#CONTROLLER" )
+		SetTabBaseWidth( AddTab( panel, Hud_GetChild( panel, "ControlsGamepadPanel" ), "#CONTROLLER" ), 250 )
 		AddPanelEventHandler( Hud_GetChild( panel, "ControlsGamepadPanel" ), eUIEvent.PANEL_SHOW, OnSettingsTab_Show )
 		file.panelDefaultImages.append( $"rui/menu/settings/settings_gamepad" )
 	}
 
 	{
 		TabDef tabDef = AddTab( panel, Hud_GetChild( panel, "VideoPanelContainer" ), "#VIDEO" )
+		SetTabBaseWidth( tabDef, 160 )
 		tabDef.canNavigateFunc = bool function( var panel, int desiredTabIndex )
 		{
 			return OnVideoMenu_CanNavigateAway( panel, desiredTabIndex )
@@ -87,7 +89,7 @@ void function InitSettingsPanel( var panel )
 	}
 
 	{
-		AddTab( panel, Hud_GetChild( panel, "SoundPanel" ), "#AUDIO" )
+		SetTabBaseWidth( AddTab( panel, Hud_GetChild( panel, "SoundPanel" ), "#AUDIO" ), 160 )
 		AddPanelEventHandler( Hud_GetChild( panel, "SoundPanel" ), eUIEvent.PANEL_SHOW, OnSettingsTab_Show )
 		file.panelDefaultImages.append( $"rui/menu/settings/settings_audio" )
 	}
@@ -109,11 +111,27 @@ void function OnSettingsPanel_Show( var panel )
 }
 
 
+void function RefreshSettingsLayout( var panel )
+{
+	WaitFrame()
+	if ( !IsTabPanelActive( panel ) )
+		return
+
+	ScrollPanel_Refresh( panel )
+	var focused = GetFocus()
+	if ( focused != null && focused in file.buttonTitles )
+		DisplaySettingInfoForButton( focused, Hud_GetRui( file.detailsPanel ) )
+}
+
+
 void function OnSettingsTab_Show( var panel )
 {
+	thread RefreshSettingsLayout( panel )
+
 	TabData tabData = GetTabDataForPanel( file.panel )
 
 	var rui = Hud_GetRui( Settings_GetDetailPanel( panel ) )
+	RuiSetBool( rui, "showCbInfo", false )
 	RuiSetArg( rui, "headerText", "" )
 	RuiSetArg( rui, "selectionText", "" )
 	RuiSetArg( rui, "descText", "" )
