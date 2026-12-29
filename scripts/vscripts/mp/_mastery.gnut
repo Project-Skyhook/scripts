@@ -217,8 +217,9 @@ void function OnRespawn( entity p )
 
 void function OnPickup( entity player, entity loot, string ref, bool willDestroy )
 {
-	if ( ref == "mp_weapon_semipistol" || ref == "mp_weapon_shotgun_pistol" )
-		Mastery_Event( player, ref )
+	string name = Mastery_Class( ref )
+	if ( name == "mp_weapon_semipistol" || name == "mp_weapon_shotgun_pistol" )
+		Mastery_Event( player, name )
 }
 
 void function OnAirdrop( entity drop, entity p )
@@ -644,7 +645,7 @@ bool function HasPair( entity p, string classname )
 {
 	int count = 0
 	foreach ( gun in p.GetMainWeapons() )
-		if ( IsValid( gun ) && gun.GetWeaponClassName() == classname )
+		if ( IsValid( gun ) && Mastery_Class( gun.GetWeaponClassName() ) == classname )
 			count++
 	return count >= 2
 }
@@ -660,7 +661,7 @@ bool function DoubleDown( Gun gun, entity victim, bool condition, float seconds 
 bool function OpponentHas( entity victim, string classname )
 {
 	entity other = victim.GetActiveWeapon( eActiveInventorySlot.mainHand )
-	return IsValid( other ) && other.GetWeaponClassName() == classname
+	return IsValid( other ) && Mastery_Class( other.GetWeaponClassName() ) == classname
 }
 
 void function Mastery_Down( entity victim, entity p, var info )

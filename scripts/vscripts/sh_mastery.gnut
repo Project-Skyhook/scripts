@@ -89,7 +89,15 @@ array<MasteryWeapon> function Mastery_Weapons()
 	AddWeapon( "mp_weapon_sentinel", "SENTINEL", 6, [20, 20, 15, 10, 3], ["SAID01990458146", "SAID01729141838", "SAID01990458146", "SAID02019647868", "SAID00803888444", "SAID01222444869"], "sentinel", 24 )
 	AddWeapon( "mp_weapon_defender", "CHARGE_RIFLE", 6, [25, 20, 10, 5, 3], ["SAID00897165922", "SAID01759048727", "SAID00897165922", "SAID00584839989", "SAID01644501897", "SAID01647949195"], "chargerifle", 21 )
 	AddWeapon( "mp_weapon_sniper", "SNIPER", 6, [20, 10, 10, 5, 3], ["SAID01539219522", "SAID01644055920", "SAID01539219522", "SAID01028193488", "SAID01686155279", "SAID01643285343"], "kraber", 22 )
+	// Alternate weapon entities share the original weapon's trials and saved progress.
 	file.aliases["mp_weapon_car_light"] <- "mp_weapon_car"
+	file.aliases["mp_weapon_semipistol_akimbo"] <- "mp_weapon_semipistol"
+	file.aliases["mp_weapon_wingman_akimbo"] <- "mp_weapon_wingman"
+	file.aliases["mp_weapon_shotgun_pistol_akimbo"] <- "mp_weapon_shotgun_pistol"
+	file.aliases["mp_weapon_autopistol_fusion"] <- "mp_weapon_autopistol"
+	file.aliases["mp_weapon_defender_sustained"] <- "mp_weapon_defender"
+	foreach ( string ammo in ["light", "heavy", "energy", "sniper"] )
+		file.aliases["mp_weapon_shotgun_pistol_" + ammo] <- "mp_weapon_shotgun_pistol"
 	return file.weapons
 }
 
