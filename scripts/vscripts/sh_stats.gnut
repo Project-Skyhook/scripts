@@ -1888,7 +1888,9 @@ StatCalcFuncInfo function SetupGetAccountLevelForStat( StatEntry calcEntry, arra
 	StatCalcFuncInfo info
 
 	info.calcFunc_Int = (int function ( entity player, array<StatEntry> sourceEntries, int when ) {
-		int xpProgress   = GetPlayerAccountXPProgress( ToEHI( player ) )
+		int xpProgress   = ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
+			? GetPlayerAccountXPPreviousProgress( ToEHI( player ) )
+			: GetPlayerAccountXPProgress( ToEHI( player ) )
 		int accountLevel = GetAccountLevelForXP( xpProgress )
 		return minint( accountLevel, 100 )
 	})
