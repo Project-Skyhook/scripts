@@ -1,4 +1,9 @@
 global function SURVIVAL_Loot_All_InitShared
+global function RegisterCustomLootDataTable
+global function RegisterScriptedAttachment
+global function GetLockedSetFromName
+global function GetBaseWeaponRef
+global function WeaponLootRefIsLockedSet
 
 global function SURVIVAL_Loot_GetLootDataTable
 global function SURVIVAL_Loot_GetLootDataByIndex
@@ -38,6 +43,27 @@ global enum eLootTier
 
 	_count
 }
+
+// Weapon tier sets. The set is part of the loot ref, for example mp_weapon_r97_blueset.
+global enum eWeaponLockedSet
+{
+	INVALID,
+	WHITESET,
+	BLUESET,
+	PURPLESET,
+	GOLD
+}
+
+global const string WEAPON_LOCKEDSET_MOD_WHITESET = "whiteset"
+global const string WEAPON_LOCKEDSET_MOD_BLUESET = "blueset"
+global const string WEAPON_LOCKEDSET_MOD_PURPLESET = "purpleset"
+global const string WEAPON_LOCKEDSET_MOD_GOLD = "gold"
+global const string WEAPON_LOCKEDSET_MOD_CRATE = "crate"
+
+global const string WEAPON_LOCKEDSET_SUFFIX_WHITESET = "_whiteset"
+global const string WEAPON_LOCKEDSET_SUFFIX_BLUESET = "_blueset"
+global const string WEAPON_LOCKEDSET_SUFFIX_PURPLESET = "_purpleset"
+global const string WEAPON_LOCKEDSET_SUFFIX_GOLD = "_gold"
 
 global struct CustomHopupData
 {
@@ -111,6 +137,8 @@ global enum eLootType
 		DATAKNIFE
 	#endif
 	RESOURCE
+	GADGET
+	EVO_PICKUP
 
 	_count
 }
@@ -153,6 +181,9 @@ global struct OverrideDeathBoxRUI_NetworkOptimizedStruct
 
 struct
 {
+	array<asset>              registeredLootDataTables
+	array<CustomHopupData>    scriptedAttachments
+
 	table< string, LootData > lootData
 	array<string>             lootIndexToString
 	bool                      initialized
@@ -227,27 +258,196 @@ float function GetLootTableFloat( string ref, var datatable, int rowIndex, strin
 
 	// Need these here so they get included in bulids
 
+int function GetLockedSetFromName( string ref )
+{
+	array<string> parts = split( ref, "_" )
+	if ( parts.len() == 0 )
+		return eWeaponLockedSet.INVALID
+
+	switch ( parts[ parts.len() - 1 ] )
+	{
+		case WEAPON_LOCKEDSET_MOD_WHITESET:
+			return eWeaponLockedSet.WHITESET
+		case WEAPON_LOCKEDSET_MOD_BLUESET:
+			return eWeaponLockedSet.BLUESET
+		case WEAPON_LOCKEDSET_MOD_PURPLESET:
+			return eWeaponLockedSet.PURPLESET
+	}
+
+	return eWeaponLockedSet.INVALID
+}
+
+string function GetBaseWeaponRef( string weaponRef )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( weaponRef ) )
+		return weaponRef
+
+	string baseWeapon = SURVIVAL_Loot_GetLootDataByRef( weaponRef ).baseWeapon
+	return baseWeapon != "" ? baseWeapon : weaponRef
+}
+
+bool function WeaponLootRefIsLockedSet( string ref )
+{
+	if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+		return false
+
+	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
+	return data.lootType == eLootType.MAINWEAPON && data.baseWeapon != "" && data.baseWeapon != ref
+}
+
 void function SURVIVAL_Loot_All_InitShared()
 {
-	#if(!UI)
-		//
-	#endif
-	var dt = GetDataTable( $"datatable/survival_loot.rpak" )
+	file.initialized = false
 	file.lootIndexToString.clear()
 	file.lootData.clear()
-
-	var attachmentTable = GetDataTable( $"datatable/survival_weapon_mods.rpak" )
 
 	file.disabledRefs.clear()
 	string disabledRefs = GetCurrentPlaylistVarString( "survival_disabled_loot", " " )
 	file.disabledRefs = split( disabledRefs, " " )
 
-	array<string> icons = []
+	// Shield cores replace every other body shield.
+	if ( UpgradeCore_IsEnabled() )
+		file.disabledRefs.extend( split( UPGRADE_CORE_REPLACED_ARMOR, " " ) )
+	else
+		file.disabledRefs.extend( [ "mp_pickup_xp_cache", "mp_pickup_xp_cache_large", "mp_pickup_xp_cache_dynamic" ] )
+
+	// All loot is registered in every mode. The modes only decide what may spawn.
+
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( $"datatable/survival_loot.rpak" ), false )
+
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( UPGRADE_CORE_LOOT_DATATABLE ), true )
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( GADGET_LOOT_DATATABLE ), true )
+
+	if ( GadgetSlot_IsEnabled() )
+	{
+		#if SERVER || CLIENT
+			GadgetSlot_AddToLootPools()
+		#endif
+	}
+	else
+	{
+		file.disabledRefs.extend( split( GADGET_LOOT_REFS + " " + COPYCAT_KIT_REFS, " " ) )
+	}
+
+	SURVIVAL_Loot_RegFromDataTable( GetDataTable( SNIPER_AMMO_LOOT_DATATABLE ), true )
+	#if SERVER || CLIENT
+		SniperAmmo_AddToLootPools()
+		if ( UpgradeCore_IsEnabled() )
+		{
+			AddCustomItemToLootPool( "mp_pickup_xp_cache", "loot_roller_contents_rare", 4.0 )
+			AddCustomItemToLootPool( "mp_pickup_xp_cache_large", "tick_epic_items", 6.0 )
+			AddCustomItemToLootPool( "mp_pickup_xp_cache_dynamic", "data_knife_vault", 5.0 )
+			foreach ( group in [ "care_package_1_l", "care_package_2_l", "care_package_3_l" ] )
+				AddCustomItemToLootPool( "mp_pickup_xp_cache_dynamic", group, 3.0 )
+		}
+	#endif
+
+	foreach ( asset datatable in ADDED_WEAPON_LOOT_DATATABLES )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
+
+	// Datatables registered by mods in ModPreInit
+	foreach ( asset datatable in file.registeredLootDataTables )
+	{
+		printt( "[Loot] Loading mod datatable:", datatable )
+		SURVIVAL_Loot_RegFromDataTable( GetDataTable( datatable ), true )
+	}
+
+	RegisterCustomWeapons()
+
+	#if(UI)
+		RegisterSignal( "GatherFriendInfo" )
+		RegisterSignal( "GatheredEnoughFriendInfo" )
+		SURVIVAL_UIInit_Override_DeathBox_RUI()
+	#endif
+
+	// Attachments registered by mods in ModPreInit
+	foreach ( CustomHopupData attachment in file.scriptedAttachments )
+	{
+		for ( int i = file.customHopups.len() - 1; i >= 0; i-- )
+		{
+			if ( file.customHopups[i].className == attachment.className )
+				file.customHopups.remove( i )
+		}
+
+		CreateCustomHopup( attachment )
+		#if SERVER || CLIENT
+			PrecacheModel( attachment.model )
+		#endif
+	}
+
+	// Newcastle borrows a tier-zero shield during a revive if the equipment slot is empty.
+	LootData reviveShield = clone file.lootData[ "incapshield_pickup_lv1" ]
+	reviveShield.ref = "incapshield_pickup_lv0"
+	reviveShield.baseWeapon = reviveShield.ref
+	reviveShield.tier = 0
+	reviveShield.minInWorld = -1.0
+	reviveShield.desc = ""
+	#if SERVER || CLIENT
+		reviveShield.pingCommsAction = eCommsAction.BLANK
+	#endif
+	reviveShield.index = file.lootIndexToString.len()
+	file.lootIndexToString.append( reviveShield.ref )
+	file.lootData[ reviveShield.ref ] <- reviveShield
+	file.disabledRefs.append( reviveShield.ref )
+
+	// Keep the same indices in every VM. Gold retains its equipment perk.
+	foreach ( tier in [ 0, 1, 2, 3, 5 ] )
+	{
+		LootData armor = clone file.lootData[ "armor_pickup_lv" + ClampInt( tier, 1, 3 ) ]
+		armor.ref = "armor_pickup_lv" + tier + "_evolving"
+		armor.baseWeapon = armor.ref
+		armor.tier = tier
+		armor.pickupString = "#SURVIVAL_PICKUP_ARMOR_EVOLVING"
+		armor.desc = "#SURVIVAL_PICKUP_ARMOR_EVOLVING_HINT"
+		armor.minInWorld = -1.0
+		armor.index = file.lootIndexToString.len()
+		file.lootIndexToString.append( armor.ref )
+		file.lootData[ armor.ref ] <- armor
+		if ( !EvolvingArmor_IsEnabled() )
+			file.disabledRefs.append( armor.ref )
+	}
+
+	file.initialized = true
+}
+
+void function RegisterCustomLootDataTable( asset datatable )
+{
+	if ( file.registeredLootDataTables.contains( datatable ) )
+		return
+
+	if ( file.initialized )
+		throw "Cannot register loot datatables after initialization"
+
+	file.registeredLootDataTables.append( datatable )
+}
+
+void function RegisterScriptedAttachment( CustomHopupData attachment )
+{
+	foreach ( CustomHopupData existing in file.scriptedAttachments )
+	{
+		if ( existing.className == attachment.className )
+			return
+	}
+
+	file.scriptedAttachments.append( attachment )
+}
+
+void function SURVIVAL_Loot_RegFromDataTable( var dt, bool isModTable )
+{
 	int numRows = GetDatatableRowCount( dt )
 	for ( int i = 0; i < numRows; i++ )
 	{
 		LootData data
 		data.ref = GetDataTableString( dt, i, GetDataTableColumnByName( dt, "ref" ) )
+
+		if ( isModTable && data.ref in file.lootData )
+		{
+			if ( data.ref == "blank" )
+				continue
+
+			throw "Duplicate loot reference: " + data.ref
+		}
+
 		string featureFlagRef = GetLootTableString( data.ref, dt, i, "featureFlag" )
 		if ( featureFlagRef != "" && !GetFeatureFlagByString( featureFlagRef ) )
 		{
@@ -383,6 +583,14 @@ void function SURVIVAL_Loot_All_InitShared()
 				}
 				break
 
+			case eLootType.GADGET:
+				RegisterWeaponForUse( data.baseWeapon )
+				#if SERVER || CLIENT
+					if ( CopycatKit_IsKit( data.ref ) )
+						PrecacheWeapon( CopycatKit_GetAbility( data.ref ) )
+				#endif
+				break
+
 			case eLootType.ORDNANCE:
 				RegisterWeaponForUse( data.baseWeapon )
 				data.pickupString = GetWeaponInfoFileKeyField_GlobalString( data.baseWeapon, "printName" )
@@ -396,6 +604,7 @@ void function SURVIVAL_Loot_All_InitShared()
 				break
 
 			case eLootType.ATTACHMENT:
+				var attachmentTable = SniperAmmo_GetAttachmentTable( data.ref )
 				int row = GetDataTableRowMatchingStringValue( attachmentTable, GetDataTableColumnByName( attachmentTable, "mod" ), data.ref )
 				data.pickupString = GetDataTableString( attachmentTable, row, GetDataTableColumnByName( attachmentTable, "name" ) )
 				data.desc = GetDataTableString( attachmentTable, row, GetDataTableColumnByName( attachmentTable, "description" ) )
@@ -432,19 +641,6 @@ void function SURVIVAL_Loot_All_InitShared()
 		#endif
 	}
 
-	// foreach(string icon in icons)
-	// {
-
-	// }
-	RegisterCustomWeapons()
-
-	#if(UI)
-		RegisterSignal( "GatherFriendInfo" )
-		RegisterSignal( "GatheredEnoughFriendInfo" )
-		SURVIVAL_UIInit_Override_DeathBox_RUI()
-	#endif
-
-	file.initialized = true
 }
 
 struct CustomWeaponData
@@ -538,7 +734,7 @@ bool function IsCustomAttachment(LootData data)
 
 bool function IsCustomWeapon(LootData data)
 {
-	var weaponMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var weaponMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 
 	int col = GetDataTableColumnByName( weaponMatrix, data.baseWeapon )
 
@@ -826,7 +1022,7 @@ array<LootData> function SURVIVAL_Loot_GetByType( int lootType )
 	array<LootData> lootOfType = []
 	foreach ( string lootRef, LootData lootData in file.lootData )
 	{
-		if ( lootData.lootType != lootType )
+		if ( lootData.lootType != lootType || lootRef == "incapshield_pickup_lv0" )
 			continue
 
 		lootOfType.append( lootData )
@@ -910,6 +1106,12 @@ int function SURVIVAL_Loot_GetLootTypeFromString( string lootTypeString )
 
 		case "resource":
 			return eLootType.RESOURCE
+
+		case "evo_pickup":
+			return eLootType.EVO_PICKUP
+
+		case "gadget":
+			return eLootType.GADGET
 
 #if SERVER
 
@@ -1031,6 +1233,9 @@ vector function GetFXRarityColorForTier( int tier )
 		case eLootTier.LEGENDARY:
 			return LOOT_COLOR_LEGENDARY
 
+		case eLootTier.HEIRLOOM:
+			return LOOT_COLOR_HEIRLOOM
+
 		default:
 			return <255, 255, 255>
 	}
@@ -1046,6 +1251,9 @@ vector function GetFXRarityColorForTier( int tier )
 // use this for lootbox loot
 vector function GetFXRarityColorForUnlockable( int tier )
 {
+	if ( tier == eQuality.CUSTOM )
+		return <177, 112, 255>
+
 #if SERVER
 		Warning( "Server is attempting to get a loot rarity color. This does not support accessibility features such as color blind mode." )
 		switch ( tier )

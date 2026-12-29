@@ -44,13 +44,13 @@ global function SCB_FiringRange_Announcement
 struct RackGroup
 {
 	entity point = null
-	string ammoType = ""
+	array<LootData> weapons = []
+	array<string> ammoTypes = []
+	array<string> attachments = []
 	array<entity> racks = []
 }
 
 struct {
-	table<string, array<LootData> > weaponsPerAmmoType
-	table<string, array<string> > attachmentsPerAmmoType
 	array< array<LootData> > equipmentsPerIndex
 	array<LootData> items
 	array<LootData> ordnance
@@ -362,6 +362,7 @@ void function OnPlayerRespawned(entity player)
 // Get All weapons, arange them in a table per ammo type
 void function FillWeaponTable()
 {
+	table<string, array<LootData> > byAmmo
 	foreach ( string lootRef, LootData lootData in SURVIVAL_Loot_GetLootDataTable() )
 	{
 		if ( lootData.lootType != eLootType.MAINWEAPON )
@@ -370,10 +371,29 @@ void function FillWeaponTable()
 		if ( lootData.ref.find("_gold") > 0)
 			continue
 
-		if(!(lootData.ammoType in file.weaponsPerAmmoType))
-			file.weaponsPerAmmoType[lootData.ammoType] <- []
+		if ( !(lootData.ammoType in byAmmo) )
+			byAmmo[lootData.ammoType] <- []
 
-		file.weaponsPerAmmoType[lootData.ammoType].append(lootData)
+		byAmmo[lootData.ammoType].append( lootData )
+	}
+
+	// Keep each ammo pool together. When pools outnumber spawn points,
+	// share the smallest rack instead of dropping a group.
+	foreach ( string ammoType, array<LootData> weapons in byAmmo )
+	{
+		if ( file.rackSpawns.len() == 0 )
+			break
+
+		RackGroup group = file.rackSpawns[0]
+		foreach ( RackGroup candidate in file.rackSpawns )
+		{
+			if ( candidate.weapons.len() < group.weapons.len() )
+				group = candidate
+		}
+
+		group.weapons.extend( weapons )
+		if ( ammoType != "" )
+			group.ammoTypes.append( ammoType )
 	}
 }
 
@@ -381,15 +401,12 @@ void function FillWeaponTable()
 // Add it if missing to our list
 void function FillAttachmentTable()
 {
-	foreach ( string ammoType, array<LootData> weapons in file.weaponsPerAmmoType )
+	array<LootData> allAttachments = SURVIVAL_Loot_GetByType( eLootType.ATTACHMENT )
+	foreach ( RackGroup group in file.rackSpawns )
 	{
-		if ( ammoType.len() == 0 )
-			continue
-
-		array<LootData> allAttachments = SURVIVAL_Loot_GetByType( eLootType.ATTACHMENT )
 		array<LootData> unSortedAttachments = []
 
-		foreach(LootData weapon in weapons)
+		foreach ( LootData weapon in group.weapons )
 		{
 			array<LootData> attachments = []
 			foreach ( LootData data in allAttachments )
@@ -414,14 +431,23 @@ void function FillAttachmentTable()
 		strAttachments.sort()
 		strAttachments.extend(strHopups)
 
-		file.attachmentsPerAmmoType[ammoType] <- strAttachments
+		group.attachments = strAttachments
 	}
 }
 
 // Append all equipments
 void function FillEquipmentTable()
 {
-	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.ARMOR ))
+	array<LootData> armor = []
+	foreach ( data in SURVIVAL_Loot_GetByType( eLootType.ARMOR ) )
+	{
+		if ( SURVIVAL_Loot_IsRefDisabled( data.ref ) || UpgradeCore_IsEquipmentArmorCore( data.ref ) != UpgradeCore_IsEnabled() )
+			continue
+		// The normal pickup and its evolving form would spawn the same shield.
+		if ( EvolvingArmor_GetRef( data.ref ) == data.ref )
+			armor.append( data )
+	}
+	file.equipmentsPerIndex.append( armor )
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.HELMET ))
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.INCAPSHIELD ))
 	file.equipmentsPerIndex.append(SURVIVAL_Loot_GetByType( eLootType.BACKPACK ))
@@ -505,9 +531,6 @@ void function SpawnAmmo()
 
 	foreach(RackGroup rackGroup in file.rackSpawns)
 	{
-		if(rackGroup.ammoType == "")
-			continue
-
 		entity rack = rackGroup.point
 		vector rght = rack.GetRightVector()
 		vector fwd = rack.GetForwardVector()
@@ -515,16 +538,19 @@ void function SpawnAmmo()
 
 		vector firstPos = rack.GetOrigin() + (rght*rackGroup.racks.len()*FIRINGRANGE_RACK_OFFSET)/2 + rack.GetRightVector()*cornerOffset
 
-		int ammoStack = SURVIVAL_Loot_GetLootDataByRef( rackGroup.ammoType ).countPerDrop * 2
-
-		for(int i = 0; i<2; i++)
+		foreach ( int poolIndex, string ammoType in rackGroup.ammoTypes )
 		{
-			for(int j = 0; j<FIRINGRANGE_AMMO_ROWS; j++)
-			{
-				vector pos = firstPos + rght*itemOffsetX*i + fwd*itemOffsetY*j
+			int ammoStack = SURVIVAL_Loot_GetLootDataByRef( ammoType ).countPerDrop * 2
 
-				entity loot = SpawnGenericLoot(rackGroup.ammoType, pos, <0,0,0>, ammoStack)
-				thread OnPickupGenericThread(loot, rackGroup.ammoType, ammoStack)
+			for(int i = 0; i<2; i++)
+			{
+				for(int j = 0; j<FIRINGRANGE_AMMO_ROWS; j++)
+				{
+					vector pos = firstPos + rght*itemOffsetX*(i + poolIndex*2) + fwd*itemOffsetY*j
+
+					entity loot = SpawnGenericLoot(ammoType, pos, <0,0,0>, ammoStack)
+					thread OnPickupGenericThread(loot, ammoType, ammoStack)
+				}
 			}
 		}
 	}
@@ -602,63 +628,44 @@ void function SpawnAttachments()
 {
 	const float cornerOffset = 128.0
 	const float placementOffset = 24.0
-	int ammoIndex = 0
-	foreach ( string ammoType, array<LootData> arr in file.weaponsPerAmmoType) // Correspond to each rack
+	foreach ( RackGroup group in file.rackSpawns )
 	{
-		foreach(string ammoType2, array<string> refs in file.attachmentsPerAmmoType)
+		entity r = group.point
+		vector firstPos = r.GetOrigin() - r.GetRightVector()*cornerOffset
+
+		int row = 0
+		int col = 0
+		foreach ( string ref in group.attachments )
 		{
-			if(ammoType != ammoType2)
-				continue
-
-			entity r = file.rackSpawns[ammoIndex].point
-			vector firstPos = r.GetOrigin() - r.GetRightVector()*cornerOffset
-
-			int row = 0
-			int col = 0
-			foreach(string ref in refs)
+			if(col >= FIRINGRANGE_ATTACHMENTS_MAX_COLUMNS)
 			{
-				if(col >= FIRINGRANGE_ATTACHMENTS_MAX_COLUMNS)
-				{
-					row++
-					col = 0
-				}
-
-				vector pos = firstPos - r.GetRightVector()*col*placementOffset + r.GetForwardVector()*row*placementOffset
-
-				entity loot = SpawnGenericLoot( ref, pos, <0,0,0>, 1 )
-				thread OnPickupGenericThread(loot, ref)
-				col++
+				row++
+				col = 0
 			}
+
+			vector pos = firstPos - r.GetRightVector()*col*placementOffset + r.GetForwardVector()*row*placementOffset
+
+			entity loot = SpawnGenericLoot( ref, pos, <0,0,0>, 1 )
+			thread OnPickupGenericThread(loot, ref)
+			col++
 		}
-		ammoIndex++
 	}
 }
 
-// Create weapon racks per ammo type
+// Create the same groups used by ammo and attachments.
 void function CreateRackGroups()
 {
-	int ammoIndex = 0
-	foreach ( string ammoType, array<LootData> arr in file.weaponsPerAmmoType)
+	foreach ( RackGroup group in file.rackSpawns )
 	{
-		if(ammoIndex >= file.rackSpawns.len() )
-			break
-
-		float rOffset = (arr.len()*FIRINGRANGE_RACK_OFFSET)/2
-
-		for(int i = 0; i<arr.len(); i++)
+		entity r = group.point
+		float rOffset = (group.weapons.len()*FIRINGRANGE_RACK_OFFSET)/2
+		foreach ( int i, LootData weapon in group.weapons )
 		{
-			entity r = file.rackSpawns[ammoIndex].point
-			vector pos = r.GetOrigin() + r.GetRightVector()*i*FIRINGRANGE_RACK_OFFSET - r.GetRightVector()*rOffset
-			vector ang = r.GetAngles()
-
-			entity rack = CreateWeaponRack(pos, ang, arr[i].ref)
-
-			file.rackSpawns[ammoIndex].racks.append(rack)
-			file.rackSpawns[ammoIndex].ammoType = ammoType
-
-			thread OnPickupFromRackThread(GetWeaponFromRack(rack), arr[i].ref)
+			vector pos = r.GetOrigin() + r.GetRightVector()*(i*FIRINGRANGE_RACK_OFFSET - rOffset)
+			entity rack = CreateWeaponRack( pos, r.GetAngles(), weapon.ref )
+			group.racks.append( rack )
+			thread OnPickupFromRackThread( GetWeaponFromRack( rack ), weapon.ref )
 		}
-		ammoIndex++
 	}
 }
 
@@ -1224,7 +1231,8 @@ void function FixWeapon(entity weapon)
 		switch(firingrange_infinite_ammo)
 		{
 			case 0:
-				if(!weapon.HasMod( "survival_finite_ammo" )) weapon.AddMod( "survival_finite_ammo")
+				if ( !weapon.HasMod( "survival_finite_ammo" ) && !weapon.HasMod( "auto_loader" ) && GetWeaponMods_Global( weapon.GetWeaponClassName() ).contains( "survival_finite_ammo" ) )
+					weapon.AddMod( "survival_finite_ammo" )
 				break
 			case 1:
 				weapon.SetWeaponPrimaryClipCount(weapon.GetWeaponPrimaryClipCountMax())

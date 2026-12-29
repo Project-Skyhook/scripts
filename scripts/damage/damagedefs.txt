@@ -438,4 +438,16 @@ DamageDefs
         "obituary"					"#DEATH_LOOT_DRONE"
         "damage_flags"				"DF_EXPLOSION | DF_GIB"
     }
+    damagedef_ability_silence
+    {
+        "damage" 					"10"
+        "damage_heavy_armor"		"0"
+        "inner_radius"				"150"
+        "radius"					"150"
+        "impulse_force"				"0"
+        "explosion_flags"			""
+
+        "obituary"					"#DEATH_SILENCE"
+        "damage_flags"				""
+    }
 }

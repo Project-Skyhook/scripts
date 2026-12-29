@@ -20,6 +20,7 @@ struct
 	int                    airdropBadPlaceCount
 
 	array<entity> airdropTraceIgnoreEntArray
+	bool          reportedEmptyDropGraph
 } file
 
 vector function GetOriginFromAttachPoint( AttachPoint point, vector origin, vector forward, vector right )
@@ -918,7 +919,6 @@ bool function VerifyAirdropPoint( vector baseOrigin, float yaw, bool isCarePacka
 	const DOOR_UP_OFFSET = 64
 	const LEDGE_DOWN_OFFSET = 96
 	const EDGE_TRACE_HEIGHT = 48
-	const vector UP_VECTOR = <0, 0, 1>
 
 	int door_space_distance = isCarePackage ? 64 : 128
 	int edge_trace_dist = isCarePackage ? 64 : 96
@@ -1162,14 +1162,30 @@ Point function GetClosestAirdropPoint( vector baseOrigin )
 	return GetClosestDrop_Internal( baseOrigin, dataIndex )
 }
 
+int function FindDropNode( vector baseOrigin, int dataIndex, string pointType )
+{
+	// Maps without a graph use the caller's placement directly. Nodes can become available after an AIN rebuild.
+	int node = -1
+	if ( NavMeshNode_GetNodeCount() > 0 )
+	{
+		node = NavMeshNode_GetBestNodeForPos( baseOrigin, dataIndex, ANALYSIS_STEPS )
+		if ( node < 0 && !IsTestMap() )
+			Warning( "AIN file does not contain any valid " + pointType + " point, please rebuild the AIN file." )
+	}
+	else if ( !file.reportedEmptyDropGraph && !IsTestMap() )
+	{
+		Warning( "No AIN nodes for drop placement on " + GetMapName() + ". Using the requested positions." )
+		file.reportedEmptyDropGraph = true
+	}
+	return node
+}
+
 Point function GetClosestDrop_Internal( vector baseOrigin, int dataIndex )
 {
 	Point closestNodePoint
-	int node = NavMeshNode_GetBestNodeForPos( baseOrigin, dataIndex, ANALYSIS_STEPS )
-	if( node < 0 )
+	int node = FindDropNode( baseOrigin, dataIndex, "airdrop" )
+	if ( node < 0 )
 	{
-		if ( !IsTestMap() )
-			Warning( "AIN file does not contain any valid airdrop point, please rebuild the AIN file." )
 		closestNodePoint.origin = baseOrigin
 		return closestNodePoint
 	}
@@ -1340,12 +1356,9 @@ Point function GetClosestRespawnDropoff( vector baseOrigin )
 
 	int dataIndex = GetAnalysisDataIndex( flightPath )
 
-	int node = NavMeshNode_GetBestNodeForPos( baseOrigin, dataIndex, ANALYSIS_STEPS )
-
-	if( node < 0 )
+	int node = FindDropNode( baseOrigin, dataIndex, "respawn dropoff" )
+	if ( node < 0 )
 	{
-		if ( !IsTestMap() )
-			Warning( "AIN file does not contain any valid respawn dropoff point, please rebuild the AIN file." )
 		closestNodePoint.origin = baseOrigin
 		return closestNodePoint
 	}

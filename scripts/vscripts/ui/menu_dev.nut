@@ -299,7 +299,7 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSec( "Base",      "BASE WEAPONS & GRENADES", SetupWeapons ) )
 			secs.append( MakeSecParm( "Ground", "SURVIVAL GROUND WEAPONS", SetupSurvivalLootSafe, "main_weapon", true ) )
 			secs.append( MakeSecParm( "Optics", "SURVIVAL ATTACHMENTS & OPTICS", SetupSurvivalLootSafe, "attachment", true ) )
-			secs.append( MakeSecParm( "Custom", "CUSTOM SURVIVAL WEAPONS", SetupSurvivalLootSafe, "weapon_custom attachment_custom", true ) )
+			secs.append( MakeSecParm( "Custom", "CUSTOM ATTACHMENTS", SetupSurvivalLootSafe, "attachment_custom", true ) )
 			break
 
 		case DEV_TAB_LOOT:
@@ -307,7 +307,8 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 			secs.append( MakeSecParm( "Helmets", "HELMETS", SetupSurvivalLootSafe, "helmet", true ) )
 			secs.append( MakeSecParm( "Bags",    "BACKPACKS", SetupSurvivalLootSafe, "backpack", true ) )
 			secs.append( MakeSecParm( "Shields", "KNOCKDOWN SHIELDS", SetupSurvivalLootSafe, "incapshield", true ) )
-			secs.append( MakeSecParm( "Meds",    "MEDS, AMMO & ORDNANCE", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife", true ) )
+			// dev.menu has five section buttons. Keep gadgets reachable with the other supplies.
+			secs.append( MakeSecParm( "Supplies", "MEDS, AMMO, ORDNANCE, EVO & SURVIVAL ITEMS", SetupSurvivalLootSafe, "ordnance ammo health custom_pickup data_knife evo_pickup gadget", true ) )
 			break
 
 		case DEV_TAB_LEGEND:
@@ -318,6 +319,7 @@ array<DevSectionDef> function Dev_GetSectionsForTab( int tabIdx )
 
 		case DEV_TAB_WORLD:
 			secs.append( MakeSec( "Survival",  "SURVIVAL & RING CONTROLS", SetupSurvival ) )
+			secs.append( MakeSec( "Crafting", "REPLICATORS & MATERIALS", SetupSec_Crafting, "Enable crafting in a Survival match to spawn replicators." ) )
 			secs.append( MakeSec( "Bots",      "BOTS, MODELS & PROTOTYPES", SetupSec_WorldExtras ) )
 			secs.append( MakeSec( "Level",     "MAP-SPECIFIC LEVEL COMMANDS", SetupSec_LevelCommands, "This map has not registered any custom level commands." ) )
 			break
@@ -338,9 +340,15 @@ void function SetupSec_QuickCheats()
 	SetupDevToggle( "God Mode", "script EnableDemigod( gp()[0] )", "script DisableDemigod( gp()[0] )", "god_mode", "CHEAT", "Prevents your legend from taking lethal damage (Demigod mode)." )
 	SetupDevToggle( "NoClip", "noclip", "noclip", "noclip", "CHEAT", "Fly freely through walls and geometry with collision disabled." )
 	SetupDevToggle( "Infinite Ammo", "infinite_ammo", "infinite_ammo", "infinite_ammo", "CHEAT", "Unlimited reserve and magazine ammo for all weapons." )
+	SetupDevCommandEx( "Give Current Ammo", "givecurrentammo", "CHEAT", "Adds one stack of reserve ammo for the active gun or refills its built-in stockpile. Requires sv_cheats 1." )
 	SetupDevCommandEx( "Recharge Abilities", "recharge", "CHEAT", "Instantly recharges Tactical and Ultimate abilities to 100%." )
-	SetupDevCommandEx( "Equip Custom Heirloom", "script thread SetupHeirloom()", "COSMETIC", "Equips the custom heirloom melee weapon for your player." )
-	SetupDevCommandEx( "Equip Custom Heirloom (All Players)", "script thread SetupHeirloom( true )", "COSMETIC", "Equips the custom heirloom melee weapon for every player." )
+	if ( UpgradeCore_IsEnabled() )
+	{
+		SetupDevCommand( "Give 450 EVO", "script UpgradeCore_IncrementXP( gp()[0], 450, eUpgradeXPActions.DAMAGE )" )
+		for ( int level = 0; level <= UPGRADE_CORE_TOTAL_LEVELS; level++ )
+			SetupDevCommand( "Set EVO Level " + (level + 1), "script UpgradeCore_SetLevel( gp()[0], " + level + " )" )
+		SetupDevCommand( "Spawn EVO Harvester", "script UpgradeCore_SpawnHarvester( gp()[0].GetOrigin() + gp()[0].GetForwardVector() * 96 )" )
+	}
 }
 
 void function SetupSec_QuickCamera()
@@ -349,7 +357,8 @@ void function SetupSec_QuickCamera()
 	SetupDevToggle( "Hide HUD", "ToggleHUD", "ToggleHUD", "hide_hud", "CAMERA", "Hides or restores all HUD elements for clean screenshots and cinematics." )
 	SetupDevToggle( "Skybox View", "script thread ToggleSkyboxView()", "script thread ToggleSkyboxView()", "skybox_view", "CAMERA", "Moves the camera into the 3D skybox." )
 	SetupDevToggle( "Show Position & Velocity", "cl_showpos 1", "cl_showpos 0", "cl_showpos", "DEBUG", "Displays live world coordinates, angles, and movement speed.", "cl_showpos", false )
-	SetupDevToggle( "Wireframe Overlay", "mat_wireframe 1", "mat_wireframe 0", "mat_wireframe", "DEBUG", "Renders world geometry wireframe overlay.", "mat_wireframe", false )
+	SetupDevCommandEx( "Low Gravity (300)", "sv_gravity 300", "WORLD", "Sets player gravity to 300 and stops any active gravity ramp." )
+	SetupDevCommandEx( "Default Gravity (750)", "sv_gravity 750", "WORLD", "Restores default player gravity." )
 	SetupDevCommandEx( "Start Skydive", "script thread SkydiveTest()", "PLAYER", "Launches your legend immediately into skydive mode." )
 }
 
@@ -374,6 +383,30 @@ void function SetupSec_RespawnAll()
 {
 	SetupRespawnPlayersDevMenu()
 	SetupRespawnOverrideDevMenu()
+}
+
+void function SetupSec_Crafting()
+{
+	if ( !GetCurrentPlaylistVarBool( "crafting_enabled", true ) )
+		return
+
+	if ( GetCurrentPlaylistVarBool( "skyhook_wildcard", false ) )
+	{
+		SetupDevCommandEx( "Spawn Wildcard Replicator", "dev_spawn_replicator 1", "CRAFT", "Places a Wildcard station on clear ground ahead. Requires sv_cheats 1." )
+		SetupDevCommandEx( "Drop Wildcard Replicator", "dev_spawn_replicator 1 air", "CRAFT", "Calls in a Wildcard station from above. Requires sv_cheats 1." )
+		return
+	}
+
+	string placement = "Face clear ground in Survival with sv_cheats 1. Spawning a station keeps the current playlist rules."
+	SetupDevCommandEx( "Spawn New Replicator", "dev_spawn_replicator 1", "CRAFT", placement )
+	SetupDevCommandEx( "Spawn Classic Replicator", "dev_spawn_replicator 2", "CRAFT", placement )
+	SetupDevCommandEx( "Spawn Both Replicators", "dev_spawn_replicator 3", "CRAFT", placement )
+	SetupDevCommandEx( "Drop New Replicator", "dev_spawn_replicator 1 air", "CRAFT", placement )
+	SetupDevCommandEx( "Drop Classic Replicator", "dev_spawn_replicator 2 air", "CRAFT", placement )
+	SetupDevCommandEx( "Drop Both Replicators", "dev_spawn_replicator 3 air", "CRAFT", placement )
+	string materials = "Collect crafting materials in Survival with sv_replicator_style 2 or 3. Spawning requires sv_cheats 1."
+	SetupDevCommandEx( "Spawn Material Harvester", "dev_spawn_harvester", "CRAFT", materials )
+	SetupDevCommandEx( "Spawn Supply Bin", "dev_spawn_lootbin", "CRAFT", materials )
 }
 
 void function SetupSec_WorldExtras()
@@ -438,6 +471,7 @@ void function Dev_RebuildGlobalSearchPool()
 
 	file.globalPoolTag = "SURVIVAL"
 	SetupSurvival()
+	SetupSec_Crafting()
 
 	file.globalPoolTag = "WORLD"
 	SetupSec_WorldExtras()
@@ -727,13 +761,14 @@ void function SetupDefaultDevCommandsMP()
 	{
 		SetupDevMenu( "Change Character", SetDevMenu_SurvivalCharacter )
 		SetupDevMenu( "Survival", SetDevMenu_Survival )
+		SetupSec_Crafting()
 		SetupDevMenu( "Survival Weapons", SetDevMenu_SurvivalLoot, "main_weapon" )
 		SetupDevMenu( "Survival Attachments", SetDevMenu_SurvivalLoot, "attachment" )
 		SetupDevMenu( "Survival Armor", SetDevMenu_SurvivalLoot, "armor" )
 		SetupDevMenu( "Survival Helmets", SetDevMenu_SurvivalLoot, "helmet" )
 		SetupDevMenu( "Survival Backpacks", SetDevMenu_SurvivalLoot, "backpack" )
 		SetupDevMenu( "Survival Knockdown Shields", SetDevMenu_SurvivalLoot, "incapshield" )
-		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife" )
+		SetupDevMenu( "Survival Items", SetDevMenu_SurvivalLoot, "ordnance ammo health custom_pickup data_knife evo_pickup gadget" )
 	}
 	SetupDevMenu( "Abilities", SetDevMenu_Abilities )
 	SetupDevMenu( "Respawn Player(s)", SetDevMenu_RespawnPlayers )
@@ -1184,19 +1219,19 @@ void function SetupRespawnPlayersDevMenu()
 
 void function SetupTDMweapsons()
 {
-	SetupDevCommand( "2x R-99", "tgive p mp_weapon_r97 optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider bullets_mag_l3" )
+	SetupDevCommand( "2x R-99", "tgive p mp_weapon_r97 optic_cq_hcog_bruiser stock_tactical_l3 laser_sight_l3 bullets_mag_l3" )
 	SetupDevCommand( "3x G7 Scout", "tgive p mp_weapon_g2 optic_ranged_hcog stock_sniper_l3 barrel_stabilizer_l4_flash_hider bullets_mag_l3 hopup_double_tap" )
-	SetupDevCommand( "2x RE-45", "tgive p mp_weapon_autopistol optic_cq_hcog_bruiser barrel_stabilizer_l4_flash_hider bullets_mag_l3" )
-	SetupDevCommand( "1x Volt SMG", "tgive p mp_weapon_volt_smg optic_cq_hcog_classic barrel_stabilizer_l4_flash_hider bullets_mag_l3" )
+	SetupDevCommand( "2x RE-45", "tgive p mp_weapon_autopistol optic_cq_hcog_bruiser laser_sight_l3 bullets_mag_l3" )
+	SetupDevCommand( "1x Volt SMG", "tgive p mp_weapon_volt_smg optic_cq_hcog_classic laser_sight_l3 energy_mag_l3" )
 	SetupDevCommand( "2x R-301", "tgive p mp_weapon_rspn101 optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider bullets_mag_l3" )
-	SetupDevCommand( "1x P2020", "tgive p mp_weapon_semipistol optic_cq_hcog_classic bullets_mag_l3 hopup_unshielded_dmg" )
-	SetupDevCommand( "2x Alternator", "tgive p mp_weapon_alternator_smg optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider bullets_mag_l3" )
+	SetupDevCommand( "1x P2020", "tgive p mp_weapon_semipistol optic_cq_hcog_classic bullets_mag_l3 laser_sight_l3 hopup_unshielded_dmg" )
+	SetupDevCommand( "2x Alternator", "tgive p mp_weapon_alternator_smg optic_cq_hcog_bruiser stock_tactical_l3 laser_sight_l3 bullets_mag_l3" )
 	SetupDevCommand( "2x Hemlok", "tgive p mp_weapon_hemlok optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider highcal_mag_l3" )
 	SetupDevCommand( "2x Flatline", "tgive p mp_weapon_vinson optic_cq_hcog_bruiser stock_tactical_l3 highcal_mag_l3" )
 	SetupDevCommand( "2x Spitfire", "tgive p mp_weapon_lmg optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider highcal_mag_l3" )
-	SetupDevCommand( "1x Prowler", "tgive p mp_weapon_pdw optic_cq_hcog_classic stock_tactical_l3 highcal_mag_l3" )
-	SetupDevCommand( "1x Wingman", "tgive p mp_weapon_wingman optic_cq_hcog_classic highcal_mag_l3" )
-	SetupDevCommand( "4-8x Longbow", "tgive p mp_weapon_dmr optic_sniper_variable barrel_stabilizer_l4_flash_hider stock_sniper_l3 highcal_mag_l3" )
+	SetupDevCommand( "1x Prowler", "tgive p mp_weapon_pdw optic_cq_hcog_classic stock_tactical_l3 highcal_mag_l3 laser_sight_l3" )
+	SetupDevCommand( "1x Wingman", "tgive p mp_weapon_wingman optic_cq_hcog_classic highcal_mag_l3 laser_sight_l3" )
+	SetupDevCommand( "4-8x Longbow", "tgive p mp_weapon_dmr optic_sniper_variable barrel_stabilizer_l4_flash_hider stock_sniper_l3 sniper_mag_l3" )
 	SetupDevCommand( "4-10x Charge Rifle", "tgive p mp_weapon_defender optic_sniper_threat stock_sniper_l3" )
 	SetupDevCommand( "2x Devotion", "tgive p mp_weapon_esaw optic_cq_hcog_bruiser stock_tactical_l3 barrel_stabilizer_l4_flash_hider energy_mag_l3 hopup_turbocharger" )
 	SetupDevCommand( "2x Havoc", "tgive p mp_weapon_energy_ar optic_cq_hcog_bruiser stock_tactical_l3 energy_mag_l3 hopup_turbocharger" )
@@ -1426,7 +1461,7 @@ void function RunDevCommand( DevCommand cmd, bool isARepeat )
 			if ( IsLobby() )
 			{
 				CloseAllMenus()
-				AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+				AdvanceMenu( GetMenu( "LobbyMenu" ) )
 			}
 			else
 			{
@@ -1450,7 +1485,7 @@ void function RunDevCommand( DevCommand cmd, bool isARepeat )
 			if ( IsLobby() )
 			{
 				CloseAllMenus()
-				AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+				AdvanceMenu( GetMenu( "LobbyMenu" ) )
 			}
 			else
 			{
@@ -1471,7 +1506,7 @@ void function RunDevCommand( DevCommand cmd, bool isARepeat )
 			if ( IsLobby() )
 			{
 				CloseAllMenus()
-				AdvanceMenu( GetMenu( "R5RLobbyMenu" ) )
+				AdvanceMenu( GetMenu( "LobbyMenu" ) )
 			}
 			else
 			{

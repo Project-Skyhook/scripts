@@ -1,0 +1,469 @@
+global function LaserSightInit
+#if DEVELOPER
+global function DebugLaserSight
+#endif
+
+const asset LASER_SIGHT_EFFECT = $"P_arenas_laser_sight"
+
+struct
+{
+    bool initialized = false
+    vector color = <255,45,13>
+    int effect = -1
+    entity weapon
+    entity viewmodel
+    asset model = $""
+    int attachment = -1
+    int mode = -1
+    bool nativeBound = false
+} file
+
+// Paired weapons have a separate rendered viewmodel in active altHand. Keep
+// its particle lifetime independent from the accepted primary laser path.
+struct
+{
+    int effect = -1
+    entity weapon
+    entity viewmodel
+    asset model = $""
+    int attachment = -1
+    int mode = -1
+    bool nativeBound = false
+} akimboMateLaserFile
+
+// Native SDK projection accepts real player slots 1..128. Do not use the
+// playlist-sized MAX_PLAYERS script variable as the native entity bound.
+bool function IsLaserSightPlayerReady( entity player )
+{
+    return IsValid( player ) && player.IsPlayer() && IsAlive( player )
+        && player.GetEntIndex() >= 1 && player.GetEntIndex() <= 128
+}
+
+bool function IsFiniteLaserSightVector( vector value )
+{
+    // Ordered comparisons reject both NaN and infinity before native FOV
+    // projection. Attachment angles can be NaN during a same-entity model swap.
+    return value.x == value.x && value.y == value.y && value.z == value.z
+        && value.x >= FLT_LOWEST && value.x <= FLT_MAX
+        && value.y >= FLT_LOWEST && value.y <= FLT_MAX
+        && value.z >= FLT_LOWEST && value.z <= FLT_MAX
+}
+
+int function GetLaserSightAttachment( entity viewmodel )
+{
+    // The rendered model may change before the replicated weapon mode.
+    int laserAttachment = viewmodel.LookupAttachment( "vfx_lasersight" )
+    if ( laserAttachment > 0 )
+        return laserAttachment
+    return viewmodel.LookupAttachment( "muzzle_flash" )
+}
+
+bool function IsLaserSightContextCurrent( entity player, entity weapon, entity viewmodel, asset model, int attachment, int hand, int mode )
+{
+    if ( AutopistolFusion_IsLaserSuppressed( weapon, viewmodel ) )
+        return false
+    if ( !IsLaserSightPlayerReady( player ) || GetLocalViewPlayer() != player
+        || !IsValid( weapon ) || weapon.GetWeaponOwner() != player
+        || player.GetActiveWeapon( hand ) != weapon || !IsValid( viewmodel )
+        || weapon.GetWeaponViewmodel() != viewmodel || viewmodel.GetModelName() != model
+        || GetLaserSightAttachment( viewmodel ) != attachment )
+        return false
+    if ( IsAkimboRef( weapon.GetWeaponClassName() )
+        && (mode < 0 || mode > 1 || weapon.GetScriptInt0() != mode) )
+        return false
+    if ( hand == eActiveInventorySlot.altHand )
+    {
+        entity main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+        if ( !IsValid( main ) || !IsAkimboRef( main.GetWeaponClassName() )
+            || main.GetScriptInt0() != 0 || main.GetWeaponClassName() != weapon.GetWeaponClassName() )
+            return false
+    }
+    return true
+}
+
+void function LaserSightInit()
+{
+    if ( file.initialized )
+        return
+    file.initialized = true
+    UpdateLaserSightColor()
+    AddCallback_OnSettingsUpdated( UpdateLaserSightColor )
+    RegisterSignal( "RestartLaserSightThread" )
+    PrecacheParticleSystem( LASER_SIGHT_EFFECT )
+    AddCallback_EntitiesDidLoad( LaserSightEntitiesLoaded )
+}
+
+void function UpdateLaserSightColor()
+{
+    array<string> rgb = split( strip( GetConVarString( "laserSightColor" ) ), " " )
+    file.color = <255,45,13>
+    if ( rgb.len() == 3 )
+        file.color = <ClampInt( rgb[0].tointeger(), 0, 255 ), ClampInt( rgb[1].tointeger(), 0, 255 ), ClampInt( rgb[2].tointeger(), 0, 255 )>
+
+    foreach ( effect in [ file.effect, akimboMateLaserFile.effect ] )
+    {
+        if ( effect != -1 && EffectDoesExist( effect ) )
+            EffectSetControlPointVector( effect, 7, file.color )
+    }
+}
+
+void function LaserSightEntitiesLoaded()
+{
+    Signal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    thread StartLaserSightThreads()
+}
+
+void function StartLaserSightThreads()
+{
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    WaitFrame()
+    thread LaserSightThink()
+    thread AkimboMateLaserSightThink()
+}
+
+void function StopLaserSight()
+{
+    if ( file.effect != -1 )
+        EffectUnbindViewModelTrace( file.effect )
+    if ( file.effect != -1 && EffectDoesExist( file.effect ) )
+        EffectStop( file.effect, true, false )
+    file.effect = -1
+    file.weapon = null
+    file.viewmodel = null
+    file.model = $""
+    file.attachment = -1
+    file.mode = -1
+    file.nativeBound = false
+}
+
+void function LaserSightThink()
+{
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    OnThreadEnd( StopLaserSight )
+    while ( true )
+    {
+        WaitFrame()
+        if ( file.effect != -1 && !EffectDoesExist( file.effect ) )
+            StopLaserSight()
+        entity player = GetLocalViewPlayer()
+        entity weapon
+        bool show = IsLaserSightPlayerReady( player )
+        if ( show )
+        {
+            weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+            show = IsValid( weapon ) && !weapon.IsWeaponMelee()
+                && (weapon == player.GetNormalWeapon( 0 ) || weapon == player.GetNormalWeapon( 1 ) || weapon == player.GetNormalWeapon( SLING_WEAPON_SLOT ))
+                && !weapon.IsWeaponAdsButtonPressed() && !weapon.IsDiscarding() && !weapon.IsReloading()
+                && weapon.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
+                && !player.Player_IsFreefalling() && !player.IsThirdPersonShoulderModeOn()
+        }
+        if ( show )
+        {
+            array<string> mods = weapon.GetMods()
+            show = mods.contains( "laser_sight_l1" ) || mods.contains( "laser_sight_l2" ) || mods.contains( "laser_sight_l3" )
+        }
+        if ( !show || weapon != file.weapon )
+            StopLaserSight()
+        if ( !show )
+            continue
+        entity viewmodel = weapon.GetWeaponViewmodel()
+        if ( !IsValid( viewmodel ) )
+        {
+            StopLaserSight()
+            continue
+        }
+        int attachment = GetLaserSightAttachment( viewmodel )
+        if ( attachment <= 0 )
+        {
+            StopLaserSight()
+            continue
+        }
+        asset model = viewmodel.GetModelName()
+        int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+        if ( model == $"" || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+        {
+            StopLaserSight()
+            continue
+        }
+        if ( viewmodel != file.viewmodel || model != file.model
+            || attachment != file.attachment || mode != file.mode )
+            StopLaserSight()
+        vector muzzle = viewmodel.GetAttachmentOrigin( attachment )
+        if ( !IsFiniteLaserSightVector( muzzle )
+            || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+        {
+            StopLaserSight()
+            continue
+        }
+        if ( file.effect == -1 )
+        {
+            // Let the native attachment updater follow the rendered muzzle
+            // after its pose changes. Copying cached CP0 from a script frame
+            // leaves the beam behind the gun during movement. This graph is
+            // a viewmodel effect, so its remaining position CPs use the same
+            // native inverse FOV conversion as the following attachment.
+            file.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
+            file.weapon = weapon
+            file.viewmodel = viewmodel
+            file.model = model
+            file.attachment = attachment
+            file.mode = mode
+        }
+        if ( file.effect != -1 && EffectDoesExist( file.effect ) )
+        {
+            string weaponClass = weapon.GetWeaponClassName()
+            float beamCap = weaponClass == "mp_weapon_pdw" ? 18.0 : (weaponClass == "mp_weapon_volt_smg" ? 40.0 : 35.0)
+            bool wasBound = file.nativeBound
+            file.nativeBound = EffectBindViewModelTrace( file.effect, player.GetEntIndex(), beamCap, 1000.0, attachment )
+            if ( wasBound && file.nativeBound )
+                continue
+            // Initialize a newly created effect, or keep the existing path
+            // while native creation is pending. Once bound, the attachment
+            // updater owns both positional endpoints in the rendered frame.
+            vector angles = viewmodel.GetAttachmentAngles( attachment )
+            if ( !IsFiniteLaserSightVector( angles )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+            {
+                StopLaserSight()
+                continue
+            }
+            vector ahead = muzzle + AnglesToForward( angles )
+            if ( !IsFiniteLaserSightVector( ahead ) )
+            {
+                StopLaserSight()
+                continue
+            }
+            vector worldMuzzle = ViewModelToWorldPosition( player.GetEntIndex(), muzzle )
+            vector worldAhead = ViewModelToWorldPosition( player.GetEntIndex(), ahead )
+            vector worldDirection = worldAhead - worldMuzzle
+            float worldDirectionLengthSqr = worldDirection.LengthSqr()
+            if ( !IsFiniteLaserSightVector( worldDirection )
+                || !(worldDirectionLengthSqr > FLT_EPSILON && worldDirectionLengthSqr <= FLT_MAX) )
+            {
+                StopLaserSight()
+                continue
+            }
+            worldDirection.Normalize()
+            TraceResults trace = TraceLine( worldMuzzle, worldMuzzle + 1000.0 * worldDirection, player, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+            if ( !IsFiniteLaserSightVector( trace.endPos )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+            {
+                StopLaserSight()
+                continue
+            }
+            vector viewmodelHit = WorldToViewModelPosition( player.GetEntIndex(), trace.endPos )
+            vector direction = viewmodelHit - muzzle
+            float hitDistanceSqr = (trace.endPos - worldMuzzle).LengthSqr()
+            if ( !IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
+                || !(hitDistanceSqr <= FLT_MAX)
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+            {
+                StopLaserSight()
+                continue
+            }
+            float beamLength = min( direction.Length(), beamCap )
+            if ( direction.LengthSqr() > FLT_EPSILON )
+                direction.Normalize()
+            else
+                direction = <0,0,0>
+            // CP0 remains native attachment-following; writing it here would
+            // turn it back into a frame-old, explicitly positioned point.
+            EffectSetControlPointVector( file.effect, 1, muzzle + direction * beamLength )
+            EffectSetControlPointVector( file.effect, 2, viewmodelHit )
+            EffectSetControlPointVector( file.effect, 7, file.color )
+            EffectSetControlPointVector( file.effect, 10, <1.0 - clamp((hitDistanceSqr - 2000.0) / 1500.0, 0.0, 1.0),0,0> )
+            EffectSetControlPointVector( file.effect, 11, <beamLength,0,0> )
+        }
+    }
+}
+
+
+void function StopAkimboMateLaserSight()
+{
+    if ( akimboMateLaserFile.effect != -1 )
+        EffectUnbindViewModelTrace( akimboMateLaserFile.effect )
+    if ( akimboMateLaserFile.effect != -1 && EffectDoesExist( akimboMateLaserFile.effect ) )
+        EffectStop( akimboMateLaserFile.effect, true, false )
+    akimboMateLaserFile.effect = -1
+    akimboMateLaserFile.weapon = null
+    akimboMateLaserFile.viewmodel = null
+    akimboMateLaserFile.model = $""
+    akimboMateLaserFile.attachment = -1
+    akimboMateLaserFile.mode = -1
+    akimboMateLaserFile.nativeBound = false
+}
+
+void function AkimboMateLaserSightThink()
+{
+    EndSignal( clGlobal.signalDummy, "RestartLaserSightThread" )
+    OnThreadEnd( StopAkimboMateLaserSight )
+    while ( true )
+    {
+        WaitFrame()
+        if ( akimboMateLaserFile.effect != -1 && !EffectDoesExist( akimboMateLaserFile.effect ) )
+            StopAkimboMateLaserSight()
+        entity player = GetLocalViewPlayer()
+        entity main
+        entity weapon
+        bool show = IsLaserSightPlayerReady( player )
+        if ( show )
+        {
+            main = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+            show = IsValid( main ) && IsAkimboRef( main.GetWeaponClassName() )
+                && main.HasMod( "akimbo_active" ) && main.GetScriptInt0() == 0
+                && (main == player.GetNormalWeapon( 0 ) || main == player.GetNormalWeapon( 1 ))
+                && !main.IsWeaponAdsButtonPressed() && !main.IsDiscarding() && !main.IsReloading()
+                && main.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
+                && !player.Player_IsFreefalling() && !player.IsThirdPersonShoulderModeOn()
+        }
+        if ( show )
+        {
+            int slot = main.GetInventoryIndex()
+            weapon = slot >= 0 && slot <= 1 ? player.GetNormalWeapon( slot + 5 ) : null
+            show = IsValid( weapon ) && player.GetActiveWeapon( eActiveInventorySlot.altHand ) == weapon
+                && weapon.GetWeaponOwner() == player
+                && weapon.GetWeaponClassName() == main.GetWeaponClassName()
+                && weapon.HasMod( "akimbo_offhand" )
+                && !weapon.IsDiscarding() && !weapon.IsReloading()
+                && weapon.GetWeaponActivity() != ACT_VM_WEAPON_INSPECT
+        }
+        if ( show )
+        {
+            array<string> mods = weapon.GetMods()
+            show = mods.contains( "laser_sight_l1" ) || mods.contains( "laser_sight_l2" ) || mods.contains( "laser_sight_l3" )
+        }
+        if ( !show || weapon != akimboMateLaserFile.weapon )
+            StopAkimboMateLaserSight()
+        if ( !show )
+            continue
+        entity viewmodel = weapon.GetWeaponViewmodel()
+        if ( !IsValid( viewmodel ) || viewmodel == main.GetWeaponViewmodel() )
+        {
+            // Never attach a duplicate beam if the two native viewmodel
+            // lookups alias before the second replicated hand is ready.
+            StopAkimboMateLaserSight()
+            continue
+        }
+        int attachment = GetLaserSightAttachment( viewmodel )
+        if ( attachment <= 0 )
+        {
+            StopAkimboMateLaserSight()
+            continue
+        }
+        asset model = viewmodel.GetModelName()
+        int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+        if ( model == $"" || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+        {
+            StopAkimboMateLaserSight()
+            continue
+        }
+        if ( viewmodel != akimboMateLaserFile.viewmodel || model != akimboMateLaserFile.model
+            || attachment != akimboMateLaserFile.attachment || mode != akimboMateLaserFile.mode )
+            StopAkimboMateLaserSight()
+        vector muzzle = viewmodel.GetAttachmentOrigin( attachment )
+        if ( !IsFiniteLaserSightVector( muzzle )
+            || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+        {
+            StopAkimboMateLaserSight()
+            continue
+        }
+        if ( akimboMateLaserFile.effect == -1 )
+        {
+            akimboMateLaserFile.effect = StartParticleEffectOnEntity( viewmodel, GetParticleSystemIndex( LASER_SIGHT_EFFECT ), FX_PATTACH_POINT_FOLLOW, attachment )
+            akimboMateLaserFile.weapon = weapon
+            akimboMateLaserFile.viewmodel = viewmodel
+            akimboMateLaserFile.model = model
+            akimboMateLaserFile.attachment = attachment
+            akimboMateLaserFile.mode = mode
+        }
+        if ( akimboMateLaserFile.effect != -1 && EffectDoesExist( akimboMateLaserFile.effect ) )
+        {
+            bool wasBound = akimboMateLaserFile.nativeBound
+            akimboMateLaserFile.nativeBound = EffectBindViewModelTrace( akimboMateLaserFile.effect, player.GetEntIndex(), 35.0, 1000.0, attachment )
+            if ( wasBound && akimboMateLaserFile.nativeBound )
+                continue
+            vector angles = viewmodel.GetAttachmentAngles( attachment )
+            if ( !IsFiniteLaserSightVector( angles )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+            {
+                StopAkimboMateLaserSight()
+                continue
+            }
+            vector ahead = muzzle + AnglesToForward( angles )
+            if ( !IsFiniteLaserSightVector( ahead ) )
+            {
+                StopAkimboMateLaserSight()
+                continue
+            }
+            vector worldMuzzle = ViewModelToWorldPosition( player.GetEntIndex(), muzzle )
+            vector worldAhead = ViewModelToWorldPosition( player.GetEntIndex(), ahead )
+            vector worldDirection = worldAhead - worldMuzzle
+            float worldDirectionLengthSqr = worldDirection.LengthSqr()
+            if ( !IsFiniteLaserSightVector( worldDirection )
+                || !(worldDirectionLengthSqr > FLT_EPSILON && worldDirectionLengthSqr <= FLT_MAX) )
+            {
+                StopAkimboMateLaserSight()
+                continue
+            }
+            worldDirection.Normalize()
+            TraceResults trace = TraceLine( worldMuzzle, worldMuzzle + 1000.0 * worldDirection, player, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+            if ( !IsFiniteLaserSightVector( trace.endPos )
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+            {
+                StopAkimboMateLaserSight()
+                continue
+            }
+            vector viewmodelHit = WorldToViewModelPosition( player.GetEntIndex(), trace.endPos )
+            vector direction = viewmodelHit - muzzle
+            float hitDistanceSqr = (trace.endPos - worldMuzzle).LengthSqr()
+            if ( !IsFiniteLaserSightVector( direction ) || !(direction.LengthSqr() <= FLT_MAX)
+                || !(hitDistanceSqr <= FLT_MAX)
+                || !IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.altHand, mode ) )
+            {
+                StopAkimboMateLaserSight()
+                continue
+            }
+            float beamLength = min( direction.Length(), 35.0 )
+            if ( direction.LengthSqr() > FLT_EPSILON )
+                direction.Normalize()
+            else
+                direction = <0,0,0>
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 1, muzzle + direction * beamLength )
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 2, viewmodelHit )
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 7, file.color )
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 10, <1.0 - clamp((hitDistanceSqr - 2000.0) / 1500.0, 0.0, 1.0),0,0> )
+            EffectSetControlPointVector( akimboMateLaserFile.effect, 11, <beamLength,0,0> )
+        }
+    }
+}
+
+#if DEVELOPER
+void function DebugLaserSight()
+{
+    entity player = GetLocalViewPlayer()
+    printt( "LASER_HANDLE", file.effect, file.effect != -1 && EffectDoesExist( file.effect ), GetParticleSystemIndex( LASER_SIGHT_EFFECT ), "nativeBound", file.nativeBound )
+    if ( !IsLaserSightPlayerReady( player ) )
+        return
+    entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+    if ( !IsValid( weapon ) )
+        return
+    printt( "LASER_ELIGIBILITY", weapon.GetWeaponClassName(), weapon.GetMods().join( " " ), IsAlive( player ), weapon.IsWeaponAdsButtonPressed(), player.Player_IsFreefalling(), player.IsThirdPersonShoulderModeOn() )
+    entity viewmodel = weapon.GetWeaponViewmodel()
+    if ( !IsValid( viewmodel ) )
+        return
+    int attachment = GetLaserSightAttachment( viewmodel )
+    asset model = viewmodel.GetModelName()
+    int mode = IsAkimboRef( weapon.GetWeaponClassName() ) ? weapon.GetScriptInt0() : -1
+    if ( attachment > 0 && model != $""
+        && IsLaserSightContextCurrent( player, weapon, viewmodel, model, attachment, eActiveInventorySlot.mainHand, mode ) )
+    {
+        vector rawMuzzle = viewmodel.GetAttachmentOrigin( attachment )
+        if ( !IsFiniteLaserSightVector( rawMuzzle ) )
+        {
+            printt( "LASER_ATTACHMENT_NOT_READY", attachment )
+            return
+        }
+        printt( "LASER_PROJECTION", rawMuzzle, ViewModelToWorldPosition( player.GetEntIndex(), rawMuzzle ), "activity", weapon.GetWeaponActivity(), "reloading", weapon.IsReloading() )
+    }
+}
+#endif

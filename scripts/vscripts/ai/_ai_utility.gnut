@@ -491,7 +491,7 @@ void function DEV_SpawnWeaponAtCrosshair( string weaponName )
 	entity weapon = CreateWeaponEntityByNameWithPhysics( weaponName, origin, angles )
 
 #if SP
-	bool isTitanWeapon = weaponName.find( "mp_titanweapon_" ) != null
+	bool isTitanWeapon = weaponName.find( "mp_titanweapon_" ) >= 0
 	if ( isTitanWeapon )
 		thread TitanLoadoutWaitsForPickup( weapon, SPTitanLoadoutPickup )
 #endif

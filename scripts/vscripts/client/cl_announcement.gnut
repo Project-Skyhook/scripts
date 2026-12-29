@@ -17,6 +17,8 @@ global const int ANNOUNCEMENT_STYLE_OBJECTIVE = 7
 global const int ANNOUNCEMENT_STYLE_CIRCLE_WARNING = 8
 global const int ANNOUNCEMENT_STYLE_ELITE = 9
 global const int ANNOUNCEMENT_STYLE_WAVE = 10
+global const int ANNOUNCEMENT_STYLE_LEVEL_UP = 11
+global const int ANNOUNCEMENT_STYLE_EVO_STATIONS = 12
 
 const int ANNOUNCEMENT_STYLE_DEFAULT = ANNOUNCEMENT_STYLE_BIG
 
@@ -525,6 +527,31 @@ void function AnnouncementMessage_DisplayOnHud( AnnouncementData announcement )
 			// ui asset missing for pips
 			RuiSetInt( rui, "numPips", int( optionalTextArgs[0] ) )
 			RuiSetInt( rui, "numFilledPips", int( optionalTextArgs[1] ) )
+
+			EmitSoundOnEntity( player, announcement.soundAlias )
+			break
+
+		case ANNOUNCEMENT_STYLE_LEVEL_UP:
+			customAnnouncement = true
+			rui = RuiCreate( $"ui/level_up_announcement.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, FULLMAP_Z_BASE - 1 )
+
+			int level = UpgradeCore_GetPlayerLevel( GetLocalViewPlayer() )
+			vector tierColor = GetKeyColor( COLORID_TEXT_LOOT_TIER0, maxint( level, 1 ) )
+			vector nextTierColor = GetKeyColor( COLORID_TEXT_LOOT_TIER0, UpgradeCore_GetArmorTierForLevel( level ) )
+
+			RuiSetFloat( rui, "startTime", Time() )
+			RuiSetFloat( rui, "duration", announcement.duration )
+			RuiSetString( rui, "levelUpTxt", Localize( announcement.subText ) )
+			RuiSetFloat3( rui, "tierColor", SrgbToLinear( tierColor / 255.0 ) )
+			RuiSetFloat3( rui, "nextTierColor", SrgbToLinear( nextTierColor / 255.0 ) )
+			break
+
+		case ANNOUNCEMENT_STYLE_EVO_STATIONS:
+			customAnnouncement = true
+			rui = RuiCreate( $"ui/hud_evo_station_activated.rpak", clGlobal.topoFullScreen, RUI_DRAW_POSTEFFECTS, FULLMAP_Z_BASE - 1 )
+
+			RuiSetFloat( rui, "startTime", Time() )
+			RuiSetFloat( rui, "duration", announcement.duration )
 
 			EmitSoundOnEntity( player, announcement.soundAlias )
 			break

@@ -1,6 +1,14 @@
 global function SurvivalFreefall_Init
 global function CodeCallback_PlayerFreefallBegin
 global function CodeCallback_PlayerFreefallEnd
+
+#if SERVER
+global function Survival_AddCallback_PlayerFreefallBegin
+global function Survival_AddCallback_PlayerFreefallEnd
+#endif
+#if CLIENT
+global function GetSeaHeightForDisplay
+#endif
 global function CodeCallback_PlayerFreefallMove
 global function CodeCallback_PlayerFreefallAnticipateBegin
 global function CodeCallback_PlayerFreefallAnticipateEnd
@@ -29,6 +37,7 @@ global function GetSkydiveSmokeColorForTeam
 	global function PlayerSkydiveThirdPersonEnable
 	global function SkydiveTest
 	global function PlayerSkydiveFromCurrentPosition
+global function ForcedSkydiveTriggerThink
 	global function PlayerSkydiveLandingFromCurrentPosition
 	global function PlayerFallAssistanceDetection
 	global function ClientCommand_StopFreefallFollowMode
@@ -1114,7 +1123,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 		if ( slowZone && !_lastFrameSlowZone )
 		{
 			if ( freefallEnabled )
-				player.Anim_PlayOnly( "mp_pilot_freefall_fall2anticipate" )
+				player.Anim_PlayOnly( "ACT_MP_FREEFALL_TRANSITION_TO_ANTICIPATE" )
 
 			player.Anim_DisableUpdatePosition()
 			if ( player.Player_IsFreefalling() && !player.Player_IsFreefallAnticipating() )
@@ -1153,7 +1162,7 @@ void function SkyDiveMovement( entity player, SkydivePlayerData skydiveData, vec
 		}
 		else if ( !slowZone && _lastFrameSlowZone )
 		{
-			player.Anim_PlayOnly( "mp_pilot_freefall_landing2fall" )
+			player.Anim_PlayOnly( "ACT_MP_FREEFALL_TRANSITION_FROM_ANTICIPATE" )
 			player.Anim_DisableUpdatePosition()
 			if ( player.Player_IsFreefalling() && player.Player_IsFreefallAnticipating() )
 				player.Player_EndFreefallAnticipate()
@@ -1747,13 +1756,13 @@ void function PlayerFreefallActiveChanged( entity player, bool oldValue, bool is
 
 	if ( isFreefallActive )
 	{
-		RegisterConCommandTriggeredCallback( "+jump", CL_AttemptDropEmote )
-		RegisterConCommandTriggeredCallback( "-jump", CL_ReleaseDropEmote )
+		AddConCommandCallback( "+jump", CL_AttemptDropEmote )
+		AddConCommandCallback( "-jump", CL_ReleaseDropEmote )
 	}
 	else
 	{
-		DeregisterConCommandTriggeredCallback( "+jump", CL_AttemptDropEmote )
-		DeregisterConCommandTriggeredCallback( "-jump", CL_ReleaseDropEmote )
+		RemoveConCommandCallback( "+jump", CL_AttemptDropEmote )
+		RemoveConCommandCallback( "-jump", CL_ReleaseDropEmote )
 	}
 
 	// Crosshair dot while falling
@@ -2077,6 +2086,24 @@ void function StopFollowExtendedUse( entity player )
 
 #endif //
 
+#if SERVER
+struct
+{
+	array<void functionref( entity )> beginCallbacks
+	array<void functionref( entity )> endCallbacks
+} freefallCallbacks
+
+void function Survival_AddCallback_PlayerFreefallBegin( void functionref( entity ) callback )
+{
+	freefallCallbacks.beginCallbacks.append( callback )
+}
+
+void function Survival_AddCallback_PlayerFreefallEnd( void functionref( entity ) callback )
+{
+	freefallCallbacks.endCallbacks.append( callback )
+}
+#endif
+
 void function CodeCallback_PlayerFreefallBegin( entity player )
 {
 #if SERVER
@@ -2085,6 +2112,8 @@ void function CodeCallback_PlayerFreefallBegin( entity player )
 		table< int, ItemFlavor > emotes = GetValidPlayerSkydiveEmotes( player )
 		player.SetPlayerNetBool( "freefallEmoteAvailable", emotes.len() > 0 )
 	}
+	foreach ( callback in freefallCallbacks.beginCallbacks )
+		callback( player )
 #else
 	//
 
@@ -2110,6 +2139,8 @@ void function CodeCallback_PlayerFreefallEnd( entity player )
 
 #if SERVER
 	RemoveCinematicFlag( player, CE_FLAG_HIDE_MAIN_HUD_INSTANT )
+	foreach ( callback in freefallCallbacks.endCallbacks )
+		callback( player )
 #else
 	//
 

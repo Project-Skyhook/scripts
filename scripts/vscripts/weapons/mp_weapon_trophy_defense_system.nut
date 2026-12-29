@@ -20,7 +20,7 @@ const asset TROPHY_START_FX = $"P_wpn_trophy_loop_st"
 const asset TROPHY_ELECTRICITY_FX = $"P_wpn_trophy_loop_1"
 const asset TROPHY_INTERCEPT_PROJECTILE_SMALL_FX = $"P_wpn_trophy_imp_sm"//
 const asset TROPHY_INTERCEPT_PROJECTILE_LARGE_FX = $"P_wpn_trophy_imp_lg"
-const asset TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX = $"P_wpn_trophy_imp_lite"
+global const asset TROPHY_INTERCEPT_PROJECTILE_CLOSE_FX = $"P_wpn_trophy_imp_lite"
 const asset TROPHY_DAMAGE_SPARK_FX = $"P_trophy_sys_dmg"
 const asset TROPHY_DESTROY_FX = $"P_trophy_sys_exp"
 const asset TROPHY_COIL_ON_FX = $"P_wpn_trophy_coil_spin"
@@ -50,7 +50,7 @@ const string TROPHY_TACTICAL_CHARGE_SOUND = "Wattson_Ultimate_G"
 
 const string TROPHY_INTERCEPT_BEAM_SOUND 	= "Wattson_Ultimate_H"
 const string TROPHY_INTERCEPT_LARGE			= "Wattson_Ultimate_I"
-const string TROPHY_INTERCEPT_SMALL			= "Wattson_Ultimate_J"
+global const string TROPHY_INTERCEPT_SMALL			= "Wattson_Ultimate_J"
 const string TROPHY_DESTROY_SOUND			= "Wattson_Ultimate_K"
 const string TROPHY_SHIELD_REPAIR_START     = "Wattson_Ultimate_L"
 const string TROPHY_SHIELD_REPAIR_END       = "Wattson_Ultimate_N"
@@ -79,7 +79,7 @@ const int TROPHY_HEALTH_AMOUNT = 150
 const float TROPHY_DAMAGE_FX_INTERVAL = 0.25
 
 // Projectile
-const float TROPHY_INTERCEPT_PROJECTILE_RANGE = 512.0
+global const float TROPHY_INTERCEPT_PROJECTILE_RANGE = 512.0
 const float TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN = 256.0 //
 const float TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN_SQR = TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN * TROPHY_INTERCEPT_PROJECTILE_RANGE_MIN
 
@@ -95,6 +95,8 @@ const asset TACTICAL_CHARGE_FX = $"P_player_boost_screen"//
 
 // Max
 const int TROPHY_MAX_COUNT = 1
+const int TROPHY_MAX_COUNT_UPGRADE = 2
+const float TROPHY_ARC_STAR_COOLDOWN = 0.5
 const float TROPHY_INTERCEPT_PROJECTILE_RANGE_SQR = TROPHY_INTERCEPT_PROJECTILE_RANGE * TROPHY_INTERCEPT_PROJECTILE_RANGE
 const float TROPHY_AR_EFFECT_SIZE = 512.0
 const float TROPHY_REMINDER_DURATION = 5.0
@@ -155,6 +157,7 @@ struct
 	#if SERVER
 		table< entity, entity >                         trophyZapTag
 		table< entity, float >                          lastDamageFxTime
+		table< entity, float > nextArcStarTime
 		table< entity, TrophyVortexData >               vortexData
 		table< entity, table< entity, TrophyProjTrackData > > projTrackData
 		table< entity, array< entity > >                trophyTriggerEntArray
@@ -606,8 +609,9 @@ void function Trophy_Deploy( entity owner, TrophyPlacementInfo placementInfo )
 	trophy.SetBossPlayer( owner )
 	SetTeam( trophy, owner.GetTeam() )
 	trophy.DisableHibernation()
-	trophy.SetMaxHealth( TROPHY_HEALTH_AMOUNT )
-	trophy.SetHealth( TROPHY_HEALTH_AMOUNT )
+	int trophyHealth = owner.HasPassive( ePassives.PAS_ULT_UPGRADE_TWO ) ? TROPHY_HEALTH_AMOUNT * 2 : TROPHY_HEALTH_AMOUNT
+	trophy.SetMaxHealth( trophyHealth )
+	trophy.SetHealth( trophyHealth )
 	trophy.SetTakeDamageType( DAMAGE_YES )
 	trophy.SetDamageNotifications( true )
 	trophy.SetDeathNotifications( false )
@@ -811,7 +815,8 @@ void function Trophy_Deploy( entity owner, TrophyPlacementInfo placementInfo )
 	)
 
 	owner.e.activeUltimateTraps.insert( 0, trophy )
-	while ( owner.e.activeUltimateTraps.len() > TROPHY_MAX_COUNT )
+	int maxTrophies = owner.HasPassive( ePassives.PAS_ULT_UPGRADE_ONE ) ? TROPHY_MAX_COUNT_UPGRADE : TROPHY_MAX_COUNT
+	while ( owner.e.activeUltimateTraps.len() > maxTrophies )
 	{
 		entity entToDelete = owner.e.activeUltimateTraps.pop()
 		if ( IsValid( entToDelete ) && entToDelete != trophy )
@@ -1250,6 +1255,7 @@ void function Trophy_OnProjectileHitVortexTrigger( entity weapon, entity vortexS
 	{
 		projectile.RoundOriginAndAnglesToNearestNetworkValue()
 		thread Trophy_ZapProjectile( trophy, projectile )
+		Trophy_TryCreateArcStar( trophy, projectile )
 		projectile.Destroy()
 		vortexSphere.Signal( "Trophy_ZappedProjectile" )
 	}
@@ -1362,6 +1368,25 @@ string function Trophy_GetZapSound( entity projectile )
 	}
 
 	return TROPHY_INTERCEPT_LARGE
+}
+
+// Upgrade: an intercepted enemy projectile leaves an Arc Star behind.
+void function Trophy_TryCreateArcStar( entity trophy, entity projectile )
+{
+	entity owner = trophy.GetOwner()
+	if ( !IsValid( owner ) || !owner.HasPassive( ePassives.PAS_ULT_UPGRADE_THREE ) )
+		return
+
+	if ( projectile.GetTeam() == owner.GetTeam() )
+		return
+
+	if ( trophy in file.nextArcStarTime && Time() < file.nextArcStarTime[ trophy ] )
+		return
+	file.nextArcStarTime[ trophy ] <- Time() + TROPHY_ARC_STAR_COOLDOWN
+
+	entity arcStar = SpawnGenericLoot( "mp_weapon_grenade_emp", trophy.GetOrigin() + <0, 0, 60>, <0, 0, 0>, 1 )
+	vector throwDir = VectorRotateAxis( AnglesToUp( < 30, 0, 0 > ), <0, 0, 1>, RandomFloatRange( 0, 360 ) )
+	FakePhysicsThrow( trophy, arcStar, throwDir * RandomFloatRange( 100, 300 ) )
 }
 
 void function Trophy_ZapProjectile( entity trophy, entity projectile )

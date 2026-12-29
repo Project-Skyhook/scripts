@@ -1,4 +1,5 @@
 global function ShGladiatorCards_LevelInit
+global function GladiatorCard_IsRewardUnlocked
 
 #if UI
 global function ShGladiatorCards_Init
@@ -361,6 +362,11 @@ struct FileStruct_LifetimeLevel
 	table<ItemFlavor, ItemFlavor> trackerCharacterMap
 
 	table<ItemFlavor, int> cosmeticFlavorSortOrdinalMap
+	array<ItemFlavor> masteryBadges
+	array<ItemFlavor> masteryFrames
+	array<ItemFlavor> masteryTrackers
+	table<ItemFlavor, string> masteryTrackerWeapons
+	table<ItemFlavor, bool> masteryRewards
 
 	var currentMenuGladCardPanel
 	#if CLIENT
@@ -691,6 +697,9 @@ GladCardBadgeDisplayData function GetBadgeData( EHI playerEHI, ItemFlavor ornull
 		if ( GladiatorCardBadge_HasOwnRUI( badge ) )
 		{
 			badgeData.ruiAsset = tierDataList[tierIndex].ruiAsset
+			// Mastery callbacks take reward stages 1 and 2. Slots and tier arrays use indices 0 and 1.
+			if ( badge in fileLevel.masteryRewards )
+				badgeData.dataInteger = tierIndex + 1
 		}
 		else
 		{
@@ -1138,6 +1147,67 @@ void function DEV_ForceEnableGladiatorCards()
 ///////////////////
 
 #if SERVER || CLIENT || UI
+void function RegisterMasteryReward( string path, string id, array<ItemFlavor> ornull items = null )
+{
+	ItemFlavor ornull reward = RegisterItemFlavorFromSettingsAsset( GetAssetFromString( "settings/itemflav/" + path + ".rpak" ) )
+	if ( reward == null )
+		return
+
+	expect ItemFlavor( reward )
+	Assert( ItemFlavor_GetGUIDString( reward ) == id )
+	fileLevel.masteryRewards[reward] <- true
+	if ( items != null )
+		(expect array<ItemFlavor>( items )).append( reward )
+}
+
+void function RegisterMasteryItems()
+{
+	foreach ( def in Mastery_Weapons() )
+	{
+		RegisterMasteryReward( "gcard_badge/account/mastery_" + def.badge, def.rewards[0], fileLevel.masteryBadges )
+		RegisterMasteryReward( "gcard_frame/shared/lgnd_v22_mastery" + format( "%02d", def.frame ), def.rewards[5], fileLevel.masteryFrames )
+		RegisterMasteryReward( "pack/mastery_" + def.pack, def.rewards[4] )
+
+		array<ItemFlavor> trackers
+		RegisterMasteryReward( "gcard_tracker/mastery_" + def.tracker + "_kills", def.rewards[1], trackers )
+		RegisterMasteryReward( "gcard_tracker/mastery_" + def.tracker + "_damage_done", def.rewards[3], trackers )
+		foreach ( tracker in trackers )
+		{
+			fileLevel.masteryTrackerWeapons[tracker] <- def.classname
+			fileLevel.masteryTrackers.append( tracker )
+		}
+	}
+	RegisterMasteryReward( "gcard_frame/shared/lgnd_v22_mastery30", MASTERY_ALL_FRAME, fileLevel.masteryFrames )
+}
+
+string function MasterySlot( EHI playerEHI, string key )
+{
+	#if SERVER
+		entity player = FromEHI( playerEHI )
+		return IsValid( player ) ? SkyhookStats_GetPlayerLoadoutSlot( player.GetEntIndex(), key ) : ""
+	#else
+		return SkyhookStats_GetLoadoutSlot( key )
+	#endif
+}
+
+int function MasteryRewardTier( EHI playerEHI, ItemFlavor item )
+{
+	string stage = MasterySlot( playerEHI, "mastery.reward." + ItemFlavor_GetGUIDString( item ) )
+	return stage == "2" ? 1 : (stage == "1" ? 0 : -1)
+}
+
+bool function GladiatorCard_IsRewardUnlocked( EHI playerEHI, ItemFlavor item, bool shouldIgnoreOtherSlots )
+{
+	return !(item in fileLevel.masteryRewards) || MasteryRewardTier( playerEHI, item ) >= 0
+}
+
+int function MasteryTrackerValue( EHI playerEHI, ItemFlavor tracker )
+{
+	MasteryProgress progress = Mastery_Decode( MasterySlot( playerEHI, "mastery." + fileLevel.masteryTrackerWeapons[tracker] ) )
+	string statRef = GetGlobalSettingsString( ItemFlavor_GetAsset( tracker ), "statRef" )
+	return statRef.find( ".kills" ) >= 0 ? progress.kills : progress.damage
+}
+
 void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 {
 	#if CLIENT
@@ -1147,9 +1217,13 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 	//RegisterReferencedItemFlavorsFromArray( flavor, "gcardBadges", "flavor", "featureFlag" )
 	//RegisterReferencedItemFlavorsFromArray( flavor, "gcardStatTrackers", "flavor", "featureFlag" )
 
+	if ( !fileLevel.masteryRewards.len() )
+		RegisterMasteryItems()
+
 	// frame
 	{
 		array<ItemFlavor> frameList = RegisterReferencedItemFlavorsFromArray( characterClass, "gcardFrames", "flavor", "featureFlag" )
+		frameList.extend( fileLevel.masteryFrames )
 		MakeItemFlavorSet( frameList, fileLevel.cosmeticFlavorSortOrdinalMap )
 		foreach( ItemFlavor frame in frameList )
 			fileLevel.frameCharacterMap[frame] <- characterClass
@@ -1160,6 +1234,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		entry.stryderCharDataArrayIndex = ePlayerStryderCharDataArraySlots.BANNER_FRAME
 		entry.defaultItemFlavor = frameList[0]//GetItemFlavorByAsset( $"settings/itemflav/gladiator_card_frame/all_proto_default.rpak" )
 		entry.validItemFlavorList = frameList
+		entry.isItemFlavorUnlocked = GladiatorCard_IsRewardUnlocked
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()
 		}
@@ -1199,6 +1274,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 	}
 
 	array<ItemFlavor> badgeList = RegisterReferencedItemFlavorsFromArray( characterClass, "gcardBadges", "flavor", "featureFlag" )
+	badgeList.extend( fileLevel.masteryBadges )
 	foreach( int index, ItemFlavor badge in badgeList )
 	{
 		Assert( GladiatorCardBadge_IsTheEmpty( badge ) == (index == 0), "The first (and only the first) badge in the _base character should be the _empty badge." )
@@ -1239,9 +1315,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		{
 			entry.defaultItemFlavor = entry.validItemFlavorList[ 0 ]
 		}
-		entry.isItemFlavorUnlocked = (bool function( EHI playerEHI, ItemFlavor badge, bool shouldIgnoreOtherSlots ) : ( characterClass, badgeIndex ) {
-			return true
-		})
+		entry.isItemFlavorUnlocked = GladiatorCard_IsRewardUnlocked
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()
 		}
@@ -1281,6 +1355,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 	}
 
 	array<ItemFlavor> trackerList = RegisterReferencedItemFlavorsFromArray( characterClass, "gcardStatTrackers", "flavor", "featureFlag" )
+	trackerList.extend( fileLevel.masteryTrackers )
 	foreach( int index, ItemFlavor tracker in trackerList )
 	{
 		Assert( GladiatorCardTracker_IsTheEmpty( tracker ) == (index == 0), "The first (and only the first tracker) in the _base character should be the _empty tracker." )
@@ -1293,7 +1368,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 			foreach ( ItemFlavor tracker in trackerList )
 			{
 				string statRef = GladiatorCardStatTracker_GetStatRef( tracker, characterClass )
-				Assert( IsValidStatEntryRef( statRef ) || GladiatorCardTracker_IsTheEmpty( tracker )
+				Assert( tracker in fileLevel.masteryTrackerWeapons || IsValidStatEntryRef( statRef ) || GladiatorCardTracker_IsTheEmpty( tracker )
 					, "Stat tracker '" + ItemFlavor_GetHumanReadableRef( tracker ) + "' refers to non-existant stat: '" + statRef + "'" )
 			}
 		} )
@@ -1311,6 +1386,7 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		entry.DEV_name = ItemFlavor_GetHumanReadableRef( characterClass ) + " GCard Tracker " + trackerIndex
 		entry.stryderCharDataArrayIndex = ePlayerStryderCharDataArraySlots.BANNER_TRACKER1 + 2 * trackerIndex
 		entry.validItemFlavorList = trackerList
+		entry.isItemFlavorUnlocked = GladiatorCard_IsRewardUnlocked
 		if ( trackerIndex == 0 && trackerList.len() > 1 )
 		{
 			entry.defaultItemFlavor = entry.validItemFlavorList[ 1 ]
@@ -1436,7 +1512,9 @@ void function GladiatorCards_RefreshPlayerBadgesAndTrackers( entity player )
 		if ( LoadoutSlot_IsReady( playerEHI, trackerSlot ) )
 		{
 			ItemFlavor tracker = LoadoutSlot_GetItemFlavor( playerEHI, trackerSlot )
-			if ( !GladiatorCardTracker_IsTheEmpty( tracker ) )
+			if ( tracker in fileLevel.masteryTrackerWeapons )
+				SetMasteryTrackerValue( playerEHI, tracker, valueSlot )
+			else if ( !GladiatorCardTracker_IsTheEmpty( tracker ) )
 			{
 				string desiredStatRef = GladiatorCardStatTracker_GetStatRef( tracker, character )
 				if ( IsValidStatEntryRef( desiredStatRef ) )
@@ -1461,6 +1539,13 @@ void function GladiatorCards_RefreshPlayerBadgesAndTrackers( entity player )
 
 
 #if SERVER
+void function SetMasteryTrackerValue( EHI playerEHI, ItemFlavor tracker, LoadoutEntry valueEntry )
+{
+	int value = MasteryTrackerValue( playerEHI, tracker )
+	int precision = int( GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION )
+	SetIntegerLoadoutSlot( playerEHI, valueEntry, minint( value, INT_MAX / precision ) * precision )
+}
+
 void function ManageGladiatorCardTrackerState( ItemFlavor character, EHI playerEHI, int trackerIndex, ItemFlavor tracker, LoadoutEntry valueEntry )
 {
 	entity player = FromEHI( playerEHI )
@@ -1479,7 +1564,9 @@ void function ManageGladiatorCardTrackerState( ItemFlavor character, EHI playerE
 		Signal( player, "StopGladCardStatTracker" + trackerIndex )
 	}
 
-	if ( desiredStatRef != "" )
+	if ( tracker in fileLevel.masteryTrackerWeapons )
+		SetMasteryTrackerValue( playerEHI, tracker, valueEntry )
+	else if ( desiredStatRef != "" )
 	{
 		StatEntry desiredStat = GetStatEntryByRef( desiredStatRef )
 		player.p.activeGladiatorCardStatTrackerEntries[trackerIndex] = StatEntry_GetIndex( desiredStat )
@@ -1702,7 +1789,7 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 	{
 		ItemFlavor frame = expect ItemFlavor(frameOrNull)
 		frameRpakPath = ItemFlavor_GetHumanReadableRef( frame )
-		if ( frameRpakPath == "gcard_frame__temp" )
+		if ( frameRpakPath == "gcard_frame__temp" || frame in fileLevel.masteryRewards )
 			frameRpakPath = ""
 
 		if ( GladiatorCardFrame_HasOwnRUI( frame ) )
@@ -2068,7 +2155,7 @@ void function DoGladiatorCardCharacterCapture( CharacterCaptureState ccs )
 	WaitEndFrame() // this wait is important so the nested gladcard handle can add its onStancePIPSlotReadyFunc
 
 	#if DEVELOPER
-		if ( fileLevel.DEV_disableCameraAlpha && ccs.frameOrNull != null )
+		if ( fileLevel.DEV_disableCameraAlpha && ccs.frameOrNull != null && !(expect ItemFlavor( ccs.frameOrNull ) in fileLevel.masteryRewards) )
 		{
 			string frameRpakPath     = ItemFlavor_GetHumanReadableRef( expect ItemFlavor( ccs.frameOrNull ) )
 			PakHandle framePakHandle = RequestPakFile( frameRpakPath )
@@ -2596,8 +2683,9 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 	if ( trackerFlavorOrNull == null || GladiatorCardTracker_IsTheEmpty( expect ItemFlavor(trackerFlavorOrNull) ) )
 	{
 		RuiSetString( rui, prefix + "Label", "" )
-		RuiSetFloat( rui, prefix + "Value", 0 )
-		RuiSetInt( rui, prefix + "ValueFormat", 0 )
+		SetRuiStatTrackerValue( rui, prefix, 0.0, trackerIndex )
+		if ( trackerIndex == -1 )
+			RuiSetInt( rui, prefix + "ValueFormat", 0 )
 		RuiSetString( rui, prefix + "ValueSuffix", "" )
 
 		if ( isLootCeremony )
@@ -2611,7 +2699,8 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 
 	ItemFlavor trackerFlav = expect ItemFlavor(trackerFlavorOrNull)
 	RuiSetString( rui, prefix + "Label", ItemFlavor_GetShortName( trackerFlav ) )
-	RuiSetInt( rui, prefix + "ValueFormat", GladiatorCardStatTracker_GetValueNumberFormat( trackerFlav ) )
+	if ( trackerIndex == -1 )
+		RuiSetInt( rui, prefix + "ValueFormat", GladiatorCardStatTracker_GetValueNumberFormat( trackerFlav ) )
 	RuiSetString( rui, prefix + "ValueSuffix", GladiatorCardStatTracker_GetValueSuffix( trackerFlav ) )
 	RuiSetAsset( rui, prefix + "BackgroundImage", GladiatorCardStatTracker_GetBackgroundImage( trackerFlav ) )
 
@@ -2627,7 +2716,9 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 	float value = -1337.0
 	if ( playerEHI == LocalClientEHI() && (isLootCeremony || IsLobby() || !IsLoadoutSlotActive( playerEHI, valueEntry )) )
 	{
-		if ( !GladiatorCardTracker_IsTheEmpty( trackerFlav ) )
+		if ( trackerFlav in fileLevel.masteryTrackerWeapons )
+			value = float( MasteryTrackerValue( playerEHI, trackerFlav ) )
+		else if ( !GladiatorCardTracker_IsTheEmpty( trackerFlav ) )
 		{
 			string desiredStatRef = GladiatorCardStatTracker_GetStatRef( trackerFlav, expect ItemFlavor(characterOrNull) )
 			StatEntry desiredStat = GetStatEntryByRef( desiredStatRef )
@@ -2654,7 +2745,16 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 		}
 		value = float(intValue) / GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION
 	}
-	RuiSetFloat( rui, prefix + "Value", value )
+	SetRuiStatTrackerValue( rui, prefix, value, trackerIndex )
+}
+
+// the card itself (trackerIndex 0-2) shows whole numbers, the loot screens (-1) also show decimals
+void function SetRuiStatTrackerValue( var rui, string prefix, float value, int trackerIndex )
+{
+	if ( trackerIndex == -1 )
+		RuiSetFloat( rui, prefix + "Value", value )
+	else
+		RuiSetInt( rui, prefix + "Value", int( value ) )
 }
 #endif
 
@@ -2662,7 +2762,7 @@ void function UpdateRuiWithStatTrackerData( var rui, string prefix, EHI playerEH
 #if CLIENT
 void function UpdateRuiWithStatTrackerData_JustValue( var rui, string prefix, float value )
 {
-	RuiSetFloat( rui, prefix + "Value", value )
+	RuiSetInt( rui, prefix + "Value", int( value ) )
 }
 #endif
 
@@ -2703,6 +2803,12 @@ int function GetPlayerBadgeDataInteger( EHI playerEHI, ItemFlavor badge, int bad
 			return LoadoutSlot_GetInteger( playerEHI, tierSlot )
 		}
 	#endif
+
+	if ( badge in fileLevel.masteryRewards )
+	{
+		int tier = MasteryRewardTier( playerEHI, badge )
+		return TEMP_showOneTierHigherThanIsUnlocked ? minint( 1, tier + 1 ) : tier
+	}
 
 	string dynamicTextStatRef = GladiatorCardBadge_GetDynamicTextStatRef( badge )
 	int dynamicStatVal        = -1
@@ -2806,11 +2912,26 @@ int function GladiatorCardFrame_GetSortOrdinal( ItemFlavor flavor )
 
 
 #if SERVER || CLIENT || UI
+// Shared items are registered in every legend's list. Use the active editor
+// instead of whichever legend happened to register last.
+ItemFlavor function CardItemCharacter( ItemFlavor flavor, ItemFlavor owner )
+{
+	#if UI
+		if ( flavor in fileLevel.masteryRewards && IsTopLevelCustomizeContextValid() )
+		{
+			ItemFlavor selected = GetTopLevelCustomizeContext()
+			if ( ItemFlavor_GetType( selected ) == eItemType.character )
+				return selected
+		}
+	#endif
+	return owner
+}
+
 ItemFlavor function GladiatorCardFrame_GetCharacterFlavor( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.gladiator_card_frame )
 
-	return fileLevel.frameCharacterMap[flavor]
+	return CardItemCharacter( flavor, fileLevel.frameCharacterMap[flavor] )
 }
 #endif
 
@@ -3114,7 +3235,7 @@ ItemFlavor function GladiatorCardBadge_GetCharacterFlavor( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.gladiator_card_badge )
 
-	return fileLevel.badgeCharacterMap[flavor]
+	return CardItemCharacter( flavor, fileLevel.badgeCharacterMap[flavor] )
 }
 #endif
 
@@ -3229,7 +3350,7 @@ ItemFlavor function GladiatorCardStatTracker_GetCharacterFlavor( ItemFlavor flav
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.gladiator_card_stat_tracker )
 
-	return fileLevel.trackerCharacterMap[flavor]
+	return CardItemCharacter( flavor, fileLevel.trackerCharacterMap[flavor] )
 }
 #endif
 
@@ -3289,6 +3410,9 @@ string function GladiatorCardStatTracker_GetFormattedValueText( entity player, I
 {
 	if ( GladiatorCardTracker_IsTheEmpty( flavor ) )
 		return ""
+
+	if ( flavor in fileLevel.masteryTrackerWeapons )
+		return string( MasteryTrackerValue( ToEHI( player ), flavor ) )
 
 	int valueFormat = GladiatorCardStatTracker_GetValueNumberFormat( flavor )
 	string statRef  = GladiatorCardStatTracker_GetStatRef( flavor, character )
@@ -3357,6 +3481,12 @@ bool function GladiatorCardWeaponSkin_ShouldHideIfLocked( ItemFlavor flavor )
 bool function GladiatorCardBadge_DoesStatSatisfyValue( ItemFlavor badge, float val )
 {
 	Assert( ItemFlavor_GetType( badge ) == eItemType.gladiator_card_badge )
+
+	if ( badge in fileLevel.masteryRewards )
+	{
+		int tier = MasteryRewardTier( LocalClientEHI(), badge )
+		return tier >= 0 && GladiatorCardBadge_GetTierData( badge, tier ).unlocksAt >= val
+	}
 
 	string unlockStatRef = GladiatorCardBadge_GetUnlockStatRef( badge, GladiatorCardBadge_GetCharacterFlavor( badge ) )
 	Assert( IsValidStatEntryRef( unlockStatRef ) )

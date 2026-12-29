@@ -172,6 +172,15 @@ void function CollectionEventPanel_UpdateGRXDependantElements()
 
 			foreach ( int rewardButtonColIdx, var rewardButton in rewardButtonRow )
 			{
+				bool hasReward = rewardButtonColIdx < rewardGroup.rewards.len()
+				Hud_SetVisible( rewardButton, hasReward )
+				if ( !hasReward )
+				{
+					if ( rewardButton in file.rewardButtonToRewardFlavMap )
+						delete file.rewardButtonToRewardFlavMap[rewardButton]
+					continue
+				}
+
 				ItemFlavor rewardFlav = rewardGroup.rewards[rewardButtonColIdx]
 				file.rewardButtonToRewardFlavMap[rewardButton] <- rewardFlav
 

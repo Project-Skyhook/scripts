@@ -1,5 +1,5 @@
 //=========================================================
-//	sh_desertlands_train.nut (Backported S21 train stop panel, station stops & APIs)
+//	sh_desertlands_train.nut (Backported train stop panel, station stops & APIs)
 //=========================================================
 
 #if CLIENT

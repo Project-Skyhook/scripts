@@ -11,8 +11,6 @@ global function ClSonarGrenade_Init
 #if SERVER
 global function SonarStartGrenade
 global function SonarEndGrenadeGrenade
-global function IncrementSonarPerTeamGrenade
-global function DecrementSonarPerTeamGrenade
 global function OnSonarTriggerLeaveInternalGrenade
 global function AddSonarStartGrenadeCallback
 #endif
@@ -79,7 +77,6 @@ void function OnProjectileIgnite_weapon_grenade_sonar( entity projectile )
 struct
 {
 	table< entity, array<int> > entitySonarHandles
-	table< int, int > teamSonarCount
 	array< void functionref( entity, vector, int, entity ) > SonarStartGrenadeCallbacks = []
 } file
 
@@ -102,8 +99,6 @@ void function SonarGrenadeThink( entity projectile )
 	SetTeam( trigger, team )
 	trigger.SetOwner( projectile.GetOwner() )
 
-	IncrementSonarPerTeamGrenade( team )
-
 	entity owner = projectile.GetThrower()
 	if ( IsValid( owner ) && owner.IsPlayer() )
 	{
@@ -122,9 +117,8 @@ void function SonarGrenadeThink( entity projectile )
 
 
 	OnThreadEnd(
-		function() : ( projectile, trigger, team )
+		function() : ( projectile, trigger )
 		{
-			DecrementSonarPerTeamGrenade( team )
 			trigger.Destroy()
 			if ( IsValid( projectile ) )
 				projectile.Destroy()
@@ -207,19 +201,19 @@ void function OnSonarTriggerLeaveInternalGrenade( entity trigger, entity ent )
 void function SonarStartGrenade( entity ent, vector position, int sonarTeam, entity sonarOwner )
 {
 
-	if ( !("inSonarTriggerCount" in ent.s) )
-		ent.s.inSonarTriggerCount <- 0
+	if ( !("inSonarGrenadeTriggerCount" in ent.s) )
+		ent.s.inSonarGrenadeTriggerCount <- 0
 
-	ent.s.inSonarTriggerCount++
+	ent.s.inSonarGrenadeTriggerCount++
 
 	bool isVisible = true//!ent.IsPlayer() || ( ent.IsTitan() || !PlayerHasPassive( ent, ePassives.PAS_OFF_THE_GRID ) )
 
 	if ( !(ent in file.entitySonarHandles) )
 		file.entitySonarHandles[ent] <- []
 
-	ent.HighlightEnableForTeam( sonarTeam )
+	IncrementSonarPerTeam( ent, sonarTeam )
 
-	if ( ent.s.inSonarTriggerCount == 1 )
+	if ( ent.s.inSonarGrenadeTriggerCount == 1 )
 	{
 
 		//Run callbacks for sonar pulse start
@@ -259,12 +253,11 @@ void function SonarEndGrenadeGrenade( entity ent, int team )
 	if ( !IsValid( ent ) )
 		return
 
-	ent.s.inSonarTriggerCount--
+	ent.s.inSonarGrenadeTriggerCount--
 
-	if ( (ent.s.inSonarTriggerCount < file.teamSonarCount[team]) || (ent.s.inSonarTriggerCount <= 0) || (file.teamSonarCount[team] <= 0) )
-		ent.HighlightDisableForTeam( team )
+	DecrementSonarPerTeam( ent, team )
 
-	if ( ent.s.inSonarTriggerCount < 1 )
+	if ( ent.s.inSonarGrenadeTriggerCount < 1 )
 	{
 		Assert ( ent in file.entitySonarHandles )
 		if ( file.entitySonarHandles[ent].len() )
@@ -273,28 +266,6 @@ void function SonarEndGrenadeGrenade( entity ent, int team )
 			StatusEffect_Stop( ent, statusEffectHandle )
 			file.entitySonarHandles[ent].fastremovebyvalue( statusEffectHandle )
 		}
-		ent.HighlightSetTeamBitField( 0 )
-
-		if ( ent.IsPlayer() )
-			ent.SetCloakFlicker( 0, 0 )
-	}
-}
-
-void function IncrementSonarPerTeamGrenade( int team )
-{
-	if ( !(team in file.teamSonarCount) )
-		file.teamSonarCount[team] <- 0
-	file.teamSonarCount[team]++
-}
-
-void function DecrementSonarPerTeamGrenade( int team )
-{
-	if ( team in file.teamSonarCount )
-	{
-		file.teamSonarCount[team]--
-
-		if ( file.teamSonarCount[team] <= 0 )
-			file.teamSonarCount[team] = 0
 	}
 }
 #endif

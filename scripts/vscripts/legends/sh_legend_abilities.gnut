@@ -1,0 +1,62 @@
+global function RegisterLegendWeaponIds
+global function InitLegendAbilities
+
+#if SERVER
+global function GetLegendAbilityMods
+#endif
+
+// Abilities of Revenant (before the rework), Loba and Rampart.
+const array<string> LEGEND_ABILITY_WEAPONS = [
+	"mp_ability_silence",
+	"mp_ability_revenant_death_totem",
+	"mp_ability_shadow_pounce",
+	"mp_ability_translocation",
+	"mp_ability_black_market",
+	"mp_weapon_cover_wall",
+	"mp_weapon_mobile_hmg",
+	"mp_weapon_mounted_turret_placeable",
+	"mp_weapon_mounted_turret_weapon"
+]
+
+void function RegisterLegendWeaponIds()
+{
+	foreach ( string weapon in LEGEND_ABILITY_WEAPONS )
+		RegisterDamageSourceId( weapon )
+}
+
+struct
+{
+	bool initialized = false
+} file
+
+void function InitLegendAbilities()
+{
+	if ( file.initialized )
+		return
+	file.initialized = true
+	#if SERVER
+		InitLegendPassives()
+	#endif
+	foreach ( string weapon in LEGEND_ABILITY_WEAPONS )
+		PrecacheWeapon( weapon )
+
+	MpAbilitySharedSilence_Init()
+	MpAbilitySilence_Init()
+	MpAbilityRevenantDeathTotem_Init()
+	ShadowPounce_Init()
+	LobaTacticalTranslocation_LevelInit()
+	LobaUltimateBlackMarket_LevelInit()
+	MpWeaponCoverWall_Init()
+	MpWeaponMountedTurretPlaceable_Init()
+	MobileHMG_Init()
+	MpWeaponMountedTurretWeapon_Init()
+}
+
+#if SERVER
+array<string> function GetLegendAbilityMods( string weapon )
+{
+	if ( weapon == "mp_ability_silence" && GetCurrentPlaylistVarBool( "arenas_silence_self_test", false ) )
+		return ["self_silence"]
+	return []
+}
+#endif

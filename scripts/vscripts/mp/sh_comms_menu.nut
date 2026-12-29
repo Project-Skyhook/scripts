@@ -11,6 +11,7 @@ global function IsCommsMenuActive
 
 global function CommsMenu_ExecuteSelectionIfValid
 global function CommsMenu_CanUseMenu
+global function CommsMenu_SetRuiAssetOverride
 global function CommsMenu_OpenMenuTo
 global function CommsMenu_Shutdown
 global function CommsMenu_OpenMenuForNewPing
@@ -40,6 +41,7 @@ global enum eCommsMenuStyle
 	SKYDIVE_EMOTE_MENU,
 
 	_assertion_marker,
+	CRAFTING,
 
 	_count
 }
@@ -67,6 +69,7 @@ global enum eChatPage
 	ORDNANCE_LIST,
 
 	SKYDIVE_EMOTES,
+	CRAFTING,
 
 	_count
 }
@@ -76,6 +79,13 @@ const string WHEEL_SOUND_ON_CLOSE = "menu_back"
 const string WHEEL_SOUND_ON_FOCUS = "menu_focus"
 const string WHEEL_SOUND_ON_EXECUTE = "menu_accept"
 const string WHEEL_SOUND_ON_DENIED = "menu_deny"
+
+struct CommsMenuRuiOverride
+{
+	asset menuAsset
+	asset optionAsset
+	bool functionref() shouldApply
+}
 
 #endif //
 
@@ -89,6 +99,8 @@ struct
 		var menuRui
 		var menuRuiLastShutdown
 		int commsMenuStyle    // eCommsMenuStyle
+		asset menuOptionRuiAsset = $""
+		table<int, CommsMenuRuiOverride> menuRuiOverrides
 
 		array< void functionref(bool menuOpen) > onCommsMenuStateChangedCallbacks
 	#endif // CLIENT
@@ -119,8 +131,8 @@ void function ShCommsMenu_Init()
 
 		AddCallback_OnPlayerMatchStateChanged( OnPlayerMatchStateChanged )
 
-		RegisterConCommandTriggeredCallback( CHAT_MENU_BIND_COMMAND, ChatMenuButton_Down )
-		RegisterConCommandTriggeredCallback( "-" + CHAT_MENU_BIND_COMMAND.slice( 1 ), ChatMenuButton_Up )
+		AddConCommandCallback( CHAT_MENU_BIND_COMMAND, ChatMenuButton_Down )
+		AddConCommandCallback( "-" + CHAT_MENU_BIND_COMMAND.slice( 1 ), ChatMenuButton_Up )
 	#endif // CLIENT
 }
 
@@ -155,6 +167,10 @@ void function CommsMenu_Shutdown( bool makeSound )
 
 void function ChatMenuButton_Down( entity player )
 {
+	// The wall action and quick chat share the character action button.
+	if ( CastleWall_TryDestroy( player ) )
+		return
+
 	if ( !CommsMenu_CanUseMenu( player ) )
 		return
 
@@ -171,6 +187,13 @@ void function ChatMenuButton_Down( entity player )
 
 	if ( TryPingBlockingFunction( player, "quickchat" ) )
 		return
+
+	// The chat wheel button opens the upgrade menu instead while there is an upgrade to pick.
+	if ( UpgradeCore_GetUnspentUpgradePoints( player ) > 0 )
+	{
+		UpgradeSelectionMenu_Open()
+		return
+	}
 
 	int ms = PlayerMatchState_GetFor( player )
 
@@ -266,6 +289,15 @@ void function CommsMenu_OpenMenuForPingReply( entity player, entity wp )
 	}
 }
 
+void function CommsMenu_SetRuiAssetOverride( int menuStyle, asset menuAsset, asset optionAsset, bool functionref() shouldApply )
+{
+	CommsMenuRuiOverride layout
+	layout.menuAsset = menuAsset
+	layout.optionAsset = optionAsset
+	layout.shouldApply = shouldApply
+	file.menuRuiOverrides[menuStyle] <- layout
+}
+
 void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuStyle, bool debounce = true )
 {
 	// Kill any running instance:
@@ -282,12 +314,23 @@ void function CommsMenu_OpenMenuTo( entity player, int chatPage, int commsMenuSt
 		file.menuRuiLastShutdown = null
 	}
 
-	file.menuRui = CreateFullscreenRui( $"ui/comms_menu.rpak", RUI_SORT_SCREENFADE - 2 )
+	asset menuAsset = $"ui/comms_menu.rpak"
+	file.menuOptionRuiAsset = $"ui/comms_menu_icon_default.rpak"
+	if ( commsMenuStyle in file.menuRuiOverrides )
+	{
+		CommsMenuRuiOverride layout = file.menuRuiOverrides[commsMenuStyle]
+		if ( layout.shouldApply() )
+		{
+			menuAsset = layout.menuAsset
+			file.menuOptionRuiAsset = layout.optionAsset
+		}
+	}
+	file.menuRui = CreateFullscreenRui( menuAsset, RUI_SORT_SCREENFADE - 2 )
 
 	HudInputContext inputContext
 	inputContext.keyInputCallback = CommsMenu_HandleKeyInput
 
-	if ( chatPage == eChatPage.SKYDIVE_EMOTES )
+	if ( chatPage == eChatPage.SKYDIVE_EMOTES || chatPage == eChatPage.CRAFTING )
 	{
 		inputContext.moveInputCallback = CommsMenu_HandleMoveInputControllerOnly
 	}
@@ -367,6 +410,7 @@ enum eOptionType
 	SKYDIVE_EMOTE,
 	HEALTHITEM_USE,
 	ORDNANCE_EQUIP,
+	CRAFT,
 }
 
 struct CommsMenuOptionData
@@ -456,6 +500,15 @@ array<CommsMenuOptionData> function BuildMenuOptions( int chatPage )
 	entity player                       = GetLocalViewPlayer()
 	switch ( chatPage )
 	{
+		case eChatPage.CRAFTING:
+			for ( int i = 0; i < Crafting_OptionCount( Crafting_IsClassicMenu() ); i++ )
+			{
+				CommsMenuOptionData option
+				option.optionType = eOptionType.CRAFT
+				results.append( option )
+			}
+			break
+
 		case eChatPage.DEFAULT:
 		case eChatPage.PING_MAIN_2:
 		{
@@ -646,6 +699,9 @@ string[2] function GetPromptsForMenuOption( int index )
 			ReplyCommsActionInfo caInfo = Ping_GetCommsActionForWaypointReply( player, wp, op.pingReply )
 			promptTexts[0] = GetMenuOptionTextForCommsAction( caInfo.commsAction )
 			break
+
+		case eOptionType.CRAFT:
+			return Crafting_GetPrompts( player, index )
 
 		case eOptionType.HEALTHITEM_USE:
 			promptTexts[0] = GetNameForHealthItem( op.healType )
@@ -951,6 +1007,16 @@ void function SetRuiOptionsForChatPage( var rui, int chatPage )
 			outerCircleColor = <25, 0, 15>
 			break
 
+		case eChatPage.CRAFTING:
+			labelText = "#CRAFTING_WORKBENCH"
+			promptText = "#CRAFTING_USE"
+			bool classic = Crafting_IsClassicMenu()
+			RuiSetString( rui, "headerText", Localize( classic ? "#CRAFTING_WORKBENCH" : "#DISPENSER_TITLE" ) )
+			RuiSetString( rui, "descText", Localize( classic ? "#CRAFTING_WORKBENCH_DESC" : "#DISPENSER_DESC" ) )
+			RuiSetString( rui, "lowerHeader", classic ? Localize( "#CRAFTING_BALANCE", Crafting_Materials( GetLocalClientPlayer() ) ) : Localize( "#DISPENSER_LOWER_DESC" ) )
+			RuiSetBool( rui, "isCrafting2pt0", !classic )
+			break
+
 		case eChatPage.ORDNANCE_LIST:
 			labelText = "#COMMS_ORDNANCE"
 			promptText = "#LOOT_EQUIP"
@@ -986,16 +1052,49 @@ void function ShowCommsMenu( int chatPage )
 
 	SetRuiOptionsForChatPage( rui, chatPage )
 
-	int optionCount = options.len()
+	bool usesNestedOptions = file.menuOptionRuiAsset != $""
+	if ( usesNestedOptions )
+	{
+		RuiSetInt( rui, "commMenuType", chatPage )
+		RuiSetBool( rui, "shouldBlurBackground", false )
+	}
+
 	for ( int idx = 0; idx < MAX_COMMS_MENU_OPTIONS; ++idx )
 	{
+		var optionRui = rui
+		string iconArg = "optionIcon" + idx
+		string tierArg = "optionTier" + idx
+		string colorArg = "optionColor" + idx
+		string centerTextArg = "optionCenterText" + idx
+		string textArg = "optionText" + idx
+		string enabledArg = "optionEnabled" + idx
+		if ( usesNestedOptions )
+		{
+			string handleArg = "iconHandle" + idx
+			RuiDestroyNestedIfAlive( rui, handleArg )
+			if ( idx >= options.len() )
+				continue
+			if ( chatPage == eChatPage.CRAFTING )
+			{
+				Crafting_SetOption( rui, handleArg, idx )
+				continue
+			}
+			optionRui = RuiCreateNested( rui, handleArg, file.menuOptionRuiAsset )
+			iconArg = "icon"
+			tierArg = "tier"
+			colorArg = "iconColor"
+			centerTextArg = "centerText"
+			textArg = "text"
+			enabledArg = "isEnabled"
+		}
+
 		asset icon       = GetIconForMenuOption( idx )
 		vector iconColor = SrgbToLinear( GetIconColorForMenuOption( idx ) )
-		RuiSetImage( rui, ("optionIcon" + idx), icon )
-		RuiSetInt( rui, ("optionTier" + idx), 0 )
-		RuiSetFloat3( rui, ("optionColor" + idx), iconColor )
+		RuiSetImage( optionRui, iconArg, icon )
+		RuiSetInt( optionRui, tierArg, 0 )
+		RuiSetFloat3( optionRui, colorArg, iconColor )
 
-		RuiSetString( rui, ("optionCenterText" + idx), "" )
+		RuiSetString( optionRui, centerTextArg, "" )
 
 		if ( idx < s_currentMenuOptions.len() )
 		{
@@ -1014,7 +1113,7 @@ void function ShowCommsMenu( int chatPage )
 
 					txt = CondenseText( txt, WORD_MAX_LEN, TEXT_MAX_LEN )
 					print( "setting optionCenterText" + idx + " to " + txt + "\n" )
-					RuiSetString( rui, ("optionCenterText" + idx), txt)
+					RuiSetString( optionRui, centerTextArg, txt)
 				}
 			}
 		}
@@ -1025,7 +1124,7 @@ void function ShowCommsMenu( int chatPage )
 			if ( idx < s_currentMenuOptions.len() )
 			{
 				string countText = GetCountStringForHealthItem( options[idx].healType )
-				RuiSetString( rui, ("optionText" + idx), countText )
+				RuiSetString( optionRui, textArg, countText )
 				int tier      = -1
 				int itemCount = GetCountForHealthItem( GetLocalViewPlayer(), options[idx].healType )
 				if ( itemCount > 0 )
@@ -1036,8 +1135,8 @@ void function ShowCommsMenu( int chatPage )
 					tier = 0
 				}
 
-				RuiSetInt( rui, ("optionTier" + idx), tier )
-				RuiSetBool( rui, ("optionEnabled" + idx), itemCount > 0 )
+				RuiSetInt( optionRui, tierArg, tier )
+				RuiSetBool( optionRui, enabledArg, itemCount > 0 )
 			}
 		}
 		else if ( chatPage == eChatPage.ORDNANCE_LIST )
@@ -1051,13 +1150,13 @@ void function ShowCommsMenu( int chatPage )
 					LootData data    = SURVIVAL_Loot_GetLootDataByIndex( index )
 					int itemCount    = SURVIVAL_CountItemsInInventory( GetLocalViewPlayer(), data.ref )
 					string countText = string( itemCount )
-					RuiSetString( rui, ("optionText" + idx), countText )
+					RuiSetString( optionRui, textArg, countText )
 
 					int tier = -1
 					if ( itemCount > 0 )
 						tier = 0
-					RuiSetInt( rui, ("optionTier" + idx), tier )
-					RuiSetBool( rui, ("optionEnabled" + idx), itemCount > 0 )
+					RuiSetInt( optionRui, tierArg, tier )
+					RuiSetBool( optionRui, enabledArg, itemCount > 0 )
 				}
 			}
 		}
@@ -1516,6 +1615,15 @@ bool function MakeCommMenuSelection( int choice, int wheelInputType )
 			return true
 		}
 
+		case eOptionType.CRAFT:
+			if ( wheelInputType == eWheelInputType.REQUEST || !Crafting_Select( choice ) )
+			{
+				RuiSetGameTime( file.menuRui, "invalidSelectionTime", Time() )
+				EmitSoundOnEntity( GetLocalViewPlayer(), WHEEL_SOUND_ON_DENIED )
+				return false
+			}
+			return true
+
 		case eOptionType.ORDNANCE_EQUIP:
 		{
 			HandleOrdnanceSelection( op.healType )
@@ -1714,7 +1822,7 @@ bool function CommsMenu_CanUseMenu( entity player )
 
 #endif
 
-	if ( IsCommsMenuActive() )
+	if ( IsCommsMenuActive() || UpgradeSelectionMenu_IsActive() )
 		return false
 
 	#if(true)

@@ -1,6 +1,7 @@
 #base "_base_assault_rifle.txt"
 
 #base "_base_mags_energy.txt"
+#base "_base_amped_beam.txt"
 
 WeaponData
 {
@@ -18,7 +19,7 @@ WeaponData
 
 	"fire_mode"   									"automatic"
 
-	"damage_flags"									"DF_BULLET | DF_GIB | DF_DISMEMBERMENT"
+	"damage_flags"									"DF_BULLET | DF_GIB"
 
 	// Menu
 	"menu_category"                                 "ar"
@@ -92,7 +93,7 @@ WeaponData
 
 	"deployfirst_time"								"1.5"
 
-	"ammo_clip_size"   								"24"
+	"ammo_clip_size"   								"18"
 	"ammo_per_shot" 				                "1"
 	"ammo_min_to_fire"								"1"
 
@@ -101,12 +102,12 @@ WeaponData
 	"ammo_no_remove_from_stockpile"					"1"
 
 	// Damage - When Used by Players
-	"damage_near_value"   							"18"
-	"damage_far_value"								"18"
-	"damage_very_far_value"							"18"
-	"damage_near_value_titanarmor"					"18"
-	"damage_far_value_titanarmor" 					"18"
-	"damage_very_far_value_titanarmor" 				"18"
+	"damage_near_value"   							"20"
+	"damage_far_value"								"20"
+	"damage_very_far_value"							"20"
+	"damage_near_value_titanarmor"					"20"
+	"damage_far_value_titanarmor" 					"20"
+	"damage_very_far_value_titanarmor" 				"20"
 	"damage_rodeo" 									"170"
 
 	// Damage - When Used by NPCs
@@ -216,16 +217,16 @@ WeaponData
 
 	"viewkick_pitch_base" 							"1.0"
 	"viewkick_pitch_random"   						"1.0"
-	"viewkick_pitch_softScale"						"1.5"
-	"viewkick_pitch_hardScale"						"0.25"
+	"viewkick_pitch_softScale"						"1.8"
+	"viewkick_pitch_hardScale"						"0.3"
 
 	"viewkick_yaw_base"   							"1.0"
 	"viewkick_yaw_random" 							"1.0"
 	"viewkick_yaw_random_innerexclude" 				"0.0"
-	"viewkick_yaw_softScale"  						"1.2"
-	"viewkick_yaw_hardScale"  						"0.4"
+	"viewkick_yaw_softScale"  						"1.1"
+	"viewkick_yaw_hardScale"  						"0.3"
 
-	"viewkick_roll_base"  							"-1.6"
+	"viewkick_roll_base"  							"-1.35"
 	"viewkick_roll_randomMin" 						"-0.35"
 	"viewkick_roll_randomMax" 						"0.35"
 	"viewkick_roll_softScale" 						"0.8"
@@ -274,8 +275,25 @@ WeaponData
 
 	"entity_color_from_charge"		"1"
 
+	"low_ammo_fraction" "0.4"
+	"damage_headshot_scale" "1.3"
+	"spread_stand_hip" "5.625"
+	"spread_stand_hip_run" "9.9"
+	"spread_stand_hip_sprint" "12.6"
+	"spread_crouch_hip" "4.5"
+	"spread_air_hip" "12.6"
+	"spread_moving_increase_rate" "6"
+	"spread_moving_decay_rate" "44"
+	"spread_max_kick_stand_hip" "2.5"
+	"spread_max_kick_crouch_hip" "1.85"
+	"spread_decay_rate" "100"
+
 	Mods
 	{
+		energy_mag_l4
+		{
+			"ammo_clip_size" "29"
+		}
 		gold
 		{
 		}
@@ -439,17 +457,17 @@ WeaponData
 
 		energy_mag_l1
 		{
-			"ammo_clip_size"   					"28"
+			"ammo_clip_size"   					"21"
 		}
 
 		energy_mag_l2
 		{
-			"ammo_clip_size"   					"32"
+			"ammo_clip_size"   					"25"
 		}
 
 		energy_mag_l3
 		{
-			"ammo_clip_size"   					"36"
+			"ammo_clip_size"   					"29"
 		}
 	}
 
@@ -462,6 +480,7 @@ WeaponData
 		Args
 		{
 			vis							player_zoomfrac
+			centerOffset				weapon_ads_center_offset
 			ammo						weapon_ammo
 			clipSize					weapon_clipSize
 		}

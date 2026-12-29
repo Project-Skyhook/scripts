@@ -71,4 +71,3 @@ void function OnMiscMenu_NavigateBack()
 	if ( IsLobby() )
 		UI_SetPresentationType( CurrentPresentationType )
 }
-

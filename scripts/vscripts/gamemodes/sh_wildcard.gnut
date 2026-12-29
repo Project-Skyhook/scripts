@@ -1,0 +1,2201 @@
+// Private Skyhook survival variant. Enable in a dedicated playlist only.
+global function Wildcard_Enabled
+global function Wildcard_Init
+global function Wildcard_RegisterNetworking
+global function Wildcard_Model
+global function Wildcard_FastCells
+global function Wildcard_FullCells
+global function Wildcard_ExtraGrenade
+
+#if SERVER
+global function Wildcard_UseStation
+global function Wildcard_StartRespawn
+global function Wildcard_OnEliminated
+global function Wildcard_OnCell
+#elseif CLIENT
+global function Wildcard_Trails
+global function Wildcard_StationFX
+global function ServerCallback_WildcardOffer
+global function ServerCallback_WildcardCountdown
+global function ServerCallback_WildcardPicked
+global function ServerCallback_WildcardRank
+#endif
+
+const asset UNIT = $"mdl/props/crafting_replicator/uh_endorsement_unit_02.rmdl"
+const asset BEAMSTICK = $"mdl/props/crafting_replicator/uh_endorsement_unit_02_beamstick.rmdl"
+const asset BEAM = $"P_ar_loot_endorsement_beam"
+const asset LOGO = $"P_ar_loot_endorsement_logo"
+const asset ORB_GLOW = $"P_unH_orb_glow"
+const float LOCKOUT = 0.745
+const float TIMEOUT = 12.0
+const int WC_AIRBORNESCAN = 0
+const int WC_ASHDASH = 1
+const int WC_CHAINDAMAGE = 2
+const int WC_COMBATAWARENESS = 3
+const int WC_CRITCHANCE = 4
+const int WC_DAMAGEBOOST = 5
+const int WC_EXPLOSIONONKNOCK = 6
+const int WC_EXPLOSIVEKNOCKBACK = 7
+const int WC_EXPLOSIVESCAN = 8
+const int WC_EXTRAGRENADES = 9
+const int WC_EXTRAMELEEDAMAGE = 10
+const int WC_EXTRAMELEEKNOCKBACK = 11
+const int WC_EXTRASTAVE = 12
+const int WC_FASTRELOADFASTHEALS = 13
+const int WC_FASTSLIDE = 14
+const int WC_FASTZIPLINESHIELDREGEN = 15
+const int WC_GUARDIANANGEL = 16
+const int WC_HOTSLIDE = 17
+const int WC_INFINITEAMMO = 18
+const int WC_INFINITESELFRES = 19
+const int WC_MELEERUNSPEED = 20
+const int WC_MOVESHIELDREGEN = 21
+const int WC_ORBITALSUPPORT = 22
+const int WC_PHASEPULL = 23
+const int WC_PILOTHOVER = 24
+const int WC_PROGRESSIVE_CRITS = 25
+const int WC_PROGRESSIVE_HIPFIRE = 26
+const int WC_PROGRESSIVE_MANTLE_BOOST = 27
+const int WC_PROGRESSIVE_SHIELDS = 28
+const int WC_PROGRESSIVE_SLIDE = 29
+const int WC_PROGRESSIVE_VAMPIRISM = 30
+const int WC_REDUCEDCOOLDOWNS = 31
+const int WC_RELOADONKNOCK = 32
+const int WC_REVIVESPEEDBOOST = 33
+const int WC_RINGSCANS = 34
+const int WC_SCHMOVEMENT = 35
+const int WC_SELFDESTRUCT = 36
+const int WC_SELFRESBYKNOCK = 37
+const int WC_SILENCEONSHIELDBREAK = 38
+const int WC_SMOKECOVER = 39
+const int WC_SPEEDBOOST = 40
+const int WC_SPEEDSCAN = 41
+const int WC_SQUADHEAL = 42
+const int WC_STOWEDRELOAD = 43
+const int WC_UPGRADEARMOR = 44
+const int WC_UPGRADECELLTOBAT = 45
+const int WC_VAMPIRISM = 46
+const int WC_WALLRUN = 47
+const int WC_CARD_COUNT = 48
+
+
+#if SERVER
+struct WildcardState
+{
+    array<int> cards
+    array<int> options
+    entity station
+    entity owner
+    int roundUsed = 0
+    int serial = 0
+    float opened = -100.0
+    float lastCombat = -100.0
+    float redeployAt = -1.0
+    int death = 0
+    int xp = 0
+    int tier = 0
+    table<int, int> progress
+    float nextSurvey = -1.0
+    float nextRegen = 0.0
+    float nextCharge = 0.0
+    float tacticalBonus = 0.0
+    float ultBonus = 0.0
+    float critUntil = -1.0
+    float selfResAt = 0.0
+    float staveAt = 0.0
+    float staveHealth = 100.0
+    float staveShot = 0.0
+    entity stave
+    float nextScan = 0.0
+    float nextAirScan = 0.0
+    float nextDash = 0.0
+    float nextLash = 0.0
+    float nextSalvo = 0.0
+    table<entity, int> tagCharge
+    table<entity, float> tagTime
+    bool jumpMod = false
+    bool wallMod = false
+    float holdingSince = -1.0
+    float slideUntil = 0.0
+    float hoverEnd = 0.0
+    table<entity, float> stowedUntil
+    bool cellActive = false
+    bool detonated = false
+    bool sliding = false
+    bool mantling = false
+    bool jumpHeld = false
+    bool meleeHeld = false
+    bool reloading = false
+    bool inAir = false
+    int reloadClip = 0
+    int speedHandle = -1
+    float speed = 0.0
+    vector lastFire
+    entity active
+    array<entity> equipped
+}
+#endif
+
+struct
+{
+    #if SERVER
+        table<entity, WildcardState> players
+        int serial = 0
+        table<string, array<string> > presets
+        int secondary = 0
+    #elseif CLIENT
+        var menu
+        entity station
+        int chosen = 0
+        int serial = 0
+        float opened = 0.0
+        bool selecting = false
+        int roundUsed = 0
+        float redeployAt = -1.0
+        bool showingTimer = false
+        int notice = 0
+        array<int> owned
+    #endif
+} file
+
+bool function Wildcard_Enabled()
+{
+    return GameRules_GetGameMode() == SURVIVAL && GetCurrentPlaylistVarBool( "skyhook_wildcard", false )
+}
+
+asset function Wildcard_Model( bool airdrop )
+{
+    return airdrop ? BEAMSTICK : UNIT
+}
+
+void function Wildcard_RegisterNetworking()
+{
+    if ( !Wildcard_Enabled() )
+        return
+    RegisterNetworkedVariable( "wcXP", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, 0 )
+    RegisterNetworkedVariable( "wcSelf", SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
+    RegisterNetworkedVariable( "wcCards", SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, 0 )
+    RegisterNetworkedVariable( "wcProgress", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, 0 )
+    Remote_RegisterClientFunction( "ServerCallback_WildcardOffer", "entity", "int", 0, 65535, "int", 0, WC_CARD_COUNT - 1, "int", 0, WC_CARD_COUNT - 1 )
+    Remote_RegisterClientFunction( "ServerCallback_WildcardCountdown", "float", 0.0, 120.0, 16 )
+    Remote_RegisterClientFunction( "ServerCallback_WildcardRank", "int", 0, WC_CARD_COUNT - 1 )
+    Remote_RegisterClientFunction( "ServerCallback_WildcardPicked", "int", 0, 65535, "int", 0, WC_CARD_COUNT - 1 )
+}
+
+void function Wildcard_Init()
+{
+    if ( !Wildcard_Enabled() )
+        return
+
+    PrecacheModel( UNIT )
+    PrecacheModel( $"mdl/props/crypto_drone/crypto_drone.rmdl" )
+    PrecacheModel( BEAMSTICK )
+    foreach ( model in Wildcard_OrbModels() )
+        PrecacheModel( model )
+    foreach ( fx in Wildcard_OrbFX() )
+        PrecacheParticleSystem( fx )
+    PrecacheParticleSystem( ORB_GLOW )
+    PrecacheParticleSystem( $"P_grenade_thermite" )
+    PrecacheParticleSystem( $"P_drone_frag_exp" )
+    PrecacheParticleSystem( $"P_smokescreen_FD" )
+    PrecacheParticleSystem( BEAM )
+    PrecacheParticleSystem( LOGO )
+    PrecacheParticleSystem( $"P_wc31_loot_drop_point_CP" )
+    PrecacheParticleSystem( $"P_lootpod_trail_smoke_linger_cheap" )
+    PrecacheParticleSystem( $"P_lootpod_trail_fire_cheap" )
+    #if CLIENT
+        AddCallback_GameStateEnter( eGameState.Playing, Wildcard_ResetHUD )
+    #elseif SERVER
+        AddCallback_OnClientDisconnected( Wildcard_Disconnect )
+        AddCallback_GameStateEnter( eGameState.Playing, Wildcard_OnPlaying )
+        AddDamageCallback( "player", Wildcard_OnDamage )
+        Bleedout_AddCallback_OnPlayerStartBleedout( Wildcard_OnKnock )
+        Bleedout_AddCallback_OnPlayerGotFirstAid( Wildcard_Revived )
+        Survival_AddCallback_OnLootbinOpened( Wildcard_Bin )
+        SURVIVAL_AddCallback_OnDeathFieldStopShrink( Wildcard_EndShrink )
+        AddClientCommandCallback( "wc_pick", ClientCommand_WildcardPick )
+    #endif
+}
+
+int function Wildcard_Round()
+{
+    return maxint( 1, SURVIVAL_GetCurrentDeathFieldStage() + 1 )
+}
+
+bool function Wildcard_InReach( entity player, entity station )
+{
+    return IsValid( player ) && IsValid( station ) && GamePlaying() && IsAlive( player ) && !Bleedout_IsBleedingOut( player ) && Distance( player.GetOrigin(), station.GetOrigin() ) <= 144.0
+}
+
+#if SERVER
+WildcardState function Wildcard_Get( entity player )
+{
+    if ( !( player in file.players ) )
+    {
+        WildcardState state
+        state.owner = player
+        file.players[player] <- state
+    }
+    return file.players[player]
+}
+
+void function Wildcard_Disconnect( entity player )
+{
+    foreach ( owner, state in file.players )
+        Wildcard_ForgetTarget( state, player )
+    if ( player in file.players )
+    {
+        Wildcard_Recall( file.players[player] )
+        delete file.players[player]
+    }
+}
+
+void function Wildcard_OnPlaying()
+{
+    file.players.clear()
+    file.presets.clear()
+    foreach ( player in GetPlayerArray() )
+    {
+        player.SetPlayerNetInt( "wcXP", 0 )
+        player.SetPlayerNetBool( "wcSelf", false )
+        player.SetPlayerNetInt( "wcCards", 0 )
+        player.SetPlayerNetInt( "wcProgress", 0 )
+    }
+    thread Wildcard_Tick()
+}
+
+bool function Wildcard_Ready( WildcardState state )
+{
+    return state.cards.len() < 3 && state.roundUsed < Wildcard_Round()
+}
+
+void function Wildcard_UseStation( entity player, entity station )
+{
+    if ( !Wildcard_InReach( player, station ) )
+        return
+    WildcardState state = Wildcard_Get( player )
+    if ( !Wildcard_Ready( state ) || Time() - state.opened < 1.0 )
+        return
+
+    // Keep the choices stable across cancels and stations. Only the server rolls them.
+    if ( state.options.len() == 0 )
+    {
+        string legend = ItemFlavor_GetHumanReadableRef( LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() ) )
+        for ( int id = 0; id < WC_CARD_COUNT; id++ )
+            if ( !state.cards.contains( id ) && Wildcard_Eligible( id, legend ) )
+                state.options.append( id )
+        state.options.randomize()
+        // Optional reproducible private playlist offer. Never accept an ID from the client.
+        int first = GetCurrentPlaylistVarInt( "wc_test_first", -1 )
+        if ( first >= 0 && first < WC_CARD_COUNT )
+        {
+            for ( int slot = 1; slot >= 0; slot-- )
+            {
+                int testId = (first + slot) % WC_CARD_COUNT
+                if ( state.options.contains( testId ) )
+                {
+                    state.options.fastremovebyvalue( testId )
+                    state.options.insert( 0, testId )
+                }
+            }
+        }
+    }
+    file.serial = file.serial % 65535 + 1
+    state.serial = file.serial
+    state.station = station
+    state.opened = Time()
+    Remote_CallFunction_NonReplay( player, "ServerCallback_WildcardOffer", station, state.serial, state.options[0], state.options[1] )
+}
+
+bool function ClientCommand_WildcardPick( entity player, array<string> args )
+{
+    if ( args.len() != 2 || !( player in file.players ) || ( args[1] != "0" && args[1] != "1" ) )
+        return false
+    WildcardState state = file.players[player]
+    float elapsed = Time() - state.opened
+    if ( state.serial == 0 || args[0] != string( state.serial ) || elapsed < LOCKOUT || elapsed >= TIMEOUT )
+        return false
+    if ( !Wildcard_InReach( player, state.station ) || !Wildcard_Ready( state ) || state.options.len() < 2 )
+        return false
+    if ( IsValid( player.GetParent() ) || player.ContextAction_IsActive() || player.ContextAction_IsBusy() )
+        return false
+
+    int id = state.options[args[1] == "0" ? 0 : 1]
+    state.cards.append( id )
+    Wildcard_Grant( player, state, id )
+    state.roundUsed = Wildcard_Round()
+    player.SetPlayerNetInt( "wcCards", Wildcard_PackCards( state ) )
+    state.options.clear()
+    int serial = state.serial
+    state.serial = 0
+    state.station = null
+    Remote_CallFunction_NonReplay( player, "ServerCallback_WildcardPicked", serial, id )
+    return true
+}
+
+bool function Wildcard_CanRespawn( entity player )
+{
+    if ( !GamePlaying() || SURVIVAL_GetCurrentDeathFieldStage() >= GetCurrentPlaylistVarInt( "respawn_token_respawn_disable_deathstage_close", 4 ) )
+        return false
+    return GetPlayerArrayOfTeam_Alive( player.GetTeam() ).len() > 0
+}
+
+bool function Wildcard_StartRespawn( entity player )
+{
+    WildcardState state = Wildcard_Get( player )
+    state.serial = 0
+    state.station = null
+    state.death++
+    state.redeployAt = -1.0
+    if ( !Wildcard_CanRespawn( player ) )
+        return false
+    float delay = min( 120.0, max( 1.0, GetCurrentPlaylistVarFloat( "wc_respawn_seconds", 10.0 ) ) )
+    state.redeployAt = Time() + delay
+    Remote_CallFunction_NonReplay( player, "ServerCallback_WildcardCountdown", delay )
+    thread Wildcard_Redeploy( player, state, state.death, Survival_GetSavedPlayerLoadout( player ) )
+    return true
+}
+
+void function Wildcard_Redeploy( entity player, WildcardState state, int death, SavedPlayerLoadout saved )
+{
+    player.EndSignal( "OnDestroy" )
+    OnThreadEnd(
+        function() : ( player, state, death )
+        {
+            if ( death == state.death )
+            {
+                bool cancelled = state.redeployAt >= 0.0
+                state.redeployAt = -1.0
+                if ( IsValid( player ) && GamePlaying() )
+                {
+                    if ( cancelled && !IsAlive( player ) )
+                        PlayerFullyDoomed( player )
+                    Remote_CallFunction_NonReplay( player, "ServerCallback_WildcardCountdown", 0.0 )
+                }
+            }
+        }
+    )
+    while ( Time() < state.redeployAt )
+    {
+        if ( IsAlive( player ) || death != state.death || !Wildcard_CanRespawn( player ) )
+            return
+        wait 0.1
+    }
+    if ( IsAlive( player ) || death != state.death || !Wildcard_CanRespawn( player ) )
+        return
+    state.redeployAt = -1.0
+    entity mate = GetPlayerArrayOfTeam_Alive( player.GetTeam() )[0]
+    vector origin = LTM_FindSafeSkydiveOrigin( mate.GetOrigin() )
+    // S3's saved loadout contains armor and primaries only. Give the legend
+    // kit, consumable weapon and melee slot before restoring those primaries.
+    DecideRespawnPlayer( player, true )
+    player.p.respawnChanceExpiryTime = 0.0
+    ClearPlayerEliminated( player )
+    player.SetOrigin( origin )
+    player.SetAngles( <15,0,0> )
+    Survival_RestorePlayerLoadout( player, saved )
+    state.equipped.clear()
+    state.detonated = false
+    Wildcard_Armor( player, state )
+    thread PlayerSkydiveFromCurrentPosition( player )
+}
+#endif
+
+
+#if CLIENT
+void function Wildcard_ResetHUD()
+{
+    Wildcard_Close()
+    file.owned.clear()
+    file.notice++
+    thread Wildcard_Meter()
+    file.roundUsed = 0
+    file.redeployAt = -1.0
+}
+
+void function ServerCallback_WildcardCountdown( float remaining )
+{
+    file.redeployAt = Time() + remaining
+    if ( !file.showingTimer && remaining > 0.0 )
+        thread Wildcard_Countdown()
+}
+
+void function Wildcard_Countdown()
+{
+    UISize size = GetScreenSize()
+    float x = float( size.width ) / 1920.0
+    float y = float( size.height ) / 1080.0
+    var topo = RuiTopology_CreatePlane( <1660*x,150*y,0>, <200*x,0,0>, <0,32*y,0>, false )
+    var rui = RuiCreate( $"ui/s31/gamestate_survival_respawn_token.rpak", topo, RUI_DRAW_HUD, HUD_Z_BASE + 1 )
+    file.showingTimer = true
+    OnThreadEnd(
+        function() : ( rui, topo )
+        {
+            RuiDestroy( rui )
+            RuiTopology_Destroy( topo )
+            file.showingTimer = false
+        }
+    )
+    RuiSetBool( rui, "isVisible", true )
+    RuiSetBool( rui, "respawnsEnabled", true )
+    RuiSetBool( rui, "isLivesInfinite", true )
+    RuiSetFloat( rui, "scoreAlpha", 1.0 )
+    while ( GamePlaying() && file.redeployAt > Time() )
+    {
+        RuiSetGameTime( rui, "respawningEndTime", file.redeployAt )
+        RuiSetGameTime( rui, "respawningTimeWarning", file.redeployAt - 3.0 )
+        wait 0.1
+    }
+}
+
+void function Wildcard_Trails( entity station )
+{
+    station.EndSignal( "OnDestroy" )
+    array<int> trails
+    OnThreadEnd(
+        function() : ( trails )
+        {
+            foreach ( handle in trails )
+                if ( EffectDoesExist( handle ) )
+                    EffectStop( handle, false, true )
+        }
+    )
+    int drop = station.LookupSequence( "crafting_replicator_drop" )
+    if ( drop < 0 || station.GetSequence() != drop )
+        return
+    for ( int i = 1; i <= 3; i++ )
+    {
+        int attach = station.LookupAttachment( "thruster_fx_" + i )
+        if ( attach <= 0 )
+            continue
+        foreach ( fx in [ $"P_lootpod_trail_smoke_linger_cheap", $"P_lootpod_trail_fire_cheap" ] )
+            trails.append( StartParticleEffectOnEntityWithPos( station, GetParticleSystemIndex( fx ), FX_PATTACH_POINT_FOLLOW_NOROTATE, attach, <0,0,0>, <0,0,0> ) )
+    }
+    while ( station.GetSequence() == drop )
+        wait 0.1
+}
+
+// The station belongs to the server. Only this player's spent appearance is local.
+struct WildcardStationView
+{
+    int beam = -1
+    int logo = -1
+    entity spent
+}
+
+void function Wildcard_StationFX( entity station )
+{
+    station.EndSignal( "OnDestroy" )
+    WildcardStationView view
+    OnThreadEnd(
+        function() : ( station, view )
+        {
+            Wildcard_ClearStationView( station, view )
+        }
+    )
+    while ( IsValid( station ) )
+    {
+        bool ready = file.owned.len() < 3 && file.roundUsed < Wildcard_Round()
+        if ( ready && view.beam == -1 )
+        {
+            Wildcard_ClearStationView( station, view )
+            view.beam = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( BEAM ), station.GetOrigin(), station.GetAngles() + <0,180,0> )
+            if ( EffectDoesExist( view.beam ) )
+                EffectSetControlPointVector( view.beam, 4, <64,224,208> )
+            view.logo = StartParticleEffectInWorldWithHandle( GetParticleSystemIndex( LOGO ), station.GetOrigin(), station.GetAngles() )
+        }
+        else if ( !ready && !IsValid( view.spent ) )
+        {
+            Wildcard_ClearStationView( station, view )
+            view.spent = CreateClientSidePropDynamicClone( station, station.GetModelName() )
+            if ( IsValid( view.spent ) )
+            {
+                view.spent.SetSkin( 1 )
+                station.SetInvisibleForLocalPlayer( 0 )
+            }
+        }
+        wait 0.2
+    }
+}
+
+void function Wildcard_ClearStationView( entity station, WildcardStationView view )
+{
+    if ( view.beam != -1 && EffectDoesExist( view.beam ) )
+        EffectStop( view.beam, false, true )
+    if ( view.logo != -1 && EffectDoesExist( view.logo ) )
+        EffectStop( view.logo, false, true )
+    view.beam = -1
+    view.logo = -1
+    if ( IsValid( view.spent ) )
+    {
+        if ( IsValid( station ) )
+            station.SetVisibleForLocalPlayer( 0 )
+        view.spent.Destroy()
+        view.spent = null
+    }
+}
+
+void function ServerCallback_WildcardOffer( entity station, int serial, int left, int right )
+{
+    if ( !Wildcard_InReach( GetLocalClientPlayer(), station ) )
+        return
+    Wildcard_Close()
+    file.station = station
+    file.opened = Time()
+    file.serial = serial
+    file.chosen = 0
+    file.selecting = true
+    Wildcard_UpdateFrames()
+    file.menu = CreateFullscreenPostFXRui( $"ui/s31/endorsement_replicator_screen.rpak", 1 )
+    RuiSetBool( file.menu, "leadingChoiceAnimDone", true )
+    RuiSetBool( file.menu, "isLeadingChoice", false )
+    RuiSetBool( file.menu, "isTrackSelectionMode", false )
+    RuiSetGameTime( file.menu, "screenOpenTime", Time() )
+    RuiSetGameTime( file.menu, "itemsIntroTime", Time() )
+    RuiSetBool( file.menu, "isLocalPlayer", true )
+    RuiSetColorAlpha( file.menu, "primaryColor", <64,224,208> / 255.0, 1.0 )
+    RuiSetColorAlpha( file.menu, "itemFrameColor", <64,224,208> / 255.0, 1.0 )
+    Wildcard_SetCard( file.menu, "Left", left )
+    Wildcard_SetCard( file.menu, "Right", right )
+    for ( int i = 0; i < 3; i++ )
+    {
+        bool empty = i >= file.owned.len()
+        RuiSetBool( file.menu, "ownedEndorsementEmpty" + i, empty )
+        RuiSetBool( file.menu, "ownedEndorsementLocked" + i, empty && i >= Wildcard_Round() )
+        if ( !empty )
+            RuiSetAsset( file.menu, "ownedEndorsementIcon" + i, Wildcard_Icon( file.owned[i] ) )
+    }
+    RegisterButtonPressedCallback( KEY_A, Wildcard_Left )
+    RegisterButtonPressedCallback( KEY_D, Wildcard_Right )
+    RegisterButtonPressedCallback( KEY_ENTER, Wildcard_Confirm )
+    RegisterButtonPressedCallback( KEY_ESCAPE, Wildcard_Cancel )
+    RegisterButtonPressedCallback( BUTTON_DPAD_LEFT, Wildcard_Left )
+    RegisterButtonPressedCallback( BUTTON_DPAD_RIGHT, Wildcard_Right )
+    RegisterButtonPressedCallback( BUTTON_A, Wildcard_Confirm )
+    RegisterButtonPressedCallback( BUTTON_B, Wildcard_Cancel )
+    thread Wildcard_Watch( serial )
+}
+
+void function Wildcard_Watch( int serial )
+{
+    while ( file.serial == serial )
+    {
+        if ( !Wildcard_InReach( GetLocalClientPlayer(), file.station ) || Time() - file.opened >= TIMEOUT )
+        {
+            Wildcard_Close()
+            return
+        }
+        wait 0.1
+    }
+}
+
+void function Wildcard_Left( var button )
+{
+    Wildcard_Select( -1 )
+}
+
+void function Wildcard_Right( var button )
+{
+    Wildcard_Select( 1 )
+}
+
+void function Wildcard_Select( int direction )
+{
+    if ( !file.selecting )
+        return
+    file.chosen = direction
+    RuiSetInt( file.menu, "sideSelected", direction )
+    RuiSetFloat( file.menu, "mouseLeftRightPos", float( direction ) )
+}
+
+void function Wildcard_Confirm( var button )
+{
+    if ( !file.selecting || file.chosen == 0 || Time() - file.opened < LOCKOUT )
+        return
+    GetLocalClientPlayer().ClientCommand( "wc_pick " + file.serial + ( file.chosen < 0 ? " 0" : " 1" ) )
+}
+
+void function ServerCallback_WildcardPicked( int serial, int id )
+{
+    file.roundUsed = Wildcard_Round()
+    if ( !file.owned.contains( id ) )
+        file.owned.append( id )
+    thread Wildcard_Notice( id, false )
+    if ( serial != file.serial )
+        return
+    file.selecting = false
+    RuiSetGameTime( file.menu, "selectionMadeTime", Time() )
+    thread Wildcard_Finish( serial )
+}
+
+void function Wildcard_Finish( int serial )
+{
+    wait 0.5
+    if ( serial == file.serial )
+        Wildcard_Close()
+}
+
+void function Wildcard_Cancel( var button )
+{
+    Wildcard_Close()
+}
+
+void function Wildcard_Close()
+{
+    if ( file.serial == 0 )
+        return
+    file.selecting = false
+    file.serial = 0
+    file.station = null
+    DeregisterButtonPressedCallback( KEY_A, Wildcard_Left )
+    DeregisterButtonPressedCallback( KEY_D, Wildcard_Right )
+    DeregisterButtonPressedCallback( KEY_ENTER, Wildcard_Confirm )
+    DeregisterButtonPressedCallback( KEY_ESCAPE, Wildcard_Cancel )
+    DeregisterButtonPressedCallback( BUTTON_DPAD_LEFT, Wildcard_Left )
+    DeregisterButtonPressedCallback( BUTTON_DPAD_RIGHT, Wildcard_Right )
+    DeregisterButtonPressedCallback( BUTTON_A, Wildcard_Confirm )
+    DeregisterButtonPressedCallback( BUTTON_B, Wildcard_Cancel )
+    RuiDestroy( file.menu )
+    file.menu = null
+}
+#endif
+
+// S31 evolving_weapons_survival uses player XP for both primary slots by default.
+// Network one cumulative value so tier and remainder always arrive together.
+int function Wildcard_Step( int tier )
+{
+    return (tier + 1) * 250
+}
+
+int function Wildcard_Tier( int total )
+{
+    int tier = 0
+    while ( tier < 4 && total >= Wildcard_Step( tier ) )
+    {
+        total -= Wildcard_Step( tier )
+        tier++
+    }
+    return tier
+}
+
+array<asset> function Wildcard_OrbModels()
+{
+    return [
+        $"mdl/props/evo_orb_01/evo_orb_uh_tier_01.rmdl",
+        $"mdl/props/evo_orb_01/evo_orb_uh_tier_02.rmdl",
+        $"mdl/props/evo_orb_01/evo_orb_uh_tier_03.rmdl",
+        $"mdl/props/evo_orb_01/evo_orb_uh_tier_04.rmdl",
+        $"mdl/props/evo_orb_01/evo_orb_uh_tier_05.rmdl"
+    ]
+}
+
+array<asset> function Wildcard_OrbFX()
+{
+    return [ $"P_unH_orb_pickup_t1", $"P_unH_orb_pickup_t2", $"P_unH_orb_pickup_t3",
+             $"P_unH_orb_pickup_t4", $"P_unH_orb_pickup_t5" ]
+}
+
+#if SERVER
+void function Wildcard_Award( entity player, WildcardState state, int amount, bool share = true )
+{
+    if ( amount <= 0 )
+        return
+    if ( state.tier >= 4 && share )
+    {
+        foreach ( mate in GetPlayerArrayOfTeam_Alive( player.GetTeam() ) )
+            if ( mate != player && Wildcard_Get( mate ).tier < 4 )
+                Wildcard_Award( mate, Wildcard_Get( mate ), amount, false )
+        return
+    }
+    int total = minint( 2500, state.xp + amount )
+    int tier = Wildcard_Tier( total )
+    if ( tier != state.tier )
+        state.equipped.clear()
+    if ( state.xp != total )
+    {
+        state.tier = tier
+        state.xp = total
+        player.SetPlayerNetInt( "wcXP", total )
+    }
+}
+
+// Resolve a compatible S3 mod per attachment point once per class and tier.
+// Prefer authored sets on ties. Don't auto-change the player's optic or hop-up.
+array<string> function Wildcard_Preset( string name, int tier )
+{
+    string key = name + ":" + tier
+    if ( key in file.presets )
+        return file.presets[key]
+    array<string> suffix = [ "", WEAPON_LOCKEDSET_SUFFIX_WHITESET, WEAPON_LOCKEDSET_SUFFIX_BLUESET, WEAPON_LOCKEDSET_SUFFIX_PURPLESET, WEAPON_LOCKEDSET_SUFFIX_GOLD ]
+    array<string> preferred
+    if ( SURVIVAL_Loot_IsRefValid( name + suffix[tier] ) )
+        preferred = SURVIVAL_Loot_GetLootDataByRef( name + suffix[tier] ).baseMods
+    table<string, string> best
+    array<string> allowed = GetWeaponMods_Global( name )
+    foreach ( string ref, LootData data in SURVIVAL_Loot_GetLootDataTable() )
+    {
+        if ( data.lootType != eLootType.ATTACHMENT || data.tier > tier || data.tier < 1 )
+            continue
+        if ( !allowed.contains( ref ) || !CanAttachToWeapon( ref, name ) )
+            continue
+        string point = GetAttachPointForAttachment( ref )
+        if ( point == "" || point == "sight" || (point == "hopup" && !preferred.contains( ref )) )
+            continue
+        if ( point in best )
+        {
+            int prev = SURVIVAL_Loot_GetLootDataByRef( best[point] ).tier
+            if ( prev > data.tier || (prev == data.tier && !preferred.contains( ref )) )
+                continue
+        }
+        best[point] <- ref
+    }
+    array<string> result
+    foreach ( point, ref in best )
+        result.append( ref )
+    file.presets[key] <- result
+    return result
+}
+
+void function Wildcard_Upgrade( entity weapon, WildcardState state )
+{
+    string name = weapon.GetWeaponClassName()
+    if ( !SURVIVAL_Loot_IsRefValid( name ) )
+        return
+    array<string> mods = weapon.GetMods()
+    bool changed = Wildcard_CardMods( state, name, mods )
+    if ( state.tier > 0 && !mods.contains( "gold" ) && !mods.contains( "crate" ) && !SURVIVAL_Weapon_IsAttachmentLocked( name ) )
+    {
+        foreach ( ref in Wildcard_Preset( name, state.tier ) )
+        {
+            string point = GetAttachPointForAttachment( ref )
+            string installed = GetInstalledWeaponAttachment( weapon, point )
+            if ( installed != "" )
+            {
+                if ( !SURVIVAL_Loot_IsRefValid( installed ) || !mods.contains( installed ) || point == "hopup" )
+                    continue
+                if ( SURVIVAL_Loot_GetLootDataByRef( installed ).tier >= SURVIVAL_Loot_GetLootDataByRef( ref ).tier )
+                    continue
+                mods.fastremovebyvalue( installed )
+            }
+            if ( !mods.contains( ref ) )
+                mods.append( ref )
+            changed = true
+        }
+        string current = GetWeaponClassNameWithLockedSet( weapon )
+        // Only advertise sets with real S3 loot records. The gold marker is a
+        // weapon mod, whereas white through purple use weaponLockedSet.
+        int existing = current != name && SURVIVAL_Loot_IsRefValid( current ) ? SURVIVAL_Loot_GetLootDataByRef( current ).tier : 0
+        array<string> suffix = [ "", WEAPON_LOCKEDSET_SUFFIX_WHITESET, WEAPON_LOCKEDSET_SUFFIX_BLUESET, WEAPON_LOCKEDSET_SUFFIX_PURPLESET, WEAPON_LOCKEDSET_SUFFIX_GOLD ]
+        for ( int level = state.tier; level > existing; level-- )
+        {
+            string ref = name + suffix[level]
+            if ( !SURVIVAL_Loot_IsRefValid( ref ) )
+                continue
+            if ( level == 4 )
+            {
+                if ( !GetWeaponMods_Global( name ).contains( WEAPON_LOCKEDSET_MOD_GOLD ) )
+                    continue
+                mods.append( WEAPON_LOCKEDSET_MOD_GOLD )
+                changed = true
+            }
+            SetWeaponLockedSet( weapon, GetLockedSetFromName( ref ) )
+            break
+        }
+    }
+    if ( changed )
+        weapon.SetMods( mods )
+}
+
+void function Wildcard_Bin( entity player, entity bin, array<string> items )
+{
+    if ( IsValid( player ) && player.IsPlayer() && GetCurrentPlaylistVarBool( "wc_bin_orbs", true ) )
+        Wildcard_DropEvo( bin.GetOrigin() + Normalize( player.GetOrigin() - bin.GetOrigin() ) * 44.0, 1 )
+}
+
+void function Wildcard_DropEvo( vector pos, int tier )
+{
+    if ( !GamePlaying() )
+        return
+    TraceResults ground = TraceLine( pos + <0,0,16>, pos - <0,0,256>, [], TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+    vector origin = (ground.fraction < 1.0 ? ground.endPos : pos) + <0,0,24>
+    entity orb = CreatePropScript_NoDispatchSpawn( Wildcard_OrbModels()[tier-1], origin, <0,0,0>, 0 )
+    orb.SetScriptName( "wc_evo_" + tier )
+    DispatchSpawn( orb )
+    orb.NotSolid()
+    thread Wildcard_Collect( orb, tier )
+}
+
+void function Wildcard_Collect( entity orb, int tier )
+{
+    orb.EndSignal( "OnDestroy" )
+    int attach = orb.LookupAttachment( "evo_orb_uh_center" )
+    vector center = attach > 0 ? orb.GetAttachmentOrigin( attach ) : orb.GetOrigin()
+    entity glow = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( ORB_GLOW ), center, <0,0,0> )
+    OnThreadEnd(
+        function() : ( glow )
+        {
+            if ( IsValid( glow ) )
+                glow.Destroy()
+        }
+    )
+    float expiry = Time() + 60.0
+    while ( GamePlaying() && Time() < expiry )
+    {
+        foreach ( player in GetPlayerArray_Alive() )
+        {
+            if ( Bleedout_IsBleedingOut( player ) || DistanceSqr( player.GetOrigin(), orb.GetOrigin() ) > 72.0 * 72.0 )
+                continue
+            TraceResults trace = TraceLine( player.EyePosition(), center, [player, orb], TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+            if ( trace.fraction < 1.0 )
+                continue
+            int xp = tier * minint( 500, maxint( 1, GetCurrentPlaylistVarInt( "wc_orb_xp", 50 ) ) )
+            Wildcard_Award( player, Wildcard_Get( player ), xp )
+            if ( UpgradeCore_IsEnabled() )
+                UpgradeCore_IncrementXP( player, xp, eUpgradeXPActions.XPCACHE )
+            Wildcard_Heal( player, 10, 10 )
+            foreach ( mate, pending in file.players )
+            {
+                if ( IsValid( mate ) && mate.GetTeam() == player.GetTeam() && pending.redeployAt > Time() )
+                {
+                    pending.redeployAt = max( Time(), pending.redeployAt - 2.0 )
+                    Remote_CallFunction_NonReplay( mate, "ServerCallback_WildcardCountdown", max( 0.0, pending.redeployAt - Time() ) )
+                }
+            }
+            entity pickup = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( Wildcard_OrbFX()[tier-1] ), center, <0,0,0> )
+            if ( IsValid( pickup ) )
+                thread Wildcard_Expire( pickup, 2.0 )
+            orb.Destroy()
+            return
+        }
+        wait 0.1
+    }
+    orb.Destroy()
+}
+#endif
+
+#if CLIENT
+void function Wildcard_Meter()
+{
+    var rui = CreateCockpitPostFXRui( $"ui/s31/evo_weapon_survival.rpak", HUD_Z_BASE )
+    OnThreadEnd( function() : ( rui ) { RuiDestroy( rui ) } )
+    RuiSetInt( rui, "ultimateSegments", 1 )
+    int previous = -1
+    while ( GamePlaying() )
+    {
+        Wildcard_UpdateFrames()
+        entity player = GetLocalClientPlayer()
+        bool show = IsValid( player ) && IsAlive( player ) && !file.selecting && !Bleedout_IsBleedingOut( player )
+        entity weapon = show ? player.GetActiveWeapon( eActiveInventorySlot.mainHand ) : null
+        show = IsValid( weapon ) && SURVIVAL_GetPrimaryWeapons( player ).contains( weapon ) && SURVIVAL_Loot_IsRefValid( weapon.GetWeaponClassName() )
+        RuiSetBool( rui, "shouldDisplayExpUI", show )
+        if ( show )
+        {
+            int total = player.GetPlayerNetInt( "wcXP" )
+            int tier = Wildcard_Tier( total )
+            int xp = total
+            for ( int i = 0; i < tier; i++ )
+                xp -= Wildcard_Step( i )
+            bool locked = weapon.HasMod( "gold" ) || weapon.HasMod( "crate" )
+            bool full = tier == 4 || locked
+            RuiSetBool( rui, "isMaxTier", full )
+            RuiSetBool( rui, "allMaxTier", tier == 4 )
+            RuiSetBool( rui, "isPastMaxTier", false )
+            RuiSetBool( rui, "forceFullExp", locked )
+            RuiSetString( rui, "headerText", full ? "MAX LEVEL" : "WEAPON UPGRADE" )
+            RuiSetImage( rui, "upgradeIcon", SURVIVAL_Loot_GetLootDataByRef( weapon.GetWeaponClassName() ).hudIcon )
+            RuiSetInt( rui, "expTotal", full ? Wildcard_Step( tier ) : xp )
+            RuiSetInt( rui, "expTierThreshold", Wildcard_Step( tier ) )
+            RuiSetInt( rui, "expTierColor", tier )
+            if ( total > previous && previous >= 0 )
+                RuiSetGameTime( rui, "expGainedTime", Time() )
+            previous = total
+        }
+        wait 0.1
+    }
+}
+#endif
+
+// Wild Card effects. Only this server authority applies progression and damage.
+
+
+#if SERVER
+bool function Wildcard_Eligible( int id, string legend )
+{
+    if ( id == WC_PHASEPULL && legend.find( "pathfinder" ) >= 0 )
+        return false
+    if ( id == WC_SCHMOVEMENT )
+        foreach ( excluded in [ "lifeline", "ash", "sparrow", "valkyrie" ] )
+            if ( legend.find( excluded ) >= 0 )
+                return false
+    return true
+}
+
+void function Wildcard_Grant( entity player, WildcardState state, int id )
+{
+    state.equipped.clear()
+    state.progress[id] <- 0
+    if ( id == WC_INFINITESELFRES )
+        player.SetPlayerNetBool( "wcSelf", true )
+    if ( id == WC_RINGSCANS )
+        state.nextSurvey = Time() + 30.0
+    if ( id == WC_UPGRADEARMOR )
+        Wildcard_Armor( player, state )
+}
+
+void function Wildcard_Armor( entity player, WildcardState state )
+{
+    if ( state.cards.contains( WC_UPGRADEARMOR ) && player.GetShieldHealthMax() < 100 )
+    {
+        Inventory_SetPlayerEquipment( player, "armor_pickup_lv3", "armor" )
+        player.SetShieldHealth( player.GetShieldHealthMax() )
+    }
+}
+
+int function Wildcard_Rank( WildcardState state, int card )
+{
+    if ( !(card in state.progress) )
+        return 0
+    return state.progress[card] >= 1000 ? 2 : 1
+}
+
+void function Wildcard_Progress( WildcardState state, int card, int points )
+{
+    if ( Wildcard_Rank( state, card ) != 1 )
+        return
+    state.progress[card] += points
+    state.owner.SetPlayerNetInt( "wcProgress", Wildcard_PackProgress( state ) )
+    if ( state.progress[card] >= 1000 )
+    {
+        if ( card == WC_PROGRESSIVE_HIPFIRE )
+            state.equipped.clear()
+        Remote_CallFunction_NonReplay( state.owner, "ServerCallback_WildcardRank", card )
+    }
+}
+
+bool function Wildcard_CardMods( WildcardState state, string name, array<string> mods )
+{
+    array<string> valid = GetWeaponMods_Global( name )
+    int hip = Wildcard_Rank( state, WC_PROGRESSIVE_HIPFIRE )
+    bool changed = false
+    foreach ( mod in [ "wc_reload", "wc_hip1", "wc_hip2" ] )
+    {
+        if ( !valid.contains( mod ) )
+            continue
+        bool wanted = mod == "wc_reload" ? state.cards.contains( WC_FASTRELOADFASTHEALS ) : (hip > 0 && mod == "wc_hip" + hip)
+        if ( wanted == mods.contains( mod ) )
+            continue
+        if ( wanted )
+            mods.append( mod )
+        else
+            mods.fastremovebyvalue( mod )
+        changed = true
+    }
+    return changed
+}
+
+void function Wildcard_Heal( entity player, int health, int shield )
+{
+    if ( health > 0 && player.GetHealth() < player.GetMaxHealth() )
+        player.SetHealth( minint( player.GetMaxHealth(), player.GetHealth() + health ) )
+    if ( shield > 0 && player.GetShieldHealth() < player.GetShieldHealthMax() )
+        player.SetShieldHealth( minint( player.GetShieldHealthMax(), player.GetShieldHealth() + shield ) )
+}
+
+void function Wildcard_OnCell( entity player )
+{
+    WildcardState state = Wildcard_Get( player )
+    if ( state.cards.contains( WC_UPGRADECELLTOBAT ) )
+        Wildcard_Heal( player, 0, player.GetShieldHealthMax() )
+    if ( state.cards.contains( WC_PROGRESSIVE_SHIELDS ) )
+    {
+        state.cellActive = true
+        state.lastCombat = Time()
+        Wildcard_Progress( state, WC_PROGRESSIVE_SHIELDS, 100 )
+    }
+    if ( state.cards.contains( WC_SQUADHEAL ) )
+        foreach ( mate in GetPlayerArrayOfTeam_Alive( player.GetTeam() ) )
+            if ( player != mate && !Bleedout_IsBleedingOut( mate ) && Distance( mate.GetOrigin(), player.GetOrigin() ) <= 800.0 )
+                Wildcard_Heal( mate, 25, 0 )
+}
+
+void function Wildcard_Revived( entity player, entity healer )
+{
+    WildcardState state = Wildcard_Get( player )
+    state.detonated = false
+    if ( player == healer )
+    {
+        if ( player.GetPlayerNetBool( "wcSelf" ) )
+            state.selfResAt = Time() + 20.0
+        return
+    }
+    if ( !state.cards.contains( WC_INFINITESELFRES ) )
+        player.SetPlayerNetBool( "wcSelf", false )
+    WildcardState helper = Wildcard_Get( healer )
+    if ( helper.cards.contains( WC_GUARDIANANGEL ) )
+        Wildcard_Heal( player, 50, 50 )
+    if ( helper.cards.contains( WC_REVIVESPEEDBOOST ) )
+    {
+        StatusEffect_AddTimed( player, eStatusEffect.speed_boost, 0.3, 5.0, 0.5 )
+        StatusEffect_AddTimed( healer, eStatusEffect.speed_boost, 0.3, 5.0, 0.5 )
+    }
+}
+
+void function Wildcard_Expire( entity effect, float duration )
+{
+    effect.EndSignal( "OnDestroy" )
+    wait duration
+    effect.Destroy()
+}
+
+void function Wildcard_FX( asset fx, vector origin, float duration )
+{
+    entity effect = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( fx ), origin, <0,0,0> )
+    if ( IsValid( effect ) )
+        thread Wildcard_Expire( effect, duration )
+}
+
+void function Wildcard_Mark( entity owner, entity target, bool team )
+{
+    if ( !team )
+    {
+        Remote_CallFunction_NonReplay( owner, "ServerCallback_SonarAreaScanTarget", target, owner )
+        return
+    }
+    foreach ( mate in GetPlayerArrayOfTeam_Alive( owner.GetTeam() ) )
+        Remote_CallFunction_NonReplay( mate, "ServerCallback_SonarAreaScanTarget", target, owner )
+}
+
+void function Wildcard_Impulse( entity enemy, vector origin, float power )
+{
+    vector dir = Normalize( enemy.GetOrigin() - origin + <0,0,24> )
+    enemy.SetVelocity( enemy.GetVelocity() + dir * power + <0,0,120> )
+}
+
+// Defer damage until after the originating callback. Secondary hits cannot
+// bounce back into chain damage, generate XP or retrigger a card.
+void function Wildcard_Blast( entity owner, vector origin, float radius, float damage, float push, entity skip, bool flash )
+{
+    WaitFrame()
+    if ( !IsValid( owner ) || !GamePlaying() )
+        return
+    if ( flash )
+        Wildcard_FX( $"P_drone_frag_exp", origin, 2.0 )
+    foreach ( enemy in GetPlayerArray_Alive() )
+    {
+        if ( enemy == skip || enemy.GetTeam() == owner.GetTeam() || Distance( enemy.GetOrigin(), origin ) > radius )
+            continue
+        TraceResults tr = TraceLine( origin + <0,0,16>, enemy.GetWorldSpaceCenter(), [owner, enemy], TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+        if ( tr.fraction < 1.0 )
+            continue
+        if ( push > 0.0 )
+            Wildcard_Impulse( enemy, origin, push )
+        file.secondary++
+        enemy.TakeDamage( damage, owner, owner, { damageSourceId = eDamageSourceId.mp_weapon_frag_grenade, scriptType = DF_EXPLOSION } )
+        file.secondary--
+    }
+}
+
+void function Wildcard_OnDamage( entity victim, var info )
+{
+    if ( !GamePlaying() || !IsValid( victim ) || !victim.IsPlayer() || DamageInfo_GetDamage( info ) <= 0 )
+        return
+    WildcardState hurt = Wildcard_Get( victim )
+    hurt.lastCombat = Time()
+    entity attacker = DamageInfo_GetAttacker( info )
+    if ( file.secondary != 0 || !IsValid( attacker ) || !attacker.IsPlayer() || !IsAlive( attacker ) || attacker.GetTeam() == victim.GetTeam() )
+        return
+    WildcardState source = Wildcard_Get( attacker )
+    source.lastCombat = Time()
+    int flags = DamageInfo_GetCustomDamageType( info )
+    bool bullet = (flags & DF_BULLET) != 0
+    bool melee = (flags & DF_MELEE) != 0
+    bool explosive = (flags & DF_EXPLOSION) != 0
+    if ( bullet && IsValid( hurt.stave ) && victim.IsInputCommandHeld( IN_ZOOM ) && Time() >= hurt.staveAt &&
+         DotProduct( victim.GetViewVector(), Normalize( attacker.GetOrigin() - victim.GetOrigin() ) ) > 0.5 )
+    {
+        float blocked = min( hurt.staveHealth, DamageInfo_GetDamage( info ) )
+        hurt.staveHealth -= blocked
+        DamageInfo_SetDamage( info, DamageInfo_GetDamage( info ) - blocked )
+        if ( hurt.staveHealth <= 0.0 )
+        {
+            hurt.staveAt = Time() + 30.0
+            Wildcard_Recall( hurt )
+        }
+        if ( DamageInfo_GetDamage( info ) <= 0 )
+            return
+    }
+    if ( melee )
+    {
+        if ( source.cards.contains( WC_PHASEPULL ) )
+        {
+            DamageInfo_SetDamage( info, 0 )
+            return
+        }
+        if ( source.cards.contains( WC_EXTRAMELEEDAMAGE ) )
+            DamageInfo_ScaleDamage( info, 1.5 )
+        if ( source.cards.contains( WC_EXTRAMELEEKNOCKBACK ) )
+            Wildcard_Impulse( victim, attacker.GetOrigin(), 750.0 )
+    }
+    if ( explosive )
+    {
+        if ( source.cards.contains( WC_EXPLOSIVESCAN ) )
+            Wildcard_Mark( attacker, victim, true )
+        if ( source.cards.contains( WC_EXPLOSIVEKNOCKBACK ) && DamageInfo_GetDamageSourceIdentifier( info ) == eDamageSourceId.mp_weapon_frag_grenade )
+            Wildcard_Impulse( victim, DamageInfo_GetDamagePosition( info ), 650.0 )
+    }
+    if ( source.cards.contains( WC_DAMAGEBOOST ) )
+        DamageInfo_ScaleDamage( info, GetCurrentPlaylistVarFloat( "wc_damage_scale", 1.15 ) )
+    if ( bullet && DamageInfo_GetHitGroup( info ) != HITGROUP_HEAD )
+    {
+        float chance = 0.15 * Wildcard_Rank( source, WC_PROGRESSIVE_CRITS )
+        if ( Time() < source.critUntil || (chance > 0.0 && RandomFloat( 1.0 ) < chance) )
+            DamageInfo_ScaleDamage( info, 1.5 )
+    }
+    if ( Bleedout_IsBleedingOut( victim ) || Bleedout_IsBleedingOut( attacker ) )
+        return
+    int amount = int( min( DamageInfo_GetDamage( info ), float( victim.GetHealth() + victim.GetShieldHealth() ) ) )
+    if ( amount <= 0 )
+        return
+    if ( victim.GetShieldHealth() > 0 && amount >= victim.GetShieldHealth() && source.cards.contains( WC_SILENCEONSHIELDBREAK ) )
+        thread SilenceThink( victim, attacker, 5.0, 5.0, true )
+    if ( source.cards.contains( WC_CHAINDAMAGE ) )
+        thread Wildcard_Blast( attacker, victim.GetOrigin(), 250.0, amount * 0.5, 0.0, victim, false )
+    float heal = source.cards.contains( WC_VAMPIRISM ) ? 0.5 : 0.0
+    heal += 0.15 * Wildcard_Rank( source, WC_PROGRESSIVE_VAMPIRISM )
+    Wildcard_Heal( attacker, int( heal * amount ), 0 )
+    Wildcard_Progress( source, WC_PROGRESSIVE_VAMPIRISM, amount )
+    if ( bullet )
+    {
+        if ( source.cards.contains( WC_ORBITALSUPPORT ) )
+        {
+            entity gun = DamageInfo_GetWeapon( info )
+            if ( IsValid( gun ) )
+                Wildcard_TagHit( source, attacker, victim, Wildcard_TagWeight( gun.GetWeaponClassName() ) )
+        }
+        Wildcard_Progress( source, WC_PROGRESSIVE_CRITS, amount )
+        if ( !attacker.IsInputCommandHeld( IN_ZOOM ) )
+            Wildcard_Progress( source, WC_PROGRESSIVE_HIPFIRE, amount )
+    }
+    Wildcard_Award( attacker, source, amount )
+}
+
+void function Wildcard_Smoke( entity player )
+{
+    SmokescreenStruct smoke
+    smoke.smokescreenFX = $"P_smokescreen_FD"
+    smoke.origin = player.GetOrigin()
+    smoke.angles = <0,0,0>
+    smoke.fxOffsets = [ <0,0,0> ]
+    smoke.traceBlockerTeam = player.GetTeam()
+    smoke.traceBlockerScriptName = "wc_smoke"
+    smoke.isElectric = false
+    smoke.shouldHibernate = false
+    smoke.lifetime = 8.0
+    smoke.ownerTeam = TEAM_UNASSIGNED
+    smoke.attacker = player
+    smoke.inflictor = player
+    smoke.blockLOS = true
+    smoke.damageInnerRadius = 320.0
+    smoke.damageOuterRadius = 350.0
+    smoke.dpsPilot = 0
+    smoke.dpsTitan = 0
+    smoke.deploySound1p = "bangalore_smoke_screen_3p"
+    smoke.deploySound3p = "bangalore_smoke_screen_3p"
+    smoke.stopSound1p = "bangalore_smoke_screen_stop_3p"
+    smoke.stopSound3p = "bangalore_smoke_screen_stop_3p"
+    Smokescreen( smoke, player )
+}
+
+void function Wildcard_Detonate( entity player, WildcardState state )
+{
+    if ( state.detonated || !state.cards.contains( WC_SELFDESTRUCT ) )
+        return
+    state.detonated = true
+    thread Wildcard_Blast( player, player.GetOrigin(), 300.0, 100.0, 1000.0, null, true )
+}
+
+void function Wildcard_OnEliminated( entity victim, int sourceId )
+{
+    WildcardState state = Wildcard_Get( victim )
+    state.holdingSince = -1.0
+    state.tagTime.clear()
+    state.tagCharge.clear()
+    foreach ( owner, other in file.players )
+        Wildcard_ForgetTarget( other, victim )
+    if ( sourceId != eDamageSourceId.damagedef_suicide && sourceId != eDamageSourceId.damagedef_crush &&
+         sourceId != eDamageSourceId.fall && sourceId != eDamageSourceId.outOfBounds )
+        Wildcard_Detonate( victim, state )
+    Wildcard_DropEvo( victim.GetOrigin(), state.tier + 1 )
+    Wildcard_Recall( state )
+    state.cellActive = false
+    state.equipped.clear()
+    state.active = null
+    state.stowedUntil.clear()
+    state.critUntil = -1.0
+    state.reloading = false
+    Wildcard_Speed( victim, state, 0.0 )
+    Wildcard_ResetMovement( victim, state )
+    victim.SetPlayerNetBool( "wcSelf", false )
+}
+
+void function Wildcard_OnKnock( entity victim, entity attacker, var info )
+{
+    if ( !GamePlaying() )
+        return
+    WildcardState down = Wildcard_Get( victim )
+    Wildcard_Recall( down )
+    if ( down.cards.contains( WC_SMOKECOVER ) )
+        Wildcard_Smoke( victim )
+    if ( !IsValid( attacker ) || !attacker.IsPlayer() || !IsAlive( attacker ) || victim.GetTeam() == attacker.GetTeam() )
+        return
+    WildcardState source = Wildcard_Get( attacker )
+    if ( source.cards.contains( WC_RELOADONKNOCK ) )
+    {
+        entity weapon = attacker.GetActiveWeapon( eActiveInventorySlot.mainHand )
+        if ( IsValid( weapon ) && SURVIVAL_GetPrimaryWeapons( attacker ).contains( weapon ) && weapon.GetWeaponPrimaryClipCountMax() > 0 )
+            weapon.SetWeaponPrimaryClipCount( weapon.GetWeaponPrimaryClipCountMax() )
+    }
+    if ( source.cards.contains( WC_COMBATAWARENESS ) )
+        foreach ( enemy in GetPlayerArrayOfTeam_Alive( victim.GetTeam() ) )
+            if ( enemy != victim )
+                Wildcard_Mark( attacker, enemy, true )
+    if ( source.cards.contains( WC_EXPLOSIONONKNOCK ) && file.secondary == 0 )
+        thread Wildcard_Blast( attacker, victim.GetOrigin(), 275.0, 50.0, 250.0, victim, true )
+    foreach ( mate in GetPlayerArrayOfTeam_Alive( attacker.GetTeam() ) )
+        if ( mate != attacker && Bleedout_IsBleedingOut( mate ) && Wildcard_Get( mate ).cards.contains( WC_SELFRESBYKNOCK ) )
+            mate.SetPlayerNetBool( "wcSelf", true )
+}
+
+
+
+
+// Pool weapons follow MonitorMagazineReload in S3's _weapon_utility.nut.
+// Crate weapons use a private stockpile. Transfer each round exactly once.
+void function Wildcard_StowedReload( entity player, entity weapon, bool infinite )
+{
+    int clip = weapon.GetWeaponPrimaryClipCount()
+    int missing = weapon.GetWeaponPrimaryClipCountMax() - clip
+    if ( missing <= 0 )
+        return
+    if ( infinite )
+    {
+        weapon.SetWeaponPrimaryClipCount( clip + missing )
+        return
+    }
+    bool pooled = weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool )
+    int pool = pooled ? weapon.GetWeaponAmmoPoolType() : -1
+    if ( pooled && pool < 0 )
+        return
+    int reserve = pooled ? player.AmmoPool_GetCount( pool ) : weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE )
+    int take = minint( missing, reserve )
+    if ( take <= 0 )
+        return
+    weapon.SetWeaponPrimaryClipCount( clip + take )
+    if ( pooled )
+        player.AmmoPool_SetCount( pool, reserve - take )
+    else
+        weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve - take )
+}
+
+void function Wildcard_Weapons( entity player, WildcardState state, entity active )
+{
+    array<entity> weapons = SURVIVAL_GetPrimaryWeapons( player )
+    if ( state.stowedUntil.len() > 0 )
+    {
+        foreach ( stored, deadline in clone state.stowedUntil )
+            if ( !weapons.contains( stored ) || stored == active )
+                delete state.stowedUntil[stored]
+    }
+    if ( active != state.active )
+    {
+        state.reloading = false
+        state.active = active
+    }
+    foreach ( weapon in weapons )
+    {
+        if ( !IsValid( weapon ) )
+            continue
+        if ( !state.equipped.contains( weapon ) && !weapon.IsReloading() )
+            Wildcard_Upgrade( weapon, state )
+        if ( state.cards.contains( WC_INFINITEAMMO ) )
+        {
+            if ( weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+            {
+                int pool = weapon.GetWeaponAmmoPoolType()
+                if ( pool >= 0 && player.AmmoPool_GetCount( pool ) < weapon.GetWeaponPrimaryClipCountMax() )
+                    player.AmmoPool_SetCount( pool, minint( player.AmmoPool_GetCapacity(), weapon.GetWeaponPrimaryClipCountMax() * 2 ) )
+            }
+            else
+            {
+                int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
+                if ( reserve > 0 && weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE ) < reserve )
+                    weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
+            }
+        }
+        int clip = weapon.GetWeaponPrimaryClipCount()
+        if ( weapon == active && state.cards.contains( WC_CRITCHANCE ) )
+        {
+            if ( !state.reloading && weapon.IsReloading() )
+                state.reloadClip = clip
+            if ( state.reloading && clip > state.reloadClip )
+            {
+                state.critUntil = Time() + 4.0
+                state.reloadClip = clip
+            }
+            state.reloading = weapon.IsReloading()
+        }
+        if ( weapon != active && state.cards.contains( WC_STOWEDRELOAD ) )
+        {
+            if ( !(weapon in state.stowedUntil) )
+                state.stowedUntil[weapon] <- Time() + 4.0
+            if ( Time() >= state.stowedUntil[weapon] && !weapon.IsReloading() && clip < weapon.GetWeaponPrimaryClipCountMax() )
+            {
+                Wildcard_StowedReload( player, weapon, state.cards.contains( WC_INFINITEAMMO ) || InfiniteAmmoEnabled() )
+                state.stowedUntil[weapon] = Time() + 4.0
+            }
+        }
+    }
+    state.equipped.clear()
+    foreach ( weapon in weapons )
+        if ( IsValid( weapon ) && !weapon.IsReloading() )
+            state.equipped.append( weapon )
+}
+
+float function Wildcard_Charge( entity weapon, float fraction )
+{
+    if ( !IsValid( weapon ) )
+        return 0.0
+    int clip = weapon.GetWeaponPrimaryClipCount()
+    int capacity = weapon.GetWeaponPrimaryClipCountMax()
+    float rate = weapon.GetWeaponSettingFloat( eWeaponVar.regen_ammo_refill_rate )
+    if ( capacity <= clip || rate <= 0.0 )
+        return 0.0
+    // Quarter-second tick at +30% of the native rate. Preserve fractional units.
+    fraction += 0.075 * rate
+    int bonus = int( fraction )
+    if ( bonus > 0 )
+        weapon.SetWeaponPrimaryClipCountNoRegenReset( minint( capacity, clip + bonus ) )
+    return fraction - bonus
+}
+
+void function Wildcard_Scan( entity player, WildcardState state, bool airborne )
+{
+    bool speed = state.cards.contains( WC_SPEEDSCAN ) && state.nextScan <= Time()
+    bool air = airborne && state.cards.contains( WC_AIRBORNESCAN ) && state.nextAirScan <= Time()
+    if ( !speed && !air )
+        return
+    if ( air )
+    {
+        vector pos = player.GetOrigin()
+        TraceResults ground = TraceLine( pos, pos - <0,0,150>, player, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+        air = ground.fraction >= 1.0
+        state.nextAirScan = Time() + 1.0
+    }
+    if ( speed )
+        state.nextScan = Time() + 1.5
+    foreach ( enemy in GetPlayerArray_Alive() )
+    {
+        if ( enemy.GetTeam() == player.GetTeam() )
+            continue
+        vector delta = enemy.GetOrigin() - player.GetOrigin()
+        if ( speed && Length( delta ) < 1969.0 && Length( enemy.GetVelocity() ) > 400.0 && DotProduct( player.GetViewVector(), Normalize( delta ) ) >= 0.5 )
+            Wildcard_Mark( player, enemy, true )
+        else if ( air && Length( delta ) < 8268.0 )
+            Wildcard_Mark( player, enemy, false )
+    }
+}
+
+void function Wildcard_EndShrink( DeathFieldData data )
+{
+    foreach ( player, state in file.players )
+        if ( state.cards.contains( WC_RINGSCANS ) )
+            state.nextSurvey = Time() + 15.0
+}
+
+bool function Wildcard_HoldComplete( WildcardState state, bool pressed )
+{
+    if ( !pressed )
+        state.holdingSince = -1.0
+    else if ( state.holdingSince < 0.0 )
+        state.holdingSince = Time()
+    return pressed && Time() - state.holdingSince >= 1.5
+}
+
+void function Wildcard_ForgetTarget( WildcardState state, entity target )
+{
+    if ( target in state.tagTime )
+    {
+        delete state.tagTime[target]
+        delete state.tagCharge[target]
+    }
+}
+
+void function Wildcard_TagHit( WildcardState state, entity player, entity target, int gain )
+{
+    if ( gain <= 0 || Time() < state.nextSalvo )
+        return
+    if ( !(target in state.tagTime) || Time() - state.tagTime[target] >= 10.0 )
+        state.tagCharge[target] <- 0
+    // A shotgun fires multiple pellets in one command. Charge once per shot.
+    else if ( gain == 34 && Time() == state.tagTime[target] )
+        return
+    state.tagTime[target] <- Time()
+    state.tagCharge[target] += gain
+    if ( state.tagCharge[target] < 100 )
+        return
+    state.nextSalvo = Time() + 10.0
+    state.tagTime.clear()
+    state.tagCharge.clear()
+    Wildcard_Mark( player, target, true )
+    thread Wildcard_Salvo( player, target.GetOrigin() )
+}
+
+void function Wildcard_Salvo( entity player, vector point )
+{
+    player.EndSignal( "OnDestroy" )
+    wait 0.5
+    for ( int i = 0; i < 3; i++ )
+    {
+        vector offset = i == 0 ? <0,0,0> : AnglesToForward( <0,RandomFloat( 360.0 ),0> ) * RandomFloat( 125.0 )
+        thread Wildcard_Blast( player, point + offset, 75.0, 25.0, 0.0, null, true )
+        wait 0.2
+    }
+}
+
+void function Wildcard_Target( entity player, WildcardState state )
+{
+    if ( !state.cards.contains( WC_PHASEPULL ) )
+        return
+    bool pressed = player.IsInputCommandHeld( IN_MELEE )
+    bool lash = pressed && !state.meleeHeld && Time() >= state.nextLash
+    state.meleeHeld = pressed
+    if ( !lash )
+        return
+    vector eye = player.EyePosition()
+    TraceResults tr = TraceLine( eye, eye + player.GetViewVector() * 800.0, player, TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+    entity target = tr.hitEnt
+    if ( !IsValid( target ) || !target.IsPlayer() || target.GetTeam() == player.GetTeam() || !IsAlive( target ) )
+        return
+    state.nextLash = Time() + 5.0
+    target.SetVelocity( Normalize( eye - target.GetOrigin() ) * 850.0 + <0,0,120> )
+}
+
+void function Wildcard_Fire( entity player, vector point )
+{
+    player.EndSignal( "OnDestroy" )
+    Wildcard_FX( $"P_grenade_thermite", point, 1.5 )
+    for ( int i = 0; i < 5; i++ )
+    {
+        thread Wildcard_Blast( player, point, 40.0, 4.0, 0.0, null, false )
+        wait 0.3
+    }
+}
+
+void function Wildcard_Speed( entity player, WildcardState state, float speed )
+{
+    if ( speed == state.speed )
+        return
+    if ( state.speedHandle != -1 )
+        StatusEffect_Stop( player, state.speedHandle )
+    state.speedHandle = speed > 0.0 ? StatusEffect_AddEndless( player, eStatusEffect.speed_boost, speed ) : -1
+    state.speed = speed
+}
+
+void function Wildcard_ResetMovement( entity player, WildcardState state )
+{
+    if ( IsAlive( player ) )
+    {
+        if ( state.jumpMod )
+            TakePlayerSettingsMods( player, [ "enable_doublejump" ] )
+        if ( state.wallMod )
+            TakePlayerSettingsMods( player, [ "enable_wallrun" ] )
+    }
+    state.wallMod = false
+    state.jumpMod = false
+    state.inAir = false
+    state.sliding = false
+    state.mantling = false
+    state.slideUntil = 0.0
+}
+
+void function Wildcard_Move( entity player, WildcardState state, bool stowed )
+{
+    bool zip = player.IsZiplining()
+    bool airborne = !player.IsOnGround() && !zip && !player.IsMantling()
+    bool jump = player.IsInputCommandHeld( IN_JUMP )
+    bool slide = player.IsSliding()
+    vector velocity = player.GetVelocity()
+    bool changed = false
+    bool fastZip = zip && state.cards.contains( WC_FASTZIPLINESHIELDREGEN )
+    if ( fastZip && Length( velocity ) > 200.0 )
+        Wildcard_Heal( player, 0, 1 )
+    if ( slide && !state.sliding )
+    {
+        state.lastFire = player.GetOrigin() - Normalize( velocity ) * 110.0
+        if ( state.cards.contains( WC_FASTSLIDE ) )
+            state.slideUntil = Time() + 5.0
+        float boost = 0.2 * Wildcard_Rank( state, WC_PROGRESSIVE_SLIDE )
+        if ( state.cards.contains( WC_FASTSLIDE ) )
+            boost += 0.2
+        if ( boost > 0.0 )
+        {
+            velocity *= 1.0 + boost
+            changed = true
+        }
+        Wildcard_Progress( state, WC_PROGRESSIVE_SLIDE, 10 )
+    }
+    if ( slide && state.cards.contains( WC_HOTSLIDE ) && Distance( state.lastFire, player.GetOrigin() ) >= 100.0 )
+    {
+        state.lastFire = player.GetOrigin()
+        thread Wildcard_Fire( player, player.GetOrigin() + <0,0,10> )
+    }
+    if ( state.mantling && !player.IsMantling() && state.cards.contains( WC_PROGRESSIVE_MANTLE_BOOST ) )
+    {
+        velocity += player.GetViewVector() * (100.0 * Wildcard_Rank( state, WC_PROGRESSIVE_MANTLE_BOOST ))
+        changed = true
+        Wildcard_Progress( state, WC_PROGRESSIVE_MANTLE_BOOST, 100 )
+    }
+    if ( airborne && !state.inAir )
+        state.hoverEnd = Time() + 2.5
+    if ( airborne && jump && !state.jumpHeld && state.cards.contains( WC_ASHDASH ) && Time() >= state.nextDash )
+    {
+        velocity = player.GetViewVector() * 850.0 + <0,0,80>
+        changed = true
+        state.nextDash = Time() + 4.0
+    }
+    else if ( airborne && Time() < state.hoverEnd && state.cards.contains( WC_PILOTHOVER ) && player.IsInputCommandHeld( IN_ZOOM ) )
+    {
+        velocity.z = 0.0
+        changed = true
+    }
+    if ( changed )
+        player.SetVelocity( velocity )
+    state.jumpHeld = jump
+    state.inAir = airborne
+    state.sliding = slide
+    state.mantling = player.IsMantling()
+    bool jumpKit = stowed && state.cards.contains( WC_SCHMOVEMENT )
+    if ( jumpKit && !state.jumpMod && !player.GetPlayerSettingsMods().contains( "enable_doublejump" ) && player.IsClassModAvailableForPlayerSetting( string( player.GetPlayerSettings() ), "enable_doublejump" ) )
+    {
+        GivePlayerSettingsMods( player, [ "enable_doublejump" ] )
+        state.jumpMod = player.GetPlayerSettingsMods().contains( "enable_doublejump" )
+    }
+    if ( !jumpKit && state.jumpMod )
+    {
+        TakePlayerSettingsMods( player, [ "enable_doublejump" ] )
+        state.jumpMod = false
+    }
+    if ( state.cards.contains( WC_WALLRUN ) && !state.wallMod && !player.GetPlayerSettingsMods().contains( "enable_wallrun" ) )
+    {
+        GivePlayerSettingsMods( player, [ "enable_wallrun" ] )
+        state.wallMod = player.GetPlayerSettingsMods().contains( "enable_wallrun" )
+    }
+    float speed = state.cards.contains( WC_SPEEDBOOST ) ? 0.15 : 0.0
+    if ( jumpKit )
+        speed += 0.08
+    if ( stowed && state.cards.contains( WC_MELEERUNSPEED ) )
+        speed += 0.2
+    if ( state.slideUntil > Time() )
+        speed += 0.2
+    if ( fastZip )
+        speed += 0.3
+    Wildcard_Speed( player, state, speed )
+    Wildcard_Scan( player, state, airborne )
+}
+
+// One companion for Extra Bit Stave. The Beamstick client supplies the
+// range, shot cadence, damage, recharge and idle offset. S3 supplies the prop.
+void function Wildcard_Recall( WildcardState state )
+{
+    if ( IsValid( state.stave ) )
+        state.stave.Destroy()
+    state.stave = null
+}
+
+void function Wildcard_Stave( entity player, WildcardState state )
+{
+    if ( state.staveAt > Time() )
+        return
+    bool guard = player.IsInputCommandHeld( IN_ZOOM )
+    vector eye = player.EyePosition()
+    vector forward = player.GetViewVector()
+    vector right = AnglesToRight( player.EyeAngles() )
+    vector pos = guard ? eye + forward * 30.0 + right * 30.0 : eye - forward * 10.0 + right * 72.0
+    TraceResults path = TraceLine( eye, pos, player, TRACE_MASK_SOLID_BRUSHONLY, TRACE_COLLISION_GROUP_NONE )
+    pos = path.endPos
+    if ( !IsValid( state.stave ) )
+    {
+        state.staveHealth = 100.0
+        state.stave = CreatePropScript_NoDispatchSpawn( $"mdl/props/crypto_drone/crypto_drone.rmdl", pos, player.EyeAngles(), 0 )
+        DispatchSpawn( state.stave )
+        state.stave.NotSolid()
+        state.stave.SetModelScale( 0.45 )
+        state.stave.SetOwner( player )
+    }
+    state.stave.SetOrigin( pos )
+    state.stave.SetAngles( player.EyeAngles() )
+    if ( guard || Time() < state.staveShot )
+        return
+    state.staveShot = Time() + 0.25
+    entity target
+    float closest = 20.0 * 39.37
+    foreach ( enemy in GetPlayerArray_Alive() )
+    {
+        if ( enemy.GetTeam() == player.GetTeam() || Bleedout_IsBleedingOut( enemy ) || enemy.IsPhaseShifted() )
+            continue
+        float range = Distance( enemy.GetOrigin(), pos )
+        if ( range > closest )
+            continue
+        TraceResults tr = TraceLine( pos, enemy.GetWorldSpaceCenter(), [player, state.stave], TRACE_MASK_SHOT, TRACE_COLLISION_GROUP_NONE )
+        if ( tr.hitEnt != enemy )
+            continue
+        target = enemy
+        closest = range
+    }
+    if ( IsValid( target ) )
+    {
+        state.staveShot = Time() + 1.15
+        state.stave.SetAngles( VectorToAngles( target.GetWorldSpaceCenter() - pos ) )
+        file.secondary++
+        target.TakeDamage( 10, player, state.stave, { damageSourceId = eDamageSourceId.mp_weapon_rspn101, scriptType = DF_BULLET } )
+        file.secondary--
+    }
+}
+void function Wildcard_PlayerTick( entity player, WildcardState state, float delay )
+{
+    if ( state.cards.contains( WC_INFINITESELFRES ) && Time() >= state.selfResAt && !player.GetPlayerNetBool( "wcSelf" ) )
+        player.SetPlayerNetBool( "wcSelf", true )
+    if ( Bleedout_IsBleedingOut( player ) )
+    {
+        Wildcard_Speed( player, state, 0.0 )
+        if ( state.cards.contains( WC_SELFDESTRUCT ) && !state.detonated && Wildcard_HoldComplete( state, player.IsInputCommandHeld( IN_ATTACK ) ) )
+            Wildcard_Detonate( player, state )
+        return
+    }
+    state.holdingSince = -1.0
+    if ( Player_IsSkydiving( player ) || player.GetPlayerNetBool( "playerInPlane" ) || player.IsPhaseShifted() )
+    {
+        Wildcard_Recall( state )
+        return
+    }
+    if ( state.cards.contains( WC_EXTRASTAVE ) )
+        Wildcard_Stave( player, state )
+    entity active = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+    if ( Time() >= state.nextCharge )
+    {
+        state.nextCharge = Time() + 0.25
+        if ( Time() - state.lastCombat >= delay )
+            Wildcard_Heal( player, 2, 0 )
+        if ( state.cards.contains( WC_MOVESHIELDREGEN ) && player.IsSprinting() && player.IsOnGround() )
+            Wildcard_Heal( player, 0, 1 )
+        if ( state.cellActive && Time() - state.lastCombat >= 3.0 && Time() >= state.nextRegen )
+        {
+            Wildcard_Heal( player, 0, 3 * Wildcard_Rank( state, WC_PROGRESSIVE_SHIELDS ) )
+            state.nextRegen = Time() + 1.0
+            state.cellActive = player.GetShieldHealth() < player.GetShieldHealthMax()
+        }
+        if ( state.cards.contains( WC_REDUCEDCOOLDOWNS ) )
+        {
+            state.tacticalBonus = Wildcard_Charge( player.GetOffhandWeapon( OFFHAND_TACTICAL ), state.tacticalBonus )
+            state.ultBonus = Wildcard_Charge( player.GetOffhandWeapon( OFFHAND_ULTIMATE ), state.ultBonus )
+        }
+        if ( state.nextSurvey >= 0.0 && Time() >= state.nextSurvey )
+        {
+            state.nextSurvey = -1.0
+            Pathfinder_SurveySuccess( null, player )
+        }
+    }
+    Wildcard_Weapons( player, state, active )
+    if ( state.cards.len() > 0 )
+    {
+        bool stowed = !IsValid( active ) || active.IsWeaponMelee()
+        Wildcard_Move( player, state, stowed )
+        Wildcard_Target( player, state )
+    }
+}
+
+void function Wildcard_Tick()
+{
+    float delay = GetCurrentPlaylistVarFloat( "wc_regen_delay", 5.0 )
+    while ( GamePlaying() )
+    {
+        foreach ( player in GetPlayerArray_Alive() )
+            Wildcard_PlayerTick( player, Wildcard_Get( player ), delay )
+        wait 0.05
+    }
+    foreach ( player, state in file.players )
+    {
+        if ( !IsValid( player ) )
+            continue
+        Wildcard_Speed( player, state, 0.0 )
+        Wildcard_Recall( state )
+        Wildcard_ResetMovement( player, state )
+    }
+}
+#endif
+
+
+#if CLIENT
+void function ServerCallback_WildcardRank( int id )
+{
+    thread Wildcard_Notice( id, true )
+}
+
+void function Wildcard_Notice( int id, bool enhanced )
+{
+    file.notice++
+    int serial = file.notice
+    if ( !enhanced )
+        wait 0.5
+    entity player = GetLocalClientPlayer()
+    if ( !GamePlaying() || !IsValid( player ) || file.notice != serial )
+        return
+    UISize size = GetScreenSize()
+    float x = float( size.width ) / 1920.0
+    float y = float( size.height ) / 1080.0
+    var topo = RuiTopology_CreatePlane( <50*x,610*y,0>, <154*x,0,0>, <0,70*y,0>, false )
+    var rui = RuiCreate( $"ui/s31/endorsement_announcement_local_progressive.rpak", topo, RUI_DRAW_HUD, HUD_Z_BASE + 1 )
+    OnThreadEnd(
+        function() : ( rui, topo )
+        {
+            RuiDestroy( rui )
+            RuiTopology_Destroy( topo )
+        }
+    )
+    bool progressive = Wildcard_Progressive( id )
+    ItemFlavor legend = LoadoutSlot_GetItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
+    RuiSetAsset( rui, "legendIcon", CharacterClass_GetGalleryPortrait( legend ) )
+    RuiSetAsset( rui, "endorsementIcon", Wildcard_Icon( id ) )
+    RuiSetString( rui, "displayName", Wildcard_Name( id ) )
+    RuiSetString( rui, "standardPower", "STANDARD" )
+    RuiSetString( rui, "enhancedPower", "ENHANCED" )
+    RuiSetInt( rui, "level", enhanced ? 1 : 0 )
+    RuiSetInt( rui, "teamMemberIndex", 0 )
+    RuiSetBool( rui, "isFirstAppearance", !enhanced )
+    RuiSetBool( rui, "isProgressive", progressive )
+    RuiSetFloat( rui, "progress", enhanced ? 1000.0 : 0.0 )
+    RuiSetFloat( rui, "nextLevelMilestone", 1000.0 )
+    RuiSetFloat( rui, "duration", 5.0 )
+    RuiSetGameTime( rui, "startTime", Time() )
+    if ( enhanced )
+        RuiSetGameTime( rui, "levelUpStartTime", Time() )
+    float expiry = Time() + 5.0
+    while ( serial == file.notice && GamePlaying() && Time() < expiry )
+        wait 0.1
+}
+#endif
+
+// Each slot holds zero for empty or the assigned ID plus one. Keep the
+// last round used alongside the three choices so a late HUD can recover.
+int function Wildcard_Slot( int packed, int slot )
+{
+    int id = ((packed >> (6 * slot)) & 63) - 1
+    return id >= WC_CARD_COUNT ? -1 : id
+}
+
+bool function Wildcard_Owns( entity player, int id )
+{
+    if ( !Wildcard_Enabled() || !IsValid( player ) || !player.IsPlayer() )
+        return false
+    int packed = player.GetPlayerNetInt( "wcCards" )
+    for ( int i = 0; i < 3; i++ )
+        if ( Wildcard_Slot( packed, i ) == id )
+            return true
+    return false
+}
+
+bool function Wildcard_FastCells( entity player )
+{
+    return Wildcard_Owns( player, WC_FASTRELOADFASTHEALS )
+}
+
+bool function Wildcard_FullCells( entity player )
+{
+    return Wildcard_Owns( player, WC_UPGRADECELLTOBAT )
+}
+
+bool function Wildcard_ExtraGrenade( entity player )
+{
+    return Wildcard_Owns( player, WC_EXTRAGRENADES )
+}
+
+#if SERVER
+int function Wildcard_PackCards( WildcardState state )
+{
+    int packed = minint( state.roundUsed, 15 ) << 18
+    for ( int i = 0; i < state.cards.len(); i++ )
+        packed = packed | ((state.cards[i] + 1) << (6 * i))
+    return packed
+}
+
+int function Wildcard_PackProgress( WildcardState state )
+{
+    int packed = 0
+    for ( int i = 0; i < state.cards.len(); i++ )
+    {
+        int points = minint( 1000, state.progress[state.cards[i]] )
+        packed = packed | ((points / 2) << (9 * i))
+    }
+    return packed
+}
+#endif
+
+#if CLIENT
+bool function Wildcard_Progressive( int id )
+{
+    return [ WC_PROGRESSIVE_CRITS, WC_PROGRESSIVE_HIPFIRE, WC_PROGRESSIVE_MANTLE_BOOST, WC_PROGRESSIVE_SHIELDS, WC_PROGRESSIVE_SLIDE, WC_PROGRESSIVE_VAMPIRISM ].contains( id )
+}
+
+void function Wildcard_FrameCards( var rui, int packed, int round )
+{
+    RuiSetBool( rui, "endorsementsVisible", true )
+    for ( int i = 0; i < 3; i++ )
+    {
+        int id = Wildcard_Slot( packed, i )
+        asset icon = $""
+        if ( id >= 0 )
+            icon = Wildcard_Icon( id )
+        RuiSetAsset( rui, "endorsementSlotIcon" + i, icon )
+        RuiSetBool( rui, "endorsementSlotEmpty" + i, id < 0 )
+        RuiSetBool( rui, "endorsementSlotLocked" + i, id < 0 && i >= round )
+        RuiSetBool( rui, "slotFailed" + i, false )
+    }
+}
+
+void function Wildcard_PlayerFrame( var rui, entity view, int packed, int round )
+{
+    Wildcard_FrameCards( rui, packed, round )
+    RuiSetInt( rui, "playerBaseHealth", view.GetMaxHealth() )
+    RuiSetInt( rui, "playerBaseShield", 0 )
+    RuiSetBool( rui, "gamestateIsPlaying", true )
+    int progress = view == GetLocalClientPlayer() ? view.GetPlayerNetInt( "wcProgress" ) : 0
+    for ( int i = 0; i < 3; i++ )
+    {
+        bool progressive = Wildcard_Progressive( Wildcard_Slot( packed, i ) )
+        RuiSetBool( rui, "isProgressive" + i, progressive )
+        float fraction = progressive ? float( (progress >> (9 * i)) & 511 ) / 500.0 : 0.0
+        if ( i == 0 )
+            RuiSetFloat( rui, "endorsement0NormProgress", fraction )
+        else if ( i == 1 )
+            RuiSetFloat( rui, "endorsement1NormProgress", fraction )
+        else
+            RuiSetFloat( rui, "endorsement2NormProgress", fraction )
+    }
+}
+
+void function Wildcard_SquadFrame( var rui, int packed, int round )
+{
+    Wildcard_FrameCards( rui, packed, round )
+    RuiSetFloat2( rui, "frameSize", <306,64,0> )
+    RuiSetInt( rui, "baseShield", 0 )
+}
+
+// Resolve existing S3 frame owners each pass. Spectating, reconnects and
+// team changes can replace the RUI handles during a single life.
+void function Wildcard_UpdateFrames()
+{
+    entity localPlayer = GetLocalClientPlayer()
+    if ( !IsValid( localPlayer ) )
+        return
+    int owned = localPlayer.GetPlayerNetInt( "wcCards" )
+    for ( int i = file.owned.len(); i < 3; i++ )
+    {
+        int id = Wildcard_Slot( owned, i )
+        if ( id < 0 )
+            break
+        file.owned.append( id )
+    }
+    file.roundUsed = maxint( file.roundUsed, owned >> 18 )
+    entity view = GetLocalViewPlayer()
+    if ( !IsValid( view ) || !view.IsPlayer() )
+        return
+    int round = Wildcard_Round()
+    var rui = GetSurvivalPlayerHudRui()
+    if ( rui != null )
+        Wildcard_PlayerFrame( rui, view, view.GetPlayerNetInt( "wcCards" ), round )
+    if ( GetUnitFrameAssetForGameMode() != $"ui/unitframe_survival_v3.rpak" )
+        return
+    foreach ( mate in GetPlayerArrayOfTeam( view.GetTeam() ) )
+    {
+        if ( !IsValid( mate ) || !PlayerHasUnitFrame( mate ) )
+            continue
+        UnitFrameDef frame = GetUnitFrame( mate )
+        if ( !frame.disconnected && frame.rui != null )
+            Wildcard_SquadFrame( frame.rui, mate.GetPlayerNetInt( "wcCards" ), round )
+    }
+}
+#endif
+
+#if CLIENT
+asset function Wildcard_Icon( int card )
+{
+    array<asset> icons = [
+        $"rui/hud/endorsements/endorsement_icon_eyes_in_the_sky",
+        $"rui/hud/endorsements/endorsement_icon_mad_dash",
+        $"rui/hud/endorsements/endorsement_chain_reaction",
+        $"rui/hud/endorsements/endorsement_icon_enemy_scan",
+        $"rui/hud/endorsements/endorsement_critical_role",
+        $"rui/hud/endorsements/endorsement_icon_monsterous_strength",
+        $"rui/hud/endorsements/endorsement_down_bad",
+        $"rui/hud/endorsements/endorsement_icon_sent_packing",
+        $"rui/hud/endorsements/endorsement_icon_gren_aid",
+        $"rui/hud/endorsements/endorsement_extra_ordinance",
+        $"rui/hud/endorsements/endorsement_icon_melee_damage",
+        $"rui/hud/endorsements/endorsement_icon_knockback",
+        $"rui/hud/endorsements/endorsement_extra_ordinance",
+        $"rui/hud/endorsements/endorsement_icon_fast_draw",
+        $"rui/hud/endorsements/endorsement_icon_slip_n_slide",
+        $"rui/hud/endorsements/endorsement_icon_zip_around",
+        $"rui/hud/endorsements/endorsement_icon_good_doctor",
+        $"rui/hud/endorsements/endorsement_icon_hot_slide",
+        $"rui/hud/endorsements/endorsement_icon_gogo_ammo",
+        $"rui/hud/endorsements/endorsement_icon_second_chance",
+        $"rui/hud/endorsements/endorsement_icon_high_velocity",
+        $"rui/hud/endorsements/endorsement_icon_recharger",
+        $"rui/hud/endorsements/endorsement_icon_gren_aid",
+        $"rui/hud/endorsements/endorsement_icon_knockback",
+        $"rui/hud/endorsements/endorsement_beamstick_hover",
+        $"rui/hud/endorsements/endorsement_icon_progressive_crits",
+        $"rui/hud/endorsements/endorsement_icon_progressive_hipfire",
+        $"rui/hud/endorsements/endorsement_icon_progressive_mantle",
+        $"rui/hud/endorsements/endorsement_icon_progressive_shields",
+        $"rui/hud/endorsements/endorsement_icon_progressive_slide",
+        $"rui/hud/endorsements/endorsement_icon_progressive_vampirism",
+        $"rui/hud/endorsements/endorsement_icon_speedy_charge",
+        $"rui/hud/endorsements/endorsement_cracker_jack",
+        $"rui/hud/endorsements/endorsement_icon_get_up_and_go",
+        $"rui/hud/endorsements/endorsement_icon_drone_support",
+        $"rui/hud/endorsements/endorsement_icon_death_step",
+        $"rui/hud/endorsements/endorsement_down_bad",
+        $"rui/hud/endorsements/endorsement_icon_second_chance",
+        $"rui/hud/endorsements/endorsement_icon_flash_freeze",
+        $"rui/hud/endorsements/endorsement_icon_smoke_out",
+        $"rui/hud/endorsements/endorsement_icon_high_velocity",
+        $"rui/hud/endorsements/endorsement_icon_bandit_nearby",
+        $"rui/hud/endorsements/endorsement_icon_love_potion",
+        $"rui/hud/endorsements/endorsement_icon_stowed_reload",
+        $"rui/hud/endorsements/endorsement_icon_shields_up",
+        $"rui/hud/endorsements/endorsement_icon_overcharged_cells",
+        $"rui/hud/endorsements/endorsement_icon_drain_gain",
+        $"rui/hud/endorsements/endorsement_icon_wall_run"
+    ]
+    return icons[card]
+}
+
+string function Wildcard_Name( int card )
+{
+    array<string> names = [
+        "Eyes in the Sky",
+        "Mad Dash",
+        "Chain Reaction",
+        "Status Report",
+        "Critical Roll",
+        "Monstrous Strength",
+        "Down Bad",
+        "Sent Packing",
+        "Gren-Aid",
+        "Extra Ordnance",
+        "Hard Hitter",
+        "Personal Space",
+        "Extra Bit Stave",
+        "Fast Draw",
+        "Along for the Slide",
+        "Extra Zippy",
+        "Good Doctor",
+        "Burning Rubber",
+        "Go-Go Ammo",
+        "Second Wind",
+        "High Velocity",
+        "Recharger",
+        "Heavyarms Salvo",
+        "Epyon's Lash",
+        "Hover",
+        "EVO Enhancing Crits",
+        "EVO Enhancing Hipfire",
+        "EVO Enhancing Mantle Boosts",
+        "EVO Enhancing Shield Regen",
+        "EVO Enhancing Slide Boosts",
+        "EVO Enhancing Lifesteal",
+        "Speedy Charge",
+        "Crackerjack",
+        "Get Up And Go",
+        "Drone Support",
+        "Evasive Maneuvers",
+        "Zero Sacrifice",
+        "Do-Over",
+        "Flash Freeze",
+        "Smoke Out",
+        "High Velocity",
+        "The Quick and the Dead",
+        "Love Potion",
+        "Stowed Reload",
+        "Shield's Up",
+        "Super Cells",
+        "Drain Gain",
+        "Wall Runner"
+    ]
+    return names[card]
+}
+
+void function Wildcard_SetCard( var menu, string suffix, int card )
+{
+    array<string> descriptions = [
+        "Highlight enemies around you while airborne.",
+        "Gain a dash ability\n(Wild card can impact regular behavior of Legend's kit)",
+        "Damage is chained to enemies within an affected area",
+        "Reveal enemy locations on knock",
+        "Reloading enables guaranteed critical hits for a short time",
+        "Base damage is increased",
+        "Enemies explode on knock",
+        "Frag grenade knockback is increased",
+        "Mark enemies damaged by your explosives",
+        "Hold 1 additional grenade of each type",
+        "Melee damage is increased",
+        "Melee knockback is increased",
+        "Gain one additional Bit Stave",
+        "Reload weapons and use shield cells faster",
+        "Gain a speed boost on slide. Sliding speed and range increased.",
+        "Refill shields and travel faster on ziplines and Ziprails.",
+        "Revive teammates with additional health and shields",
+        "Sliding leaves a trail of fire that deals damage over time.",
+        "All Weapons have infinite ammo",
+        "Self-revive while downed. Recharges in 20 seconds.",
+        "Run faster with weapons stowed.",
+        "Recharge shields while running",
+        "Lock-On to enemy targets to gain a brief Salvo Strike at your target's location",
+        "Replace Melee %melee% with Epyon's Lash\nDisclaimer: You will no longer be able to melee",
+        "Aim while airborne to hover",
+        "Gain Chance to do Critical Damage.",
+        "Reduces Hipfire Spread.",
+        "Enhances Mantle Boosts.",
+        "Use Shield Cells to Activate Shield Regen.",
+        "Enhances Boost from Sliding.",
+        "Gain Ability to Lifesteal.",
+        "Tactical and Ultimate abilities charge faster",
+        "Instantly reload weapon on knock",
+        "When a player revives a teammate, both receive a burst of speed.",
+        "Periodically receive a scan for the next ring location",
+        "When weapons are stowed, move faster and gain Double Jump",
+        "Gain the ability to Self-Destruct when Downed or when Killed",
+        "Gain the ability to Self Res when ally knocks an enemy",
+        "Silence enemies for 5 seconds when breaking their shield",
+        "Drop smoke when downed",
+        "Movement speed is increased",
+        "Highlight quick-moving enemies for your team.",
+        "When using a shield cell, you will heal any nearby teammate.",
+        "Stowed weapon automatically reloads after several seconds",
+        "Gain Epic level shield",
+        "Shield Cells completely restore shields on use",
+        "Regenerate health via damage done to enemies",
+        "Gain the ability to Wall-Run\n(Wild card can impact regular behavior of Legend's kit)"
+    ]
+    array<asset> boxes = [
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large",
+        $"rui/hud/endorsements/endorsement_box_large"
+    ]
+    RuiSetString( menu, "itemName" + suffix, Wildcard_Name( card ) )
+    RuiSetString( menu, "itemDesc" + suffix, descriptions[card] )
+    RuiSetAsset( menu, "itemIcon" + suffix, Wildcard_Icon( card ) )
+    RuiSetAsset( menu, "boxIcon" + suffix, boxes[card] )
+}
+#endif
+#if SERVER
+int function Wildcard_TagWeight( string weapon )
+{
+    switch ( weapon )
+    {
+        case "mp_weapon_energy_shotgun":
+        case "mp_weapon_mastiff":
+        case "mp_weapon_mdlspawner":
+        case "mp_weapon_shotgun":
+            return 34
+        case "mp_weapon_defender":
+        case "mp_weapon_defender_sustained":
+        case "mp_weapon_dmr":
+        case "mp_weapon_doubletake":
+        case "mp_weapon_g2":
+        case "mp_weapon_sentinel":
+        case "mp_weapon_sniper":
+            return 60
+        case "mp_weapon_3030":
+        case "mp_weapon_bow":
+            return 40
+        case "mp_weapon_dragon_lmg":
+        case "mp_weapon_esaw":
+        case "mp_weapon_lmg":
+        case "mp_weapon_lstar":
+        case "mp_weapon_mounted_turret_weapon":
+            return 28
+        case "mp_weapon_energy_ar":
+        case "mp_weapon_hemlok":
+        case "mp_weapon_nemesis":
+        case "mp_weapon_rspn101":
+        case "mp_weapon_vinson":
+            return 22
+        case "mp_weapon_alternator_smg":
+        case "mp_weapon_car":
+        case "mp_weapon_car_light":
+        case "mp_weapon_pdw":
+        case "mp_weapon_r97":
+        case "mp_weapon_volt_smg":
+            return 20
+        case "mp_weapon_autopistol":
+        case "mp_weapon_autopistol_fusion":
+        case "mp_weapon_semipistol":
+        case "mp_weapon_semipistol_akimbo":
+        case "mp_weapon_shotgun_pistol":
+        case "mp_weapon_shotgun_pistol_akimbo":
+        case "mp_weapon_smart_pistol":
+        case "mp_weapon_wingman":
+        case "mp_weapon_wingman_akimbo":
+            return 18
+    }
+    return 0
+}
+#endif

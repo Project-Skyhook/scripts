@@ -364,6 +364,9 @@ void function BangaloreSmokeGrenadeTriggerTouchingThread( entity trigger, entity
 			StatusEffect_Stop( ent, lastStatusEffectId )
 		lastStatusEffectId = StatusEffect_AddEndless( ent, eStatusEffect.smokescreen, severity )
 
+		if ( ent.HasPassive( ePassives.PAS_ADRENALINE ) && ent.HasPassive( ePassives.PAS_TAC_UPGRADE_ONE ) )
+			UpgradeCore_HealInZone( ent, 3.5, 1.0 )
+
 		wait TICK_RATE
 	}
 }

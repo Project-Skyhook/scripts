@@ -3,6 +3,8 @@
 //=========================================================
 
 global function ClGamemodeSurvival_Init
+global function SetDpadMenuHidden
+global function Survival_SetVictorySoundPackageFunction
 global function CLSurvival_RegisterNetworkFunctions
 
 global function ServerCallback_AnnounceCircleClosing
@@ -17,6 +19,9 @@ global function ServerCallback_PromptSayThanks
 global function ServerCallback_PromptWelcome
 global function ServerCallback_RefreshInventoryAndWeaponInfo
 global function ServerCallback_RefreshDeathBoxHighlight
+
+global function AddCallback_OnToggleFireSelect
+global function SetSurvivalMapEnabled
 
 global function AddCallback_OnUpdateShowButtonHints
 global function AddCallback_OnVictoryCharacterModelSpawned
@@ -44,6 +49,11 @@ global function FullMap_PingEntity
 global function FullMap_SetDeathFieldRadius
 global function FullMap_UpdateTopologies
 global function FullMap_UpdateAimPos
+global function FullMap_AddEnemyLocation
+global function FullMap_PlayCryptoPulseSequence
+global function AddCallback_OnFindFullMapAimEntity
+global function RemoveCallback_OnFindFullMapAimEntity
+global function HasCallback_OnFindFullMapAimEntity
 
 global function PlayerHudSetWeaponInspect
 global function UpdateDpadHud
@@ -101,6 +111,9 @@ global function Dev_AdjustVictorySequence
 #endif
 
 global function GetCompassRui
+global function SetSurvivalPlayerHudAsset
+global function GetSurvivalPlayerHudRui
+global function GetSurvivalDpadHudRui
 global function CircleAnnouncementsEnable
 
 global struct NextCircleDisplayCustomData
@@ -121,7 +134,7 @@ global struct NextCircleDisplayCustomData
 	string altIconText
 }
 
-struct VictorySoundPackage
+global struct VictorySoundPackage
 {
 	string youAreChampPlural
 	string youAreChampSingular
@@ -190,7 +203,9 @@ struct
 {
 	var titanLinkProgressRui
 	var dpadMenuRui
+	VictorySoundPackage functionref() victorySoundPackageCallback
 	var pilotRui
+	asset playerHudAsset = SURVIVAL_HUD_PLAYER
 	var compassRui
 
 	var fallbackMMRui
@@ -224,6 +239,7 @@ struct
 	entity planeEnd
 
 	bool mapContextPushed = false
+	bool survivalMapEnabled = true
 
 	bool autoLoadoutDone = false
 
@@ -246,6 +262,9 @@ struct
 	var inWorldMinimapDeathFieldRui
 
 	vector fullmapAimPos = <0.5, 0.5, 0>
+	table<entity functionref( vector, float ), bool functionref( entity )> aimTargetCallbacks
+	entity aimTarget
+	bool functionref( entity ) aimTargetAction
 	vector fullmapZoomPos = <0.5, 0.5, 0>
 	float  fullmapZoomFactor = 1.0
 	float  moveInputPrevTime = 0.0
@@ -267,6 +286,7 @@ struct
 	bool shouldShowButtonHintsLocal
 
 	float nextAllowToggleFireRateTime = 0.0
+	array<bool functionref( entity, entity )> toggleFireSelectCallbacks
 
 	bool circleAnnouncementsEnabled = true
 
@@ -308,7 +328,7 @@ void function ClGamemodeSurvival_Init()
 
 	FlagInit( "SquadEliminated" )
 
-	ClGameState_RegisterGameStateAsset( $"ui/gamestate_info_survival.rpak" )
+	ClGameState_RegisterGameStateAsset( Crafting_MaterialsEnabled() ? $"ui/gamestate_info_crafting.rpak" : $"ui/gamestate_info_survival.rpak" )
 	#if(true)
 		//
 		//
@@ -337,19 +357,19 @@ void function ClGamemodeSurvival_Init()
 	AddCreatePilotCockpitCallback( OnPilotCockpitCreated )
 	AddCallback_PlayerClassChanged( Survival_OnPlayerClassChanged )
 
-	RegisterConCommandTriggeredCallback( "-offhand4", AllowSuperHint )
-	RegisterConCommandTriggeredCallback( "+scriptCommand3", ToggleFireSelect )
-	RegisterConCommandTriggeredCallback( "weaponSelectOrdnance", TryCycleOrdnance )
+	AddConCommandCallback( "-offhand4", AllowSuperHint )
+	AddConCommandCallback( "+scriptCommand3", ToggleFireSelect )
+	AddConCommandCallback( "weaponSelectOrdnance", TryCycleOrdnance )
 
-	RegisterConCommandTriggeredCallback( "+reload", ReloadPressed )
-	RegisterConCommandTriggeredCallback( "+use", UsePressed )
-	RegisterConCommandTriggeredCallback( "+useAndReload", ReloadPressed )
+	AddConCommandCallback( "+reload", ReloadPressed )
+	AddConCommandCallback( "+use", UsePressed )
+	AddConCommandCallback( "+useAndReload", ReloadPressed )
 
-	RegisterConCommandTriggeredCallback( HEALTHKIT_BIND_COMMAND, HealthkitButton_Down )
-	RegisterConCommandTriggeredCallback( "-" + HEALTHKIT_BIND_COMMAND.slice( 1 ), HealthkitButton_Up )
+	AddConCommandCallback( HEALTHKIT_BIND_COMMAND, HealthkitButton_Down )
+	AddConCommandCallback( "-" + HEALTHKIT_BIND_COMMAND.slice( 1 ), HealthkitButton_Up )
 
-	RegisterConCommandTriggeredCallback( ORDNANCEMENU_BIND_COMMAND, OrdnanceMenu_Down )
-	RegisterConCommandTriggeredCallback( "-" + ORDNANCEMENU_BIND_COMMAND.slice( 1 ), OrdnanceMenu_Up )
+	AddConCommandCallback( ORDNANCEMENU_BIND_COMMAND, OrdnanceMenu_Down )
+	AddConCommandCallback( "-" + ORDNANCEMENU_BIND_COMMAND.slice( 1 ), OrdnanceMenu_Up )
 
 	asset mapImage = Minimap_GetAssetForKey( "minimap" )
 	file.mapCornerX = Minimap_GetFloatForKey( "pos_x" )
@@ -630,17 +650,11 @@ void function Cl_Survival_AddClient( entity player )
 	getroottable().testRui <- file.dpadMenuRui
 	SetDpadMenuVisible()
 
-	#if DEVELOPER
-		if ( GetBugReproNum() == 1972 )
-			file.pilotRui = CreatePermanentCockpitPostFXRui( $"ui/survival_player_hud_editor_version.rpak", HUD_Z_BASE )
-		else
-			file.pilotRui = CreatePermanentCockpitPostFXRui( SURVIVAL_HUD_PLAYER, HUD_Z_BASE )
-	#else
-		file.pilotRui = CreatePermanentCockpitPostFXRui( SURVIVAL_HUD_PLAYER, HUD_Z_BASE )
-	#endif
+	file.pilotRui = CreatePermanentCockpitPostFXRui( Wildcard_Enabled() ? $"ui/s31/survival_player_hud_v2.rpak" : file.playerHudAsset, HUD_Z_BASE )
 
 	RuiSetBool( file.pilotRui, "isVisible", GetHudDefaultVisibility() )
 	RuiSetBool( file.pilotRui, "useShields", true )
+	UpgradeCore_InitPlayerRui( file.pilotRui )
 
 	#if(false)
 
@@ -674,6 +688,8 @@ void function InitSurvivalHealthBar()
 		return
 
 	SURVIVAL_PopulatePlayerInfoRui( player, file.pilotRui )
+	if ( IsValid( player ) && player == GetLocalViewPlayer() )
+		UpdateTempshieldHud( player )
 }
 
 
@@ -1071,6 +1087,22 @@ void function OnHealthPickupTypeChanged( entity player, int oldKitType, int kitT
 }
 
 
+void function UpdateOrdnanceHud( entity player )
+{
+	array<string> ordnance = SURVIVAL_GetAllPlayerOrdnance( player )
+	entity equipped = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
+	string ref = IsValid( equipped ) ? equipped.GetWeaponClassName() : ""
+
+	// The inventory can arrive before the weapon on pickup or after the last throw.
+	if ( !ordnance.contains( ref ) )
+		ref = ordnance.len() > 0 ? ordnance[0] : ""
+
+	RuiSetImage( file.dpadMenuRui, "ordnanceIcon", ref == "" ? $"" : SURVIVAL_Loot_GetLootDataByRef( ref ).hudIcon )
+	RuiSetInt( file.dpadMenuRui, "ordnanceCount", ref == "" ? 0 : SURVIVAL_CountItemsInInventory( player, ref ) )
+	RuiSetInt( file.dpadMenuRui, "ordnanceTypeCount", ordnance.len() )
+}
+
+
 void function UpdateDpadHud( entity player )
 {
 	if ( !IsValid( player ) || file.pilotRui == null || file.dpadMenuRui == null )
@@ -1112,19 +1144,23 @@ void function UpdateDpadHud( entity player )
 #endif
 	RuiSetInt( file.dpadMenuRui, "healthTypeCount", GetCountForLootType( eLootType.HEALTH ) )
 
-	entity ordnanceWeapon = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
-	int ammo              = 0
-	asset ordnanceIcon    = $""
+	UpdateOrdnanceHud( player )
 
-	if ( IsValid( ordnanceWeapon ) )
+	bool hasGadgetSlot = GadgetSlot_IsEnabled()
+	RuiSetBool( file.dpadMenuRui, "gadgetUIEnabled", hasGadgetSlot )
+	RuiSetBool( file.dpadMenuRui, "gadgetChargeUIEnabled", false )
+	if ( hasGadgetSlot )
 	{
-		ammo = SURVIVAL_CountItemsInInventory( player, ordnanceWeapon.GetWeaponClassName() )
-		ordnanceIcon = ordnanceWeapon.GetWeaponSettingAsset( eWeaponVar.hud_icon )
+		LootData gadgetData = EquipmentSlot_GetEquippedLootDataForSlot( player, GADGET_SLOT )
+		bool isEmpty        = gadgetData.ref == ""
+		RuiSetImage( file.dpadMenuRui, "gadgetIcon", isEmpty ? $"rui/hud/dpad/empty_slot" : gadgetData.hudIcon )
+		RuiSetBool( file.dpadMenuRui, "isGadgetEmpty", isEmpty )
+		RuiSetInt( file.dpadMenuRui, "gadgetCount", isEmpty ? 0 : 1 )
+		RuiSetInt( file.dpadMenuRui, "maxGadgetCount", 1 )
+		RuiSetBool( file.dpadMenuRui, "gadgetHint", false )
+		RuiSetBool( file.dpadMenuRui, "showGadgetButtonText", true )
+		CopycatKit_UpdateHud( player, file.dpadMenuRui, gadgetData.ref )
 	}
-
-	RuiSetImage( file.dpadMenuRui, "ordnanceIcon", ordnanceIcon )
-	RuiSetInt( file.dpadMenuRui, "ordnanceCount", ammo )
-	RuiSetInt( file.dpadMenuRui, "ordnanceTypeCount", GetCountForLootType( eLootType.ORDNANCE ) )
 }
 
 array<void functionref( bool )> s_callbacks_OnUpdateShowButtonHints
@@ -1378,6 +1414,7 @@ asset function GetArmorIconForTypeIndex( int typeIndex )
 			return $"rui/hud/gametype_icons/survival/sur_armor_icon_l2"
 
 		case 3:
+		case 5:
 			return $"rui/hud/gametype_icons/survival/sur_armor_icon_l3"
 
 		default:
@@ -1420,8 +1457,21 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 
 	if ( player == GetLocalViewPlayer() )
 	{
-		RuiSetInt( file.pilotRui, es.unitFrameTierVar, tier )
-		RuiSetImage( file.pilotRui, es.unitFrameImageVar, hudIcon )
+		if ( es.unitFrameTierVar != "" )
+		{
+			RuiSetInt( file.pilotRui, es.unitFrameTierVar, tier )
+			RuiSetImage( file.pilotRui, es.unitFrameImageVar, hudIcon )
+		}
+		else if ( equipSlot == GADGET_SLOT )
+		{
+			UpdateDpadHud( player )
+		}
+		if ( equipSlot == "armor" )
+		{
+			UpgradeCore_SetArmorRui( file.pilotRui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
+			if ( EvolvingArmor_IsEnabled() )
+				UpgradeCore_UpdateXpRui( file.pilotRui, player )
+		}
 
 		#if(false)
 
@@ -1429,6 +1479,13 @@ void function EquipmentChanged( entity player, string equipSlot, int new )
 #endif
 
 		UpdateActiveLootPings()
+	}
+	else if ( equipSlot == "armor" && PlayerHasUnitFrame( player )
+		&& ( EvolvingArmor_IsEnabled() || GetUnitFrameAssetForGameMode() == $"ui/unitframe_survival_v3.rpak" ) )
+	{
+		UpgradeCore_SetArmorRui( GetUnitFrame( player ).rui, player, EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot ) )
+		if ( EvolvingArmor_IsEnabled() )
+			UpgradeCore_UpdateXpRui( GetUnitFrame( player ).rui, player )
 	}
 
 	if ( player == GetLocalClientPlayer() )
@@ -1529,6 +1586,12 @@ void function OnPilotCockpitCreated( entity cockpit, entity player )
 }
 
 
+void function AddCallback_OnToggleFireSelect( bool functionref( entity, entity ) callback )
+{
+	file.toggleFireSelectCallbacks.append( callback )
+}
+
+
 void function ToggleFireSelect( entity player )
 {
 	if ( file.nextAllowToggleFireRateTime > Time() )
@@ -1547,9 +1610,15 @@ void function ToggleFireSelect( entity player )
 	if ( player.GetWeaponDisableFlags() == WEAPON_DISABLE_FLAGS_ALL )
 		return
 
+	foreach ( callback in file.toggleFireSelectCallbacks )
+	{
+		if ( callback( player, weapon ) )
+			return
+	}
+
 	foreach ( mod, toggleMod in GetToggleAttachmentsList() )
 	{
-		if ( IsModActive( weapon, mod ) )
+		if ( IsModActive( weapon, mod ) && DoesModExist( weapon, toggleMod ) )
 		{
 			WeaponModCommand_Toggle( toggleMod )
 			return
@@ -1839,8 +1908,17 @@ void function ChangeFullMapZoomFactor( float delta )
 }
 
 
+void function SetSurvivalMapEnabled( bool enabled )
+{
+	file.survivalMapEnabled = enabled
+}
+
+
 void function Sur_OnScoreboardShow()
 {
+	if ( !file.survivalMapEnabled )
+		return
+
 	if ( RadialMenu_IsShowing() )
 		RadialMenu_Destroy()
 
@@ -1877,6 +1955,10 @@ void function Sur_OnScoreboardShow()
 
 void function Sur_OnScoreboardHide()
 {
+	// An already open map must still close if it was disabled meanwhile.
+	if ( !file.survivalMapEnabled && !file.mapContextPushed )
+		return
+
 	Signal( clGlobal.signalDummy, "OnHideScoreboard" )
 
 	#if(false)
@@ -2279,6 +2361,9 @@ void function AddInWorldMinimapObjectInternal( entity ent, var screen, asset def
 
 #endif //
 
+	if ( ent.IsPlayer() )
+		RuiSetString( rui, "playerName", "" ) // Name tags are for spectators
+
 	if ( isLocalPlayer )
 	{
 		RuiSetBool( rui, "isLocalPlayer", isLocalPlayer )
@@ -2611,6 +2696,7 @@ void function TrackPrimaryWeapon( entity player )
 	player.EndSignal( "Sur_EndTrackPrimary" )
 	player.EndSignal( "OnDeath" )
 
+	entity oldOrdnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
 	entity oldWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
 	int oldBitField  = 0
 
@@ -2621,6 +2707,14 @@ void function TrackPrimaryWeapon( entity player )
 
 	while ( IsAlive( player ) )
 	{
+		// Equipping a different grenade from the backpack need not change the active weapon.
+		entity ordnance = player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_ANTI_TITAN )
+		if ( ordnance != oldOrdnance && file.dpadMenuRui != null && player == GetLocalViewPlayer() )
+		{
+			oldOrdnance = ordnance
+			UpdateOrdnanceHud( player )
+		}
+
 		entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
 		if ( IsValid( weapon ) && weapon.IsWeaponMelee() )
 		{
@@ -2840,8 +2934,11 @@ bool function Survival_HandleKeyInput( int key )
 
 	if ( (!IsControllerModeActive() && ButtonIsBoundToPing( key )) || pressedPing )
 	{
-		vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
-		Ping_SetMapWaypoint( GetLocalClientPlayer(), worldPos )
+		if ( !IsValid( file.aimTarget ) || !file.aimTargetAction( file.aimTarget ) )
+		{
+			vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
+			Ping_SetMapWaypoint( GetLocalClientPlayer(), worldPos )
+		}
 		swallowInput = true
 	}
 
@@ -2859,6 +2956,50 @@ vector function SmoothInput( vector vecIn )
 
 	float factor = (len * len)
 	return (vecIn * factor)
+}
+
+
+// Things on the map a legend can aim at and ping, such as deathboxes for Ash.
+void function AddCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback, bool functionref( entity ) actionCallback )
+{
+	file.aimTargetCallbacks[ targetCallback ] <- actionCallback
+}
+
+
+void function RemoveCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback )
+{
+	if ( targetCallback in file.aimTargetCallbacks )
+		delete file.aimTargetCallbacks[ targetCallback ]
+	file.aimTarget = null
+}
+
+
+bool function HasCallback_OnFindFullMapAimEntity( entity functionref( vector, float ) targetCallback )
+{
+	return targetCallback in file.aimTargetCallbacks
+}
+
+
+void function FullMap_UpdateAimTarget()
+{
+	const float AIM_RANGE = 0.02
+
+	file.aimTarget = null
+	if ( file.aimTargetCallbacks.len() == 0 )
+		return
+
+	vector worldPos = ConvertNormalizedPosToWorldPos( GetMapNormalizedAimCoordinate() )
+	float range = AIM_RANGE * max( file.mapScale * OVERVIEW_MAP_SIZE, 1 ) / file.fullmapZoomFactor
+	foreach ( find, action in file.aimTargetCallbacks )
+	{
+		entity target = find( worldPos, range )
+		if ( IsValid( target ) )
+		{
+			file.aimTarget = target
+			file.aimTargetAction = action
+			return
+		}
+	}
 }
 
 
@@ -2907,6 +3048,7 @@ bool function Survival_HandleViewInput( float x, float y )
 
 	if ( IsValid( file.mapAimRui ) )
 		RuiSetFloat2( file.mapAimRui, "pos", file.fullmapAimPos )
+	FullMap_UpdateAimTarget()
 
 	return true
 }
@@ -2941,6 +3083,7 @@ bool function Survival_HandleMoveInput( float x, float y )
 	file.fullmapZoomPos = file.fullmapAimPos
 	RuiSetFloat2( file.mapAimRui, "pos", file.fullmapAimPos )
 	SetBigMapZoomAnchor( file.fullmapZoomPos.x, file.fullmapZoomPos.y )
+	FullMap_UpdateAimTarget()
 	return true
 }
 
@@ -3016,13 +3159,16 @@ void function WaitingForPlayersOverlay_Setup( entity player )
 	s_overlayRui = CreatePermanentCockpitRui( $"ui/waiting_for_players_blackscreen.rpak", -1 )
 	RuiSetResolutionToScreenSize( s_overlayRui )
 
-	RuiSetBool( s_overlayRui, "isOpaque", PreGame_GetWaitingForPlayersHasBlackScreen() && !CircularHudEnabled() )
+	bool showingMap = GetGameState() <= eGameState.WaitingForPlayers && PregameCamera_Start( player )
+	RuiSetBool( s_overlayRui, "isOpaque", !showingMap && PreGame_GetWaitingForPlayersHasBlackScreen() && !CircularHudEnabled() )
 
 	UpdateWaitingForPlayersMuteHint()
 }
 
 void function WaitingForPlayersOverlay_Destroy()
 {
+	PregameCamera_Stop()
+
 	if ( s_overlayRui == null )
 		return
 
@@ -3140,7 +3286,8 @@ void function SetDpadMenuVisible()
 
 void function SetDpadMenuHidden()
 {
-	RuiSetBool( file.dpadMenuRui, "isVisible", false )
+	if ( file.dpadMenuRui != null )
+		RuiSetBool( file.dpadMenuRui, "isVisible", false )
 }
 
 
@@ -3362,6 +3509,30 @@ var function FullMap_Ping_( float radius, vector color, float pulseDuration, flo
 	}
 
 	return rui
+}
+
+
+var function FullMap_AddEnemyLocation( entity enemy, asset enemyIconOverride = $"", float sizeOverride = -1.0 )
+{
+	var rui = FullMap_CommonAdd( $"ui/in_world_minimap_square_simple.rpak" )
+
+	RuiSetFloat3( rui, "objectPos", enemy.GetOrigin() )
+	RuiSetFloat3( rui, "objectAngles", enemy.GetAngles() + <0, -90, 0> )
+	RuiSetFloat( rui, "objectSize", sizeOverride <= 0 ? 5.0 : sizeOverride )
+	RuiSetBool( rui, "doAnnounceEffect", true )
+	RuiSetImage( rui, "iconImage", enemyIconOverride == $"" ? $"rui/hud/minimap/compass_icon_player" : enemyIconOverride )
+	RuiSetFloat3( rui, "objColor", SrgbToLinear( <255, 60, 40> / 255.0 ) )
+
+	Fullmap_AddRui( rui )
+	return rui
+}
+
+
+// A ring spreads out over the map from pulseOrigin.
+void function FullMap_PlayCryptoPulseSequence( vector pulseOrigin, bool tintMap, float tintDuration, float rangeOverride = -1 )
+{
+	float radius = rangeOverride > 0 ? rangeOverride : 20000.0
+	FullMap_PingLocation( pulseOrigin, radius, <255, 60, 40> / 255.0, 2.0, 2.0 )
 }
 
 
@@ -4188,8 +4359,17 @@ bool function IsShowingVictorySequence()
 }
 
 
+void function Survival_SetVictorySoundPackageFunction( VictorySoundPackage functionref() func )
+{
+	file.victorySoundPackageCallback = func
+}
+
+
 VictorySoundPackage function GetVictorySoundPackage()
 {
+	if ( file.victorySoundPackageCallback != null )
+		return file.victorySoundPackageCallback()
+
 	VictorySoundPackage victorySoundPackage
 
 	#if(true)
@@ -4782,6 +4962,21 @@ void function CircleAnnouncementsEnable( bool state )
 	file.circleAnnouncementsEnabled = state
 }
 
+
+void function SetSurvivalPlayerHudAsset( asset hudAsset )
+{
+	file.playerHudAsset = hudAsset
+}
+
+var function GetSurvivalPlayerHudRui()
+{
+	return file.pilotRui
+}
+
+var function GetSurvivalDpadHudRui()
+{
+	return file.dpadMenuRui
+}
 
 var function GetCompassRui()
 {

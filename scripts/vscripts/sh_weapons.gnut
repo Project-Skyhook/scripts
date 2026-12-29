@@ -84,6 +84,14 @@ void function OnItemFlavorRegistered_WeaponItemFlavor( ItemFlavor weaponFlavor )
 	fileLevel.weaponClassnameItemFlavorMap[classname] <- weaponFlavor
 
 	RegisterWeaponForUse( classname )
+
+	// Variant classes share the parent weapon's cosmetics and Arsenal entry.
+	foreach ( var child in IterateSettingsAssetArray( ItemFlavor_GetAsset( weaponFlavor ), "childClassnames" ) )
+	{
+		string childClass = GetSettingsBlockString( child, "childClassname" )
+		fileLevel.weaponClassnameItemFlavorMap[childClass] <- weaponFlavor
+		RegisterWeaponForUse( childClass )
+	}
 }
 #endif
 

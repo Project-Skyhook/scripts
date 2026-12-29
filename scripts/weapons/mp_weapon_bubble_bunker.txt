@@ -190,6 +190,16 @@ WeaponData
 
 	Mods
 	{
+		upgrade_dome_small
+		{
+			"regen_ammo_refill_rate"		"*1.3333"
+		}
+
+		upgrade_dome_duration
+		{
+			"fire_duration"		"22.0"
+		}
+
 		survival_armor_cooldown_mod
 		{
 		    "regen_ammo_refill_rate"    "*1.25"

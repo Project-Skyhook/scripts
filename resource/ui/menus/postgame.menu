@@ -62,6 +62,7 @@ resource/ui/menus/postgame.menu
 
         MenuHeader
         {
+            zpos					2
             ControlName				RuiPanel
 			ypos					-48
             wide					1800

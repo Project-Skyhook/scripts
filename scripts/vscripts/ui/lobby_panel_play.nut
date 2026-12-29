@@ -1471,28 +1471,54 @@ void function ReadyButtonActivate()
 	SetConVarBool( "party_readyToSearch", true )
 	SteamParty_SetLocalState( "", "", true )
 
-	// Party leader (or solo) launches match:
-	// Firing Range & Training launch directly without searching for public servers!
 	if ( SteamParty_IsLeader() )
 	{
 		string playlist = GetSelectedPlaylist()
 		string defaultMap = Skyhook_GetDefaultMapForPlaylist( playlist )
-		if ( playlist == "survival_firingrange" || playlist == "survival_training" )
+		bool practice = playlist == "survival_firingrange" || playlist == "survival_training"
+		if ( !SteamParty_IsInParty() && GetLocalSteamID() == "" )
+		{
+			// Quick Match requires Steam. Keep the displayed rotation for local play.
+			if ( defaultMap == "" || !GetAvailableMaps().contains( defaultMap ) )
+			{
+				array<string> maps = GetLobbyMapList( playlist )
+				defaultMap = maps.len() > 0 ? maps[0] : ""
+			}
+
+			if ( defaultMap == "" )
+				ReadyButtonFailed( "No maps available" )
+			else
+			{
+				int fillTarget = practice || !QuickMatch_GetBotFill() ? 0 : GetPlaylistVarInt( playlist, "max_players", 0 )
+				if ( playlist == "survival_straight_shot" && fillTarget == 60 )
+					fillTarget = 30
+				SetConVarInt( "bot_autofill", fillTarget )
+				CreateServer( "Skyhook", "", defaultMap, playlist, eServerVisibility.OFFLINE )
+			}
+		}
+		else if ( practice )
 		{
 			string hostTitle = GetPlayerName() + (playlist == "survival_training" ? "'s Training" : "'s Firing Range")
 			int vis = (playlist == "survival_firingrange" || SteamParty_GetMemberCount() > 1) ? 1 : 0
 			CreateServer( hostTitle, "SkyHook Practice", defaultMap, playlist, vis )
-			UpdateReadyButton()
-			return
 		}
-		if ( !QuickMatch_Start( playlist, defaultMap ) )
-		{
-			SetConVarBool( "party_readyToSearch", false )
-			SteamParty_SetLocalState( "", "", false )
-		}
+		else if ( !QuickMatch_Start( playlist, defaultMap ) )
+			ReadyButtonFailed( "#MATCHMAKING_SERVERERROR" )
 	}
 
 	UpdateReadyButton()
+}
+
+
+void function ReadyButtonFailed( string message )
+{
+	SetConVarBool( "party_readyToSearch", false )
+	SteamParty_SetLocalState( "", "", false )
+
+	ConfirmDialogData dialogData
+	dialogData.headerText = "#ERROR"
+	dialogData.messageText = message
+	OpenOKDialogFromData( dialogData )
 }
 
 

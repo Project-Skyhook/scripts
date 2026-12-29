@@ -39,6 +39,7 @@ global function ItemFlavor_GetSourceIcon
 global function TEMP_IsItemFlavorEquippable
 #endif
 global function ItemFlavor_GetPlaylistOpinion
+global function GetItemFlavorPlaylistOpinion
 global function ItemFlavor_IsAvailableInPlaylist
 global function ItemFlavor_ShouldBeVisible
 global function ItemFlavor_IsActiveForEdition
@@ -985,6 +986,9 @@ string function ItemQuality_GetQualityName( int quality )
 {
 	switch ( quality )
 	{
+		case eQuality.CUSTOM:
+			return "#LOOT_TIER_CUSTOM"
+
 		case 4:
 			return "#LOOT_TIER5"
 
@@ -1607,9 +1611,6 @@ ItemFlavor ornull function GetItemFlavorAssociatedCharacterOrWeapon( ItemFlavor 
 
 		case eItemType.gladiator_card_stat_tracker:
 			return GladiatorCardStatTracker_GetCharacterFlavor( itemFlav )
-
-		case eItemType.melee_skin:
-			return MeleeSkin_GetCharacterFlavor( itemFlav )
 
 		case eItemType.skydive_emote:
 			return CharacterSkydiveEmote_GetCharacterFlavor( itemFlav )

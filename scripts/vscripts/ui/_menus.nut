@@ -48,8 +48,6 @@ global function UICodeCallback_UserInfoUpdated
 global function UICodeCallback_UIScriptResetComplete
 
 global function TryRunDialogFlowThread
-global function ShouldShowPremiumCurrencyDialog
-global function ShowPremiumCurrencyDialog
 
 global function AdvanceMenu
 global function CloseActiveMenu
@@ -294,6 +292,12 @@ void function ToggleInventoryOrOpenOptions()
 		return
 	}
 
+	if ( InputIsButtonDown( KEY_ESCAPE ) && UpgradeSelectionMenu_IsActive() )
+	{
+		RunClientScript( "UpgradeSelectionMenu_HandleKeyInput", KEY_ESCAPE )
+		return
+	}
+
 	if ( (Time() >= endTIme && InputIsButtonDown( BUTTON_START )) || (InputIsButtonDown( KEY_ESCAPE ) && !SURVIVAL_IsAnInventoryMenuOpened()) )
 	{
 		if ( IsShowingMap() && InputIsButtonDown( KEY_ESCAPE ) )
@@ -354,6 +358,12 @@ void function OpenOptionsOnHold()
 	if ( InputIsButtonDown( KEY_ESCAPE ) && IsCommsMenuOpen() )
 	{
 		RunClientScript( "CommsMenu_HandleKeyInput", KEY_ESCAPE ) //
+		return
+	}
+
+	if ( InputIsButtonDown( KEY_ESCAPE ) && UpgradeSelectionMenu_IsActive() )
+	{
+		RunClientScript( "UpgradeSelectionMenu_HandleKeyInput", KEY_ESCAPE )
 		return
 	}
 
@@ -553,6 +563,7 @@ void function UICodeCallback_FullyConnected( string levelname )
 
 	//InitItems()
 
+	ShPassiveUpgradeCore_Init()
 	SURVIVAL_Loot_All_InitShared()
 	//ShWeaponXP_Init()
 	//ShFactionXP_Init()
@@ -1284,11 +1295,6 @@ void function DialogFlow()
 		// PromoDialog_OpenHijacked( "<p|rankedperiod_01_rewards|" + Localize( "#RANKED_REWARDS_GIVEN_DIALOG_HEADER" ) + "|" + unlockMessage + ">" )
 		// file.numDialogFlowDialogsDisplayed++
 	}
-	else if ( ShouldShowPremiumCurrencyDialog() )
-	{
-		ShowPremiumCurrencyDialog( true )
-		file.numDialogFlowDialogsDisplayed++
-	}
 	else if ( OpenPromoDialogIfNew() )
 	{
 		//
@@ -1319,51 +1325,6 @@ void function TryRunDialogFlowThread()
 {
 	WaitEndFrame()
 	DialogFlow()
-}
-
-
-bool function ShouldShowPremiumCurrencyDialog()
-{
-	if ( !GRX_IsInventoryReady() )
-		return false
-
-	if ( IsDialog( GetActiveMenu() ) )
-		return false
-
-	if ( GetActiveMenu() == GetMenu( "LootBoxOpen" ) )
-		return false
-
-	int premiumBalance  = GRXCurrency_GetPlayerBalance( GetUIPlayer(), GRX_CURRENCIES[GRX_CURRENCY_PREMIUM] )
-	int lastSeenBalance = GetPersistentVarAsInt( "lastSeenPremiumCurrency" )
-	if ( premiumBalance == lastSeenBalance )
-		return false
-
-	return premiumBalance > lastSeenBalance
-}
-
-
-void function ShowPremiumCurrencyDialog( bool dialogFlow )
-{
-	int premiumBalance  = GRXCurrency_GetPlayerBalance( GetUIPlayer(), GRX_CURRENCIES[GRX_CURRENCY_PREMIUM] )
-	int lastSeenBalance = GetPersistentVarAsInt( "lastSeenPremiumCurrency" )
-	Assert( premiumBalance > lastSeenBalance )
-	Assert( GRX_IsInventoryReady() )
-
-	ItemFlavor currency = GRX_CURRENCIES[GRX_CURRENCY_PREMIUM]
-	ConfirmDialogData dialogData
-	dialogData.headerText = "#RECEIVED_PREMIUM_CURRENCY"
-	dialogData.messageText = Localize( "#RECEIVED_PREMIUM_CURRENCY_DESC", ShortenNumber( string( premiumBalance - lastSeenBalance ) ), "%$" + ItemFlavor_GetIcon( currency ) + "%" )
-	if ( dialogFlow )
-	{
-		dialogData.resultCallback = void function ( int result )
-		{
-			DialogFlow()
-		}
-	}
-
-	ClientCommand( "lastSeenPremiumCurrency" )
-	OpenOKDialogFromData( dialogData )
-	EmitUISound( "UI_Menu_Purchase_Coins" )
 }
 
 
@@ -1524,17 +1485,6 @@ void function InitMenus()
 	var r5rmainMenu = AddMenu( "R5RMainMenu", $"scripts/resource/ui/menus/R5R/main.res", InitR5RMainMenu, "#MAIN" )
 	AddPanel( r5rmainMenu, "R5RMainMenuPanel", InitR5RMainMenuPanel )
 
-	var r5rlobbymenu = AddMenu( "R5RLobbyMenu", $"scripts/resource/ui/menus/R5R/lobbymenu.res", InitR5RLobbyMenu )
-	AddPanel( r5rlobbymenu, "R5RHomePanel", InitR5RHomePanel )
-	AddPanel( r5rlobbymenu, "R5RNamePanel", InitR5RNamePanel )
-	AddPanel( r5rlobbymenu, "R5RDescPanel", InitR5RDescPanel )
-	AddPanel( r5rlobbymenu, "R5RKickPanel", InitR5RKickPanel )
-	AddPanel( r5rlobbymenu, "R5RStartingPanel", InitR5RStartingPanel )
-
-	var privatematchmenu = AddPanel( r5rlobbymenu, "R5RPrivateMatchPanel", InitR5RPrivateMatchMenu )
-	AddPanel( privatematchmenu, "R5RPlaylistPanel", InitR5RPlaylistPanel )
-	AddPanel( privatematchmenu, "R5RMapPanel", InitR5RMapPanel )
-	AddPanel( privatematchmenu, "R5RVisPanel", InitR5RVisPanel )
 	////////
 
 	//CTF UI
@@ -1550,17 +1500,13 @@ void function InitMenus()
 	AddPanel( lobbyMenu, "PlayPanel", InitPlayPanel )
 	AddPanel( lobbyMenu, "CharactersPanel", InitCharactersPanel )
 	AddPanel( lobbyMenu, "ArmoryPanel", InitArmoryPanel )
-	AddPanel( lobbyMenu, "R5RServerBrowserPanel", InitR5RServerBrowserPanel )
-	AddPanel( lobbyMenu, "R5RConnectingPanel", InitR5RConnectingPanel )
-	AddPanel( lobbyMenu, "PassPanelV2", InitPassPanel )
+	AddPanel( lobbyMenu, "MeleePanel", InitMeleePanel )
+	AddPanel( lobbyMenu, "ServerBrowserPanel", InitServerBrowserPanel )
+	AddPanel( lobbyMenu, "ConnectingPanel", InitConnectingPanel )
+	var createPanel = AddPanel( lobbyMenu, "CreatePanel", InitCreatePanel )
+	AddPanel( createPanel, "R5RPlaylistPanel", InitR5RPlaylistPanel )
+	AddPanel( createPanel, "R5RMapPanel", InitR5RMapPanel )
 
-	var storePanel = AddPanel( lobbyMenu, "StorePanel", InitStorePanel )
-	AddPanel( storePanel, "LootPanel", InitLootPanel )
-	AddPanel( storePanel, "CollectionEventPanel", CollectionEventPanel_Init )
-	AddPanel( storePanel, "ThemedShopPanel", ThemedShopPanel_Init )
-	AddPanel( storePanel, "ECPanel", InitOffersPanel )
-	AddPanel( storePanel, "CharacterPanel", InitStoreCharactersPanel )
-	AddPanel( storePanel, "VCPanel", InitStoreVCPanel )
 
 	var systemMenu = AddMenu( "SystemMenu", $"resource/ui/menus/system.menu", InitSystemMenu )
 	AddPanel( systemMenu, "SystemPanel", InitSystemPanelMain )
@@ -1596,6 +1542,7 @@ void function InitMenus()
 
 	AddPanel( customizeCharacterMenu, "CharacterExecutionsPanel", InitCharacterExecutionsPanel )
 
+	AddMenu( "WeaponMasteryMenu", $"resource/ui/menus/weapon_mastery.menu", InitWeaponMasteryMenu )
 	var customizeWeaponMenu = AddMenu( "CustomizeWeaponMenu", $"resource/ui/menus/customize_weapon.menu", InitCustomizeWeaponMenu )
 	AddPanel( customizeWeaponMenu, "WeaponSkinsPanel0", InitWeaponSkinsPanel )
 	AddPanel( customizeWeaponMenu, "WeaponSkinsPanel1", InitWeaponSkinsPanel )
@@ -1630,6 +1577,7 @@ void function InitMenus()
 	AddMenu( "SurvivalGroundListMenu", $"resource/ui/menus/survival_ground_list.menu", InitGroundListMenu )
 	AddMenu( "SurvivalQuickSwapMenu", $"resource/ui/menus/survival_quick_swap.menu", InitQuickSwapMenu )
 
+	AddMenu( "AimColorOptionsMenu", $"resource/ui/menus/aim_color_options.menu", InitAimColorOptionsMenu, "Reticle Color" )
 	AddMenu( "GammaMenu", $"resource/ui/menus/gamma.menu", InitGammaMenu, "#BRIGHTNESS" )
 
 	AddMenu( "Notifications", $"resource/ui/menus/notifications.menu", InitNotificationsMenu )

@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/spawn.nut
 //	Smart LOS / Enemy-Distance / Teammate-Proximity Spawn Scoring
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function Spawn_Init
@@ -431,27 +431,25 @@ entity function GetFirstValidSpawnpoint( array<entity> spawnpoints, int team, bo
 entity function FindSpawnPoint( entity player )
 {
 	int team = player.GetTeam()
+	// Only native pilot spawns support rating and visibility. Maps with only
+	// info_player_start markers use the mode's authored spawn locations.
 	array<entity> spawnpoints = SpawnPoints_GetPilot()
-	if ( spawnpoints.len() == 0 )
-		spawnpoints = clone svSpawnGlobals.allNormalAndStartSpawnpoints
-
 	if ( spawnpoints.len() == 0 )
 		return null
 
 	SpawnPoints_InitRatings( player, file.friendlyRatingCap )
 	file.spawnpointRatingFunc( TD_PILOT, spawnpoints, team, player )
+	// Native sorting consumes the active ratings for both pilot lists.
 	SpawnPoints_SortPilot()
 	spawnpoints = SpawnPoints_GetPilot()
 	if ( spawnpoints.len() == 0 )
-		spawnpoints = clone svSpawnGlobals.allNormalAndStartSpawnpoints
+		return null
 
 	entity chosen = GetFirstValidSpawnpoint( spawnpoints, team, true )
 	if ( !IsValid( chosen ) )
 		chosen = GetFirstValidSpawnpoint( spawnpoints, team, false )
 	if ( !IsValid( chosen ) )
 		chosen = spawnpoints[ 0 ]
-
-	SpawnPoints_DiscardRatings()
 
 	if ( IsValid( chosen ) )
 	{
@@ -474,7 +472,6 @@ entity function FindStartSpawnPoint( entity player )
 	SpawnPoints_SortPilotStart()
 
 	entity chosen = GetFirstValidSpawnpoint( spawnpoints, team, false )
-	SpawnPoints_DiscardRatings()
 
 	if ( !IsValid( chosen ) )
 		return FindSpawnPoint( player )

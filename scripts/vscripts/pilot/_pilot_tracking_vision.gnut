@@ -1,4 +1,4 @@
-// Bloodhound Tracker / Tracking Vision Server System (Backported from S21 Respawn logic)
+// Bloodhound Tracker / Tracking Vision Server System (Backported from Respawn logic)
 global function GetAllTrackingPlayers
 global function HeatMapStat
 global function TrackingVision_CreatePOI

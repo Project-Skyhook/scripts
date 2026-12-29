@@ -338,6 +338,8 @@ void function TrackSelfReviveState( entity player, var rui )
 
 bool function CanSelfRevive( entity player )
 {
+	if ( Wildcard_Enabled() && player.GetPlayerNetBool( "wcSelf" ) )
+		return true
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) )
 		return true
 

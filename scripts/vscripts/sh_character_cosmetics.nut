@@ -18,6 +18,8 @@ global function CharacterExecution_GetVictimPreviewAnimSeq
 global function CharacterExecution_GetSortOrdinal
 global function CharacterSkin_GetCharacterFlavor
 global function CharacterSkin_GetBodyModel
+global function CharacterSkin_HasStoryBlurb
+global function CharacterSkin_GetStoryBlurbBodyText
 global function CharacterSkin_GetArmsModel
 global function CharacterSkin_GetSkinName
 global function CharacterSkin_GetCamoIndex
@@ -60,6 +62,9 @@ global function DEV_TestCharacterSkinData
 //
 
 global const int MAX_SKYDIVE_EMOTES = 8
+// texture_list/camo_skins in common_early is shared by characters and equipment.
+global const int CAMO_TEXTURE_COUNT = 340
+const asset ORIGINAL_REVENANT_SKIN = $"settings/itemflav/character_skin/revenant/legacy.rpak"
 
 ///////////////////////
 ///////////////////////
@@ -75,6 +80,7 @@ struct FileStruct_LifetimeLevel
 	table<ItemFlavor, array<LoadoutEntry> >             loadoutCharacterSkydiveEmoteSlotMap
 
 	table<ItemFlavor, ItemFlavor> skinCharacterMap
+	table<ItemFlavor, asset> skinAppearanceMap
 	table<ItemFlavor, ItemFlavor> executionCharacterMap
 	table<ItemFlavor, ItemFlavor> killQuipCharacterMap
 	table<ItemFlavor, ItemFlavor> introQuipCharacterMap
@@ -107,6 +113,11 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		foreach( ItemFlavor skin in skinList )
 		{
 			fileLevel.skinCharacterMap[skin] <- characterClass
+			// A rare mask and its camo are a pair. Resolve both to the default
+			// appearance if the selected pattern is absent from the texture list.
+			asset settings = ItemFlavor_GetAsset( skin )
+			if ( GetGlobalSettingsInt( settings, "camoIndex" ) >= CAMO_TEXTURE_COUNT )
+				fileLevel.skinAppearanceMap[skin] <- ItemFlavor_GetAsset( skinList[0] )
 			SetupCharacterSkin( skin )
 		}
 
@@ -118,6 +129,14 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		entry.DEV_name = ItemFlavor_GetHumanReadableRef( characterClass ) + " Skin"
 		entry.stryderCharDataArrayIndex = ePlayerStryderCharDataArraySlots.CHARACTER_SKIN
 		entry.defaultItemFlavor = skinList[0]
+		if ( CharacterClass_IsOriginalRevenant( characterClass ) )
+		{
+			foreach ( ItemFlavor skin in skinList )
+			{
+				if ( ItemFlavor_GetAsset( skin ) == ORIGINAL_REVENANT_SKIN )
+					entry.defaultItemFlavor = skin
+			}
+		}
 		entry.validItemFlavorList = skinList
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()
@@ -258,8 +277,10 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 void function SetupCharacterSkin( ItemFlavor skin )
 {
 	#if SERVER || CLIENT
-		PrecacheModel( CharacterSkin_GetBodyModel( skin ) )
-		PrecacheModel( CharacterSkin_GetArmsModel( skin ) )
+		// Precache both Revenant kits even if the server switches after registration.
+		asset settings = ItemFlavor_GetAsset( skin )
+		PrecacheModel( GetGlobalSettingsAsset( settings, "bodyModel" ) )
+		PrecacheModel( GetGlobalSettingsAsset( settings, "armsModel" ) )
 	#endif
 }
 
@@ -364,11 +385,25 @@ void function PlayQuip( string quipAlias, entity emitter, EHI playerEHI, entity 
 #endif
 
 
+// A saved or networked skin takes precedence over the loadout default.
+// Resolve the visual kit at draw time without changing the saved selection.
+asset function CharacterSkin_GetAppearanceAsset( ItemFlavor flavor )
+{
+	if ( flavor in fileLevel.skinCharacterMap && CharacterClass_IsOriginalRevenant( fileLevel.skinCharacterMap[flavor] ) )
+		return ORIGINAL_REVENANT_SKIN
+
+	if ( flavor in fileLevel.skinAppearanceMap )
+		return fileLevel.skinAppearanceMap[flavor]
+
+	return ItemFlavor_GetAsset( flavor )
+}
+
+
 asset function CharacterSkin_GetBodyModel( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "bodyModel" )
+	return GetGlobalSettingsAsset( CharacterSkin_GetAppearanceAsset( flavor ), "bodyModel" )
 }
 
 
@@ -376,7 +411,7 @@ asset function CharacterSkin_GetArmsModel( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsAsset( ItemFlavor_GetAsset( flavor ), "armsModel" )
+	return GetGlobalSettingsAsset( CharacterSkin_GetAppearanceAsset( flavor ), "armsModel" )
 }
 
 
@@ -384,7 +419,7 @@ string function CharacterSkin_GetSkinName( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsString( ItemFlavor_GetAsset( flavor ), "skinName" )
+	return GetGlobalSettingsString( CharacterSkin_GetAppearanceAsset( flavor ), "skinName" )
 }
 
 
@@ -392,7 +427,7 @@ int function CharacterSkin_GetCamoIndex( ItemFlavor flavor )
 {
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
-	return GetGlobalSettingsInt( ItemFlavor_GetAsset( flavor ), "camoIndex" )
+	return GetGlobalSettingsInt( CharacterSkin_GetAppearanceAsset( flavor ), "camoIndex" )
 }
 
 
@@ -451,6 +486,19 @@ int function CharacterSkin_GetSortOrdinal( ItemFlavor flavor )
 	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
 
 	return fileLevel.cosmeticFlavorSortOrdinalMap[flavor]
+}
+
+// Skins with a story have it as their long description, "#..._blurb"
+bool function CharacterSkin_HasStoryBlurb( ItemFlavor flavor )
+{
+	return CharacterSkin_GetStoryBlurbBodyText( flavor ).find( "_blurb" ) != -1
+}
+
+string function CharacterSkin_GetStoryBlurbBodyText( ItemFlavor flavor )
+{
+	Assert( ItemFlavor_GetType( flavor ) == eItemType.character_skin )
+
+	return GetGlobalSettingsString( ItemFlavor_GetAsset( flavor ), "localizationKey_DESCRIPTION_LONG" )
 }
 
 ItemFlavor function CharacterSkin_GetCharacterFlavor( ItemFlavor flavor )

@@ -116,6 +116,16 @@ global function GetAllWeaponAttachments
 global function SURVIVAL_GetAllPlayerOrdnance
 global function SURVIVAL_CanPlayerPickup
 global function SURVIVAL_PlayerAllowedToPickup
+#if SERVER || CLIENT
+global function Survival_RegisterDeathBoxLootAccessPolicy
+global function Survival_UnregisterDeathBoxLootAccessPolicy
+global function Survival_GetDeathBoxLootUseDistance
+global function Survival_CanPickupFromDeathBox
+global function IsPlayerCloseEnoughToDeathBoxToLoot
+global function IsPlayerWithinStandardDeathBoxUseDistance
+global function IsValidAndUsableDeathBoxEnt
+global function IsLootEntAccessibleViaDeathBox
+#endif
 global function SURVIVAL_PlayerCanSwitchOrdnance
 global function SURVIVAL_IsPlayerCarryingLoot
 global function SURVIVAL_GetHighlightForTier
@@ -165,6 +175,10 @@ global function VerifyToggleMods
 global function ApplyDefaultToggledMods
 
 global function SURVIVAL_GetLootDataFromWeapon
+global function GetWeaponClassNameWithLockedSet
+#if SERVER
+global function SetWeaponLockedSet
+#endif
 global function SURVIVAL_Weapon_IsAttachmentLocked
 global function SURVIVAL_Weapon_IsFullyKitted
 global function SURVIVAL_Weapon_GetFullyKittedMods
@@ -303,6 +317,7 @@ global enum eAttachmentTag
 	LAUNCHER
 	ALL
 	BARREL
+	MARKSMAN
 }
 
 global const table<string, int> weaponClassToTag = {
@@ -311,6 +326,7 @@ global const table<string, int> weaponClassToTag = {
 	shotgun   = eAttachmentTag.SHOTGUN
 	lmg       = eAttachmentTag.LMG
 	sniper    = eAttachmentTag.SNIPER
+	marksman  = eAttachmentTag.MARKSMAN
 	smg       = eAttachmentTag.SMG
 	launcher  = eAttachmentTag.LAUNCHER
 }
@@ -349,6 +365,15 @@ global struct AttachmentData
 	AttachmentTagData& tagData
 }
 
+#if SERVER || CLIENT
+struct DeathBoxLootAccessPolicy
+{
+    string name
+    float functionref( entity player, entity deathBox ) rangeCallback
+    bool functionref( entity player, entity deathBox, entity lootEnt ) itemCallback
+}
+#endif
+
 struct CachedLootActionData
 {
 	LootActionStruct& actionStruct
@@ -358,6 +383,10 @@ struct CachedLootActionData
 struct
 {
 	table<string, AttachmentData > attachmentMatrix
+
+	#if SERVER || CLIENT
+	array<DeathBoxLootAccessPolicy> deathBoxLootAccessPolicies
+	#endif
 
 	array<entity> allLoot
 
@@ -550,7 +579,7 @@ void function SURVIVAL_Loot_InitShared()
 	// --------------------------
 	// attachment data
 	// --------------------------
-	var attachmentMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var attachmentMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 	int amRowCount       = GetDatatableRowCount( attachmentMatrix )
 
 	array<LootData> allWeapons = SURVIVAL_Loot_GetByType( eLootType.MAINWEAPON )
@@ -561,7 +590,7 @@ void function SURVIVAL_Loot_InitShared()
 		if ( !(wData.lootTags[0] in weaponsByClass) )
 			weaponsByClass[wData.lootTags[0]] <- []
 
-		if ( wData.ref.find( "_gold" ) >= 0 )
+		if ( wData.ref.find( "_gold" ) >= 0 || WeaponLootRefIsLockedSet( wData.ref ) )
 			continue
 
 		if ( wData.supportedAttachments.len() == 0 )
@@ -570,21 +599,13 @@ void function SURVIVAL_Loot_InitShared()
 		if ( SURVIVAL_Loot_IsRefDisabled( wData.ref ) )
 			continue
 
-		weaponsByClass[wData.lootTags[0]].append( wData.ref )
+		if ( !weaponsByClass[wData.lootTags[0]].contains( wData.baseWeapon ) )
+			weaponsByClass[wData.lootTags[0]].append( wData.baseWeapon )
 	}
-
-	int featureFlagRowIdx = -1
 
 	for ( int i = 0; i < amRowCount; i++ )
 	{
 		string attachmentName = GetDataTableString( attachmentMatrix, i, GetDataTableColumnByName( attachmentMatrix, "attachmentName" ) )
-
-		//
-		if ( attachmentName == "featureFlag" )
-		{
-			featureFlagRowIdx = i
-			continue
-		}
 
 		string rowFeatureFlagRef = GetDataTableString( attachmentMatrix, i, GetDataTableColumnByName( attachmentMatrix, "featureFlag" ) )
 		if ( rowFeatureFlagRef != "" && !GetFeatureFlagByString( rowFeatureFlagRef ) )
@@ -603,17 +624,6 @@ void function SURVIVAL_Loot_InitShared()
 				continue
 
 			int col = GetDataTableColumnByName( attachmentMatrix, data.baseWeapon )
-
-			// WEAPON FRAMEWORK
-			// commented out because it caused errors for custom weapons.
-			// You might be able to move this to the if section below.
-			/*string colFeatureFlagRef = GetDataTableString( attachmentMatrix, featureFlagRowIdx, col )
-			if ( colFeatureFlagRef != "" && !GetFeatureFlagByString( colFeatureFlagRef ) )
-			{
-				//printf( "Skipping weapon attachment data for %s because feature flag %s is off.", data.baseWeapon, colFeatureFlagRef )
-				continue
-			}*/
-			//END WEAPON FRAMEWORK
 
 			if ( col != -1 )
 			{
@@ -651,23 +661,14 @@ void function SURVIVAL_Loot_InitShared()
 
 	foreach ( aData in file.attachmentMatrix )
 	{
-		if ( aData.attachPoint == "barrel" ) //TODO: logic...
+		if ( aData.attachPoint == "barrel" && aData.ref.find( "laser_sight_" ) != 0 )
 		{
 			aData.tagData.attachmentTags.append( eAttachmentTag.BARREL )
 		}
-		else if ( aData.attachPoint == "mag" ) // TODO: logic...
+		else if ( aData.attachPoint == "mag" && SURVIVAL_Loot_IsRefValid( aData.ref ) )
 		{
-			foreach ( weaponClass, weaponList in weaponsByClass )
-			{
-				foreach ( weaponRef in weaponList )
-				{
-					if ( aData.compatibleWeapons.contains( weaponRef ) )
-					{
-						LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( weaponRef )
-						aData.tagData.ammoRef = weaponData.ammoType
-					}
-				}
-			}
+			// The CAR accepts two magazine families regardless of the currently selected ammo.
+			aData.tagData.ammoRef = SURVIVAL_Loot_GetLootDataByRef( aData.ref ).ammoType
 		}
 		else
 		{
@@ -723,7 +724,7 @@ bool function IsAttachmentCompatibleWithCustomWeapon(LootData weapon, Attachment
 		// Means that certain weapons will have barrels added to them if a custom barrel is compatible.
 		// still won't allow them to equip vanilla attachments, however.
 		// Default OFF.
-		if (att.attachPoint != "")
+		if (att.attachPoint != "" && SURVIVAL_Loot_IsRefValid(att.ref))
 		{
 			weapon.supportedAttachments.append( att.attachPoint )
 			//if (weapon.attachmentStyle == "") weapon.attachmentStyle = "hopup"
@@ -867,6 +868,9 @@ string function SURVIVAL_Loot_GetDetailTypeStringFromRef( string ref )
 			return ""
 		case eLootType.HELMET:
 			return ""
+		case eLootType.GADGET:
+			return "#GADGET_SLOT"
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 			return "#ITEM_TYPE_SPECIAL"
 		case eLootType.RESOURCE:
@@ -894,11 +898,13 @@ string function SURVIVAL_Loot_GetGeneralTypeStringFromType( int lootType )
 		case eLootType.JUMPKIT:
 		case eLootType.BACKPACK:
 		case eLootType.HELMET:
+		case eLootType.GADGET:
 			return "#SURVIVAL_GEAR"
 		case eLootType.ATTACHMENT:
 			return "#SURVIVAL_ATTACHMENT"
 		case eLootType.CUSTOMPICKUP:
 			return "Nope"
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 			return "#SURVIVAL_SPECIAL"
 		case eLootType.RESOURCE:
@@ -1283,7 +1289,7 @@ int function SURVIVAL_GetCountToFillStack( entity player, string ref )
 		if ( invItem.type != type )
 			continue
 
-		if ( invItem.count == slotCount )
+		if ( invItem.count >= slotCount )
 			continue
 
 		int diff = slotCount - invItem.count
@@ -1524,7 +1530,7 @@ bool function CanUseStackablePropSurvival( entity player, entity prop )
 		if ( invItem.type != itemType )
 			continue
 
-		if ( invItem.count == data.inventorySlotCount )
+		if ( invItem.count >= SURVIVAL_GetInventorySlotCountForPlayer( player, data ) )
 			continue
 
 
@@ -2186,6 +2192,9 @@ array<string> function SURVIVAL_GetAllPlayerOrdnance( entity player )
 
 bool function SURVIVAL_CanPlayerPickup( entity player, entity pickup )
 {
+	if ( Crafting_IsReserved( player, pickup ) )
+		return false
+
 	#if SERVER
 	if ( pickup.e.spawnTime + 0.5 > Time() )
 		return false
@@ -2406,7 +2415,7 @@ bool function SURVIVAL_IsLootAnUpgrade( entity player, entity lootItem, LootData
 				return weapons.len() < 2
 
 			case eLootType.AMMO:
-				return IsAmmoInUse( player, lootData.ref ) && SURVIVAL_CountItemsInInventory( player, lootData.ref ) < lootData.inventorySlotCount
+				return IsAmmoInUse( player, lootData.ref ) && SURVIVAL_CountItemsInInventory( player, lootData.ref ) < SURVIVAL_GetInventorySlotCountForPlayer( player, lootData )
 		}
 	}
 
@@ -2962,6 +2971,12 @@ void function ServerCallback_AttachedMod( int wIdx, int mIdx )
 #if SERVER
 void function Inventory_SetPlayerEquipment( entity player, string itemRef, string equipmentSlot, int propertyValue = 0 )
 {
+	if ( equipmentSlot == "armor" )
+	{
+		itemRef = EvolvingArmor_GetRef( itemRef )
+		EvolvingArmor_SetDamage( player, 0 )
+	}
+
 	string currentEquip = Inventory_GetPlayerEquipment( player, equipmentSlot )
 
 	if ( SURVIVAL_Loot_IsRefValid( currentEquip ) )
@@ -2981,6 +2996,9 @@ void function Inventory_SetPlayerEquipment( entity player, string itemRef, strin
 		else
 			player.SetShieldHealthMax( 0 )
 		player.SetShieldHealth( 0 )
+
+		if ( !UpgradeCore_IsEquipmentArmorCore( itemRef ) )
+			SetPlayerExtraShields( player, 0 )
 	}
 
 	if (SURVIVAL_Loot_IsRefValid( itemRef ) )
@@ -2995,8 +3013,13 @@ void function Inventory_SetPlayerEquipment( entity player, string itemRef, strin
 
 		if ( data.lootType == eLootType.ARMOR && equipmentSlot == "armor" && GetCurrentPlaylistVarInt( "survival_shields", 1 ) )
 		{
-			player.SetShieldHealthMax( SURVIVAL_GetArmorShieldCapacity( data.tier ) )
-			player.SetShieldHealth( propertyValue )
+			int capacity = UpgradeCore_GetShieldCapacityForPlayer( player, data )
+			player.SetShieldHealthMax( capacity )
+			player.SetShieldHealth( minint( propertyValue, capacity ) )
+
+			// Shields beyond what the player's level allows sit on top until they wear off.
+			if ( UpgradeCore_IsEquipmentArmorCore( itemRef ) )
+				ExtraShields_SetFromCore( player, propertyValue, capacity )
 		}
 	}
 
@@ -3079,7 +3102,7 @@ void function SURVIVAL_UpdateIcons( string weaponName, string category )
 
 bool function SurvivalLoot_CanUseFunction( entity player, entity ent )
 {
-	if ( Bleedout_IsBleedingOut( player ) )
+	if ( Bleedout_IsBleedingOut( player ) || Crafting_IsReserved( player, ent ) )
 		return false
 
 	entity activeWeapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
@@ -3365,6 +3388,8 @@ int function SURVIVAL_GetArmorShieldCapacity( int tier )
 		case 3:
 		case 4:
 			return 100
+		case 5:
+			return 125
 	}
 
 	return 0
@@ -3379,6 +3404,8 @@ int function SURVIVAL_GetCharacterShieldHealthMaxForArmor( entity player, LootDa
 
 	int shieldMaxHealth = GetPlayerSettingBaseShield( player )
 	int tier = data.tier
+	if ( UpgradeCore_IsEquipmentArmorCore( data.ref ) )
+		tier = UpgradeCore_GetPlayerArmorTier( player )
 
 	switch ( tier )
 	{
@@ -3394,6 +3421,9 @@ int function SURVIVAL_GetCharacterShieldHealthMaxForArmor( entity player, LootDa
 		case 3:
 		case 4:
 			shieldMaxHealth += 100
+			break
+		case 5:
+			shieldMaxHealth += 125
 			break
 		default:
 			Assert( 0, "Invalid armor tier" )
@@ -3450,8 +3480,10 @@ int function GetPriorityForLootType( LootData lootData )
 
 		case eLootType.ORDNANCE:
 		case eLootType.HEALTH:
+		case eLootType.EVO_PICKUP:
 		case eLootType.DATAKNIFE:
 		case eLootType.CUSTOMPICKUP:
+		case eLootType.GADGET:
 			return eLootSortCategories.CONSUMABLES
 
 		case eLootType.HELMET:
@@ -3500,6 +3532,8 @@ string function GetStringForTagId( int tagId )
 			return "#TAG_BARREL"
 		case eAttachmentTag.SNIPER:
 			return "#TAG_SNIPER"
+		case eAttachmentTag.MARKSMAN:
+			return "#TAG_MARKSMAN"
 		case eAttachmentTag.ASSAULT:
 			return "#TAG_ASSAULT"
 		case eAttachmentTag.PISTOL:
@@ -3760,6 +3794,127 @@ void function OnUseSurvivalPickup( entity pickup, entity player, int useInputFla
 		pickedUp = Survival_PickupItem( pickup, player, PICKUP_FLAG_LONG )
 }
 
+bool function IsValidAndUsableDeathBoxEnt( entity deathBox )
+{
+	if ( !IsValid( deathBox ) )
+		return false
+
+	if ( deathBox.GetNetworkedClassName() == "prop_death_box" )
+		return true
+
+	return false
+}
+
+bool function IsPlayerWithinStandardDeathBoxUseDistance( entity player, entity deathBox )
+{
+	float distanceToDeathbox = DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() )
+	float maxSquareDist = ( DEATH_BOX_MAX_DIST * DEATH_BOX_MAX_DIST )
+
+	return distanceToDeathbox <= maxSquareDist
+}
+
+bool function IsLootEntAccessibleViaDeathBox( entity lootEnt, entity deathBox )
+{
+	return deathBox.GetLinkEntArray().contains( lootEnt )
+}
+
+// Callbacks are trusted synchronous script code. Register the same policy in both
+// script VMs; only SERVER decides whether the actual inventory mutation is allowed.
+void function Survival_RegisterDeathBoxLootAccessPolicy( string name, float functionref( entity, entity ) rangeCallback, bool functionref( entity, entity, entity ) itemCallback )
+{
+    Assert( name != "", "A deathbox policy requires a name" )
+    foreach ( DeathBoxLootAccessPolicy existing in file.deathBoxLootAccessPolicies )
+        Assert( existing.name != name, "Duplicate deathbox loot policy: " + name )
+    DeathBoxLootAccessPolicy policy
+    policy.name = name
+    policy.rangeCallback = rangeCallback
+    policy.itemCallback = itemCallback
+    file.deathBoxLootAccessPolicies.append( policy )
+}
+
+void function Survival_UnregisterDeathBoxLootAccessPolicy( string name )
+{
+    for ( int i = file.deathBoxLootAccessPolicies.len() - 1; i >= 0; i-- )
+        if ( file.deathBoxLootAccessPolicies[i].name == name )
+            file.deathBoxLootAccessPolicies.remove( i )
+}
+
+bool function DeathBoxPolicy_SharesRealm( entity first, entity second )
+{
+    array<int> realms = first.GetRealms()
+    foreach ( int realm in second.GetRealms() )
+        if ( realms.contains( realm ) )
+            return true
+    return false
+}
+
+bool function DeathBoxPolicy_CanExtendAccess( entity player, entity deathBox )
+{
+    if ( !IsValid( player ) || !player.IsPlayer() || !IsAlive( player ) || Bleedout_IsBleedingOut( player ) )
+        return false
+    if ( !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return false
+    #if SERVER
+        // S3 exposes usable flags only to SERVER; mutation remains authoritative.
+        if ( deathBox.GetUsableValue() == 0 )
+            return false
+    #endif
+    if ( !SURVIVAL_PlayerAllowedToPickup( player ) )
+        return false
+    return DeathBoxPolicy_SharesRealm( player, deathBox )
+}
+
+float function Survival_GetDeathBoxLootUseDistance( entity player, entity deathBox )
+{
+    // Normal boxes retain the native 200 HU distance. No callback means no extension.
+    float result = DEATH_BOX_MAX_DIST
+    if ( !DeathBoxPolicy_CanExtendAccess( player, deathBox ) )
+        return result
+    foreach ( DeathBoxLootAccessPolicy policy in file.deathBoxLootAccessPolicies )
+    {
+        float granted = policy.rangeCallback( player, deathBox )
+        // This comparison also rejects NaN and infinity. This is a generic world
+        // safety bound, not a global gameplay-range increase.
+        if ( granted > result && granted <= 100000.0 )
+            result = granted
+    }
+    return result
+}
+
+bool function IsPlayerCloseEnoughToDeathBoxToLoot( entity player, entity deathBox )
+{
+    if ( !IsValid( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return false
+    float distance = Survival_GetDeathBoxLootUseDistance( player, deathBox )
+    return DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() ) <= distance * distance
+}
+
+bool function Survival_CanPickupFromDeathBox( entity player, entity deathBox, entity lootEnt )
+{
+    if ( !IsValid( player ) || !IsValidAndUsableDeathBoxEnt( deathBox ) || !IsValid( lootEnt ) )
+        return false
+    if ( lootEnt.GetNetworkedClassName() != "prop_survival" || !IsLootEntAccessibleViaDeathBox( lootEnt, deathBox ) )
+        return false
+    // Preserve ordinary close-range loot rules. Existing callers still enforce
+    // the normal player/loot restrictions; policy code cannot override those.
+    if ( IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox ) )
+        return true
+    if ( !DeathBoxPolicy_CanExtendAccess( player, deathBox ) || !DeathBoxPolicy_SharesRealm( player, lootEnt ) )
+        return false
+    if ( !SURVIVAL_Loot_IsLootIndexValid( lootEnt.GetSurvivalInt() ) )
+        return false
+    float distanceSquared = DistanceSqr( player.GetOrigin(), deathBox.GetOrigin() )
+    foreach ( DeathBoxLootAccessPolicy policy in file.deathBoxLootAccessPolicies )
+    {
+        float granted = policy.rangeCallback( player, deathBox )
+        if ( !(granted > DEATH_BOX_MAX_DIST && granted <= 100000.0) )
+            continue
+        if ( distanceSquared <= granted * granted && policy.itemCallback( player, deathBox, lootEnt ) )
+            return true
+    }
+    return false
+}
+
 bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags = 0, entity deathBox = null )
 {
 	if ( !IsValid( pickup ) )
@@ -3767,6 +3922,16 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 
 	if ( !SURVIVAL_Loot_IsLootIndexValid( pickup.GetSurvivalInt() ) )
 		return false
+
+	// The box link and range must be rechecked on the authoritative mutation
+	// path, including predicted requests and forced actions.
+	if ( IsValid( deathBox ) && !Survival_CanPickupFromDeathBox( player, deathBox, pickup ) )
+		return false
+	bool policyDeathBoxPickup = IsValid( deathBox ) && !IsPlayerWithinStandardDeathBoxUseDistance( player, deathBox )
+	// Remote looting uses the inventory path, so the extended swap thread cannot
+	// escape this synchronous permission/consumption pair.
+	if ( policyDeathBoxPickup )
+		pickupFlags = pickupFlags | PICKUP_FLAG_FROM_MENU
 
 	bool pickedUp = false
 
@@ -3841,12 +4006,57 @@ bool function Survival_PickupItem( entity pickup, entity player, int pickupFlags
 
 		//printt( "LOOTED:", lootRef.lootData.ref, "x" + unitsPickedUp )
 
+		// Notify before later handlers can destroy the entity.
+		if ( policyDeathBoxPickup && unitsPickedUp > 0 )
+			Loot_DispatchPolicyDeathBoxPickup( player, pickup, data.ref, unitsPickedUp, shouldDestroy, deathBox, pickupFlags )
+
 		SURVIVAL_PlayerPickedupItem( pickup, player, as.action, pickupFlags, !shouldDestroy )
 	}
 	#endif
 
 	return pickedUp
 }
+
+// Loot ref of a held weapon, including the tier it was picked up or bought with.
+string function GetWeaponClassNameWithLockedSet( entity weapon )
+{
+	string ref = weapon.GetWeaponClassName()
+
+	if ( weapon.HasMod( WEAPON_LOCKEDSET_MOD_GOLD ) )
+		return ref + WEAPON_LOCKEDSET_SUFFIX_GOLD
+
+	switch ( GetWeaponLockedSet( weapon ) )
+	{
+		case eWeaponLockedSet.WHITESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_WHITESET
+		case eWeaponLockedSet.BLUESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_BLUESET
+		case eWeaponLockedSet.PURPLESET:
+			return ref + WEAPON_LOCKEDSET_SUFFIX_PURPLESET
+	}
+
+	return ref
+}
+
+int function GetWeaponLockedSet( entity weapon )
+{
+	// Anything else, such as offhand proxies, has no tier
+	if ( weapon.GetNetworkedClassName() != "weaponx" )
+		return eWeaponLockedSet.INVALID
+
+	EnsureEntityVars( weapon )
+
+	return expect int( GetEntityVar( weapon, "weaponLockedSet" ) )
+}
+
+#if SERVER
+void function SetWeaponLockedSet( entity weapon, int lockedSet )
+{
+	EnsureEntityVars( weapon )
+
+	SetEntityVar( weapon, "weaponLockedSet", lockedSet )
+}
+#endif
 
 LootData function SURVIVAL_GetLootDataFromWeapon( entity weapon )
 {
@@ -3855,17 +4065,18 @@ LootData function SURVIVAL_GetLootDataFromWeapon( entity weapon )
 
 	if ( IsValid( weapon ) )
 	{
-		ref = weapon.GetWeaponClassName()
-
-		if ( weapon.HasMod( "gold" ) )
-		{
-			ref = ref + "_gold"
-		}
-
+		ref = GetWeaponClassNameWithLockedSet( weapon )
 	}
 
 	if ( SURVIVAL_Loot_IsRefValid( ref ) )
 		data = SURVIVAL_Loot_GetLootDataByRef( ref )
+
+	// Outside the Arenas shop a pair of pistols has no fixed attachments.
+	if ( IsAkimboRef( ref ) && !IsArenaMode() )
+	{
+		data = clone data
+		data.baseMods = []
+	}
 
 	return data
 }
@@ -3875,7 +4086,7 @@ bool function SURVIVAL_Weapon_IsAttachmentLocked( string weaponName )
 	if ( !SURVIVAL_Loot_IsRefValid( weaponName ) )
 		return false
 	array<string> baseMods = SURVIVAL_Loot_GetLootDataByRef( weaponName ).baseMods
-	return baseMods.contains( "gold" ) || baseMods.contains( "crate" )
+	return baseMods.contains( "gold" ) || baseMods.contains( "crate" ) || WeaponLootRefIsLockedSet( weaponName )
 }
 
 bool function SURVIVAL_Weapon_IsFullyKitted( string weaponName )
@@ -3911,6 +4122,17 @@ int function SURVIVAL_GetInventorySlotCountForPlayer( entity player, LootData da
 {
 	int result = data.inventorySlotCount
 
+	#if SERVER || CLIENT
+	if ( data.lootType == eLootType.ORDNANCE && Wildcard_ExtraGrenade( player ) )
+		result++
+	#endif
+	// Fuse carries one more grenade in each stack
+	if ( data.lootType == eLootType.ORDNANCE && PlayerHasPassive( player, ePassives.PAS_FUSE ) )
+		result++
+	else if ( data.lootType == eLootType.AMMO && PlayerHasPassive( player, ePassives.PAS_LARGE_AMMO_STACKS ) )
+		result += result / 3
+	else if ( data.ref == "health_pickup_combo_large" && result <= 2 && PlayerHasPassive( player, ePassives.PAS_BATTERY_STACK ) )
+		result++
 
 	return result
 }

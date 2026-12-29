@@ -78,22 +78,22 @@ void function Cl_Survival_LootInit()
 {
 	if ( !WeaponDrivenConsumablesEnabled() )
 	{
-		RegisterConCommandTriggeredCallback( "+weaponcycle", AttemptCancelHeal )
+		AddConCommandCallback( "+weaponcycle", AttemptCancelHeal )
 	}
-	RegisterConCommandTriggeredCallback( "+offhand2", AttemptCancelHealAction )
-	RegisterConCommandTriggeredCallback( "+attack", AttemptCancelHealAction )
-	RegisterConCommandTriggeredCallback( "+melee", AttemptCancelHealAction )
-	RegisterConCommandTriggeredCallback( "+speed", AttemptCancelHeal )
-	RegisterConCommandTriggeredCallback( "weaponSelectPrimary0", AttemptCancelHeal )
-	RegisterConCommandTriggeredCallback( "weaponSelectPrimary1", AttemptCancelHeal )
-	RegisterConCommandTriggeredCallback( "weaponSelectOrdnance", AttemptCancelHeal )
-	RegisterConCommandTriggeredCallback( "+scriptCommand4", UseSelectedHealthPickupType )
-	RegisterConCommandTriggeredCallback( "scoreboard_toggle_focus", UseSelectedHealthPickupType )
-	RegisterConCommandTriggeredCallback( "+use_alt", TryHolsterWeapon )
+	AddConCommandCallback( "+offhand2", AttemptCancelHealAction )
+	AddConCommandCallback( "+attack", AttemptCancelHealAction )
+	AddConCommandCallback( "+melee", AttemptCancelHealAction )
+	AddConCommandCallback( "+speed", AttemptCancelHeal )
+	AddConCommandCallback( "weaponSelectPrimary0", AttemptCancelHeal )
+	AddConCommandCallback( "weaponSelectPrimary1", AttemptCancelHeal )
+	AddConCommandCallback( "weaponSelectOrdnance", AttemptCancelHeal )
+	AddConCommandCallback( "+scriptCommand4", UseSelectedHealthPickupType )
+	AddConCommandCallback( "scoreboard_toggle_focus", UseSelectedHealthPickupType )
+	AddConCommandCallback( "+use_alt", TryHolsterWeapon )
 
-	RegisterConCommandTriggeredCallback( "weaponSelectPrimary0", OnPlayerSwitchesToWeapon00 )
-	RegisterConCommandTriggeredCallback( "weaponSelectPrimary1", OnPlayerSwitchesToWeapon01 )
-	RegisterConCommandTriggeredCallback( "+weaponCycle", OnPlayerSwitchesWeapons )
+	AddConCommandCallback( "weaponSelectPrimary0", OnPlayerSwitchesToWeapon00 )
+	AddConCommandCallback( "weaponSelectPrimary1", OnPlayerSwitchesToWeapon01 )
+	AddConCommandCallback( "+weaponCycle", OnPlayerSwitchesWeapons )
 
 	AddCreateTitanCockpitCallback( OnTitanCockpitCreated )
 	AddCreatePilotCockpitCallback( OnPilotCockpitCreated )
@@ -133,7 +133,11 @@ void function Cl_Survival_LootInit()
 	RegisterSignal( "CreateDeathBoxRui" )
 
 	var lootPromptRui   = CreateFullscreenRui( LOOT_PICKUP_HINT_DEFAULT_RUI, 1 )
-	var weaponPromptRui = CreateFullscreenRui( WEAPON_PICKUP_HINT_DEFAULT_RUI, 1 )
+	asset weaponPromptAsset = WEAPON_PICKUP_HINT_DEFAULT_RUI
+	string weaponPromptOverride = GetCurrentPlaylistVarString( "weapon_pickup_hint_rui", "" )
+	if ( weaponPromptOverride != "" )
+		weaponPromptAsset = GetAssetFromString( weaponPromptOverride )
+	var weaponPromptRui = CreateFullscreenRui( weaponPromptAsset, 1 )
 
 	var compactLootPromptRui   = CreateFullscreenRui( LOOT_PICKUP_HINT_COMPACT_RUI, 1 )
 	var compactWeaponPromptRui = CreateFullscreenRui( WEAPON_PICKUP_HINT_COMPACT_RUI, 1 )
@@ -731,7 +735,8 @@ void function UpdateUseHintForEntity( entity ent, var rui = null )
 table<string, string> function BuildAttachmentMapForPickupPrompt( entity player, LootData data, LootRef lootRef, LootActionStruct asMain )
 {
 	//
-	if ( IsValid( lootRef.lootEnt ) && SURVIVAL_Weapon_IsAttachmentLocked( data.ref ) )
+	if ( IsValid( lootRef.lootEnt ) && (SURVIVAL_Weapon_IsAttachmentLocked( data.ref )
+		|| GetCurrentPlaylistVarBool( "loot_show_installed_attachments", GetCurrentPlaylistVarBool( "arenas_ground_attachments", false ) )) )
 	{
 		table<string, string> results
 		array<string> mods = lootRef.lootEnt.GetWeaponMods()
@@ -740,7 +745,8 @@ table<string, string> function BuildAttachmentMapForPickupPrompt( entity player,
 			if ( SURVIVAL_Loot_IsRefValid( mod ) && (SURVIVAL_Loot_GetLootDataByRef( mod ).lootType == eLootType.ATTACHMENT) )
 			{
 				string attachPoint = GetAttachPointForAttachment( mod )
-				results[attachPoint] <- mod
+				if ( attachPoint != "" )
+					results[attachPoint] <- mod
 			}
 		}
 
@@ -759,6 +765,16 @@ table<string, string> function BuildAttachmentMapForPickupPrompt( entity player,
 
 	//
 	return GetCompatibleAttachmentsFromInventory( player, data.ref )
+}
+
+int function ArmorPromptCharge( LootData data, int shields, bool evolving )
+{
+	int capacity = SURVIVAL_GetArmorShieldCapacity( data.tier )
+	if ( capacity == 0 )
+		return 0
+
+	// The prompt uses a four-cell scale for body shields and five for EVO and cores.
+	return ClampInt( shields, 0, capacity ) * (evolving ? 125 : 100) / capacity
 }
 
 void function UpdateLootRuiWithData( entity player, var rui, LootData data, int lootContext, LootRef lootRef, bool isInMenu )
@@ -793,6 +809,12 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	RuiSetBool( rui, "hasReplace", false )
 	RuiSetInt( rui, "propertyValue", -1 )
 	RuiSetInt( rui, "replacePropertyValue", -1 )
+	if ( data.lootType != eLootType.MAINWEAPON )
+	{
+		RuiSetBool( rui, "isEvolvingArmor", false )
+		RuiSetBool( rui, "isReplaceEvolvingArmor", false )
+		RuiDestroyNestedIfAlive( rui, "compatibleWeaponsHandle" )
+	}
 
 
 	RuiSetString( rui, "usePromptText", asMain.displayString )
@@ -814,7 +836,13 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 		if ( asMain.additionalData.lootType == eLootType.ARMOR )
 		{
-			RuiSetInt( rui, "replacePropertyValue", int( SURVIVAL_GetPlayerShieldHealthFromArmor( player ) / float(SURVIVAL_GetArmorShieldCapacity( asMain.additionalData.tier )) * 100) )
+			bool core = UpgradeCore_IsEquipmentArmorCore( asMain.additionalData.ref )
+			bool evolving = core || EvolvingArmor_IsShield( asMain.additionalData.ref )
+			int shields = SURVIVAL_GetPlayerShieldHealthFromArmor( player )
+			if ( core )
+				shields += GetPlayerExtraShields( player )
+			RuiSetInt( rui, "replacePropertyValue", ArmorPromptCharge( asMain.additionalData, shields, evolving ) )
+			RuiSetBool( rui, "isReplaceEvolvingArmor", evolving )
 		}
 	}
 
@@ -843,7 +871,12 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 		if ( !isInMenu && GetLootPromptStyle() == eLootPromptStyle.COMPACT )
 			RuiSetString( rui, "titleText", Localize( "#SURVIVAL_PICKUP_ARMOR_STATUS", Localize( data.pickupString ).toupper(), lootRef.lootProperty, SURVIVAL_GetArmorShieldCapacity( data.tier ) ) )
 
-		RuiSetInt( rui, "propertyValue", int(lootRef.lootProperty / float(SURVIVAL_GetArmorShieldCapacity( data.tier )) * 100) )
+		bool core = UpgradeCore_IsEquipmentArmorCore( data.ref )
+		bool evolving = core || EvolvingArmor_IsShield( data.ref )
+		RuiSetInt( rui, "propertyValue", ArmorPromptCharge( data, lootRef.lootProperty, evolving ) )
+		RuiSetBool( rui, "isEvolvingArmor", evolving )
+		if ( core )
+			RuiSetString( rui, "subText", Localize( data.desc, lootRef.lootProperty ) )
 	}
 
 	if ( data.ammoType != "" )
@@ -861,12 +894,16 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 	RuiSetImage( rui, "attachWeapon1Icon", $"" )
 	RuiSetBool( rui, "hasAttach1", false )
 
-	const int MAX_ATTACHMENT_TAGS = 4
-	for ( int index = 0; index < MAX_ATTACHMENT_TAGS; index++ )
+	entity sentinel = Sentinel_GetWeaponForConsumable( player, data.ref )
+	if ( IsValid( sentinel ) )
 	{
-		RuiSetString( rui, "tagText" + (index + 1), "" )
+		RuiSetString( rui, "replaceName", Rampage_IsWeapon( sentinel ) ? "#WPN_DRAGON_LMG_THERMITE_HINT" : "#WPN_SENTINEL_CELLS_HINT" )
+		RuiSetImage( rui, "replaceImage", data.hudIcon )
+		RuiSetImage( rui, "attachWeapon1Icon", GetWeaponInfoFileKeyFieldAsset_Global( sentinel.GetWeaponClassName(), "hud_icon" ) )
+		RuiSetBool( rui, "hasReplace", true )
+		RuiSetBool( rui, "hasAttach1", true )
 	}
-	RuiSetInt( rui, "numTags", 0 )
+
 	RuiSetString( rui, "typeText", "" )
 	RuiSetString( rui, "typeTextTag", "" )
 
@@ -922,7 +959,10 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 			}
 			else
 			{
-				RuiSetImage( rui, "attachImage" + attachmentCount, $"" )
+				asset emptySlotImage = $""
+				if ( GetCurrentPlaylistVarBool( "loot_show_installed_attachments", GetCurrentPlaylistVarBool( "arenas_ground_attachments", false ) ) )
+					emptySlotImage = emptyAttachmentSlotImages[attachmentStyle]
+				RuiSetImage( rui, "attachImage" + attachmentCount, emptySlotImage )
 				RuiSetInt( rui, "attachTier" + attachmentCount, 0 )
 			}
 
@@ -977,8 +1017,13 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 			}
 		}
 
+		const int MAX_ATTACHMENT_TAGS = 6
+		var tagsRui = RuiCreateNested( rui, "compatibleWeaponsHandle", $"ui/loot_pickup_tag_text.rpak" )
+		for ( int index = 0; index < MAX_ATTACHMENT_TAGS; index++ )
+			RuiSetString( tagsRui, "tagText" + (index + 1), "" )
+
 		AttachmentTagData attachmentTagData = AttachmentTags( data.ref )
-		RuiSetInt( rui, "numTags", attachmentTagData.attachmentTags.len() )
+		RuiSetInt( tagsRui, "numTags", attachmentTagData.attachmentTags.len() )
 
 		if ( attachmentTagData.ammoRef != "" )
 		{
@@ -986,9 +1031,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 			bool hasCompatibleWeapon = true//IsAmmoInUse( player, attachmentTagData.ammoRef )
 			if ( hasCompatibleWeapon )
-				RuiSetString( rui, "tagText1", Localize( "#LOOT_FIT_AMMO", ammoData.hudIcon ) )
+				RuiSetString( tagsRui, "tagText1", Localize( "#LOOT_FIT_AMMO", ammoData.hudIcon ) )
 			else
-				RuiSetString( rui, "tagText1", Localize( "#LOOT_FIT_AMMO_NONE", ammoData.hudIcon ) )
+				RuiSetString( tagsRui, "tagText1", Localize( "#LOOT_FIT_AMMO_NONE", ammoData.hudIcon ) )
 		}
 		else
 		{
@@ -999,9 +1044,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 				{
 					bool hasWeaponForTag = true//HasWeaponForTag( player, tagId )
 					if ( hasWeaponForTag )
-						RuiSetString( rui, "tagText" + (tagIndex + 1), GetStringForTagId( tagId ) )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), GetStringForTagId( tagId ) )
 					else
-						RuiSetString( rui, "tagText" + (tagIndex + 1), "`2" + GetStringForTagId( tagId ) + "`0" )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), "`2" + GetStringForTagId( tagId ) + "`0" )
 				}
 
 				tagIndex++
@@ -1017,9 +1062,9 @@ void function UpdateLootRuiWithData( entity player, var rui, LootData data, int 
 
 					bool hasWeapon = true//HasWeapon( player, weaponRef, [], false )
 					if ( hasWeapon )
-						RuiSetString( rui, "tagText" + (tagIndex + 1), weaponName )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), weaponName )
 					else
-						RuiSetString( rui, "tagText" + (tagIndex + 1), "`2" + weaponName + "`0" )
+						RuiSetString( tagsRui, "tagText" + (tagIndex + 1), "`2" + weaponName + "`0" )
 				}
 
 				tagIndex++
@@ -1071,6 +1116,7 @@ bool function HasWeaponForTag( entity player, int tagId )
 			case eAttachmentTag.SHOTGUN:
 			case eAttachmentTag.LMG:
 			case eAttachmentTag.SNIPER:
+			case eAttachmentTag.MARKSMAN:
 			case eAttachmentTag.SMG:
 			case eAttachmentTag.LAUNCHER:
 				if ( weaponClassToTag[weaponData.lootTags[0]] == tagId )
@@ -1579,7 +1625,7 @@ float function GetFovScalar( entity player )
 
 void function DumpAttachmentTags()
 {
-	var attachmentMatrix = GetDataTable( $"datatable/weapon_attachment_matrix.rpak" )
+	var attachmentMatrix = GetDataTable( $"datatable/survival/weapon_compatibility.rpak" )
 	for ( int row = 0; row < GetDatatableRowCount( attachmentMatrix ); row++ )
 	{
 		string attachment      = GetDataTableString( attachmentMatrix, row, GetDataTableColumnByName( attachmentMatrix, "attachmentName" ) )
@@ -1606,12 +1652,6 @@ void function SetupSurvivalLoot( var categories )
 		return	
 	}
 
-	if (stringCats.contains("weapon_custom"))
-	{
-		SetupCustomLoot( "main_weapon" )
-		return	
-	}
-
 	// turn menu strings into real category enums
 	array<int> catTypes
 	foreach( string cat in stringCats )
@@ -1631,7 +1671,6 @@ void function SetupSurvivalLoot( var categories )
 			continue
 		
 		if (data.lootType == eLootType.ATTACHMENT && IsCustomAttachment(data)) continue
-		if (data.lootType == eLootType.MAINWEAPON && IsCustomWeapon(data)) continue
 
 		string displayString = CreateLootDisplayString( data )
 		RunUIScript( "SetupDevCommand", displayString, "script SpawnGenericLoot( \"" + data.ref + "\", gp()[0].GetOrigin(), <-1,-1,-1>, " + data.countPerDrop + " )" )
@@ -1658,7 +1697,6 @@ void function SetupCustomLoot( var categories )
 			continue
 		
 		if (data.lootType == eLootType.ATTACHMENT && !IsCustomAttachment(data)) continue
-		if (data.lootType == eLootType.MAINWEAPON && !IsCustomWeapon(data)) continue
 		
 		string displayString = CreateLootDisplayString( data )
 		RunUIScript( "SetupDevCommand", displayString, "script SpawnGenericLoot( \"" + data.ref + "\", gp()[0].GetOrigin(), <-1,-1,-1>, " + data.countPerDrop + " )" )
@@ -1693,6 +1731,7 @@ bool function ShouldAppendLootLevel( LootData data )
 			return false
 
 		case eLootType.ORDNANCE:
+		case eLootType.GADGET:
 			return false
 	}
 

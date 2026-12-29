@@ -627,7 +627,7 @@ bool function TryActionHolster( entity player, InputHint inputHint )
 {
 	#if SERVER
 		entity weapon = player.GetActiveWeapon(0)
-		if ( !IsValid( weapon ) || weapon.GetWeaponClassName() != "mp_weapon_melee_survival" )
+		if ( !IsValid( weapon ) || !IsLoadoutMeleePrimary( weapon.GetWeaponClassName() ) )
 			return false
 		UpdateActionCount( player, inputHint )
 	#endif

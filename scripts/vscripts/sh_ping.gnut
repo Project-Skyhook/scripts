@@ -163,6 +163,21 @@ global enum ePingType
 		SHADOWFALL_LEGEND_DEATH,
 		SHADOWFALL_SHADOW_DEATH,
 		SHADOWFALL_NEMESIS,
+
+	// Legends added after Season 3
+	ASH_PASSIVE_PING_DEATHBOX,
+	ASH_PASSIVE_ID_ATTACKER,
+	ASH_PASSIVE_ID_DEATHBOX,
+	OPENED_PHASE_BREACH,
+	ENEMY_TETHERED,
+	MAGGIE_WRECKING_BALL,
+	ABILITY_BLACK_MARKET,
+	ABILITY_ECHO_LOCATOR,
+
+	REPLICATOR,
+	EVAC_TOWER,
+	GRAVITY_CANNON,
+	CHARGE_TOWER,
 	_count
 }
 
@@ -283,6 +298,8 @@ string function Ping_GetSoundForLocationPing( int pingType, bool isOurs, bool is
 		//	return (isOurs ? "coop_minimap_ping" : "")
 		case ePingType.ENEMY_GENERAL:
 		case ePingType.ENEMY_SPECIFIC:
+		case ePingType.ENEMY_TETHERED:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -292,6 +309,8 @@ string function Ping_GetSoundForLocationPing( int pingType, bool isOurs, bool is
 			return (isOurs ? PING_SOUND_ENEMY_1P : PING_SOUND_ENEMY_3P)
 
 		case ePingType.ABILITY_DOMESHIELD:
+		case ePingType.MAGGIE_WRECKING_BALL:
+		case ePingType.ABILITY_ECHO_LOCATOR:
 		case ePingType.ABILITY_DRONEMEDIC:
 		case ePingType.ABILITY_WORMHOLE:
 		case ePingType.ABILITY_JUMPPAD:
@@ -701,6 +720,9 @@ int function GetCommsActionForOwnerAnnounce( entity player, entity wp )
 
 		case ePingType.ABILITY_JUMPPAD:
 			return eCommsAction.PING_WE_GO
+
+		case ePingType.OPENED_PHASE_BREACH:
+			return eCommsAction.PING_FRIENDLY_TELEPORTER
 	}
 
 	return eCommsAction.PING_LOCATION
@@ -830,7 +852,6 @@ void function OnBleedoutEnded( entity victim )
 	Ping_Interrupt()
 }
 
-const float DOT_45DEGREE = 0.707106781187
 entity function GetZiplineUseEntity( entity player )
 {
 	entity useEnt = player.GetUsePromptEntity()
@@ -941,6 +962,17 @@ bool function DoubleTapEnemyPingEnabled()
 
 vector s_lastPingDownViewVector = <0, 0, 0>
 float s_doubleTapTimer = -60.0
+entity function GetScopedEnemyForPing( entity player )
+{
+	if ( PlayerHasPassive( player, ePassives.PAS_VANTAGE ) && SniperRecon_IsTracking( player ) )
+	{
+		entity target = SniperRecon_GetBestTarget( player )
+		if ( IsValid( target ) && target.IsPlayer() && IsAlive( target ) && IsEnemyTeam( player.GetTeam(), target.GetTeam() ) )
+			return target
+	}
+	return null
+}
+
 void function OnPingDown( entity player )
 {
 	if ( GetConVarBool( "sv_cheats" ) && InputIsButtonDown( BUTTON_TRIGGER_LEFT ) && InputIsButtonDown( BUTTON_STICK_LEFT ) )
@@ -963,7 +995,9 @@ void function OnPingDown( entity player )
 	// Enemy spotted:
 	entity spottedEnemy = null
 	{
-		entity aaTarget = GetAimAssistCurrentTarget()
+		entity aaTarget = GetScopedEnemyForPing( player )
+		if ( !IsValid( aaTarget ) )
+			aaTarget = GetAimAssistCurrentTarget()
 		if ( IsValid( aaTarget ) )
 		{
 			PingCommandExecuteEnemySpotted( aaTarget, -1 )
@@ -993,9 +1027,9 @@ void function OnPingDown( entity player )
 		entity ziplineEnt = GetZiplineUseEntity( player )
 		if ( IsValid( ziplineEnt ) )
 		{
-			int pingType      = ePingType.ZIPLINE
+			int pingType      = GetWorldObjectPingType( ziplineEnt, ePingType.ZIPLINE )
 			vector pingOrigin = player.GetUsePromptPosition()
-			entity pingEnt    = player.GetUsePromptEntity()
+			entity pingEnt    = ziplineEnt
 
 			int ticketId = GetNewTicketID()
 			PingCommandExecuteUsePrompt( pingType, pingOrigin, pingEnt, ticketId )
@@ -1169,12 +1203,17 @@ array<int> function GetReplyOptionsForWaypoint( entity player, entity wp )
 				//DoClickAsOwner( player, wp )
 				switch ( pingType )
 				{
+					case ePingType.ENEMY_TETHERED:
+					case ePingType.ASH_PASSIVE_ID_ATTACKER:
+					case ePingType.MAGGIE_WRECKING_BALL:
+					case ePingType.ABILITY_ECHO_LOCATOR:
 					case ePingType.ENEMY_SPECIFIC:
 						results.append( ePingReply.BLANK )
 						break
 
 					case ePingType.ABILITY_DRONEMEDIC:
 					case ePingType.ABILITY_DOMESHIELD:
+					case ePingType.OPENED_PHASE_BREACH:
 					case ePingType.ABILITY_WORMHOLE:
 					case ePingType.ABILITY_JUMPPAD:
 						if ( wp.wp.haveConfirmed )
@@ -1191,6 +1230,7 @@ array<int> function GetReplyOptionsForWaypoint( entity player, entity wp )
 			{
 				switch ( pingType )
 				{
+					case ePingType.ASH_PASSIVE_ID_ATTACKER:
 					case ePingType.ENEMY_SPECIFIC:
 						results.append( ePingReply.OK )
 						break
@@ -1386,6 +1426,16 @@ void function Ping_HandleSpecificPingCommand( entity player, string pingType )
 
 	// if we pressed a button to do a specific trace, just close out the comms menu
 	CommsMenu_Shutdown( false )
+
+	if ( pingTypeEnum == ePingType.ENEMY_GENERAL )
+	{
+		entity enemy = GetScopedEnemyForPing( player )
+		if ( IsValid( enemy ) )
+		{
+			PingCommandExecuteEnemySpotted( enemy, -1 )
+			return
+		}
+	}
 
 	PingTraceResults tr = DoPingTrace( player )
 	if ( tr.success )
@@ -1654,27 +1704,31 @@ entity function GetGeyserForHitEnt( entity hitEnt )
 }
 
 //
-bool function IsJumpTowerName( string scriptName )
+int function GetWorldObjectPingType( entity ent, int fallback )
 {
-	switch( scriptName )
+	switch ( ent.GetScriptName() )
 	{
 		case JUMPTOWER_PING_NAME:
-			return true
+		case "jump_tower_flag":
+		case "skydive_tower":
+			return ePingType.JUMPTOWER
+
+		case REDEPLOY_BALLOON_INFLATABLE_SCRIPTNAME:
+		case REDEPLOY_BALLOON_PING_NAME:
+			return ePingType.EVAC_TOWER
+
+		case "gravity_cannon":
+			return ePingType.GRAVITY_CANNON
+
+		case "charge_pylon_button":
+		case "charge_pylon_battery_geo":
+			return ePingType.CHARGE_TOWER
 	}
-	return false
-}
 
+	if ( Crafting_IsStation( ent ) )
+		return ePingType.REPLICATOR
 
-entity function GetJumpTowerForHitEnt( entity hitEnt )
-{
-	if ( IsJumpTowerName( hitEnt.GetScriptName() ) )
-		return hitEnt
-
-	entity parentEnt = hitEnt.GetParent()
-	if ( IsValid( parentEnt ) && IsJumpTowerName( parentEnt.GetScriptName() ) )
-		return parentEnt
-
-	return null
+	return fallback
 }
 
 #if(true)
@@ -2009,6 +2063,8 @@ PingCommandParams function GetPingParamsForHitEnt( entity hitEnt, entity player,
 	//
 	{
 		entity respawnEnt = GetHitEntForTargetName( processedHitEnt, RESPAWN_CHAMBER_TARGETNAME )
+		if ( !IsValid( respawnEnt ) )
+			respawnEnt = GetHitEntForTargetName( processedHitEnt, MOBILE_RESPAWN_BEACON_TARGETNAME )
 		if ( IsValid( respawnEnt ) )
 		{
 			result.hitEnt = respawnEnt
@@ -2050,10 +2106,19 @@ PingCommandParams function GetPingParamsForHitEnt( entity hitEnt, entity player,
 	}
 
 	{
-		entity jumpTower = GetJumpTowerForHitEnt( processedHitEnt )
-		if ( IsValid( jumpTower ) )
+		int objectType = GetWorldObjectPingType( processedHitEnt, -1 )
+		if ( objectType != -1 )
 		{
-			result.hitEnt = jumpTower
+			result.hitEnt = processedHitEnt
+			result.pingType = objectType
+			return result
+		}
+
+		// Tower props can be parented. Loot on a Replicator is a separate target.
+		entity parentEnt = processedHitEnt.GetParent()
+		if ( IsValid( parentEnt ) && parentEnt.GetScriptName() == JUMPTOWER_PING_NAME )
+		{
+			result.hitEnt = parentEnt
 			result.pingType = ePingType.JUMPTOWER
 			return result
 		}
@@ -2334,6 +2399,30 @@ int function GetCommsActionForPing( entity pingingPlayer, int pingType, entity p
 		case ePingType.JUMP_PAD:
 			return eCommsAction.PING_JUMP_PAD
 
+		case ePingType.ASH_PASSIVE_PING_DEATHBOX:
+			return eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE
+
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+			return eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE
+
+		case ePingType.ASH_PASSIVE_ID_DEATHBOX:
+			return eCommsAction.PING_DEATHBOX_MARKED_BY_DATAKNIFE
+
+		case ePingType.OPENED_PHASE_BREACH:
+			return eCommsAction.SPAWN_BREACH
+
+		case ePingType.ENEMY_TETHERED:
+			return eCommsAction.PING_ENEMY_TETHERED
+
+		case ePingType.MAGGIE_WRECKING_BALL:
+			return eCommsAction.PING_MAGGIE_WRECKING_BALL
+
+		case ePingType.ABILITY_BLACK_MARKET:
+			return eCommsAction.ABILITY_BLACK_MARKET_NEUTRAL
+
+		case ePingType.ABILITY_ECHO_LOCATOR:
+			return eCommsAction.PING_ABILITY_ECHO_LOCATOR
+
 		case ePingType.CRYPTO_DRONE:
 			return eCommsAction.PING_CRYPTO_DRONE
 
@@ -2422,6 +2511,18 @@ int function GetCommsActionForPing( entity pingingPlayer, int pingType, entity p
 
 		case ePingType.JUMPTOWER:
 			return eCommsAction.PING_JUMPTOWER
+
+		case ePingType.REPLICATOR:
+			return eCommsAction.PING_REPLICATOR
+
+		case ePingType.EVAC_TOWER:
+			return eCommsAction.PING_EVAC_TOWER
+
+		case ePingType.GRAVITY_CANNON:
+			return eCommsAction.PING_GRAVITY_CANNON
+
+		case ePingType.CHARGE_TOWER:
+			return eCommsAction.PING_CHARGE_TOWER
 
 		case ePingType.GEYSER:
 			return eCommsAction.PING_GEYSER
@@ -2607,6 +2708,15 @@ asset function Ping_IconForPing_Hud( entity player, int pingType, entity pingedE
 		case ePingType.SELF_REVIVE:
 			return $"rui/hud/gametype_icons/hunted/bleedout_selfrevive_icon"
 
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+			return $"rui/hud/ping/icon_ping_enemy"
+
+		case ePingType.ABILITY_BLACK_MARKET:
+			return $"rui/hud/ultimate_icons/ultimate_loba"
+
+		case ePingType.ABILITY_ECHO_LOCATOR:
+			return $"rui/hud/ultimate_icons/ultimate_seer"
+
 		case ePingType.ABILITY_JUMPPAD:
 			return $"rui/hud/ultimate_icons/ultimate_octane_in_world"
 	}
@@ -2712,6 +2822,8 @@ vector function Ping_LineColorForPing_Hud( int pingType )
 		case ePingType.ENEMY_SMOKE:
 		case ePingType.ENEMY_SPECIFIC:
 		case ePingType.ENEMY_TELEPORTER:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+		case ePingType.ENEMY_TETHERED:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -2742,6 +2854,8 @@ vector function Ping_IconColorForPing_Hud( int pingType, bool isSameTeam )
 		case ePingType.ENEMY_SMOKE:
 		case ePingType.ENEMY_SPECIFIC:
 		case ePingType.ENEMY_TELEPORTER:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
+		case ePingType.ENEMY_TETHERED:
 		case ePingType.ENEMY_TRAP:
 		case ePingType.ENEMY_TESLA_TRAP:
 		case ePingType.ENEMY_TROPHY_SYSTEM:
@@ -2794,7 +2908,8 @@ string function Ping_GetPromptForPing( entity player, entity wp, int pingType )
 void function OnPingCreatedByAnyPlayer_VocalizeNewPing( entity pingingPlayer, int pingType, entity pingedEnt, vector pingLoc, entity wayPoint )
 {
 	int commsAction = GetCommsActionForPing( pingingPlayer, pingType, pingedEnt )
-	HandleBroadcastCommsAction( pingingPlayer, commsAction, pingedEnt, pingLoc, eCommsFlags.NONE )
+	int squadSize = pingType == ePingType.ENEMY_SPECIFIC ? wayPoint.GetWaypointInt( INT_INDEX_PING_COMMON_QUANTITY ) : 0
+	HandlePingCommsAction( pingingPlayer, commsAction, pingedEnt, pingLoc, eCommsFlags.NONE, squadSize )
 }
 
 int function GetPingLootCommsAction( entity ent )

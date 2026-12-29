@@ -1,5 +1,6 @@
 global function ShCarePackage_Init
 global function GetCarePackagePlacementInfo
+global function CarePackage_PlacementEasing
 //global function OnWeaponPrimaryAttack_care_package
 global function OnWeaponActivate_care_package
 global function OnWeaponDeactivate_care_package
@@ -19,6 +20,7 @@ global struct CarePackagePlacementInfo
 {
 	vector origin
 	vector angles
+	vector surfaceNormal
 	bool failed
 	bool hide
 }
@@ -150,7 +152,7 @@ CarePackagePlacementInfo function GetCarePackagePlacementInfo( entity player )
 
 	vector eyeAngles = player.EyeAngles()
 	float pitch = GraphCapped( eyeAngles.x, MAX_UP_ANGLE, MAX_DOWN_ANGLE, 0, 1 )
-	pitch = PlacementEasing( pitch )
+	pitch = CarePackage_PlacementEasing( pitch )
 
 	float clampedPitch = GraphCapped( pitch, 0, 1, MAX_UP_ANGLE, MAX_DOWN_ANGLE )
 	vector clampedEyeAngles = < clampedPitch, eyeAngles.y, eyeAngles.z >
@@ -182,12 +184,13 @@ CarePackagePlacementInfo function GetCarePackagePlacementInfo( entity player )
 
 	placementInfo.origin = origin
 	placementInfo.angles = placementAngles
+	placementInfo.surfaceNormal = traceResults.surfaceNormal
 	placementInfo.failed = failed
 	placementInfo.hide = hide
 	return placementInfo
 }
 
-float function PlacementEasing( float frac )
+float function CarePackage_PlacementEasing( float frac )
 {
 	// used to manipulate the placement throw vector such that the destination is fairly stable infront of the player,
 	// but still possible to deploy at a steep downwards angle from on top of a building.

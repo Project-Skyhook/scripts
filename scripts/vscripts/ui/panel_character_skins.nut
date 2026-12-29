@@ -8,7 +8,7 @@ struct
 	var               headerRui
 	var               listPanel
 	array<ItemFlavor> characterSkinList
-	var heirloomButton
+	var blurbPanel
 } file
 
 void function InitCharacterSkinsPanel( var panel )
@@ -16,6 +16,7 @@ void function InitCharacterSkinsPanel( var panel )
 	file.panel = panel
 	file.listPanel = Hud_GetChild( panel, "CharacterSkinList" )
 	file.headerRui = Hud_GetRui( Hud_GetChild( panel, "Header" ) )
+	file.blurbPanel = Hud_GetChild( panel, "SkinBlurb" )
 
 	SetPanelTabTitle( panel, "#SKINS" )
 	RuiSetString( file.headerRui, "title", Localize( "#OWNED" ).toupper() )
@@ -35,11 +36,6 @@ void function InitCharacterSkinsPanel( var panel )
 	//AddPanelFooterOption( panel, LEFT, BUTTON_TRIGGER_LEFT, false, "", "", CustomizeCharacterMenu_PrevButton_OnActivate )
 	//AddPanelFooterOption( panel, LEFT, BUTTON_TRIGGER_RIGHT, false, "", "", CustomizeCharacterMenu_NextButton_OnActivate )
 
-	file.heirloomButton = Hud_GetChild( panel, "EquipHeirloomButton" )
-	HudElem_SetRuiArg( file.heirloomButton, "bigText", "" )
-	HudElem_SetRuiArg( file.heirloomButton, "buttonText", "" )
-	HudElem_SetRuiArg( file.heirloomButton, "descText", "" )
-	Hud_AddEventHandler( file.heirloomButton, UIE_CLICK, CustomizeCharacterMenu_HeirloomButton_OnActivate )
 	//RegisterSignal( "PROTO_StopButtonThumbnailsThink" )
 }
 
@@ -52,10 +48,6 @@ void function CharacterSkinsPanel_OnShow( var panel )
 	RunClientScript( "EnableModelTurn" )
 	thread TrackIsOverScrollBar( file.listPanel )
 	CharacterSkinsPanel_Update( panel )
-
-	//
-	AddCallback_ItemFlavorLoadoutSlotDidChange_SpecificPlayer( LocalClientEHI(), Loadout_MeleeSkin( GetTopLevelCustomizeContext() ), OnMeleeSkinChanged )
-	CustomizeCharacterMenu_UpdateHeirloomButton()
 }
 
 
@@ -67,7 +59,6 @@ void function CharacterSkinsPanel_OnHide( var panel )
 	CharacterSkinsPanel_Update( panel )
 
 	//Signal( panel, "PROTO_StopButtonThumbnailsThink" )
-	RemoveCallback_ItemFlavorLoadoutSlotDidChange_SpecificPlayer( LocalClientEHI(), Loadout_MeleeSkin( GetTopLevelCustomizeContext() ), OnMeleeSkinChanged )
 }
 
 
@@ -86,6 +77,7 @@ void function CharacterSkinsPanel_Update( var panel )
 	CustomizeMenus_SetActionButton( null )
 
 	RunMenuClientFunction( "ClearAllCharacterPreview" )
+	Hud_SetVisible( file.blurbPanel, false )
 
 	// setup, but only if we're active
 	if ( IsPanelActive( file.panel ) && IsTopLevelCustomizeContextValid() )
@@ -125,6 +117,31 @@ void function CharacterSkinsPanel_OnFocusChanged( var panel, var oldFocus, var n
 void function PreviewCharacterSkin( ItemFlavor flav )
 {
 	RunClientScript( "UIToClient_PreviewCharacterSkinFromCharacterSkinPanel", ItemFlavor_GetNetworkIndex_DEPRECATED( flav ), ItemFlavor_GetNetworkIndex_DEPRECATED( GetTopLevelCustomizeContext() ) )
+	UpdateStoryBlurb( flav )
+}
+
+
+void function UpdateStoryBlurb( ItemFlavor skin )
+{
+	asset skinAsset = ItemFlavor_GetAsset( skin )
+	bool showCredit = skinAsset == $"settings/itemflav/character_skin/revenant/system_failure.rpak"
+		|| skinAsset == $"settings/itemflav/character_skin/revenant/crucible.rpak"
+	bool hasStory = showCredit || CharacterSkin_HasStoryBlurb( skin )
+	Hud_SetVisible( file.blurbPanel, hasStory )
+	if ( !hasStory )
+		return
+
+	ItemFlavor character = CharacterSkin_GetCharacterFlavor( skin )
+	CharacterHudUltimateColorData colorData = CharacterClass_GetHudUltimateColorData( character )
+
+	var rui = Hud_GetRui( file.blurbPanel )
+	string heading = showCredit ? Localize( "#SKIN_BLURB_STORY_CREDIT" ) : Localize( "#SKIN_BLURB_STORY_CHARACTER", Localize( ItemFlavor_GetShortName( character ) ) )
+	RuiSetString( rui, "characterName", heading )
+	RuiSetString( rui, "skinNameText", ItemFlavor_GetLongName( skin ) )
+	RuiSetString( rui, "bodyText", showCredit ? "#character_skin_revenant_system_failure_CREDIT" : CharacterSkin_GetStoryBlurbBodyText( skin ) )
+	RuiSetImage( rui, "portraitIcon", showCredit ? $"" : ItemFlavor_GetIcon( character ) )
+	RuiSetFloat3( rui, "characterColor", SrgbToLinear( showCredit ? ItemFlavor_GetQualityColor( skin ) / 255.0 : colorData.ultimateColor ) )
+	RuiSetGameTime( rui, "startTime", Time() )
 }
 
 
@@ -188,99 +205,6 @@ void function PreviewCharacterSkin( ItemFlavor flav )
 //	}
 //}
 
-void function OnMeleeSkinChanged( EHI playerEHI, ItemFlavor flavor )
-{
-	CustomizeCharacterMenu_UpdateHeirloomButton()
-}
-
-ItemFlavor ornull function GetMeleeHeirloom( ItemFlavor character )
-{
-	LoadoutEntry entry = Loadout_MeleeSkin( GetTopLevelCustomizeContext() )
-	array<ItemFlavor> melees = GetValidItemFlavorsForLoadoutSlot( LocalClientEHI(), entry )
-
-	foreach ( meleeFlav in melees )
-	{
-		if ( ItemFlavor_GetQuality( meleeFlav ) == eQuality.HEIRLOOM )
-		{
-			return meleeFlav
-		}
-	}
-
-	return null
-}
-
-void function CustomizeCharacterMenu_UpdateHeirloomButton()
-{
-	LoadoutEntry entry = Loadout_MeleeSkin( GetTopLevelCustomizeContext() )
-	ItemFlavor ornull meleeHeirloom = GetMeleeHeirloom( GetTopLevelCustomizeContext() )
-	if ( meleeHeirloom != null )
-	{
-		expect ItemFlavor( meleeHeirloom )
-
-		Hud_Show( file.heirloomButton )
-
-		bool isEquipped = (LoadoutSlot_GetItemFlavor( LocalClientEHI(), entry ) == meleeHeirloom)
-		bool isEquippable = IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), entry, meleeHeirloom )
-		string meleeName = ItemFlavor_GetLongName( meleeHeirloom )
-
-		Hud_SetLocked( file.heirloomButton, !isEquippable )
-		Hud_ClearToolTipData( file.heirloomButton )
-
-		HudElem_SetRuiArg( file.heirloomButton, "buttonText", Localize( meleeName ) )
-		if ( !isEquippable )
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#MENU_ITEM_LOCKED" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/menu/store/reqs_locked%" )
-			Hud_Hide( file.heirloomButton )
-		}
-		else if ( isEquipped )
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#EQUIPPED_LOOT_REWARD" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/hud/check_selected%" )
-		}
-		else
-		{
-			HudElem_SetRuiArg( file.heirloomButton, "descText", Localize( "#EQUIP_LOOT_REWARD" ) )
-			HudElem_SetRuiArg( file.heirloomButton, "bigText", "`1%$rui/borders/key_border%" )
-		}
-	}
-	else
-	{
-		Hud_Hide( file.heirloomButton )
-	}
-}
-
-void function CustomizeCharacterMenu_HeirloomButton_OnActivate( var button )
-{
-	if ( Hud_IsLocked( button ) )
-		return
-
-	LoadoutEntry entry = Loadout_MeleeSkin( GetTopLevelCustomizeContext() )
-	ItemFlavor ornull meleeHeirloom = GetMeleeHeirloom( GetTopLevelCustomizeContext() )
-
-	if ( meleeHeirloom == null )
-		return
-
-	array<ItemFlavor> meleeSkinList = RegisterReferencedItemFlavorsFromArray( GetTopLevelCustomizeContext(), "meleeSkins", "flavor", "featureFlag" )
-	Assert( meleeSkinList.len() == 2 )
-
-	ItemFlavor context = GetTopLevelCustomizeContext()
-	ItemFlavor meleeToEquip
-
-	foreach ( meleeFlav in meleeSkinList )
-	{
-		bool isEquipped = (LoadoutSlot_GetItemFlavor( LocalClientEHI(), entry ) == meleeFlav )
-		if ( !isEquipped )
-		{
-			meleeToEquip = meleeFlav
-			break
-		}
-	}
-
-	PIN_Customization( context, meleeToEquip )
-	RequestSetItemFlavorLoadoutSlot( LocalClientEHI(), entry, meleeToEquip )
-}
-
 void function FilterCharacterSkinList( array<ItemFlavor> characterSkinList )
 {
 	for ( int i = characterSkinList.len() - 1; i >= 0; i-- )
@@ -292,6 +216,11 @@ void function FilterCharacterSkinList( array<ItemFlavor> characterSkinList )
 
 bool function ShouldDisplayCharacterSkin( ItemFlavor characterSkin )
 {
+	asset skin = ItemFlavor_GetAsset( characterSkin )
+	if ( skin == $"settings/itemflav/character_skin/revenant/epicp_v23_outurbanb.rpak"
+		|| skin == $"settings/itemflav/character_skin/revenant/epicp_v23_voidsinister.rpak" )
+		return false
+
 	if ( GladiatorCardCharacterSkin_ShouldHideIfLocked( characterSkin ) )
 	{
 		if ( !IsItemFlavorUnlockedForLoadoutSlot( LocalClientEHI(), Loadout_CharacterClass(), characterSkin ) )

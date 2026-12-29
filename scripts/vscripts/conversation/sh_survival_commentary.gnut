@@ -9,6 +9,8 @@ global function TryFindSpeakingPlayerOnTeamDisallowSelf
 global function AllowPlayersToTalkToThemselves
 global function IsBattleChatterEnabled
 global function ShouldPlayBattleChatter
+global function RegisterCommentaryBuckets
+global function RegisterDisabledBattleChatterEvents
 
 global function SurvivalCommentary_SetBattleChatterEnabled
 global function SurvivalCommentary_SetHost
@@ -152,6 +154,7 @@ global enum eSurvivalCommentaryBucket
 	PRE_VICTORY_LEGENDS_MULTIPLE,
 	PRE_VICTORY_SHADOWS,
 	SHADOW_REVENGE_KILL,
+	ROUND_WIN_BY_ELIM,
 
 	_count
 }
@@ -219,6 +222,7 @@ struct
 
 	table<int, table<int, array<string> > > commentaryTables
 	table<int, array<string> >              commentaryBuckets
+	array<string>                           disabledBattleChatterEvents
 } file
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -241,6 +245,16 @@ void function ShSurvivalCommentary_Init()
 	file.isBattleChatterEnabled = GetCurrentPlaylistVarBool( "battlechatter_enabled", true )
 }
 
+
+// Battle chatter events a mode never wants to hear.
+void function RegisterDisabledBattleChatterEvents( array<string> disabledEvents )
+{
+	foreach ( event in disabledEvents )
+	{
+		if ( !file.disabledBattleChatterEvents.contains( event ) )
+			file.disabledBattleChatterEvents.append( event )
+	}
+}
 
 void function RegisterCommentaryBuckets( asset dt )
 {

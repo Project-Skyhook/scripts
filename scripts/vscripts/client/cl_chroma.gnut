@@ -610,6 +610,7 @@ void function Chroma_LootPickupEffects( LootData lootData )
 		case eLootType.BLANK:
 		case eLootType.RESOURCE:
 		case eLootType.DATAKNIFE:
+		case eLootType.GADGET:
 
 			effect = CHROMAWAVE_VERTICALONE
 			Assert( lootData.tier <= MAX_LOOT_TIER )

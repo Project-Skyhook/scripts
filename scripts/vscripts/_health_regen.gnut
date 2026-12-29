@@ -420,6 +420,12 @@ float function PilotShieldModifyDamage( entity player, var damageInfo )
 
 	// Scale shield portion accurately (e.g. Disruptor Rounds / Arc Stars / Hammerpoints)
 	float scaledDamage = baseDamage * shieldDamageScale
+
+	// The overshield takes the hit first, and counts as shields for everything below.
+	int extraShieldsAbsorbed = ExtraShields_AbsorbDamage( player, scaledDamage )
+	extraShieldsAbsorbed += AbsorbTempshieldDamage( player, max( 0.0, scaledDamage - extraShieldsAbsorbed ) )
+	startingShieldHealth += extraShieldsAbsorbed
+
 	float shieldDamage = min( float( startingShieldHealth ), scaledDamage )
 	int remainingShieldHealth = maxint( 0, startingShieldHealth - int( ceil( shieldDamage ) ) )
 
@@ -431,7 +437,7 @@ float function PilotShieldModifyDamage( entity player, var damageInfo )
 		normalDamage = max( 0.0, baseDamage - absorbedBaseDamage )
 	}
 
-	player.SetShieldHealth( remainingShieldHealth )
+	player.SetShieldHealth( minint( remainingShieldHealth, startingShieldHealth - extraShieldsAbsorbed ) )
 
 	if ( startingShieldHealth > 0 && remainingShieldHealth <= 0 )
 	{

@@ -239,8 +239,8 @@
         {
             ControlName				CNestedPanel
             InheritProperties       SettingsContentPanel
-            tall                    1351 [$WINDOWS]
-            tall                    1286 [$GAMECONSOLE]
+            tall                    1227 [$WINDOWS]
+            tall                    1162 [$GAMECONSOLE]
 
             tabPosition             1
 

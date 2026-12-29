@@ -1,0 +1,6 @@
+// Same CAR, engine-owned Light ammo metadata. The shop uses one canonical CAR.
+#base "mp_weapon_car.txt"
+WeaponData
+{
+	"ammo_pool_type" "bullet"
+}

@@ -309,7 +309,7 @@ void function EntitiesDidLoad_Flyers()
 		return
 	}
 
-	// Setup Deathbox Flyers (authentic S21 spacing + animated flight/perch + loot drop)
+	// Setup Deathbox Flyers (authentic spacing + animated flight/perch + loot drop)
 	array<entity> listOfFlyerCandidates = clone file.deathBoxFlyerNodes
 	array<entity> firstPassCandidates = clone file.deathBoxFlyerNodes
 	file.deathBoxFlyerNodes.clear()

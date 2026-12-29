@@ -1,0 +1,42 @@
+global function PassiveGunner_Init
+
+global const string GUNNER_MOD_NAME = "rampart_gunner"
+global const string RAMPART_VOICE = "rampart"
+asset icon = $"rui/hud/passive_icons/passive_rampart"
+
+void function PassiveGunner_Init()
+{
+		AddCallback_OnPassiveChanged( ePassives.PAS_GUNNER, PassiveGunner_OnPassiveChanged )
+	#if SERVER
+		SurvivalCommentary_AddWeaponPickupChatterVoice( RAMPART_VOICE )
+	#endif
+
+	#if CLIENT
+		AddModToTableOfPassiveWeaponBonuses( GUNNER_MOD_NAME, "#GEAR_GUNNER", "#GEAR_GUNNER_DESC_GUN", icon, "#GEAR_GUNNER_DESC_LSTAR", IsWeaponLstar )
+	#endif
+}
+
+void function PassiveGunner_OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	if ( didHave )
+	{
+#if SERVER
+			TakeExtraWeaponMod( player, GUNNER_MOD_NAME )
+#endif
+
+	}
+
+	if ( nowHas )
+	{
+#if SERVER
+		GiveExtraWeaponMod( player, GUNNER_MOD_NAME )
+#endif
+	}
+}
+
+#if CLIENT
+bool function IsWeaponLstar( entity weapon )
+{
+	return weapon.GetWeaponClassName() == "mp_weapon_lstar"
+}
+#endif

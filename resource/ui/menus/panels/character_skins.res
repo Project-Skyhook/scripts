@@ -30,18 +30,19 @@
     SkinBlurb
     {
         ControlName             RuiPanel
-        xpos                    0
-        ypos                    -50
+        xpos                    -96
+        ypos                    -143
         zpos                    0
-        wide                    390
-        tall                    180
-        rui                     "ui/generic_popup_button.rpak"
+        wide                    308
+        tall                    308
+        rui                     "ui/character_skin_blurb.rpak"
         visible                 0
 
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	TOP_RIGHT
         pin_to_sibling_corner	TOP_RIGHT
     }
+
     CharacterSkinList
     {
         ControlName				GridButtonListPanel
@@ -98,22 +99,5 @@
         pin_to_sibling			PanelFrame
         pin_corner_to_sibling	BOTTOM_RIGHT
         pin_to_sibling_corner	BOTTOM_RIGHT
-    }
-
-    EquipHeirloomButton
-    {
-        ControlName             RuiButton
-        classname               "MenuButton"
-        wide                    280
-        tall                    110
-        ypos                    6
-        rui                     "ui/generic_loot_button.rpak"
-        labelText               ""
-        visible                 1
-        cursorVelocityModifier  0.7
-
-        pin_to_sibling			ActionButton
-        pin_corner_to_sibling	BOTTOM_RIGHT
-        pin_to_sibling_corner	TOP_RIGHT
     }
 }

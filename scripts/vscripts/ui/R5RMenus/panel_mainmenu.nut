@@ -27,7 +27,7 @@ void function OnMainMenuPanel_Show( var panel )
 
 void function LaunchButton_OnActivate( var button )
 {
-	// create local lobby server
+	EmitUISound( "UI_Menu_Accept" )
 	CreateServer("Lobby", "", "mp_lobby", "menufall", eServerVisibility.OFFLINE)
 }
 

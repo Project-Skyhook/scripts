@@ -1,6 +1,5 @@
 #base "_base_sniper.txt"
 #base "_base_sniper_optics.txt"
-#base "_base_mags_energy.txt"
 #base "_base_stocks_sniper.txt"
 
 WeaponData
@@ -18,11 +17,11 @@ WeaponData
 
 	"fire_mode"   									"automatic"
 	"is_semi_auto"									"1"
-	"ballistic_type"								"hitscan"
+	"ballistic_type"								"bolt"
 
 
 	// Script - Callbacks
-	"OnWeaponSustainedDischargeBegin"				"OnWeaponSustainedDischargeBegin_Defender"
+
 	"OnWeaponActivate"                              "OnWeaponActivate_weapon_defender"
 	"OnWeaponReload"								"OnWeaponReload_weapon_defender"
 
@@ -46,8 +45,6 @@ WeaponData
 	"holster_type"									"anti_titan"
 
 	// Effects
-	"tracer_effect"   								"P_wpn_defender_beam"
-	"tracer_effect_first_person"  					"P_wpn_defender_beam"
 	"impact_effect_table" 							"exp_defender"
 	//"projectile_adjust_to_gun_barrel"				"1"
 
@@ -62,25 +59,25 @@ WeaponData
 	"fire_sound_1_npc"								"Weapon_ChargeRifle_Fire_NPC"
 
 	"damage_type" 									"bullet"
-	"impulse_force"   								"1000"
+	"impulse_force"   								"5000"
 	"critical_hit"									"1"
 
 	// Ammo
   // "uses_ammo_pool"								"1"
-	"ammo_pool_type"								"special"
+	"ammo_pool_type"								"sniper"
 
-	"ammo_clip_size"   								"12"
+	"ammo_clip_size"   								"6"
 	"ammo_default_total"							"24"
 	"ammo_stockpile_max"							"24"
 	"ammo_no_remove_from_stockpile"					"1"
-	"ammo_min_to_fire"								"3"
-	"ammo_per_shot"                                 "3"
+	"ammo_min_to_fire"								"1"
+	"ammo_per_shot"                                 "1"
 	"low_ammo_fraction" 							"0.34"
 
 	// Behavior
-	"fire_rate"   									"0.95"
-	"zoom_time_in"									".31" //"0.2"
-	"zoom_time_out"   								".28" //"0.15"
+	"fire_rate"   									"1.3"
+	"zoom_time_in"									"0.2" //"0.2"
+	"zoom_time_out"   								"0.15" //"0.15"
 	"zoom_fov"										"55"
 
 	"reload_enabled"  								"1"
@@ -88,8 +85,8 @@ WeaponData
 	"empty_reload_only"   							"0"
 	"allow_headshots" 								"1"
 
-	"reload_time" 									"4.0"
-	"reloadempty_time"								"5.1"
+	"reload_time" 									"3.5"
+	"reloadempty_time"								"4.6"
 
 	"deploy_time" 									"0.8"
 	"holster_time"									"0.5"
@@ -102,95 +99,43 @@ WeaponData
 	"viewmodel_offset_zoom_frac_start"     "0.25"
 	"viewmodel_offset_zoom_frac_end"       "0.75"
 
-	// DEPRECATED
-	//"charge_time" 									"1.25"
-	//"charge_require_input"							"0"
-	//"charge_cooldown_time"							"1.0"
-	//"charge_cooldown_delay"   						"0.0"
-	//"charge_end_forces_fire"						"0"
+	"charge_cooldown_time" "1.1"
+	"charge_cooldown_delay" "0.1"
 
-	// DEPRECATED- CUSTOM script settings for defender
-	// trace beam total time = charge_time
-	// total possible trace damage = trace_beam_damage_per_tick * trace_beam_num_ticks
-	//"trace_beam_num_ticks"                          "12"
-	//"trace_beam_damage_per_tick"                    "5"
-	//"trace_beam_damage_per_tick_near_value"         "5"
-	//"trace_beam_damage_per_tick_far_value"          "5"
-	//"trace_beam_damage_per_tick_very_far_value"     "3"
-	// scales on top of normal trace beam damage for # of consecutive trace dmg
-	//"trace_beam_damage_multiplexer_scalar_1"        "1.0"
-	//"trace_beam_damage_multiplexer_scalar_2"        "2.0"
-	//"trace_beam_damage_multiplexer_scalar_3"        "3.0"
-	//"trace_beam_damage_multiplexer_scalar_4"        "4.0"
-	//"trace_beam_damage_multiplexer_scalar_5"        "4.7"
-
-	"entity_color_from_charge"						"1"
-
-	// Sustained Discharge
-	"sustained_discharge_duration"	                "0.48" //"1.25"
-	"sustained_discharge_pulse_frequency"			"0.033" //"0.104"
-	"sustained_discharge_allow_melee"				"0"
-	"sustained_discharge_require_input"				"0"
-	"sustained_discharge_updates_charge"			"1"
-	"sustained_discharge_ends_in_primary_attack"	"1"
-	"charge_cooldown_time"							"0.92"
-	"charge_cooldown_delay"   						"0.1"
-
-	// Sustained Laser
-	"sustained_laser_enabled"						"1"
-	"sustained_laser_radial_iterations"				"1"
-	"sustained_laser_radial_step"					"1"
-	"sustained_laser_radius"						"18"
-	"sustained_laser_range"							"64000" // 1625.6m (one side map dimension)
-	"sustained_laser_attachment"					"muzzle_flash"
-	"sustained_laser_attachment_scoped"				"muzzle_flash_scoped"
-	"sustained_laser_effect_1p"						"P_wpn_defender_beam_sustained"
-	"sustained_laser_effect_3p"						"P_wpn_defender_beam_sustained"
-	"sustained_laser_impact_effect"					"P_defender_end_default"
-	"sustained_laser_impact_distance"				"3"
-	"sustained_laser_effect_loops"					"true"
-	"sustained_laser_impact_effect_table"			"exp_defender_small"
-	"sustained_laser_use_deferred_traces"			"0"
-	"sustained_laser_damage_scale"					"0.067"
-
-
-
-	// Spread
-	"sustained_laser_spread_pattern"				"defender_2"
 	"blast_pattern_default_scale"					"2.25"
-	"primary_attack_ignores_spread"					"1"
+	"primary_attack_ignores_spread"					"0"
 
-	"spread_stand_hip"								"4.0"
-	"spread_stand_hip_run"							"5.5"
-	"spread_stand_hip_sprint"                       "6.0"
-	"spread_crouch_hip"   							"3.25"
-	"spread_air_hip"  								"6.0"
+	"spread_stand_hip"								"2.25"
+	"spread_stand_hip_run"							"3"
+	"spread_stand_hip_sprint"                       "3.5"
+	"spread_crouch_hip"   							"1.75"
+	"spread_air_hip"  								"3.75"
 
 	"spread_stand_ads"								"0.0"
 	"spread_crouch_ads"   							"0.0"
-	"spread_air_ads"  								"0.0"
+	"spread_air_ads"  								"3.75"
 
 
 
 	// Damage - When Used by Players
-	"damage_near_value"   							"45"
-	"damage_far_value"								"45"
-	"damage_very_far_value"							"15"
-	"damage_near_value_titanarmor"					"45"
-	"damage_far_value_titanarmor" 					"45"
-	"damage_very_far_value_titanarmor" 				"15"
-	"damage_near_distance"							"3937"  // 100m
-	"damage_far_distance" 							"5906"  // 150m
-	"damage_very_far_distance"						"15748" // 400m
+	"damage_near_value"   							"75"
+	"damage_far_value"								"99"
+	"damage_very_far_value"							"99"
+	"damage_near_value_titanarmor"					"75"
+	"damage_far_value_titanarmor" 					"99"
+	"damage_very_far_value_titanarmor" 				"99"
+	"damage_near_distance"							"2953"  // 100m
+	"damage_far_distance" 							"7874"  // 150m
+	"damage_very_far_distance"						"7874" // 400m
 
-	"damage_leg_scale"                              "1.0"
-	"damage_headshot_scale"							"1.25"
-	"headshot_distance" 							"11811"  // 300m
+	"damage_leg_scale"                              "0.9"
+	"damage_headshot_scale"							"1.8"
+	"headshot_distance" 							"29528"  // 300m
 
-	"critical_hit_damage_scale"                     "1.25"
+	"critical_hit_damage_scale"                     "2"
 
-	"damage_flags" 					                "DF_SNIPER | DF_GIB | DF_DISMEMBERMENT"
-	"pass_through_depth"                            "0"
+	"damage_flags" 					                "DF_SNIPER | DF_GIB | DF_KNOCK_BACK"
+	"pass_through_depth"                            "20000"
 
 
 	// NPC
@@ -268,10 +213,10 @@ WeaponData
 	// View Kick
 	"viewkick_spring" 								"titan_arc"
 
-	"viewkick_pitch_base" 							"-1.5"
-	"viewkick_pitch_random"   						"1.5"
+	"viewkick_pitch_base" 							"-2"
+	"viewkick_pitch_random"   						"0.5"
 	"viewkick_pitch_softScale"						"0.3"
-	"viewkick_pitch_hardScale"						"2.75"
+	"viewkick_pitch_hardScale"						"2"
 
 	"viewkick_yaw_base"   							"0"
 	"viewkick_yaw_random" 							"0.5"
@@ -294,13 +239,50 @@ WeaponData
 
 
 
+	"projectile_launch_speed" "33999"
+	"projectile_gravity_scale" "1.15"
+	"projectile_drag_coefficient" "0.00001"
+	"deployfirst_time" "1.5"
+	"charge_time" "0.85"
+	"charge_require_input" "1"
+	"charge_end_forces_fire" "0"
+	"charge_remain_full_when_fired" "1"
+	"charge_maintained_until_fired" "0"
+	"bypass_semiauto_hold_protection" "0"
+	"bolt_hitsize" "0.5"
+	"bolt_hitsize_grow1_time" "0.118"
+	"bolt_hitsize_grow1_size" "1.5"
+	"bolt_hitsize_grow2_time" "0.235"
+	"bolt_hitsize_grow2_size" "2.5"
+	"bolt_hitsize_growfinal_lerptime" "0.353"
+	"bolt_hitsize_growfinal_size" "3.25"
+	"viewdrift_ads_delay" "1.1"
+	"charge_attack_requires_full_charge" "1"
+
 	Mods
 	{
+		sniper_mag_l1
+		{
+			"ammo_clip_size" "7"
+		}
+		sniper_mag_l2
+		{
+			"ammo_clip_size" "8"
+		}
+		sniper_mag_l3
+		{
+			"ammo_clip_size" "9"
+		}
+		sniper_mag_l4
+		{
+			"ammo_clip_size" "9"
+		}
 		"survival_finite_ammo"
 		{
-			"ammo_default_total"             "24"
+			"ammo_default_total"             "0"
 			"ammo_no_remove_from_stockpile"  "0"
 			"uses_ammo_pool"                 "1"
+			"ammo_stockpile_max" "4"
 		}
 
 		gold
@@ -317,17 +299,6 @@ WeaponData
 		  "damage_near_value_titanarmor"					"20"
 		  "damage_far_value_titanarmor" 					"20"
 		  "damage_very_far_value_titanarmor" 				"10"
-		}
-
-		//PROTOTYPE Reducing damage on hipfire in script to see if we like it
-		in_ads
-		{
-			"damage_near_value"   							"45"
-			"damage_far_value"								"45"
-			"damage_very_far_value"							"30"
-			"damage_near_value_titanarmor"					"45"
-			"damage_far_value_titanarmor" 					"45"
-			"damage_very_far_value_titanarmor" 				"30"
 		}
 
 		optic_sniper
@@ -364,6 +335,7 @@ WeaponData
 		Args
 		{
 			vis							player_zoomfrac
+			centerOffset				weapon_ads_center_offset
 			ammo						weapon_ammo
 			clipCount					weapon_ammoClipCount
 			clipSize					weapon_clipSize

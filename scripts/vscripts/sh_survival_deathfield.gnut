@@ -10,6 +10,7 @@ global function DEV_ResetSurveyZones
 #endif
 
 #if SERVER
+global function InitDeathFieldDataAndStageData
 global function SURVIVAL_AddOverrideCircleLocation
 global function SURVIVAL_AddOverrideCircleLocation_Nitro
 global function SURVIVAL_GetNextCircleCenter
@@ -197,7 +198,23 @@ DeathFieldStageData function GetDeathFieldStage( int index )
         InitDeathFieldDataAndStageData()
         
     if(file.deathFieldStages.len() > index)
+    {
+#if CLIENT
+        // Round maps supply their own radii and timings through SetDeathFieldParams.
+        // The playlist defaults describe only one of the six maps.
+        if ( IsArenaMode() && !IsArenaDuelsMode() && index == SURVIVAL_GetCurrentDeathFieldStage() )
+        {
+            float startTime = GetGlobalNetTime( "nextCircleStartTime" ) + MARGIN_WAIT_TIME
+            float endTime = GetGlobalNetTime( "circleCloseTime" )
+            if ( endTime > startTime )
+            {
+                file.deathFieldStages[index].endRadius = DeathField_GetRadiusForTime( endTime )
+                file.deathFieldStages[index].shrinkDuration = endTime - startTime
+            }
+        }
+#endif
         return file.deathFieldStages[ index ]
+    }
 
     printt("WARNING: Requested death field stage out of populated range!!")    
     return CreateDeathFieldStageData(index, true)
@@ -276,6 +293,7 @@ DeathFieldStageData function CreateDeathFieldStageData( int index, bool allowMis
 
 void function InitDeathFieldDataAndStageData()
 {
+	file.deathFieldStages.clear()
 	GenerateDeathFieldStageData()
 
 	file.deathFieldStartStage = GetCurrentPlaylistVarInt( "survival_death_field_start_stage", 0 )
@@ -297,9 +315,15 @@ void function InitDeathFieldDataAndStageData()
 	}
 }
 
+// Pathfinder can always scan. Other legends get access with an upgrade.
+bool function SurveyBeacon_CanPlayerScan( entity player )
+{
+	return PlayerHasPassive( player, ePassives.PAS_PATHFINDER ) || PlayerHasPassive( player, ePassives.PAS_UPGRADE_BEACON_SCAN ) || PlayerHasPassive( player, ePassives.PAS_UPGRADE_CONSOLE_SCAN )
+}
+
 bool function PlayerShouldSeeSurveyBeaconMarkers( entity player )
 {
-	if ( player.HasPassive( ePassives.PAS_PATHFINDER ) )
+	if ( SurveyBeacon_CanPlayerScan( player ) )
 		return true
 
 	if ( GetCurrentPlaylistVarBool( "recon_legends_use_survey_beacons", true ) )
@@ -1168,6 +1192,7 @@ void function SetCurrentDeathFieldStage( int stage )
 void function OnPanelUse_SurveyBeacon( entity beacon, entity player, entity useEnt )
 {
 	Pathfinder_SurveySuccess( beacon, player )
+	UpgradeCore_OnBeaconScanned( player )
 }
 
 void function OnPanelUseFinished_SurveyBeacon( entity panel, entity player, bool success)
@@ -1193,6 +1218,8 @@ void function OnPanelUseFinished_SurveyBeacon( entity panel, entity player, bool
 void function Pathfinder_SurveySuccess( entity beacon, entity player )
 {
 	int team = player.GetTeam()
+	if ( file.deathFieldStages.len() == 0 )
+		return
 
 	DeathFieldStageData deathField
 	int currentDeathFieldStageValue = maxint( 0, SURVIVAL_GetCurrentDeathFieldStage() )
@@ -1224,6 +1251,11 @@ void function Pathfinder_SurveySuccess( entity beacon, entity player )
 	DispatchSpawn( surveyZone )
 
 	file.surveyMinimapEnts.append( surveyZone )
+	if ( Wildcard_Enabled() && !IsValid( beacon ) )
+	{
+		surveyZone.SetOwner( player )
+		return
+	}
 	Remote_CallFunction_NonReplay( player, "ServerCallback_Survival_PathfinderSurveyNotifications", beacon, ePathfinderNotifications.TEAM_SUCCESS )
 
 	surveyZone.SetOwner( player )
@@ -1336,7 +1368,7 @@ void function Pathfinder_RandomizeSurveyLocations()
 		foreach( player in players )
 		{
 			minimapObj.Minimap_Hide( player.GetTeam(), null )
-			if ( player.HasPassive( ePassives.PAS_PATHFINDER ) )
+			if ( SurveyBeacon_CanPlayerScan( player ) )
 				pathfinders.append( player )
 		}
 
@@ -1367,7 +1399,7 @@ void function SetSurveyBaconMinimapVisibility( entity player )
 	array<entity> teamPlayers = GetPlayerArrayOfTeam( team )
 	foreach( p in teamPlayers )
 	{
-		if ( !p.HasPassive( ePassives.PAS_PATHFINDER ) )
+		if ( !SurveyBeacon_CanPlayerScan( p ) )
 			continue
 		hasPathfinder = true
 		break
@@ -1546,6 +1578,14 @@ void function SurveyZoneCleanupOnDestroy( entity surveyZoneEnt )
 	file.surveyMinimapEnts.fastremovebyvalue( surveyZoneEnt )
 }
 
+float function Cl_DeathFieldStartRadius( int stage, float startTime )
+{
+	if ( IsArenaMode() && !IsArenaDuelsMode() )
+		return DeathField_GetRadiusForTime( startTime )
+
+	return stage > 0 ? file.deathFieldStages[stage - 1].endRadius : file.deathFieldData.currentRadius
+}
+
 void function Cl_DeathFieldThink( entity deathField )
 {
 	deathField.SetDoDestroyCallback( true )
@@ -1560,7 +1600,6 @@ void function Cl_DeathFieldThink( entity deathField )
 	table<string, int> e
 	e["fx"] <- ringFX
 
-	float startRadius         = file.deathFieldData.currentRadius
 	entity deathfieldSoundEnt = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", deathField.GetOrigin(), <0, 0, 0> )
 
 	OnThreadEnd(
@@ -1595,13 +1634,8 @@ void function Cl_DeathFieldThink( entity deathField )
 			continue
 		}
 
-		DeathFieldStageData deathFieldData = file.deathFieldStages[stage]
-		if ( stage > 0 )
-		{
-			DeathFieldStageData prevData = file.deathFieldStages[stage - 1]
-			startRadius = prevData.endRadius
-		}
-
+		DeathFieldStageData deathFieldData = GetDeathFieldStage( stage )
+		float startRadius = Cl_DeathFieldStartRadius( stage, startTime )
 
 		float duration  = deathFieldData.shrinkDuration
 		float endRadius = deathFieldData.endRadius
@@ -1831,20 +1865,14 @@ vector function SURVIVAL_GetDeathFieldCenter()
 float function SURVIVAL_GetDeathFieldCurrentRadius()
 {
 	#if CLIENT
-		float startRadius = file.deathFieldData.currentRadius
-
 		int i = SURVIVAL_GetCurrentDeathFieldStage()
 
 		if ( i == -1 )
-			return startRadius
+			return file.deathFieldData.currentRadius
 
 		float startTime = GetGlobalNetTime( "nextCircleStartTime" ) + MARGIN_WAIT_TIME
-		DeathFieldStageData data = file.deathFieldStages[i]
-		if ( i > 0 )
-		{
-			DeathFieldStageData prevData = file.deathFieldStages[i - 1]
-			startRadius = prevData.endRadius
-		}
+		DeathFieldStageData data = GetDeathFieldStage( i )
+		float startRadius = Cl_DeathFieldStartRadius( i, startTime )
 
 		float duration = data.shrinkDuration
 		float endRadius = data.endRadius
@@ -1864,7 +1892,7 @@ bool function SurveyBeacon_CanUseFunction( entity player, entity beacon )
 	if ( GetGameState() < eGameState.Playing )
 		return false
 
-	if ( !PlayerHasPassive( player, ePassives.PAS_PATHFINDER ) )
+	if ( !SurveyBeacon_CanPlayerScan( player ) )
 	{
 		#if CLIENT
 			ShowSurveyBeaconTeamHint( player )
@@ -1903,7 +1931,7 @@ entity function GetTeamSurveyBeaconUser( int team )
 	array<entity> teamArray = GetPlayerArrayOfTeam_AliveConnected( team )
 	foreach( teamMember in teamArray )
 	{
-		if ( PlayerHasPassive( teamMember, ePassives.PAS_PATHFINDER ) )
+		if ( SurveyBeacon_CanPlayerScan( teamMember ) )
 			return teamMember
 	}
 	return null

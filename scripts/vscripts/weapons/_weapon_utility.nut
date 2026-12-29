@@ -154,6 +154,8 @@ global const bool PROJECTILE_NOT_PREDICTED = false
 global const bool PROJECTILE_LAG_COMPENSATED = true
 global const bool PROJECTILE_NOT_LAG_COMPENSATED = false
 
+global const string SIGNAL_TELEPORTED = "Teleported"
+
 global const PRO_SCREEN_IDX_MATCH_KILLS 					= 1
 global const PRO_SCREEN_IDX_AMMO_COUNTER_OVERRIDE_HACK 		= 2
 
@@ -282,11 +284,13 @@ void function WeaponUtility_Init()
 	level.trapChainReactClasses[ "mp_weapon_laser_mine" ]            <- true
 
 	RegisterSignal( "Planted" )
+	RegisterSignal( "OnFirstCollision" )
 	RegisterSignal( "OnKnifeStick" )
 	RegisterSignal( "EMP_FX" )
 	RegisterSignal( "ArcStunned" )
 	RegisterSignal( "CleanupPlayerPermanents" )
 	RegisterSignal( "PlayerChangedClass" )
+	RegisterSignal( SIGNAL_TELEPORTED )
 	RegisterSignal( "OnSustainedDischargeEnd" )
 	RegisterSignal( "EnergyWeapon_ChargeStart" )
 	RegisterSignal( "EnergyWeapon_ChargeReleased" )
@@ -310,6 +314,9 @@ void function WeaponUtility_Init()
 		AddCallback_OnPlayerKilled( OnPlayerKilled )
 		AddCallback_OnPlayerRespawned( WeaponAllowLogic_OnPlayerRespawed )
 		AddCallback_OnPlayerInventoryChanged( WeaponAllowLogic_OnPlayerInventoryChanged )
+		RegisterSignal( "RestartMagazineReload" )
+		RegisterSignal( "RestartBoostedLoader" )
+		AddCallback_OnPlayerAddWeaponMod( OnReloadAttachmentAdded )
 
 		file.activeThermiteBurnsManagedEnts = CreateScriptManagedEntArray()
 
@@ -1003,7 +1010,7 @@ entity function FireBallisticRoundWithDrop( entity weapon, vector pos, vector di
 		expect float( zeroDistance )
 
 		boltGravity = weapon.GetWeaponSettingFloat( eWeaponVar.projectile_gravity_scale )
-		float worldGravity = GetConVarFloat( "sv_gravity" ) * boltGravity
+		float worldGravity = WORLD_GRAVITY * boltGravity
 		float time         = zeroDistance / float( boltSpeed )
 
 		if ( DEBUG_BULLET_DROP <= 1 )
@@ -1255,7 +1262,8 @@ bool function PlantStickyEntity( entity ent, table collisionParams, vector angle
 	#if SERVER
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
@@ -1322,7 +1330,8 @@ bool function PlantStickyGrenade( entity ent, vector pos, vector normal, entity 
 	#if SERVER
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
@@ -1382,7 +1391,8 @@ bool function PlantSuperStickyGrenade( entity ent, vector pos, vector normal, en
 		ent.SetAbsOrigin( plantPosition )
 		ent.SetAbsAngles( plantAngles )
 		ent.NotSolid() // Without this, shooting the same spot with the softball would cause later shots to fail to stick
-		ent.proj.isPlanted = true
+		if ( ent.IsProjectile() )
+			ent.proj.isPlanted = true
 	#else
 		ent.SetOrigin( plantPosition )
 		ent.SetAngles( plantAngles )
@@ -3098,12 +3108,118 @@ bool function WeaponAllowLogic_CheckWeaponOwner( entity weapon )
 	return false
 }
 
+const array<string> RELOAD_ATTACHMENTS = [
+	"bullets_mag_l4", "highcal_mag_l4", "energy_mag_l4", "sniper_mag_l4", "shotgun_bolt_l4", "hopup_smart_reload"
+]
+
+void function OnReloadAttachmentAdded( entity player, entity weapon, string mod )
+{
+	if ( !RELOAD_ATTACHMENTS.contains( mod ) || !IsValid( weapon ) )
+		return
+
+	// Boosted Loader can coexist with a gold magazine on the Triple Take.
+	if ( mod == "hopup_smart_reload" )
+	{
+		weapon.Signal( "RestartBoostedLoader" )
+		thread MonitorBoostedLoader( player, weapon )
+	}
+	else
+	{
+		weapon.Signal( "RestartMagazineReload" )
+		thread MonitorMagazineReload( player, weapon, mod )
+	}
+}
+
+void function MonitorBoostedLoader( entity player, entity weapon )
+{
+	weapon.EndSignal( "OnDestroy" )
+	weapon.EndSignal( "RestartBoostedLoader" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	// Allow the engine to finish applying the attachment before reading the clip.
+	WaitFrame()
+	while ( weapon.GetWeaponOwner() == player )
+	{
+		int clip = weapon.GetWeaponPrimaryClipCount()
+		bool overloaded = weapon.HasMod( "overloaded_ammo" )
+		int capacity = weapon.GetWeaponPrimaryClipCountMax() - (overloaded ? 2 : 0)
+		bool installed = weapon.HasMod( "hopup_smart_reload" )
+		bool ready = installed && clip > 0 && clip <= int( capacity * weapon.GetWeaponSettingFloat( eWeaponVar.low_ammo_fraction ) )
+		if ( ready != weapon.HasMod( "fast_reload_mod" ) )
+		{
+			if ( ready )
+				weapon.AddMod( "fast_reload_mod" )
+			else
+				weapon.RemoveMod( "fast_reload_mod" )
+		}
+
+		// Keep the extra capacity until the extra rounds have been fired.
+		if ( ready && !overloaded )
+			weapon.AddMod( "overloaded_ammo" )
+		else if ( !ready && overloaded && clip <= capacity )
+			weapon.RemoveMod( "overloaded_ammo" )
+		if ( !installed && clip <= capacity )
+			break
+
+		WaitFrame()
+	}
+}
+
+void function MonitorMagazineReload( entity player, entity weapon, string mod )
+{
+	weapon.EndSignal( "OnDestroy" )
+	weapon.EndSignal( "RestartMagazineReload" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	bool bolt = mod == "shotgun_bolt_l4"
+	float deadline = -1.0
+	WaitFrame()
+	while ( weapon.GetWeaponOwner() == player && weapon.HasMod( mod ) )
+	{
+		int clip = weapon.GetWeaponPrimaryClipCount()
+		int missing = weapon.GetWeaponPrimaryClipCountMax() - clip
+		bool eligible = bolt ? player.IsSliding() : player.GetActiveWeapon( eActiveInventorySlot.mainHand ) != weapon
+		if ( eligible && missing > 0 && !weapon.IsReloading() && weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+		{
+			int pool = weapon.GetWeaponAmmoPoolType()
+			int reserve = player.AmmoPool_GetCount( pool )
+			bool infinite = InfiniteAmmoEnabled()
+			if ( !infinite && reserve == 0 )
+				deadline = -1.0
+			else if ( deadline < 0.0 )
+				deadline = Time() + (bolt ? 0.14 : 5.0)
+			else if ( Time() >= deadline )
+			{
+				int amount = bolt ? 1 : missing
+				if ( !infinite )
+					amount = minint( amount, reserve )
+				weapon.SetWeaponPrimaryClipCount( clip + amount )
+				if ( !infinite )
+					player.AmmoPool_SetCount( pool, reserve - amount )
+				deadline = bolt ? Time() + 0.9 : -1.0
+			}
+		}
+		else
+		{
+			deadline = -1.0
+		}
+		wait 0.05
+	}
+}
+
 void function WeaponAllowLogic_OnPlayerInventoryChanged( entity player )
 {
 	foreach ( weapon in GetAllPlayerWeapons( player ) )
 	{
 		if ( WeaponAllowLogic_CheckWeaponOwner( weapon ) )
+		{
 			RunWeaponAllowLogic( weapon )
+			// Authored loadouts can arrive with the mods already installed.
+			foreach ( string mod in weapon.GetMods() )
+				OnReloadAttachmentAdded( player, weapon, mod )
+		}
 	}
 }
 

@@ -1,7 +1,6 @@
 
 global function MpWeaponDefender_Init
 global function OnWeaponActivate_weapon_defender
-global function OnWeaponSustainedDischargeBegin_Defender
 global function OnWeaponReload_weapon_defender
 
 
@@ -20,13 +19,6 @@ void function OnWeaponActivate_weapon_defender( entity weapon )
 	#if CLIENT
 		weapon.w.useRapidHitbeep = true
 	#endif //
-}
-
-int function OnWeaponSustainedDischargeBegin_Defender( entity weapon )
-{
-	if ( !IsValid( weapon ) )
-		return 3
-	return weapon.GetWeaponSettingInt( eWeaponVar.ammo_per_shot )
 }
 
 void function OnWeaponReload_weapon_defender( entity weapon, int milestoneIndex )

@@ -3,6 +3,7 @@ global function Sh_Airdrops_Init
 #if SERVER
 global function AirdropSpawnThink
 global function AirdropForRound
+global function Airdrops_OnOpened
 global function RemoteOpenAirdrop
 global function AddCallback_OnAirdropOpened
 #endif
@@ -131,46 +132,26 @@ void function OnAirdropUse( entity dropPod, entity player, int useInputFlags )
 	if ( ( useInputFlags & USE_INPUT_DEFAULT ) == 0 )
 		return
 
-	#if SERVER
-		if ( dropPod.e.isBusy )
-			return
-
-		dropPod.Signal( "OpenDroppod" )
-		thread AirDropOpen( dropPod, player )
-	#else
-		dropPod.Signal( "OpenDroppod" )
-	#endif
+	dropPod.Signal( "OpenDroppod" )
 }
 
 #if SERVER
 void function RemoteOpenAirdrop( entity dropPod, entity player )
 {
-	if ( !IsValid( dropPod ) || dropPod.e.isBusy )
+	if ( !IsValid( dropPod ) )
 		return
 
 	dropPod.Signal( "OpenDroppod" )
-	thread AirDropOpen( dropPod, player )
+	DropPod_Open( dropPod, player )
 }
 
-void function AirDropOpen( entity ent, entity player )
+void function Airdrops_OnOpened( entity dropPod, entity player )
 {
-	ent.EndSignal( "OnDestroy" )
-
-	if ( ent.e.isBusy )
-		return
-
-	ent.e.isBusy = true
-	GradeFlagsSet( ent, eGradeFlags.IS_BUSY )
-
 	if ( IsValid( player ) )
-		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_OPENDROPPOD, ent, ent.GetOrigin(), player.GetTeam(), player )
+		TrackingVision_CreatePOI( eTrackingVisionNetworkedPOITypes.PLAYER_OPENDROPPOD, dropPod, dropPod.GetOrigin(), player.GetTeam(), player )
 
 	foreach ( callbackFunc in file.Callbacks_OnAirdropOpened )
-		callbackFunc( ent, player )
-
-	waitthread PlayAnim( ent, "droppod_loot_opening" )
-	if ( IsValid( ent ) )
-		thread PlayAnim( ent, "droppod_loot_open_idle" )
+		callbackFunc( dropPod, player )
 }
 
 void function AirdropForRound( vector position, vector angles, int round )

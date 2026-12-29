@@ -1,0 +1,681 @@
+global function Mixtape_Init
+global function Mixtape_AddLocation
+
+struct
+{
+	array<LocPair> spawns
+	array<string> order
+	array<vector> points
+	array<int> owners = [ 0, 0, 0 ]
+	array<float> progress = [ 0.0, 0.0, 0.0 ]
+	array<float> remainder = [ 0.0, 0.0 ]
+	table<entity, int> spawnChoice
+	table<entity, int> generation
+	table<entity, float> lastHit
+	table<entity, float> changeUntil
+	float started
+	int seed
+	int lockSide
+	float lockEnd
+	float nextBonus
+	int bonusPoint = -1
+	bool running
+} file
+
+void function Mixtape_AddLocation( LocationSettings location )
+{
+	if ( file.spawns.len() == 0 )
+		file.spawns = clone location.spawns
+}
+
+void function Mixtape_Init()
+{
+	AddCallback_OnClientConnected( MixConnect )
+	AddCallback_OnClientDisconnected( MixDisconnect )
+	AddCallback_OnPlayerKilled( MixKilled )
+	AddDamageCallback( "player", MixDamaged )
+	AddClientCommandCallback( "mix_select", MixSelect )
+	AddClientCommandCallback( "mix_spawn", MixSpawnChoice )
+	SkyhookBots_RegisterObjectiveProvider( MixObjective )
+	PrecacheParticleSystem( $"P_wpn_evo_upgrade" )
+	PrecacheParticleSystem( $"P_wpn_evo_upgrade_FP" )
+	if ( Mixtape_Mode() == MIX_CONTROL )
+	{
+		PrecacheParticleSystem( $"P_control_flare" )
+		PrecacheParticleSystem( $"P_ar_cylinder_radius_CP_1x1" )
+	}
+	thread MixMatch()
+}
+
+int function MixTeamCount()
+{
+	return Mixtape_Mode() == MIX_GUN_RUN ? 4 : 2
+}
+
+void function MixConnect( entity player )
+{
+	if ( player.GetTeam() == TEAM_SPECTATOR )
+		return
+	if ( player.IsBot() )
+		SkyhookBots_AssignLegendToBot( player, false )
+	int best = TEAM_IMC
+	int count = 100
+	for ( int i = TEAM_IMC; i < TEAM_IMC + MixTeamCount(); i++ )
+	{
+		array<entity> players = GetPlayerArrayOfTeam( i )
+		if ( players.contains( player ) )
+			players.fastremovebyvalue( player )
+		if ( players.len() < count )
+		{
+			count = players.len()
+			best = i
+		}
+	}
+	SetTeam( player, best )
+	array<int> used
+	foreach ( entity member in GetPlayerArrayOfTeam( best ) )
+		if ( member != player )
+			used.append( member.GetTeamMemberIndex() )
+	int index = 0
+	while ( used.contains( index ) )
+		index++
+	player.SetTeamMemberIndex( index )
+	file.spawnChoice[player] <- -1
+	file.generation[player] <- 0
+	file.lastHit[player] <- Time()
+	file.changeUntil[player] <- 0.0
+	player.SetPlayerNetInt( "mixKit", count % 5 )
+	player.SetPlayerNetInt( "mixLevel", 0 )
+	if ( file.running )
+		thread MixRespawn( player, 0.5 )
+}
+
+void function MixDisconnect( entity player )
+{
+	if ( !(player in file.generation) )
+		return
+	delete file.generation[player]
+	delete file.spawnChoice[player]
+	delete file.lastHit[player]
+	delete file.changeUntil[player]
+}
+
+bool function MixSelect( entity player, array<string> args )
+{
+	if ( !(player in file.generation) || Mixtape_Mode() == MIX_GUN_RUN || args.len() != 1 )
+		return false
+	int i = [ "0", "1", "2", "3", "4" ].find( args[0] )
+	if ( i < 0 )
+		return false
+	player.SetPlayerNetInt( "mixKit", i )
+	if ( file.running && IsAlive( player ) && Time() < file.changeUntil[player] )
+	{
+		MixEquip( player, false )
+		file.changeUntil[player] = 0.0
+	}
+	return true
+}
+
+bool function MixSpawnChoice( entity player, array<string> args )
+{
+	if ( Mixtape_Mode() != MIX_CONTROL || !(player in file.spawnChoice) || args.len() != 1 || IsAlive( player ) )
+		return false
+	int i = [ "-1", "0", "1", "2" ].find( args[0] ) - 1
+	if ( i < -1 || !Mixtape_CanSpawn( player.GetTeam() - TEAM_IMC + 1, i, file.owners ) )
+		return false
+	file.spawnChoice[player] = i
+	return true
+}
+
+// Some gold and crate names in the rotation have no dedicated loot row.
+array<string> function MixMods( string ref, string weaponClass )
+{
+	if ( weaponClass == MIX_KNIFE )
+		return []
+	array<string> valid = GetWeaponMods_Global( weaponClass )
+	array<string> mods
+	bool gold = ref == weaponClass + "_gold" || ref == weaponClass + "_crate"
+	string preset = ref
+	if ( gold && weaponClass.find( "mp_weapon_shotgun_pistol_" ) == 0 && GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+		preset = weaponClass
+	else if ( gold && !SURVIVAL_Loot_IsRefValid( preset ) )
+		preset = SURVIVAL_Loot_IsRefValid( weaponClass + "_gold" ) ? weaponClass + "_gold" : weaponClass + "_purpleset"
+	array<string> candidates
+	if ( SURVIVAL_Loot_IsRefValid( preset ) )
+		candidates = Arenas_GetResolvedWeaponSetMods( preset )
+	else
+	{
+		string tier = ref == weaponClass + "_blueset" ? "2" : "3"
+		candidates.append( "optic_cq_hcog_bruiser" )
+		if ( weaponClass == "mp_weapon_dragon_lmg" )
+			candidates.extend( [ "highcal_mag_l" + tier, "stock_tactical_l" + tier, "barrel_stabilizer_l" + tier ] )
+		else if ( weaponClass == "mp_weapon_doubletake" )
+			candidates.extend( [ "energy_mag_l" + tier, "stock_sniper_l" + tier ] )
+	}
+	if ( gold )
+		candidates.append( "gold" )
+	foreach ( string mod in candidates )
+	{
+		if ( gold && mod.find( "_mag_l3" ) >= 0 )
+		{
+			string upgrade = mod.slice( 0, mod.len() - 1 ) + "4"
+			if ( valid.contains( upgrade ) )
+				mod = upgrade
+		}
+		if ( valid.contains( mod ) && !mods.contains( mod ) )
+			mods.append( mod )
+	}
+	return mods
+}
+
+// The infinite reserve HUD still needs a real ammo source for native reloads.
+void function MixSupplyPool( entity player, int pool )
+{
+	const int RESERVE = 180
+	if ( pool >= 0 && player.AmmoPool_GetCount( pool ) < RESERVE / 2 )
+	{
+		if ( player.AmmoPool_GetCapacity() < RESERVE )
+			player.AmmoPool_SetCapacity( RESERVE )
+		player.AmmoPool_SetCount( pool, RESERVE )
+	}
+}
+
+void function MixSupplyReserve( entity player, entity weapon )
+{
+	if ( !IsValid( weapon ) || weapon.GetWeaponClassName() == MIX_KNIFE )
+		return
+
+	if ( weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+	{
+		MixSupplyPool( player, weapon.GetWeaponAmmoPoolType() )
+		if ( Car_IsWeapon( weapon ) )
+			MixSupplyPool( player, eAmmoPoolType[Car_GetAlternateAmmoRef( weapon )] )
+	}
+	else
+	{
+		int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
+		if ( reserve > 0 && weapon.GetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE ) < reserve )
+			weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
+	}
+}
+
+void function MixGive( entity player, int slot, string ref )
+{
+	string weaponClass = Mixtape_Base( ref )
+	array<string> mods = MixMods( ref, weaponClass )
+	entity previous = player.GetNormalWeapon( slot )
+	if ( IsValid( previous ) )
+		player.TakeNormalWeaponByIndexNow( slot )
+	entity weapon = player.GiveWeapon( weaponClass, slot, mods )
+	if ( IsValid( weapon ) && weaponClass != MIX_KNIFE )
+	{
+		InitEntityVars( weapon )
+		SetEntityVar( weapon, "weaponLockedSet", GetLockedSetFromName( ref ) )
+		if ( InfiniteAmmoEnabled() )
+			MixSupplyReserve( player, weapon )
+	}
+}
+
+void function MixEquip( entity player, bool fresh )
+{
+	int level = player.GetPlayerNetInt( "mixLevel" )
+	if ( Mixtape_Mode() == MIX_GUN_RUN )
+	{
+		if ( IsValid( player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) ) )
+			player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+		MixGive( player, WEAPON_INVENTORY_SLOT_PRIMARY_0, file.order[level] )
+	}
+	else
+	{
+		array<string> kit = Mixtape_Kit( Mixtape_Mode(), file.seed, player.GetPlayerNetInt( "mixKit" ) )
+		string suffix = level >= 400 ? "_gold" : level >= 200 ? "_purpleset" : "_blueset"
+		if ( GetCurrentPlaylistVarBool( "april_fools_weapons", false ) )
+			suffix = "_gold"
+		MixGive( player, WEAPON_INVENTORY_SLOT_PRIMARY_0, kit[0] + suffix )
+		MixGive( player, WEAPON_INVENTORY_SLOT_PRIMARY_1, kit[1] + suffix )
+		if ( fresh )
+			SURVIVAL_AddToPlayerInventory( player, kit[2], 1 )
+	}
+	player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+}
+
+vector ornull function MixFloor( vector target, entity player )
+{
+	TraceResults tr = TraceHull( target + <0,0,96>, target - <0,0,224>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+	if ( tr.startSolid || tr.fraction >= 1.0 || tr.surfaceNormal.z <= 0.7 || (IsValid( tr.hitEnt ) && tr.hitEnt.IsPlayer()) )
+		return null
+	return tr.endPos + <0,0,2>
+}
+
+bool function MixTryPlace( entity player, vector target, vector angles )
+{
+	vector ornull origin = MixFloor( target, player )
+	vector center = origin != null ? expect vector( origin ) : target
+
+	for ( int i = 0; i < 12; i++ )
+	{
+		vector dir = AnglesToForward( <0, RandomFloatRange( 0, 360 ), 0> )
+		vector ornull candidate = MixFloor( center + dir * RandomFloatRange( 48, 180 ), player )
+		if ( candidate == null )
+			continue
+		expect vector( candidate )
+		TraceResults path = TraceHull( center + <0,0,8>, candidate + <0,0,8>, <-16,-16,0>, <16,16,72>, player, TRACE_MASK_PLAYERSOLID, TRACE_COLLISION_GROUP_PLAYER )
+		if ( !path.startSolid && path.fraction == 1.0 )
+		{
+			origin = candidate
+			break
+		}
+	}
+	if ( origin == null )
+		return false
+	player.SetOrigin( expect vector( origin ) )
+	player.SetAngles( <0,angles.y,0> )
+	return true
+}
+
+void function MixPlace( entity player )
+{
+	int side = player.GetTeam() - TEAM_IMC + 1
+	if ( Mixtape_Mode() == MIX_CONTROL )
+	{
+		int index = GetMapName() == "mp_rr_aqueduct" && side == 2 ? 2 : side - 1
+		LocPair teamStart = file.spawns[index]
+		int choice = file.spawnChoice[player]
+		if ( choice >= 0 && choice < file.points.len() && Mixtape_CanSpawn( side, choice, file.owners ) )
+		{
+			if ( MixTryPlace( player, file.points[choice], teamStart.angles ) )
+				return
+		}
+		if ( !MixTryPlace( player, teamStart.origin, teamStart.angles ) )
+		{
+			int home = side == 1 ? 0 : 2
+			if ( home < file.points.len() && Mixtape_CanSpawn( side, home, file.owners ) )
+				MixTryPlace( player, file.points[home], teamStart.angles )
+		}
+		return
+	}
+
+	// Habitat has rated pilot spawns. Other rotation maps have empty spawn lumps.
+	entity point = FindSpawnPoint( player )
+	if ( IsValid( point ) && MixTryPlace( player, point.GetOrigin(), point.GetAngles() ) )
+		return
+
+	array<LocPair> remaining = clone file.spawns
+	array<entity> alive = GetPlayerArray_Alive()
+	while ( remaining.len() > 0 )
+	{
+		float best = -1.0
+		int index = 0
+		foreach ( i, spawn in remaining )
+		{
+			float distance = 100000.0
+			foreach ( entity other in alive )
+				if ( other.GetTeam() != player.GetTeam() )
+					distance = min( distance, Distance( spawn.origin, other.GetOrigin() ) )
+			distance += RandomFloatRange( 0, 128 )
+			if ( distance > best )
+			{
+				index = i
+				best = distance
+			}
+		}
+		LocPair start = remaining[index]
+		if ( MixTryPlace( player, start.origin, start.angles ) )
+			return
+		remaining.fastremove( index )
+	}
+}
+
+void function MixRespawn( entity player, float delay )
+{
+	player.EndSignal( "OnDestroy" )
+	file.generation[player]++
+	int id = file.generation[player]
+	player.SetPlayerNetTime( "mixRespawn", Time() + delay )
+	wait delay
+	if ( !file.running || !(player in file.generation) || id != file.generation[player] )
+		return
+	if ( player.IsObserver() )
+		player.StopObserverMode()
+	DecideRespawnPlayer( player, true )
+	if ( Mixtape_Mode() != MIX_GUN_RUN )
+		player.SetPlayerNetInt( "mixLevel", 0 )
+	int tier = Mixtape_Mode() == MIX_GUN_RUN ? 1 : 2
+	Inventory_SetPlayerEquipment( player, "armor_pickup_lv" + tier, "armor" )
+	Inventory_SetPlayerEquipment( player, "helmet_pickup_lv" + tier, "helmet" )
+	player.SetShieldHealth( player.GetShieldHealthMax() )
+	MixPlace( player )
+	MixEquip( player, true )
+	file.lastHit[player] = Time()
+	file.changeUntil[player] = Time() + 4.0
+	player.SetPlayerNetTime( "mixRespawn", 0.0 )
+	if ( player.IsInvulnerable() )
+		return
+	MakeInvincible( player )
+	wait 2.0
+	if ( player in file.generation && file.generation[player] == id )
+		ClearInvincible( player )
+}
+
+
+void function MixDamaged( entity player, var damageInfo )
+{
+	if ( player in file.lastHit && DamageInfo_GetDamage( damageInfo ) > 0 )
+	{
+		file.lastHit[player] = Time()
+		file.changeUntil[player] = 0.0
+	}
+}
+
+int function MixHigh( int team )
+{
+	int high = 0
+	foreach ( entity player in GetPlayerArrayOfTeam( team ) )
+		high = maxint( high, player.GetPlayerNetInt( "mixLevel" ) )
+	return high
+}
+
+void function MixWin( int team )
+{
+	if ( !file.running )
+		return
+	file.running = false
+	SetWinner( team )
+}
+
+void function MixRate( entity player, int value )
+{
+	int before = player.GetPlayerNetInt( "mixLevel" )
+	int after = minint( 400, before + value )
+	player.SetPlayerNetInt( "mixLevel", after )
+	if ( after / 200 != before / 200 && IsAlive( player ) )
+	{
+		MixEquip( player, false )
+		PlayFX( $"P_wpn_evo_upgrade", player.EyePosition() )
+	}
+}
+
+float function MixWaveDelay( float elapsed, float wave )
+{
+	return wave - (elapsed % wave)
+}
+
+void function MixKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( !file.running || !(victim in file.generation) )
+		return
+	int mode = Mixtape_Mode()
+	float delay = 4.0
+	if ( mode == MIX_CONTROL )
+		delay = MixWaveDelay( Time() - file.started, max( 1.0, GetCurrentPlaylistVarFloat( "control_respawn_wave_interval", 10.0 ) ) )
+	thread MixRespawn( victim, delay )
+	if ( !IsValid( attacker ) || !(attacker in file.generation) || victim.GetTeam() == attacker.GetTeam() )
+		return
+
+	attacker.SetPlayerNetInt( "kills", attacker.GetPlayerNetInt( "kills" ) + 1 )
+	int team = attacker.GetTeam()
+	if ( mode == MIX_CONTROL )
+	{
+		MixRate( attacker, 50 )
+		return
+	}
+	int score = GameRules_GetTeamScore( team ) + 1
+	if ( mode == MIX_GUN_RUN )
+	{
+		if ( DamageInfo_GetCustomDamageType( damageInfo ) & DF_MELEE )
+		{
+			victim.SetPlayerNetInt( "mixLevel", maxint( 0, victim.GetPlayerNetInt( "mixLevel" ) - 1 ) )
+			GameRules_SetTeamScore( victim.GetTeam(), MixHigh( victim.GetTeam() ) )
+			return
+		}
+		int level = attacker.GetPlayerNetInt( "mixLevel" )
+		int damageId = DamageInfo_GetDamageSourceIdentifier( damageInfo )
+		if ( !DamageSourceIDHasString( damageId ) )
+			return
+		string source = DamageSourceIDToString( damageId )
+		if ( source != Mixtape_Base( file.order[level] ) )
+			return
+		// A teammate at the knife cannot skip the winning throw for us.
+		score = level == 24 ? 25 : minint( 24, MixHigh( team ) + 1 )
+		if ( score < 25 )
+		{
+			attacker.SetPlayerNetInt( "mixLevel", score )
+			if ( IsAlive( attacker ) )
+				thread MixPromote( attacker, file.generation[attacker] )
+		}
+	}
+	GameRules_SetTeamScore( team, score )
+	if ( score >= Mixtape_Limit() )
+		MixWin( team )
+}
+
+void function MixPromote( entity player, int generation )
+{
+	player.EndSignal( "OnDestroy" )
+	WaitFrame()
+	if ( file.running && player in file.generation && file.generation[player] == generation && IsAlive( player ) )
+	{
+		MixEquip( player, false )
+		player.SetHealth( player.GetMaxHealth() )
+		player.SetShieldHealth( player.GetShieldHealthMax() )
+	}
+}
+
+BotModeObjective function MixObjective( entity bot )
+{
+	BotModeObjective obj
+	if ( !file.running || !IsAlive( bot ) )
+		return obj
+	float best = 100000.0
+	foreach ( i, point in file.points )
+	{
+		if ( file.owners[i] == bot.GetTeam() - TEAM_IMC + 1 )
+			continue
+		float distance = Distance( bot.GetOrigin(), point )
+		if ( distance < best )
+		{
+			obj.valid = true
+			obj.label = "Capture " + ["A", "B", "C"][i]
+			obj.targetPos = point
+			best = distance
+		}
+	}
+	if ( !obj.valid )
+	{
+		entity enemy = SkyhookBots_FindNearestEnemy( bot )
+		if ( IsValid( enemy ) )
+		{
+			obj.valid = true
+			obj.targetPos = enemy.GetOrigin()
+			obj.label = "Hunt"
+		}
+	}
+	return obj
+}
+
+void function MixEvent( int kind, int index, float remaining )
+{
+	foreach ( entity player in GetPlayerArray() )
+		if ( !player.IsBot() )
+			Remote_CallFunction_NonReplay( player, "ServerCallback_ControlEvent", kind, index, remaining )
+}
+
+// Positive progress belongs to IMC. A contested zone freezes, and crossing
+// zero neutralizes it before the attacking team can take ownership.
+float function MixProgress( float value, int a, int b, float stepSize )
+{
+	if ( a > 0 && b > 0 )
+		return value
+	if ( a > 0 )
+		return min( 100.0, value + stepSize * (1.0 + 0.25 * minint( a - 1, 3 )) )
+	if ( b > 0 )
+		return max( -100.0, value - stepSize * (1.0 + 0.25 * minint( b - 1, 3 )) )
+	return value
+}
+
+int function MixOwner( int previous, float value )
+{
+	if ( value >= 100.0 )
+		return 1
+	if ( value <= -100.0 )
+		return 2
+	if ( (previous == 1 && value > 0) || (previous == 2 && value < 0) )
+		return previous
+	return 0
+}
+
+void function MixControl( float dt )
+{
+	array<int> owned = [0, 0, 0]
+	float stepSize = 100.0 * dt / max( 1.0, GetCurrentPlaylistVarFloat( "control_capture_time", 10.0 ) )
+	foreach ( i, point in file.points )
+	{
+		array<entity> inside
+		array<int> counts = [ 0, 0, 0 ]
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			if ( !(player in file.generation) || Distance2D( player.GetOrigin(), point ) > MIX_RADIUS || fabs( player.GetOrigin().z - point.z ) > 168 )
+				continue
+			inside.append( player )
+			counts[player.GetTeam() - TEAM_IMC + 1]++
+		}
+		int old = file.owners[i]
+		file.progress[i] = MixProgress( file.progress[i], counts[1], counts[2], stepSize )
+		int side = MixOwner( old, file.progress[i] )
+		file.owners[i] = side
+		owned[side]++
+		if ( side != old && side != 0 )
+		{
+			foreach ( entity player in inside )
+				MixRate( player, 100 )
+			if ( file.bonusPoint == i )
+			{
+				file.remainder[side - 1] += 100.0
+				file.bonusPoint = -1
+				MixEvent( 0, i, 0.0 )
+			}
+		}
+		foreach ( entity player in GetPlayerArray() )
+			if ( !player.IsBot() )
+				Remote_CallFunction_NonReplay( player, "ServerCallback_ControlPoint", i, point, side, int( file.progress[i] + 100 ), minint( 9, counts[1] ), minint( 9, counts[2] ) )
+	}
+
+	int lock = owned[1] == 3 ? 1 : owned[2] == 3 ? 2 : 0
+	if ( lock != file.lockSide )
+	{
+		file.lockSide = lock
+		file.lockEnd = Time() + clamp( GetCurrentPlaylistVarFloat( "control_lockout_time", 90.0 ), 1.0, 180.0 )
+		MixEvent( lock, 0, lock == 0 ? 0.0 : file.lockEnd - Time() )
+	}
+	if ( lock != 0 && Time() >= file.lockEnd )
+	{
+		MixWin( TEAM_IMC + lock - 1 )
+		return
+	}
+	if ( Time() >= file.nextBonus && lock == 0 )
+	{
+		file.bonusPoint = RandomInt( 3 )
+		file.nextBonus = Time() + 180.0
+		MixEvent( 3, file.bonusPoint, 180.0 )
+	}
+	for ( int i = 0; i < 2; i++ )
+	{
+		file.remainder[i] += owned[i+1] * dt * 0.5
+		int value = int( file.remainder[i] )
+		file.remainder[i] -= float( value )
+		int team = TEAM_IMC + i
+		int score = minint( Mixtape_Limit(), GameRules_GetTeamScore( team ) + value )
+		GameRules_SetTeamScore( team, score )
+		if ( score >= Mixtape_Limit() )
+			MixWin( team )
+	}
+}
+
+void function MixMatch()
+{
+	WaitForGameState( eGameState.Playing )
+	array<ArenaDuelsLocation> sites = ArenaDuels_GetLocations()
+	if ( Mixtape_Mode() == MIX_CONTROL )
+	{
+		// Validated floor coordinates shared with the arena locations.
+		switch ( GetMapName() )
+		{
+			case "mp_rr_arena_phase_runner":
+				file.points = [ sites[0].second, sites[2].second, sites[3].second ]
+				break
+			case "mp_rr_aqueduct":
+				file.points = [ sites[4].first, sites[0].second, sites[3].first ]
+				break
+			case "mp_rr_arena_composite":
+				file.points = [ sites[3].second, sites[2].first, sites[4].second ]
+				break
+		}
+	}
+	else
+	{
+		foreach ( site in sites )
+		{
+			file.spawns.append( NewLocPair( site.first, VectorToAngles( site.second - site.first ) ) )
+			file.spawns.append( NewLocPair( site.second, VectorToAngles( site.first - site.second ) ) )
+		}
+	}
+	file.seed = RandomInt( 900 )
+	file.order = Mixtape_GunOrder( file.seed )
+	file.started = Time()
+	file.nextBonus = Time() + 120.0
+	float end = Time() + 60.0 * GetCurrentPlaylistVarFloat( "timelimit", 15.0 )
+	SetGlobalNetTime( "mixEndTime", end )
+	SetGlobalNetInt( "mixRotation", file.seed )
+	for ( int i = 0; i < MixTeamCount(); i++ )
+		GameRules_SetTeamScore( TEAM_IMC + i, 0 )
+	file.running = true
+	foreach ( entity player in GetPlayerArray() )
+		if ( player in file.generation )
+			thread MixRespawn( player, 0.25 )
+
+	bool infiniteAmmo = InfiniteAmmoEnabled()
+	float last = Time()
+	while ( file.running && GetGameState() == eGameState.Playing )
+	{
+		wait 0.25
+		float now = Time()
+		if ( !file.running || GetGameState() != eGameState.Playing )
+			break
+		foreach ( entity player in GetPlayerArray_Alive() )
+		{
+			if ( infiniteAmmo && player in file.generation )
+			{
+				MixSupplyReserve( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) )
+				MixSupplyReserve( player, player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
+			}
+			if ( !(player in file.lastHit) || now - file.lastHit[player] < 5.0 )
+				continue
+			if ( player.GetHealth() < player.GetMaxHealth() )
+				player.SetHealth( minint( player.GetMaxHealth(), player.GetHealth() + 5 ) )
+			if ( player.GetShieldHealth() < player.GetShieldHealthMax() )
+				player.SetShieldHealth( minint( player.GetShieldHealthMax(), player.GetShieldHealth() + 5 ) )
+		}
+		if ( Mixtape_Mode() == MIX_CONTROL )
+			MixControl( now - last )
+		last = now
+		if ( now >= end )
+		{
+			int high = -1
+			int winner = TEAM_UNASSIGNED
+			for ( int i = 0; i < MixTeamCount(); i++ )
+			{
+				int score = GameRules_GetTeamScore( TEAM_IMC + i )
+				if ( score == high )
+					winner = TEAM_UNASSIGNED
+				else if ( score > high )
+				{
+					high = score
+					winner = TEAM_IMC + i
+				}
+			}
+			if ( winner != TEAM_UNASSIGNED )
+				MixWin( winner )
+		}
+	}
+	file.running = false
+}

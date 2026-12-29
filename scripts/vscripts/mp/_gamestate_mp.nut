@@ -44,6 +44,7 @@ struct
 		[ TEAM_IMC ] = false
 	}
 
+	float shotPropulsion
 	float timeLimitOverride = -1.0
 	float customWinnerDeterminedLength = -1.0
 	float customResolutionDuration = -1.0
@@ -85,11 +86,55 @@ void function SetGameState( int newState )
 
 	Signal( svGlobal.levelEnt, "GameStateChanged", { newState = newState } )
 
+	if ( newState == eGameState.Playing )
+	{
+		float gravity = GetCurrentPlaylistVarFloat( "sv_gravity", 0.0 )
+		if ( gravity > 0.0 )
+			thread RunPlaylistGravity( gravity )
+	}
+
 	// Added via AddCallback_GameStateEnter
 	foreach ( callbackFunc in svGlobal.gameStateEnterCallbacks[ newState ] )
 	{
 		callbackFunc()
 	}
+}
+
+// Only playlists that opt in own gravity for the duration of play.
+void function RunPlaylistGravity( float startGravity )
+{
+	EndSignal( svGlobal.levelEnt, "GameStateChanged" )
+	EndSignal( svGlobal.levelEnt, "OnDestroy" )
+
+	float previous = GetConVarFloat( "sv_gravity" )
+	OnThreadEnd(
+		void function() : ( previous )
+		{
+			SetConVarFloat( "sv_gravity", previous )
+		}
+	)
+
+	float endGravity = GetCurrentPlaylistVarFloat( "sv_gravity_end", startGravity )
+	float duration = GetCurrentPlaylistVarFloat( "sv_gravity_seconds", 0.0 )
+	float startTime = Time()
+	float applied = startGravity
+	SetConVarFloat( "sv_gravity", applied )
+
+	if ( duration > 0.0 && endGravity > 0.0 && startGravity != endGravity )
+	{
+		while ( Time() - startTime < duration )
+		{
+			wait 1.0
+			// Respect a live console change or the host's gravity slider.
+			if ( fabs( GetConVarFloat( "sv_gravity" ) - applied ) > 0.01 )
+				break
+
+			applied = GraphCapped( Time() - startTime, 0.0, duration, startGravity, endGravity )
+			SetConVarFloat( "sv_gravity", applied )
+		}
+	}
+
+	WaitForever()
 }
 
 void function WaittillGameStateOrHigher( int state )
@@ -105,6 +150,49 @@ void function WaittillGameStateOrHigher( int state )
 void function GameState_EntitiesDidLoad()
 {
 	SetGlobalNetInt( "gameState", GetGameState() )
+
+	AddCallback_OnPlayerRespawned( ApplyPlayerGravity )
+	thread WatchPlayerGravity()
+
+	file.shotPropulsion = GetCurrentPlaylistVarFloat( "shot_propulsion", 0.0 )
+	if ( file.shotPropulsion > 0.0 )
+		AddCallback_OnWeaponAttack( ApplyShotPropulsion )
+}
+
+void function ApplyPlayerGravity( entity player )
+{
+	// Entity gravity is a multiplier. Zero selects the engine default.
+	float gravity = GetConVarFloat( "sv_gravity" )
+	player.kv.gravity = gravity == 0.0 ? 0.000001 : gravity / WORLD_GRAVITY
+}
+
+void function WatchPlayerGravity()
+{
+	EndSignal( svGlobal.levelEnt, "OnDestroy" )
+	float previous = WORLD_GRAVITY
+	while ( true )
+	{
+		float gravity = GetConVarFloat( "sv_gravity" )
+		if ( gravity != previous )
+		{
+			foreach ( entity player in GetPlayerArray_Alive() )
+				ApplyPlayerGravity( player )
+			previous = gravity
+		}
+		wait 0.1
+	}
+}
+
+void function ApplyShotPropulsion( entity player, entity weapon, string weaponName, int ammoUsed, vector origin, vector dir )
+{
+	if ( GetGameState() != eGameState.Playing || !IsAlive( player ) || !player.IsPlayer() || !IsValid( weapon ) )
+		return
+	if ( ammoUsed <= 0 || weapon.IsTossWeapon() )
+		return
+	if ( weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) && weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
+		return
+
+	player.SetVelocity( player.GetVelocity() - Normalize( dir ) * file.shotPropulsion )
 }
 
 void function SetSwitchSidesBased( bool state )

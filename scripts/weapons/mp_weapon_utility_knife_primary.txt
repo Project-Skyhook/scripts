@@ -1,0 +1,16 @@
+#base "mp_weapon_melee_survival.txt"
+
+WeaponData
+{
+	"printname"										"#melee_skin_utility_knife_NAME"
+	"shortprintname"								"#melee_skin_utility_knife_NAME"
+	"description"									"#melee_skin_utility_knife_NAME"
+	"longdesc"										"#melee_skin_utility_knife_NAME"
+	"viewmodel"										"mdl/weapons/utility_knife/ptpov_utility_knife.rmdl"
+	"playermodel"									"mdl/weapons/utility_knife/w_utility_knife.rmdl"
+	"is_heirloom"									"1"
+	"dof_nearDepthStart"							"0.5"
+	"dof_nearDepthEnd"								"6.4"
+	"deployfirst_time"								"2.0"
+	"activitymodifier3P"							"kunai"
+}

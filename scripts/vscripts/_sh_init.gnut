@@ -2,6 +2,13 @@ global function SV_CL_Shared_Init
 
 void function SV_CL_Shared_Init()
 {
+	// Runs before anything else, so mods can register damage sources, maps, loot
+	// and characters before networking and the shared systems read them.
+	Arenas_RegisterDamageSources()
+	Melee_RegisterDamageSources()
+	ModSystem_RunPreInitCallbacks()
+	LockDamageSourceRegistry()
+
 #if SERVER
 	SvDemo_ConsistencyCheckString( "SV_CL_Shared_Init()" )
 #endif
@@ -86,6 +93,9 @@ void function SV_CL_Init()
 	ShEHI_LevelInit_End()
 	MpWeaponFragDrone_Init()
 	MpWeaponSentinel_Init()
+	#if CLIENT
+		MpWeaponBow_Init()
+	#endif
 	ClientSidePickups_Init()
 	GrappleWeaponInit()
 	ShInfoCords_Init()
@@ -124,6 +134,9 @@ void function SV_CL_Init()
 	ShBattlePass_LevelInit()
 	ShSceneCapture_LevelInit()
 	ShCommsMenu_Init()
+	Crafting_Init()
+	ShPassiveUpgradeCore_Init()
+	UpgradeCoreEffects_Init()
 	SPDialogueInit()
 	MeleeShared_Init()
 	MeleeSyncedShared_Init()
@@ -162,6 +175,10 @@ void function SV_CL_Init()
 	ShChargePylons_Init()
 	InitHatchBunkers()
 	ShCarePackage_Init()
+	GadgetSlot_Init()
+	CopycatKit_Init()
+	MobileRespawnBeacon_Init()
+	RedeployBalloon_Init()
 	ShWeaponInspect_Init()
 	Consumable_Init()
 
@@ -198,6 +215,9 @@ void function SV_CL_Init()
 	Dev_RemoteFunctions_Init()
 	#endif
 
+	Arenas_Init()
+
+	ModSystem_RunCallbacks()//MOD SYSTEM CALLBACK
 	RemoteFunctions_Init_Finish()
 }
 
@@ -294,6 +314,7 @@ void function Server_Init()
 	PassiveGasGear_Init()
 	PassiveMedic_Init()
 	PassiveAdrenaline_Init()
+	Legends_InitPassives()
 	Bombardment_Init()
 	ThreatDetection_Init()
 	Staging_Area_Init()
@@ -357,6 +378,7 @@ void function Client_Init()
 	ClSuicideSpectres_Init()
 	CinematicIntroScreen_Init()
 	ClWeaponStatus_Init()
+	LaserSightInit()
 	ClScreenfade_Init()
 	ClIndicatorsHud_Init()
 	ClHealthHud_Init()
@@ -399,6 +421,7 @@ void function Client_Init()
 	ClRadialMenu_Init()
 	CLTrackingVision_Init()
 	CLPassiveAdrenaline_Init()
+	Legends_InitPassives()
 	ClJumpPad_Init()
 	CLChroma_Init()
 }
@@ -480,7 +503,6 @@ void function Shared_Lobby_Init()
 		Client_Lobby_Init()
 	#endif
 
-	Sh_LobbyVM_Init()
 
 	RemoteFunctions_Init_Finish()
 }
@@ -488,7 +510,6 @@ void function Shared_Lobby_Init()
 #if SERVER
 void function Server_Lobby_Init()
 {
-	_LobbyVM_Init()
 	UIVars_Init()
 	MenuCallbacks_Init()
 	Lobby_Init()
@@ -510,6 +531,5 @@ void function Client_Lobby_Init()
 	ShPassPanel_LevelInit()
 	ClLoadscreensInit()
 	ClImagePakLoadInit()
-	Cl_LobbyVM_Init()
 }
 #endif // CLIENT

@@ -1,6 +1,7 @@
 global const int INT_MIN = (1<<31)
 global const int INT_MAX = (1<<31) - 1
 global const float FLT_MAX = 3.40282e+38
+global const float WORLD_GRAVITY = 750.0
 
 global const void IN_SET = null
 global typedef IntSet table<int, void>
@@ -95,6 +96,7 @@ global const HAS_MISSIONINFO_SYSTEM     = false
 global const MENUFALL                   = "menufall"
 global const TEAM_DEATHMATCH            = "tdm"
 global const SURVIVAL                   = "survival"
+global const SURVIVAL_ARENAS            = "survival_arenas"
 global const FREELANCE                  = "freelance"
 global const CUSTOM_TDM                 = "custom_tdm"
 global const CUSTOM_CTF                 = "custom_ctf"
@@ -529,14 +531,17 @@ global enum eFlyerPathScale
 	x1000
 }
 
+// The interface layouts depend on these numbers
 global enum eRespawnStatus
 {
 	NONE,
 	WAITING_FOR_PICKUP,
 	WAITING_FOR_DELIVERY,
 	WAITING_FOR_DROPPOD,
+	WAITING_FOR_RESPAWN,
 	PICKUP_DESTROYED,
-	SQUAD_ELIMINATED
+	PLAYER_ELIMINATED,
+	SQUAD_ELIMINATED,
 	_COUNT,
 }
 
@@ -1286,7 +1291,8 @@ global enum ePresentationType
 	BATTLE_PASS,
 	BATTLE_PASS_3,
 	COLLECTION_EVENT,
-	
+	CHARACTER_SIDE,
+
 	COUNT
 }
 
@@ -2068,10 +2074,61 @@ global enum eCommsAction
 	FLAVOR_EQUIPMENT_BACKPACK_3,
 	FLAVOR_EQUIPMENT_BACKPACK_4,
 
+	PING_LOOT_RESPAWN_MOBILE,
+	PING_LOOT_REDEPLOY_BALLOON,
+	PING_ITEM_COPYCAT_KIT,
+	INVENTORY_NEED_GADGET,
+
+	// Sniper ammo
+	PING_WEAPON_SENTINEL,
+	PING_AMMO_SNIPER,
+	PING_ATTACHMENT_MAG_SNIPER_1,
+	PING_ATTACHMENT_MAG_SNIPER_2,
+	PING_ATTACHMENT_MAG_SNIPER_3,
+	PING_ATTACHMENT_MAG_SNIPER_4,
+	INVENTORY_NEED_AMMO_SNIPER,
+	INVENTORY_NEED_ATTACHMENT_MAG_SNIPER,
+
+	// Legends added after Season 3
+	PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE,
+	PING_ENEMY_MARKED_BY_DATAKNIFE,
+	PING_DEATHBOX_MARKED_BY_DATAKNIFE,
+	SPAWN_BREACH,
+	PING_ENEMY_TETHERED,
+	PING_MAGGIE_WRECKING_BALL,
+	ABILITY_BLACK_MARKET_NEUTRAL,
+	PING_ABILITY_ECHO_LOCATOR,
+	HEARTBEAT_SENSOR_DETECT_ENEMY,
+	HEARTBEAT_SENSOR_NO_ENEMY,
+
 	QUIP,
+
+	PING_ATTACHMENT_LASER_SIGHT_1,
+	PING_ATTACHMENT_LASER_SIGHT_2,
+	PING_ATTACHMENT_LASER_SIGHT_3,
+	INVENTORY_NEED_ATTACHMENT_LASERSIGHT_SMG,
+	INVENTORY_NEED_ATTACHMENT_LASERSIGHT_PISTOL,
+	FLAVOR_ATTACHMENT_LASER_SIGHT_1,
+	FLAVOR_ATTACHMENT_LASER_SIGHT_2,
+	FLAVOR_ATTACHMENT_LASER_SIGHT_3,
+	INVENTORY_NEED_THERMITE,
+	PING_XP_LEVEL_UP_ABILITY,
+	PING_HAS_UPGRADE_0,
+	PING_HAS_UPGRADE_1,
+	PING_HAS_UPGRADE_2,
+	PING_HAS_UPGRADE_3,
+	PING_REPLICATOR,
+	PING_EVAC_TOWER,
+	PING_GRAVITY_CANNON,
+	PING_CHARGE_TOWER,
 
 	_count
 }
+
+global const float METERS_TO_INCHES = 39.3701
+
+// The engine names the first normal weapon slots, this one holds the survival item.
+global const int WEAPON_INVENTORY_SLOT_GADGET            = 6
 
 global const string BUBBLE_SHIELD_SCRIPTNAME            = "bubble_shield"
 global const string CARE_PACKAGE_SCRIPTNAME             = "care_package"
@@ -2104,6 +2161,7 @@ global enum eTooltipStyle
 	BUTTON_PROMPT,
 	ACCESSIBLE,
 	CURRENCY,
+	ARENAS_SHOP_WEAPON,
 }
 
 global struct LootTooltipData
@@ -2217,10 +2275,10 @@ global const asset LOOT_PICKUP_HINT_COMPACT_RUI		= $"ui/loot_pickup_hint_compact
 global const asset WEAPON_PICKUP_HINT_DEFAULT_RUI	= $"ui/loot_pickup_hint_weapon.rpak"
 global const asset WEAPON_PICKUP_HINT_COMPACT_RUI	= $"ui/loot_pickup_hint_weapon_compact.rpak"
 
-global const int SURVIVAL_BACKPACK_LIMIT = 8
-global const int SURVIVAL_BACKPACK_LIMIT_SMALL = 10
-global const int SURVIVAL_BACKPACK_LIMIT_MEDIUM = 12
-global const int SURVIVAL_BACKPACK_LIMIT_MAX = 14
+global const int SURVIVAL_BACKPACK_LIMIT = 10
+global const int SURVIVAL_BACKPACK_LIMIT_SMALL = 12
+global const int SURVIVAL_BACKPACK_LIMIT_MEDIUM = 14
+global const int SURVIVAL_BACKPACK_LIMIT_MAX = 16
 
 global const int DEBUG_BULLET_DROP = 0
 
@@ -2237,6 +2295,7 @@ global enum eQuality
 	EPIC,
 	LEGENDARY,
 	HEIRLOOM,
+	CUSTOM,
 	_COUNT,
 }
 
@@ -2255,13 +2314,17 @@ global const vector AMMO_ENERGY_COLOR 		= <132, 160, 61> / 255.0
 global const vector AMMO_SMALL_COLOR 		= <180, 123, 68> / 255.0
 global const vector AMMO_LARGE_COLOR 		= <84, 155, 131> / 255.0
 
+global const vector AMMO_SNIPER_COLOR 		= <75, 62, 156> / 255.0
+
 global const vector AMMO_LEGENDARY_COLOR 	= <255, 215, 30> / 255.0
+global const vector AMMO_HEIRLOOM_COLOR 	= <216, 0, 73> / 255.0
 
 global const table<string, vector> ammoColors = {
 	bullet = AMMO_SMALL_COLOR
 	special = AMMO_ENERGY_COLOR
 	shotgun = AMMO_SHOTGUN_COLOR
 	highcal = AMMO_LARGE_COLOR
+	sniper = AMMO_SNIPER_COLOR
 }
 
 global struct BurnDamageSettings
@@ -2375,3 +2438,18 @@ global const FULLMAP_RUI_DRAW_LAYER	= RUI_DRAW_POSTEFFECTS
 // that are defined in code and are referenced by preprocessor defines above the
 // "don't put anything referenced by preprocessor defines after this block" block
 // ===============================================================================
+
+#if SERVER || CLIENT
+global struct DeployableCollisionParams
+{
+	vector pos
+	vector normal
+	entity hitEnt
+	int    hitBox
+	bool   isCritical
+	int    deployableFlags
+	bool   highDetailTrace
+	bool   ignoreHullSize
+	float  traceLength = 16.0
+}
+#endif

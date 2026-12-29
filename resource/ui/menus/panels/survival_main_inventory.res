@@ -2,15 +2,80 @@ Resource/UI/menus/panels/survival_main_inventory.res
 {
     PanelFrame
     {
-		ControlName				ImagePanel
-		wide					f0
-		tall					f0
-		visible				    0
-        scaleImage				1
-        image					"vgui/HUD/white"
-        drawColor				"255 255 255 15"
+        ControlName             Label
+        xpos                    0
+        ypos                    0
+        wide                    %100
+        tall                    %100
+        labelText               ""
+        visible                 1
+        enabled                 0
+    }
 
-        proportionalToParent    1
+    SlingDecorations
+    {
+        ControlName             RuiPanel
+        rui                     "ui/survival_equipment_button_wide_sling_decoration.rpak"
+        wide                    260
+        tall                    130
+        xpos                    0
+        ypos                    0
+        zpos                    19
+        visible                 0
+        enabled                 0
+        pin_to_sibling          SlingWeapon
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    SlingWeapon
+    {
+        ControlName             RuiButton
+        scriptID                "sling_weapon"
+        InheritProperties       SurvivalWeaponButtonWide
+        visible                 0
+        rightClickEvents        1
+        wide                    260
+        tall                    130
+        xpos                    -110
+        ypos                    10
+        zpos                    20
+        navUp                   MainWeapon0
+        navDown                 GridButton0x0
+        pin_to_sibling          MainWeapon0
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   BOTTOM_RIGHT
+    }
+
+    PlayerUpgradeInfo
+    {
+        ControlName             CNestedPanel
+        xpos                    0
+        ypos                    274
+        wide                    468
+        tall                    488
+        zpos                    15
+        visible                 0
+        pin_to_sibling          PlayerInfo
+        pin_corner_to_sibling   BOTTOM_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+        controlSettingsFile     "Resource/UI/menus/panels/survival_upgrade_tree.res"
+    }
+
+    ArmorLevel
+    {
+        ControlName             CNestedPanel
+        xpos                    28
+        ypos                    16
+        wide                    375
+        tall                    132
+        zpos                    0
+        visible                 0
+        enabled                 0
+        pin_to_sibling          Armor
+        pin_corner_to_sibling   TOP_RIGHT
+        pin_to_sibling_corner   TOP_RIGHT
+        controlSettingsFile     "Resource/UI/menus/panels/survival_armor_level.res"
     }
 
     Helmet
@@ -76,8 +141,8 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         rightClickEvents        1
 
-        xpos                    8
-        ypos                    25
+        xpos                    80
+        ypos                    35
 
         navUp                   GridButton1x3
         navLeft                 Armor
@@ -106,8 +171,33 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
         navUp                   GridButton1x4
         navLeft                 IncapShield
+        navRight                GadgetSlot
 
         pin_to_sibling          IncapShield
+        pin_corner_to_sibling   LEFT
+        pin_to_sibling_corner   RIGHT
+    }
+
+    GadgetSlot
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalEquipmentButton
+
+        classname               "SurvivalEquipment"
+        scriptID                "gadgetslot"
+
+        wide                    94
+        tall                    120
+
+        rightClickEvents        1
+
+        xpos                    100
+        ypos                    0
+
+        navUp                   GridButton1x5
+        navLeft                 BackPack
+
+        pin_to_sibling          BackPack
         pin_corner_to_sibling   LEFT
         pin_to_sibling_corner   RIGHT
     }
@@ -124,18 +214,37 @@ Resource/UI/menus/panels/survival_main_inventory.res
         scriptID                "main_weapon0"
 
         navUp                   MainWeapon0_Barrel
-        navDown                 GridButton0x0
+        navDown                 SlingWeapon
         navRight                MainWeapon1
 
         rightClickEvents        1
 
-        xpos                    -40
-        ypos                    -80
+        xpos                    100
+        ypos                    120
         zpos                    1
 
-        pin_to_sibling          PanelFrame
-        pin_corner_to_sibling   BOTTOM_RIGHT
-        pin_to_sibling_corner   CENTER
+        pin_to_sibling          BackpackGrid
+        pin_corner_to_sibling   BOTTOM_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
+    MainWeaponChargeUp0
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalAttachmentButton
+        rui                     "ui/survival_weapon_chargeup_ping_button.rpak"
+        scriptID                "main_weapon0"
+        wide                    84
+        tall                    84
+        xpos                    -12
+        ypos                    -40
+        zpos                    3
+        visible                 0
+        cursorPriority          1
+        navDown                 MainWeapon0
+        pin_to_sibling          MainWeapon0
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
     }
 
     MainWeaponReskin0
@@ -320,16 +429,34 @@ Resource/UI/menus/panels/survival_main_inventory.res
         rightClickEvents        1
 
         navUp                   MainWeapon1_Barrel
-        navDown                 GridButton0x0
+        navDown                 SlingWeapon
         navLeft                 MainWeapon0
 
         xpos                    40
-        ypos                    -80
         zpos                    1
 
-        pin_to_sibling          PanelFrame
-        pin_corner_to_sibling   BOTTOM_LEFT
-        pin_to_sibling_corner   CENTER
+        pin_to_sibling          MainWeapon0
+        pin_corner_to_sibling   LEFT
+        pin_to_sibling_corner   RIGHT
+    }
+
+    MainWeaponChargeUp1
+    {
+        ControlName             RuiButton
+        InheritProperties       SurvivalAttachmentButton
+        rui                     "ui/survival_weapon_chargeup_ping_button.rpak"
+        scriptID                "main_weapon1"
+        wide                    84
+        tall                    84
+        xpos                    -12
+        ypos                    -40
+        zpos                    3
+        visible                 0
+        cursorPriority          1
+        navDown                 MainWeapon1
+        pin_to_sibling          MainWeapon1
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
     }
 
     MainWeaponReskin1
@@ -490,14 +617,14 @@ Resource/UI/menus/panels/survival_main_inventory.res
 	BackpackGrid
 	{
 		ControlName				CNestedPanel
-        wide					900
+        wide					800
 		tall					220
 		visible					1
 		enabled                 1
 		tabPosition				1
 		controlSettingsFile		"Resource/UI/menus/panels/survival_quick_inventory_grid.res"
 
-        xpos                    0
+        xpos                    200
         ypos                    50
         zpos                    2
 
@@ -520,7 +647,7 @@ Resource/UI/menus/panels/survival_main_inventory.res
         xpos                    500
         ypos                    -50
 
-        pin_to_sibling          Backpack
+        pin_to_sibling          BackPack
         pin_corner_to_sibling   BOTTOM_LEFT
         pin_to_sibling_corner   BOTTOM_RIGHT
     }
@@ -547,8 +674,8 @@ Resource/UI/menus/panels/survival_main_inventory.res
     {
         ControlName             RuiButton
 
-        wide					720
-		tall					220
+        wide					840
+		tall					230
 
         classname               "DropSlot"
         scriptID                "inventory"
@@ -722,6 +849,24 @@ Resource/UI/menus/panels/survival_main_inventory.res
         pin_to_sibling_corner   TOP_LEFT
     }
 
+    MouseDropSlingWeapon
+    {
+        ControlName             RuiButton
+        wide                    260
+        tall                    130
+        classname               "DropSlot"
+        scriptID                "sling_weapon"
+        rui                     "ui/inventory_drop_slot.rpak"
+        xpos                    6
+        ypos                    6
+        zpos                    100
+        visible                 0
+        enabled                 0
+        pin_to_sibling          SlingWeapon
+        pin_corner_to_sibling   TOP_LEFT
+        pin_to_sibling_corner   TOP_LEFT
+    }
+
     MouseDropGroundLeft
     {
         ControlName             RuiButton
@@ -773,8 +918,8 @@ Resource/UI/menus/panels/survival_main_inventory.res
     PlayerInfo
     {
 	    ControlName				RuiPanel
-        ypos                    28
-        xpos                    100
+        ypos                    60
+        xpos                    150
         wide					468
         tall					91
         visible					1
@@ -794,7 +939,28 @@ Resource/UI/menus/panels/survival_main_inventory.res
 
 	    scriptID                1
 
-        ypos                    50
+        ypos                    40
+        xpos                    0
+        wide					440
+        tall					50
+        visible					1
+        enabled 				1
+        scaleImage				1
+        rui                     "ui/unitframe_survival_inventory.rpak"
+        zpos                    20
+
+        pin_to_sibling			TeammateInfo0
+        pin_corner_to_sibling	BOTTOM_LEFT
+        pin_to_sibling_corner	TOP_LEFT
+    }
+
+    TeammateInfo0
+    {
+	    ControlName				RuiPanel
+
+	    scriptID                0
+
+        ypos                    90
         xpos                    0
         wide					440
         tall					50
@@ -809,33 +975,12 @@ Resource/UI/menus/panels/survival_main_inventory.res
         pin_to_sibling_corner	TOP_LEFT
     }
 
-    TeammateInfo0
-    {
-	    ControlName				RuiPanel
-
-	    scriptID                0
-
-        ypos                    10
-        xpos                    0
-        wide					440
-        tall					50
-        visible					1
-        enabled 				1
-        scaleImage				1
-        rui                     "ui/unitframe_survival_inventory.rpak"
-        zpos                    20
-
-        pin_to_sibling			TeammateInfo1
-        pin_corner_to_sibling	BOTTOM_LEFT
-        pin_to_sibling_corner	TOP_LEFT
-    }
-
     PlayerUltimate
     {
 	    ControlName				RuiPanel
 
-        ypos                    17
-        xpos                    80
+        ypos                    25
+        xpos                    100
         wide					130
         tall					109
         visible					1

@@ -1,0 +1,5 @@
+When: "SERVER || CLIENT"
+Scripts:
+[
+	mp/levels/mp_rr_tropic_island.nut
+]

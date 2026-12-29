@@ -19,6 +19,8 @@ struct {
 
 void function Cl_CustomTDM_Init()
 {
+    if ( Mixtape_Mode() != 0 )
+        Mixtape_InitClient()
 }
 
 void function Cl_RegisterLocation(LocationSettings locationSettings)

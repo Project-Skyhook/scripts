@@ -21,6 +21,8 @@ global function CryptoDrone_OnPlayerTeamChanged
 
 #if SERVER
 global function GetPlayerCamera
+global function CryptoDrone_GetRangeScale
+global function CryptoDrone_GiveExplosionSpeedBoost
 
 
 
@@ -67,6 +69,10 @@ const string DRONE_RECALL_3P = "Char_11_TacticalA_A"
 const string DRONE_RECALL_CRYPTO_3P = "Char_11_TacticalA_A"
 
 global const float NEUROLINK_RANGE = 1181.1
+const float UPGRADE_DRONE_RANGE_SCALE = 1.25
+const float UPGRADE_DRONE_SCAN_LINGER_TIME = 1.5
+const float UPGRADE_DRONE_SPEED_BOOST = 0.15
+const float UPGRADE_DRONE_SPEED_BOOST_TIME = 5.0
 global const float MAX_FLIGHT_RANGE = 7913 //
 const float WARNING_RANGE = 5906 //
 const float DEPLOYABLE_CAMERA_THROW_POWER = 25.0
@@ -126,7 +132,7 @@ void function MpAbilityCryptoDrone_Init()
 	AddCreateCallback( "player_vehicle", CryptoDrone_OnPropScriptCreated )
 	AddDestroyCallback( "player_vehicle", CryptoDrone_OnPropScriptDestroyed )
 	AddCallback_OnPlayerChangedTeam( CryptoDrone_OnPlayerTeamChanged )
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", AttemptDroneRecall )
+	AddConCommandCallback( "+scriptCommand5", AttemptDroneRecall )
 	AddCallback_OnWeaponStatusUpdate( CryptoDrone_WeaponStatusCheck )
 	AddCallback_OnPlayerLifeStateChanged( CryptoDrone_OnLifeStateChanged )
 	#endif
@@ -710,7 +716,7 @@ void function CryptoDrone_OnUsePressed( entity player )
 		return
 	}
 
-	// 5. Remote Survey Beacon scan (instant S21 Crypto QoL!)
+	// 5. Remote Survey Beacon scan (instant Crypto QoL!)
 	if ( target.GetScriptName() == "survey_beacon" && !target.e.isBusy )
 	{
 		target.e.isBusy = true
@@ -783,8 +789,15 @@ void function OnDroneKilled( entity vehicle, var damageInfo )
 	if( !IsValid(ability) )
 		return
 
-	ability.SetMods( [] )
+	// Upgrade: a destroyed drone recharges twice as fast.
+	array<string> droneMods
+	if ( owner.HasPassive( ePassives.PAS_TAC_UPGRADE_THREE ) )
+		droneMods.append( "upgrade_drone_fast_recharge" )
+
+	ability.SetMods( droneMods )
 	ability.SetWeaponPrimaryClipCount( 0 )
+
+	CryptoDrone_GiveExplosionSpeedBoost( owner )
 }
 
 void function OnDroneDamaged(entity drone, var damageInfo)
@@ -855,6 +868,22 @@ void function Neurolink_EmitAlertSoundForTeam( entity scannedEnt, entity cameraO
 	}
 }
 
+// Upgrade: longer Neurolink and EMP range.
+float function CryptoDrone_GetRangeScale( entity owner )
+{
+	return IsValid( owner ) && owner.HasPassive( ePassives.PAS_PAS_UPGRADE_ONE ) ? UPGRADE_DRONE_RANGE_SCALE : 1.0
+}
+
+// Upgrade: a short burst of speed when the drone fires its EMP or is destroyed.
+void function CryptoDrone_GiveExplosionSpeedBoost( entity owner )
+{
+	if ( !IsValid( owner ) || !IsAlive( owner ) || Bleedout_IsBleedingOut( owner ) || !owner.HasPassive( ePassives.PAS_TAC_UPGRADE_THREE ) )
+		return
+
+	StatusEffect_AddTimed( owner, eStatusEffect.adrenaline_visuals, 1.0, UPGRADE_DRONE_SPEED_BOOST_TIME, UPGRADE_DRONE_SPEED_BOOST_TIME )
+	StatusEffect_AddTimed( owner, eStatusEffect.speed_boost, UPGRADE_DRONE_SPEED_BOOST, UPGRADE_DRONE_SPEED_BOOST_TIME, 0.25 )
+}
+
 void function NeurolinkThink( entity camera )
 {
 	Assert( IsNewThread(), "Must be threaded off." )
@@ -867,7 +896,6 @@ void function NeurolinkThink( entity camera )
 	cameraOwner.EndSignal( "OnDestroy" )
 
 	int sonarTeam = camera.GetTeam()
-	IncrementSonarPerTeam( sonarTeam )
 
 	array<entity> sonarEnts
 	table< entity, int > detectedHandles
@@ -875,10 +903,12 @@ void function NeurolinkThink( entity camera )
 	table< entity, float > lastAlertTime
 	bool scanSoundPlaying = false
 
-	const float SCAN_LINGER_TIME = 0.5
+	// Upgrade: enemies stay revealed for longer after leaving the drone's view.
+	float scanLingerTime         = cameraOwner.HasPassive( ePassives.PAS_TAC_UPGRADE_ONE ) ? UPGRADE_DRONE_SCAN_LINGER_TIME : 0.5
+	float scanRange              = NEUROLINK_RANGE * CryptoDrone_GetRangeScale( cameraOwner )
 	const float ALERT_DEBOUNCE   = 10.0
 	float minDot                 = deg_cos( CAMERA_SCAN_FOV * 0.5 )
-	float maxRangeSqr            = NEUROLINK_RANGE * NEUROLINK_RANGE
+	float maxRangeSqr            = scanRange * scanRange
 
 	OnThreadEnd(
 		function() : ( camera, sonarTeam, sonarEnts, detectedHandles )
@@ -895,8 +925,6 @@ void function NeurolinkThink( entity camera )
 						StatusEffect_Stop( sonarEnt, detectedHandles[ sonarEnt ] )
 				}
 			}
-
-			DecrementSonarPerTeam( sonarTeam )
 		}
 	)
 
@@ -975,7 +1003,7 @@ void function NeurolinkThink( entity camera )
 			if ( !visibleTargets.contains( sonarEnt ) )
 			{
 				float seen = (sonarEnt in lastSeenTime) ? lastSeenTime[ sonarEnt ] : 0.0
-				if ( now - seen >= SCAN_LINGER_TIME )
+				if ( now - seen >= scanLingerTime )
 				{
 					SonarEnd( sonarEnt, sonarTeam )
 					if ( sonarEnt in detectedHandles )

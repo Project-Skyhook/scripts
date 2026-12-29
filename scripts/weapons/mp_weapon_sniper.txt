@@ -14,10 +14,10 @@
 	"weapon_type_flags"								"WPT_PRIMARY"
 
 	// UI - HUD
-	"hud_icon"                                 "rui/weapon_icons/r5/weapon_sniper"
+	"hud_icon"                                 "rui/weapon_icons/r5/weapon_kraber"
 
 	// UI - Menu
-	"menu_icon"                                "rui/weapon_icons/r5/weapon_sniper"
+	"menu_icon"                                "rui/weapon_icons/r5/weapon_kraber"
 	"stat_damage"                              "100"
 	"stat_accuracy"                            "60"
 	"stat_range"                               "100"
@@ -67,21 +67,21 @@
 
 	// Damage
 	//
-	"damage_near_value"                        "145"
-	"damage_far_value"                         "145"
-	"damage_very_far_value"                    "145"
-	"damage_near_value_titanarmor"             "145"
-	"damage_far_value_titanarmor"              "145"
-	"damage_very_far_value_titanarmor"         "145"
+	"damage_near_value"                        "150"
+	"damage_far_value"                         "150"
+	"damage_very_far_value"                    "150"
+	"damage_near_value_titanarmor"             "150"
+	"damage_far_value_titanarmor"              "150"
+	"damage_very_far_value_titanarmor"         "150"
 
 	"damage_rodeo"                             "900"
 
 	// Damage - Behavior
-	"damage_flags"                             "DF_SNIPER | DF_BULLET | DF_KNOCK_BACK | DF_DISMEMBERMENT"
+	"damage_flags"                             "DF_SNIPER | DF_BULLET | DF_KNOCK_BACK | DF_GIB"
 	"pass_through_depth"                       "64"
 	"pass_through_damage_preserved_scale"      "0.8"
 
-	"damage_headshot_scale"                    "2.05"
+	"damage_headshot_scale"                    "1.4"
 	"damage_leg_scale"                         "0.8"
 
 
@@ -248,6 +248,9 @@
 
 	// HACK when "optic_toggle" mod is equipped, toggles between default and this optic
 	"script_optic_toggle_name"              "optic_ranged_aog_variable"
+
+	"low_ammo_fraction" "0.25"
+	"viewdrift_ads_delay" "1.1"
 
 	"Mods"
 	{

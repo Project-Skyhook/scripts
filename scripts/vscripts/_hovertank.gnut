@@ -1,4 +1,4 @@
-// HoverTank / Kings Canyon Supply Ship Server Logic (Backported from S21 Respawn logic)
+// HoverTank / Kings Canyon Supply Ship Server Logic (Backported from Respawn logic)
 
 global function HoverTank_Init
 global function IsPointWithinAnyHoverTank

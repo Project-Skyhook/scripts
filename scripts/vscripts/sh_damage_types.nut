@@ -6,9 +6,12 @@ global function DamageSourceIDToString
 global function DamageSourceIDHasString
 global function GetRefFromDamageSourceID
 global function PIN_GetDamageCause
+global function RegisterDamageSourceId
+global function LockDamageSourceRegistry
 
 struct
 {
+	bool damageSourceRegistryLocked = false
 	table<int,string> damageSourceIDToName
 	table<int,asset> damageSourceIDToImage
 	table<int,string> damageSourceIDToString
@@ -56,6 +59,8 @@ global enum eDamageSourceId
 	damagedef_bangalore_smoke_explosion
 	damagedef_creeping_bombardment_detcord_explosion
 	damagedef_defensive_bombardment
+	damagedef_loot_drone_explosion
+	damagedef_ability_silence
 
 	//---------------------------
 
@@ -116,18 +121,6 @@ global enum eDamageSourceId
 	melee_titan_sword
 	melee_titan_sword_aoe
 
-	melee_wraith_kunai
-	mp_weapon_wraith_kunai_primary
-	
-	melee_bolo_sword
-	mp_weapon_bolo_sword_primary
-
-	melee_bloodhound_axe
-	mp_weapon_bloodhound_axe_primary
-
-	melee_lifeline_baton
-	mp_weapon_lifeline_baton_primary
-
 	melee_shadowsquad_hands
 	melee_shadowroyale_hands
 	mp_weapon_shadow_squad_hands_primary
@@ -149,6 +142,16 @@ global enum eDamageSourceId
 	mp_weapon_defensive_bombardment_weapon
 	mp_weapon_creeping_bombardment_weapon
 	mp_ability_octane_stim
+	mp_ability_mobile_respawn_beacon
+	mp_ability_redeploy_balloon
+	mp_ability_copycat_kit_bloodhound_sonar
+	mp_ability_copycat_kit_horizon_elevator
+	mp_ability_copycat_kit_mirage_holopilot
+	mp_ability_copycat_kit_wraith_phase_walk
+	mp_ability_copycat_kit_catalyst_wall
+	mp_ability_copycat_kit_octane_pad
+	mp_ability_copycat_kit_ash_phase_blade
+	mp_ability_copycat_kit_caustic_grenade_gas
 	mp_ability_crypto_drone_emp
 	mp_ability_crypto_drone_emp_trap
 	// AI only Weapons
@@ -257,6 +260,31 @@ global enum eDamageSourceId
 	bleedout
 	mp_weapon_energy_shotgun
 	fire
+
+	// Legends added after Season 3
+	mp_ability_armored_leap
+	mp_ability_castle_wall
+	mp_ability_conduit_shield_mines
+	mp_ability_debuff_zone_aoe
+	mp_ability_horizon_black_hole
+	mp_ability_sniper_ult
+	mp_ability_sonic_blast
+	mp_ability_spike_strip
+	mp_ability_valk_cluster_missile
+	mp_weapon_arc_bolt
+	mp_weapon_cluster_bomb_launcher
+	mp_weapon_concussive_breach
+	mp_weapon_mortar_ring
+	mp_weapon_riot_shield_impact
+	mp_weapon_wrecking_ball_puck
+	overheat_explosion
+	mp_weapon_bow
+	mp_weapon_throwingknife
+	mp_weapon_shotgun_pistol_light
+	mp_weapon_shotgun_pistol_heavy
+	mp_weapon_shotgun_pistol_sniper
+	mp_weapon_shotgun_pistol_energy
+
 	//damageSourceId=eDamageSourceId.xxxxx
 	//fireteam
 	//marvin
@@ -438,8 +466,10 @@ void function DamageTypes_Init()
 	}
 
 		file.damageSourceIDToImage[eDamageSourceId.melee_shadowsquad_hands] <- $"rui/gamemodes/shadow_squad/shadow_icon_small"
-		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_volt_smg] <- $"rui/weapon_icons/r5/weapon_volt"
+		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_volt_smg] <- $"rui/weapon_icons/r5/weapon_volt_smg"
 		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_sentinel] <- $"rui/weapon_icons/r5/weapon_sentinel"
+		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_throwingknife] <- $"rui/weapon_icons/r5/weapon_throwingknife"
+		file.damageSourceIDToImage[eDamageSourceId.mp_weapon_bow] <- $"rui/weapon_icons/r5/weapon_bow"
 
 	file.damageSourceIDToName =
 	{
@@ -553,29 +583,51 @@ void function DamageTypes_Init()
 		[ eDamageSourceId.melee_titan_punch_drone ] 				= "#DEATH_TITAN_MELEE",
 		[ eDamageSourceId.melee_titan_sword ]						= "#DEATH_TITAN_SWORD",
 		[ eDamageSourceId.melee_titan_sword_aoe ]					= "#DEATH_TITAN_SWORD",
-		[ eDamageSourceId.melee_wraith_kunai ] 						= "#DEATH_MELEE_WRAITH_KUNAI",
-		[ eDamageSourceId.mp_weapon_wraith_kunai_primary ] 			= "#DEATH_MELEE_WRAITH_KUNAI",
-		[ eDamageSourceId.melee_bolo_sword ] 						= "Bolo Sword Melee",
-		[ eDamageSourceId.mp_weapon_bolo_sword_primary ] 			= "Bolo Sword Melee",
 		[ eDamageSourceId.mp_weapon_volt_smg ] 						= "#WPN_VOLT_SMG",
 		[ eDamageSourceId.mp_weapon_sentinel ] 						= "Sentinel",
 		[ eDamageSourceId.mp_weapon_car ] 							= "Car SMG",
 		[ eDamageSourceId.mp_weapon_3030 ] 							= "30-30 Repeater",
 		[ eDamageSourceId.mp_weapon_dragon_lmg ] 					= "Rampage LMG",
+		[ eDamageSourceId.mp_weapon_throwingknife ] = "Throwing Knife",
+		[ eDamageSourceId.mp_weapon_bow ] 							= "#WPN_BOW_SHORT",
 		[ eDamageSourceId.mp_ability_octane_stim ] 					= "#WPN_OCTANE_STIM_SHORT",
+		[ eDamageSourceId.mp_ability_mobile_respawn_beacon ] 		= "#SURVIVAL_PICKUP_MOBILE_RESPAWN",
+		[ eDamageSourceId.mp_ability_redeploy_balloon ] 			= "#SURVIVAL_PICKUP_REDEPLOY_BALLOON",
+		[ eDamageSourceId.mp_ability_copycat_kit_bloodhound_sonar ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_BLOODHOUND",
+		[ eDamageSourceId.mp_ability_copycat_kit_horizon_elevator ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_HORIZON",
+		[ eDamageSourceId.mp_ability_copycat_kit_mirage_holopilot ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_MIRAGE",
+		[ eDamageSourceId.mp_ability_copycat_kit_wraith_phase_walk ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_WRAITH",
+		[ eDamageSourceId.mp_ability_copycat_kit_catalyst_wall ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_CATALYST",
+		[ eDamageSourceId.mp_ability_copycat_kit_octane_pad ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_OCTANE",
+		[ eDamageSourceId.mp_ability_copycat_kit_ash_phase_blade ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_ASH",
+		[ eDamageSourceId.mp_ability_copycat_kit_caustic_grenade_gas ] = "#SURVIVAL_PICKUP_COPYCAT_KIT_CAUSTIC",
 
 		[ eDamageSourceId.mp_weapon_tesla_trap ] 					= "#DEATH_TESLA_TRAP"
 
 		,[ eDamageSourceId.mp_ability_crypto_drone_emp ]			= "#WPN_DRONE_EMP" //
 		,[ eDamageSourceId.mp_ability_crypto_drone_emp_trap ]		= "#WPN_DRONE_EMP"
 
-		,[ eDamageSourceId.melee_bloodhound_axe ] 				= "#DEATH_MELEE_BLOODHOUND_AXE"
-		,[ eDamageSourceId.mp_weapon_bloodhound_axe_primary ] 	= "#DEATH_MELEE_BLOODHOUND_AXE"
 
-		,[ eDamageSourceId.melee_lifeline_baton ]				= "#DEATH_MELEE_LIFELINE_BATON"
-		,[ eDamageSourceId.mp_weapon_lifeline_baton_primary ]	= "#DEATH_MELEE_LIFELINE_BATON"
 		,[ eDamageSourceId.melee_shadowsquad_hands ] 				= "#DEATH_MELEE_SHADOWSQUAD_HANDS"
 		,[ eDamageSourceId.mp_weapon_shadow_squad_hands_primary ] 	= "#DEATH_MELEE_SHADOWSQUAD_HANDS"
+
+		// Legends added after Season 3
+		,[ eDamageSourceId.mp_ability_armored_leap ] = "#WPN_ARMORED_LEAP"
+		,[ eDamageSourceId.mp_ability_castle_wall ] = "#WPN_ARMORED_LEAP"
+		,[ eDamageSourceId.mp_ability_conduit_shield_mines ] = "#ABL_CONDUIT_ULTIMATE"
+		,[ eDamageSourceId.mp_ability_debuff_zone_aoe ] = "#WPN_DEBUFF_ZONE"
+		,[ eDamageSourceId.mp_ability_horizon_black_hole ] = "#WPN_BLACK_HOLE_SHORT"
+		,[ eDamageSourceId.mp_ability_sniper_ult ] = "#ABL_ULT_SNIPER_SHORT"
+		,[ eDamageSourceId.mp_ability_sonic_blast ] = "#WPN_SONIC_BLAST"
+		,[ eDamageSourceId.mp_ability_spike_strip ] = "#WPN_SPIKES"
+		,[ eDamageSourceId.mp_ability_valk_cluster_missile ] = "#DEATH_VALK_CLUSTER_MISSILE"
+		,[ eDamageSourceId.mp_weapon_arc_bolt ] = "#WPN_ARC_BOLT"
+		,[ eDamageSourceId.mp_weapon_cluster_bomb_launcher ] = "#WPN_CLUSTER_BOMB"
+		,[ eDamageSourceId.mp_weapon_concussive_breach ] = "#WPN_RIOT_DRILL"
+		,[ eDamageSourceId.mp_weapon_mortar_ring ] = "#WPN_MORTAR_RING"
+		,[ eDamageSourceId.mp_weapon_riot_shield_impact ] = "#WPN_WRECKING_BALL_SHORT"
+		,[ eDamageSourceId.mp_weapon_wrecking_ball_puck ] = "#WPN_WRECKING_BALL_SHORT"
+		,[ eDamageSourceId.overheat_explosion ] = "#WPN_DEBUFF_ZONE_OVERHEAT"
 	}
 
 	#if DEVELOPER
@@ -588,12 +640,54 @@ void function DamageTypes_Init()
 	#endif
 }
 
-void function RegisterWeaponDamageSource( string weaponRef )
+void function LockDamageSourceRegistry()
 {
-	int sourceID = eDamageSourceId[weaponRef]
-	file.damageSourceIDToName[ sourceID ] <- GetWeaponInfoFileKeyField_GlobalString( weaponRef, "shortprintname" )
-	file.damageSourceIDToImage[ sourceID ] <- GetWeaponInfoFileKeyFieldAsset_Global( weaponRef, "hud_icon" )
-	file.damageSourceIDToString[ sourceID ] <- weaponRef
+	file.damageSourceRegistryLocked = true
+}
+
+int function RegisterDamageSourceId(string weaponRef)
+{
+	table damageSources = expect table(getconsttable().eDamageSourceId)
+
+	if (weaponRef in damageSources)
+		return expect int(damageSources[weaponRef])
+
+	if ( file.damageSourceRegistryLocked )
+		throw "Damage sources must be registered in ModPreInit, before networking: " + weaponRef
+
+	int lastId = -1
+
+	foreach (key, value in damageSources)
+	{
+		int id = expect int(value)
+
+		if (id > lastId)
+			lastId = id
+	}
+
+	int sourceID = lastId + 1
+
+	damageSources[weaponRef] <- sourceID
+
+	#if DEVELOPER
+	printt("DamageSources Registered:", weaponRef, sourceID)
+	#endif
+
+	return sourceID
+}
+
+void function RegisterWeaponDamageSource(string weaponRef)
+{
+	table damageSources = expect table(getconsttable().eDamageSourceId)
+
+	if (!(weaponRef in damageSources))
+		throw "Damage source has not been registered: " + weaponRef
+
+	int sourceID = expect int(damageSources[weaponRef])
+
+	file.damageSourceIDToName[sourceID] <- GetWeaponInfoFileKeyField_GlobalString(weaponRef, "shortprintname")
+	file.damageSourceIDToImage[sourceID] <- GetWeaponInfoFileKeyFieldAsset_Global(weaponRef, "hud_icon")
+	file.damageSourceIDToString[sourceID] <- weaponRef
 }
 
 bool function DamageSourceIDHasString( int index )

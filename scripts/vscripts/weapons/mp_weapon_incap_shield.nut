@@ -13,6 +13,14 @@ global function OnCreateChargeEffect_incap_shield
 #endif // #if CLIENT
 
 global function IncapShield_GetMaxShieldHealthFromTier
+global function IncapShield_GetShieldTier
+global function IncapShield_GetShieldImpactColorID
+global function GetIncapShieldTriLerpColor
+#if SERVER
+global function UpdateIncapShieldFX
+global function UpdateIncapShieldColorForFrac
+global function GetIncapShieldColorFromInventory
+#endif
 
 const INCAP_SHIELD_FX_WALL_FP = $"P_down_shield_CP" //$"P_gun_shield_gibraltar_3P" //Should be FP, but Gibraltar Shield FP fx don't color change
 const INCAP_SHIELD_FX_WALL = $"P_down_shield_CP" //$"P_gun_shield_gibraltar_3P"
@@ -270,6 +278,7 @@ void function IncapShield_OnDamaged( entity ent, var damageInfo )
 		{
 			if ( ent.GetHealth() <= 0 )
 			{
+				Mastery_ShieldBreak( attacker, player, damageInfo )
 				weapon.SetScriptInt0( 0 )
 				weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, 0 )
 				entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( INCAP_SHIELD_FX_BREAK ), player.GetAttachmentOrigin( player.LookupAttachment( "PROPGUN" )), player.GetAttachmentAngles( player.LookupAttachment( "PROPGUN" )) )

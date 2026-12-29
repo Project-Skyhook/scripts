@@ -117,12 +117,17 @@ void function AddLegendButtonsCallBacks(array<ItemFlavor> characters)
 			{
 				//Could sometimes cause a very rare index out of range crash, i couldnt find out why so try catch will save the day
 				try {
-					ItemFlavor ultiamteAbility = CharacterClass_GetUltimateAbility( character )
         			ItemFlavor tacticalAbility = CharacterClass_GetTacticalAbility( character )
 					RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability1Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(tacticalAbility), "hud_icon"))
-					RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(ultiamteAbility), "hud_icon"))
+					if ( CharacterClass_HasUltimateAbility( character ) )
+						RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(CharacterClass_GetUltimateAbility( character )), "hud_icon"))
+					else
+						RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", $"")
 					Hud_SetText(Hud_GetChild(file.menu, "Ability2Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(tacticalAbility), "shortprintname"))
-					Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(ultiamteAbility), "shortprintname"))
+					if ( CharacterClass_HasUltimateAbility( character ) )
+						Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(CharacterClass_GetUltimateAbility( character )), "shortprintname"))
+					else
+						Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), "")
 				} catch (exception){ }
 			}
 		})
@@ -251,12 +256,17 @@ void function Set_CTF_Class(string primary, string secondary, string tactical, s
 		try {
 		entity player = GetLocalClientPlayer()
 		ItemFlavor character = LoadoutSlot_WaitForItemFlavor( ToEHI( player ), Loadout_CharacterClass() )
-	    ItemFlavor ultiamteAbility = CharacterClass_GetUltimateAbility( character )
         ItemFlavor tacticalAbility = CharacterClass_GetTacticalAbility( character )
 		RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability1Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(tacticalAbility), "hud_icon"))
-		RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(ultiamteAbility), "hud_icon"))
+		if ( CharacterClass_HasUltimateAbility( character ) )
+			RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", GetWeaponInfoFileKeyFieldAsset_Global(CharacterAbility_GetWeaponClassname(CharacterClass_GetUltimateAbility( character )), "hud_icon"))
+		else
+			RuiSetImage(Hud_GetRui(Hud_GetChild(file.menu, "Ability2Img")), "basicImage", $"")
 		Hud_SetText(Hud_GetChild(file.menu, "Ability2Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(tacticalAbility), "shortprintname"))
-		Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(ultiamteAbility), "shortprintname"))
+		if ( CharacterClass_HasUltimateAbility( character ) )
+			Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), GetWeaponInfoFileKeyField_GlobalString(CharacterAbility_GetWeaponClassname(CharacterClass_GetUltimateAbility( character )), "shortprintname"))
+		else
+			Hud_SetText(Hud_GetChild(file.menu, "Ability1Text"), "")
 		} catch(e) {}
 	}
 	else

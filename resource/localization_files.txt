@@ -55,5 +55,13 @@ localization/weapon/car
 localization/feature/battlepass
 localization/feature/challenges
 localization/feature/beasthunter
+localization/feature/arenas
+localization/feature/upgrades
+localization/feature/crafting
+localization/feature/mastery
+localization/feature/banners
+localization/feature/gameplay
+localization/feature/legends
+localization/feature/menus
 
 localization/cosmetics/charms

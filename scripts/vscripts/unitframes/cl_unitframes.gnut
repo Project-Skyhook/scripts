@@ -12,6 +12,7 @@ global function AddCallback_OnTeamUnitFrameCreated
 global function AddCallback_OnTeamUnitFrameDestroyed
 
 global function SetUnitFrameDataFromOwner
+global function GetUnitFrameAssetForGameMode
 
 #if DEVELOPER
 global function PrintUnitFrames
@@ -158,6 +159,8 @@ void function CreateTeamUnitFrame( entity player )
 	DeleteUnitFrameForDisconnectedPlayer()
 
 	asset unitFrameAsset = GetUnitFrameAssetForGameMode()
+	if ( Wildcard_Enabled() && unitFrameAsset == $"ui/unitframe_survival_v3.rpak" )
+		unitFrameAsset = $"ui/s31/unitframe_survival_v3.rpak"
 	var rui = CreatePermanentCockpitPostFXRui( unitFrameAsset, HUD_Z_BASE )
 
 	UnitFrameDef unitFrame
@@ -255,6 +258,30 @@ void function SetUnitFrameDataFromOwner( var rui, entity ent, bool forceUpdate =
 	RuiTrackFloat( rui, "targetHealthFracTemp", ent, RUI_TRACK_HEAL_TARGET )
 
 	RuiSetBool( rui, "isVisible", true )
+
+	bool standardFrame = !forceUpdate && GetUnitFrameAssetForGameMode() == $"ui/unitframe_survival_v3.rpak"
+	if ( standardFrame || UpgradeCore_IsEnabled() || EvolvingArmor_IsEnabled() )
+	{
+		// Equipment can arrive before the frame, including when joining mid-round.
+		if ( standardFrame )
+		{
+			UpdateTempshieldHud( ent )
+			foreach ( slot in [ "armor", "helmet" ] )
+			{
+				EquipmentSlot es = Survival_GetEquipmentSlotDataByRef( slot )
+				LootData item = EquipmentSlot_GetEquippedLootDataForSlot( ent, slot )
+				RuiSetImage( rui, es.unitFrameImageVar, item.ref == "" ? es.emptyImage : item.hudIcon )
+				RuiSetInt( rui, es.unitFrameTierVar, item.tier )
+			}
+		}
+
+		UpgradeCore_InitPlayerRui( rui )
+		UpgradeCore_SetArmorRui( rui, ent, EquipmentSlot_GetEquippedLootDataForSlot( ent, "armor" ) )
+		if ( UpgradeCore_IsEnabled() || EvolvingArmor_IsEnabled() )
+			UpgradeCore_UpdateXpRui( rui, ent )
+		if ( UpgradeCore_IsEnabled() )
+			UpgradeCore_RefreshExtraShields( ent )
+	}
 
 	#if MP_PVEMODE
 	RuiSetBool( rui, "isPvE", true )

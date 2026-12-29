@@ -6,6 +6,7 @@ global function ServerCallback_PlayPassiveVoice
 
 const asset WRAITH_SENSE_FX = $"P_voices_heard"
 const float WARN_COOLDOWN = 60.0
+const float NEARBY_TEAMS_RADIUS = 1970.0 // 50 meters
 
 struct VoiceData
 {
@@ -129,6 +130,8 @@ void function Sh_PassiveVoices_Init()
 
 	#if SERVER
 	AddCallback_OnPassiveChanged( ePassives.PAS_VOICES, PassiveVoices_OnPassiveChanged )
+	AddCallback_OnPassiveChanged( ePassives.PAS_NEARBY_TEAMS, PassiveVoices_OnNearbyTeamsPassiveChanged )
+	RegisterSignal( "PassiveVoices_StopNearbyTeams" )
 	#endif
 }
 
@@ -156,6 +159,39 @@ void function PassiveVoices_OnPassiveChanged( entity player, int passive, bool d
 
 	if ( nowHas )
 		thread PassiveVoices_WaitForPlaneJump( player )
+}
+
+// Upgrade: a voice warns when more enemy squads come close.
+void function PassiveVoices_OnNearbyTeamsPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
+{
+	player.Signal( "PassiveVoices_StopNearbyTeams" )
+
+	if ( nowHas )
+		thread PassiveVoices_WatchNearbyTeams( player )
+}
+
+void function PassiveVoices_WatchNearbyTeams( entity player )
+{
+	player.EndSignal( "OnDeath" )
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "PassiveVoices_StopNearbyTeams" )
+
+	int lastCount = 0
+	while ( true )
+	{
+		wait 1.0
+
+		array<int> nearbyTeams
+		foreach ( entity enemy in GetPlayerArrayEx( "any", TEAM_ANY, player.GetTeam(), player.GetOrigin(), NEARBY_TEAMS_RADIUS ) )
+		{
+			if ( IsAlive( enemy ) && enemy.DoesShareRealms( player ) && !nearbyTeams.contains( enemy.GetTeam() ) )
+				nearbyTeams.append( enemy.GetTeam() )
+		}
+
+		if ( nearbyTeams.len() > lastCount && player in file.nextAllowSayTimes )
+			PassiveVoices_PlayRandomDescriptorFromCategory( player, nearbyTeams.len() > 1 ? ePassiveVoiceCategories.MULTIPLE : ePassiveVoiceCategories.NEAR )
+		lastCount = nearbyTeams.len()
+	}
 }
 
 void function PassiveVoices_WaitForPlaneJump( entity player )

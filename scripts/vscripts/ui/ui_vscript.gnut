@@ -18,6 +18,7 @@ global function IsShowingMap
 
 global struct TabDef
 {
+	int baseWidth = -1
 	var                                                    button
 	var                                                    panel
 	var                                                    parentPanel
@@ -357,6 +358,8 @@ void function UICodeCallback_UIInit()
 
 	thread UpdateClientMenuOpenStateThread()
 
+	ModSystem_RunPreInitCallbacks()
+
 	InitGamepadConfigs()
 	InitMenus()
 	EmbeddedText_Init()
@@ -378,6 +381,10 @@ void function UICodeCallback_UIInit()
 		{
 		}
 	#endif
+
+	ArenasUI_Init()
+
+	ModSystem_RunCallbacks()//MOD SYSTEM CALLBACK
 }
 
 

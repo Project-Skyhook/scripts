@@ -1,4 +1,4 @@
-// Evac Ship Sequence (Backported from S21 Respawn server/client logic for Shadowfall / Shadow Royale)
+// Evac Ship Sequence (Backported from Respawn server/client logic for Shadowfall / Shadow Royale)
 global function Sh_EvacShip_Init
 
 #if SERVER

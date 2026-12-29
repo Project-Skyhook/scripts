@@ -57,6 +57,7 @@ resource/ui/menus/social.menu
 
         MenuHeader
         {
+            zpos					2
             ControlName				RuiPanel
 			ypos					-48
             wide					1800

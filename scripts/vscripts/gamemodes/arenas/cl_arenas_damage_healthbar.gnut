@@ -1,0 +1,124 @@
+global function ArenasDamageHealthbar_Init
+global function ReconScan_ShowHealthbar
+const float ARENAS_DAMAGE_HEALTHBAR_DURATION = 3.0
+const float ARENAS_DAMAGE_HEALTHBAR_LOS_DELAY = 0.05
+
+struct TargetReveal
+{
+	float damageUntil = 0.0
+	float scanUntil = 0.0
+}
+
+struct
+{
+	table<entity, TargetReveal> reveals
+	bool initialized = false
+} damageHealthbarFile
+
+void function ArenasDamageHealthbar_Init()
+{
+	if ( damageHealthbarFile.initialized )
+		return
+	damageHealthbarFile.initialized = true
+	// S3 supplies four arguments; the later donor's damageAmount is absent.
+	AddLocalPlayerDidDamageCallback( ArenasDamageHealthbar_OnDamage )
+}
+
+void function ArenasDamageHealthbar_OnDamage( entity attacker, entity victim, vector damagePosition, int damageType )
+{
+	if ( IsValid( victim ) && (victim.IsPlayer() || IsTrainingDummie( victim )) )
+		RevealTargetHealth( attacker, victim, ARENAS_DAMAGE_HEALTHBAR_DURATION, false )
+}
+
+void function ReconScan_ShowHealthbar( entity viewer, entity victim, float duration )
+{
+	RevealTargetHealth( viewer, victim, duration, true )
+}
+
+void function RevealTargetHealth( entity viewer, entity victim, float duration, bool scan )
+{
+	if ( !IsValid( viewer ) || viewer != GetLocalViewPlayer() || !IsAlive( viewer ) )
+		return
+	if ( !IsValid( victim ) || !IsAlive( victim ) || Bleedout_IsBleedingOut( victim )
+		|| !viewer.DoesShareRealms( victim ) || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
+		return
+
+	// Damage can extend the visible bar, but never the scan through cover.
+	bool create = !(victim in damageHealthbarFile.reveals)
+	TargetReveal reveal
+	if ( create )
+		damageHealthbarFile.reveals[victim] <- reveal
+	else
+		reveal = damageHealthbarFile.reveals[victim]
+	if ( scan )
+		reveal.scanUntil = max( reveal.scanUntil, Time() + duration )
+	else
+		reveal.damageUntil = max( reveal.damageUntil, Time() + duration )
+	if ( create )
+		thread ArenasDamageHealthbar_Show( viewer, victim, reveal )
+}
+
+bool function ArenasDamageHealthbar_HasLineOfSight( entity viewer, entity victim )
+{
+	foreach ( vector point in [ victim.EyePosition(), victim.GetWorldSpaceCenter() ] )
+	{
+		TraceResults trace = TraceLine( viewer.EyePosition(), point, [ viewer ], TRACE_MASK_VISIBLE, TRACE_COLLISION_GROUP_NONE )
+		if ( trace.fraction >= 0.99 || trace.hitEnt == victim )
+			return true
+	}
+	return false
+}
+
+void function ArenasDamageHealthbar_Show( entity viewer, entity victim, TargetReveal reveal )
+{
+	victim.EndSignal( "OnDestroy", "OnDeath" )
+	viewer.EndSignal( "OnDestroy", "OnDeath" )
+	var rui = CreateFullscreenRui( $"ui/recon_scan_target.rpak", 200 )
+	OnThreadEnd( function() : ( rui, victim )
+	{
+		delete damageHealthbarFile.reveals[victim]
+		RuiDestroy( rui )
+	} )
+	RuiSetBool( rui, "isVisible", false )
+	RuiSetBool( rui, "pinToEdge", false )
+	RuiSetBool( rui, "showClampArrow", false )
+	RuiSetString( rui, "hint", "" )
+	RuiSetBool( rui, "isEvolvingShield", false )
+	RuiSetBool( rui, "useShadowFormFrame", false )
+	RuiSetBool( rui, "isChampion", false )
+	RuiSetBool( rui, "isKillLeader", false )
+	RuiTrackFloat( rui, "healthFrac", victim, RUI_TRACK_HEALTH )
+	RuiTrackFloat( rui, "shieldFrac", victim, RUI_TRACK_SHIELD_FRACTION )
+	RuiTrackFloat3( rui, "pos", victim, RUI_TRACK_OVERHEAD_FOLLOW )
+	RuiKeepSortKeyUpdated( rui, true, "pos" )
+	float occludedSince = -1.0
+	while ( Time() < reveal.damageUntil || Time() < reveal.scanUntil )
+	{
+		if ( !IsValid( victim ) || !IsAlive( victim ) || Bleedout_IsBleedingOut( victim )
+			|| !IsValid( viewer ) || !IsAlive( viewer )
+			|| GetLocalViewPlayer() != viewer || IsFriendlyTeam( victim.GetTeam(), viewer.GetTeam() ) )
+			return
+		bool player = victim.IsPlayer()
+		int tier = player ? EquipmentSlot_GetEquippedLootDataForSlot( victim, "armor" ).tier : eLootTier.NONE
+		RuiSetInt( rui, "armorTier", tier )
+		RuiSetInt( rui, "shieldHealthMax", victim.GetShieldHealthMax() )
+		bool scan = Time() < reveal.scanUntil && !FerroWall_BlockScan( viewer.EyePosition(), victim.GetWorldSpaceCenter() )
+		if ( !viewer.DoesShareRealms( victim ) || (player && victim.IsPhaseShiftedOrPending()) )
+		{
+			RuiSetBool( rui, "isVisible", false )
+		}
+		else if ( scan || (Time() < reveal.damageUntil && ArenasDamageHealthbar_HasLineOfSight( viewer, victim )) )
+		{
+			occludedSince = -1.0
+			RuiSetBool( rui, "isVisible", true )
+		}
+		else
+		{
+			if ( occludedSince < 0.0 )
+				occludedSince = Time()
+			if ( Time() - occludedSince >= ARENAS_DAMAGE_HEALTHBAR_LOS_DELAY )
+				RuiSetBool( rui, "isVisible", false )
+		}
+		WaitFrame()
+	}
+}

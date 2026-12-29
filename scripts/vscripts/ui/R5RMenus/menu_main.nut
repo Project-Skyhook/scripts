@@ -29,7 +29,7 @@ void function InitR5RMainMenu( var newMenuArg )
 	//Setup subtitle
 	file.subtitle = Hud_GetChild( file.menu, "Subtitle" )
 	var subtitleRui = Hud_GetRui( file.subtitle )
-	RuiSetString( subtitleRui, "subtitleText", Localize( "Reloaded" ).toupper() )
+	RuiSetString( subtitleRui, "subtitleText", Localize( "Skyhook" ).toupper() )
 }
 
 void function ActivatePanel( var panel )
@@ -69,9 +69,6 @@ void function SetAtMainMenu()
 	
 	//Hide the fullscreen black panel
 	SetMainMenuBlackScreenVisible(false)
-
-	//Refresh Server Browser
-	ServerBrowser_RefreshServerListing(false)
 }
 
 void function SetMainMenuBlackScreenVisible(bool show)

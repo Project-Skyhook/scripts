@@ -1,0 +1,1031 @@
+"resource/ui/menus/weapon_mastery.menu"
+{
+	menu
+	{
+		ControlName Frame
+		xpos 0
+		ypos 0
+		zpos 3
+		wide f0
+		tall f0
+		visible 1
+		enabled 1
+		infocus_bgcolor_override "0 0 0 0"
+		outoffocus_bgcolor_override "0 0 0 0"
+
+		ScreenBlur
+		{
+			ControlName           RuiPanel
+			xpos                  0
+			ypos                  0
+			wide                  %100
+			tall                  %100
+			visible               1
+			rui                   "ui/screen_blur.rpak"
+		}
+
+		Cover
+		{
+			ControlName           ImagePanel
+			xpos                  0
+			ypos                  0
+			wide                  %100
+			tall                  %100
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "5 10 17 238"
+		}
+
+		Accent
+		{
+			ControlName           ImagePanel
+			xpos                  c-836
+			ypos                  46
+			wide                  6
+			tall                  42
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Header
+		{
+			ControlName           Label
+			xpos                  c-810
+			ypos                  41
+			wide                  990
+			tall                  52
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             "#MASTERY_TITLE"
+			font                  DefaultBold_36
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Overall
+		{
+			ControlName           Label
+			xpos                  c+200
+			ypos                  46
+			wide                  636
+			tall                  42
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Group0
+		{
+			ControlName           RuiButton
+			xpos                  c-836
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              0
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group6
+			navRight              Group1
+			navDown               Gun0
+		}
+
+		Group1
+		{
+			ControlName           RuiButton
+			xpos                  c-596
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              1
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group0
+			navRight              Group2
+			navDown               Gun0
+		}
+
+		Group2
+		{
+			ControlName           RuiButton
+			xpos                  c-356
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              2
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group1
+			navRight              Group3
+			navDown               Gun0
+		}
+
+		Group3
+		{
+			ControlName           RuiButton
+			xpos                  c-116
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              3
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group2
+			navRight              Group4
+			navDown               Gun0
+		}
+
+		Group4
+		{
+			ControlName           RuiButton
+			xpos                  c+124
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              4
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group3
+			navRight              Group5
+			navDown               Gun0
+		}
+
+		Group5
+		{
+			ControlName           RuiButton
+			xpos                  c+364
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              5
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group4
+			navRight              Group6
+			navDown               Gun0
+		}
+
+		Group6
+		{
+			ControlName           RuiButton
+			xpos                  c+604
+			ypos                  113
+			wide                  232
+			tall                  63
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              6
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Group5
+			navRight              Group0
+			navDown               Gun0
+		}
+
+		List
+		{
+			ControlName           ImagePanel
+			xpos                  c-836
+			ypos                  198
+			wide                  383
+			tall                  744
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "21 32 46 240"
+		}
+
+		WeaponIcon
+		{
+			ControlName           RuiPanel
+			xpos                  c-805
+			ypos                  231
+			wide                  320
+			tall                  130
+			visible               1
+			rui                   "ui/basic_image.rpak"
+			enabled               0
+		}
+
+		Gun0
+		{
+			ControlName           RuiButton
+			xpos                  c-818
+			ypos                  408
+			wide                  347
+			tall                  86
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              0
+			rui                   "ui/generic_bar_button.rpak"
+			tabPosition           1
+			navUp                 Group0
+			navDown               Gun1
+			navRight              Page0
+		}
+
+		Gun1
+		{
+			ControlName           RuiButton
+			xpos                  c-818
+			ypos                  508
+			wide                  347
+			tall                  86
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              1
+			rui                   "ui/generic_bar_button.rpak"
+			navUp                 Gun0
+			navDown               Gun2
+			navRight              Page0
+		}
+
+		Gun2
+		{
+			ControlName           RuiButton
+			xpos                  c-818
+			ypos                  608
+			wide                  347
+			tall                  86
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              2
+			rui                   "ui/generic_bar_button.rpak"
+			navUp                 Gun1
+			navDown               Gun3
+			navRight              Page0
+		}
+
+		Gun3
+		{
+			ControlName           RuiButton
+			xpos                  c-818
+			ypos                  708
+			wide                  347
+			tall                  86
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              3
+			rui                   "ui/generic_bar_button.rpak"
+			navUp                 Gun2
+			navDown               Gun4
+			navRight              Page0
+		}
+
+		Gun4
+		{
+			ControlName           RuiButton
+			xpos                  c-818
+			ypos                  808
+			wide                  347
+			tall                  86
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              4
+			rui                   "ui/generic_bar_button.rpak"
+			navUp                 Gun3
+			navDown               Page0
+			navRight              Page0
+		}
+
+		WeaponTitle
+		{
+			ControlName           Label
+			xpos                  c-425
+			ypos                  191
+			wide                  760
+			tall                  53
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		XP
+		{
+			ControlName           Label
+			xpos                  c+320
+			ypos                  191
+			wide                  516
+			tall                  53
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		LevelBase
+		{
+			ControlName           ImagePanel
+			xpos                  c-423
+			ypos                  251
+			wide                  1259
+			tall                  7
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Level
+		{
+			ControlName           ImagePanel
+			xpos                  c-423
+			ypos                  251
+			wide                  1259
+			tall                  7
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Stats
+		{
+			ControlName           Label
+			xpos                  c-420
+			ypos                  265
+			wide                  1250
+			tall                  43
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+		}
+
+		Page0
+		{
+			ControlName           RuiButton
+			xpos                  c-424
+			ypos                  320
+			wide                  414
+			tall                  60
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              0
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Gun0
+			navRight              Page1
+			navUp                 Group2
+			navDown               Gun0
+		}
+
+		Page1
+		{
+			ControlName           RuiButton
+			xpos                  c-2
+			ypos                  320
+			wide                  414
+			tall                  60
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              1
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Page0
+			navRight              Page2
+			navUp                 Group3
+			navDown               Gun0
+		}
+
+		Page2
+		{
+			ControlName           RuiButton
+			xpos                  c+420
+			ypos                  320
+			wide                  414
+			tall                  60
+			visible               1
+			zpos                  5
+			classname             MenuButton
+			scriptID              2
+			rui                   "ui/generic_bar_button.rpak"
+			navLeft               Page1
+			navRight              Gun0
+			navUp                 Group4
+			navDown               Gun0
+		}
+
+		Row0
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  392
+			wide                  1260
+			tall                  98
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "26 38 53 240"
+		}
+
+		Badge0
+		{
+			ControlName           RuiPanel
+			xpos                  c-415
+			ypos                  399
+			wide                  80
+			tall                  80
+			visible               0
+			enabled               0
+			zpos                  3
+			rui                   "ui/card_badge_button.rpak"
+		}
+
+		Index0
+		{
+			ControlName           Label
+			xpos                  c-424
+			ypos                  416
+			wide                  98
+			tall                  46
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         center
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Title0
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  397
+			wide                  810
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Status0
+		{
+			ControlName           Label
+			xpos                  c+495
+			ypos                  397
+			wide                  315
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Desc0
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  426
+			wide                  1125
+			tall                  59
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+			wrap                  1
+		}
+
+		Trial0Base
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  486
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Trial0
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  486
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Row1
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  496
+			wide                  1260
+			tall                  98
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "26 38 53 240"
+		}
+
+		Index1
+		{
+			ControlName           Label
+			xpos                  c-424
+			ypos                  520
+			wide                  98
+			tall                  46
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         center
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Title1
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  501
+			wide                  810
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Status1
+		{
+			ControlName           Label
+			xpos                  c+495
+			ypos                  501
+			wide                  315
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Desc1
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  530
+			wide                  1125
+			tall                  59
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+			wrap                  1
+		}
+
+		Trial1Base
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  590
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Trial1
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  590
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Row2
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  600
+			wide                  1260
+			tall                  98
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "26 38 53 240"
+		}
+
+		Badge2
+		{
+			ControlName           RuiPanel
+			xpos                  c-415
+			ypos                  607
+			wide                  80
+			tall                  80
+			visible               0
+			enabled               0
+			zpos                  3
+			rui                   "ui/card_badge_button.rpak"
+		}
+
+		Index2
+		{
+			ControlName           Label
+			xpos                  c-424
+			ypos                  624
+			wide                  98
+			tall                  46
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         center
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Title2
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  605
+			wide                  810
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Status2
+		{
+			ControlName           Label
+			xpos                  c+495
+			ypos                  605
+			wide                  315
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Desc2
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  634
+			wide                  1125
+			tall                  59
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+			wrap                  1
+		}
+
+		Trial2Base
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  694
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Trial2
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  694
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Row3
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  704
+			wide                  1260
+			tall                  98
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "26 38 53 240"
+		}
+
+		Index3
+		{
+			ControlName           Label
+			xpos                  c-424
+			ypos                  728
+			wide                  98
+			tall                  46
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         center
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Title3
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  709
+			wide                  810
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Status3
+		{
+			ControlName           Label
+			xpos                  c+495
+			ypos                  709
+			wide                  315
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Desc3
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  738
+			wide                  1125
+			tall                  59
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+			wrap                  1
+		}
+
+		Trial3Base
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  798
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Trial3
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  798
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Row4
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  808
+			wide                  1260
+			tall                  98
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "26 38 53 240"
+		}
+
+		Index4
+		{
+			ControlName           Label
+			xpos                  c-424
+			ypos                  832
+			wide                  98
+			tall                  46
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_36
+			textAlignment         center
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Title4
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  813
+			wide                  810
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         west
+			fgcolor_override      "247 248 251 255"
+		}
+
+		Status4
+		{
+			ControlName           Label
+			xpos                  c+495
+			ypos                  813
+			wide                  315
+			tall                  32
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_24
+			textAlignment         east
+			fgcolor_override      "251 179 68 255"
+		}
+
+		Desc4
+		{
+			ControlName           Label
+			xpos                  c-315
+			ypos                  842
+			wide                  1125
+			tall                  59
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  Default_24
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+			wrap                  1
+		}
+
+		Trial4Base
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  902
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "58 72 84 255"
+		}
+
+		Trial4
+		{
+			ControlName           ImagePanel
+			xpos                  c-424
+			ypos                  902
+			wide                  1260
+			tall                  4
+			visible               1
+			enabled               0
+			scaleImage            1
+			image                 "vgui/HUD/white"
+			drawColor             "251 179 68 255"
+		}
+
+		Frames
+		{
+			ControlName           Label
+			xpos                  c-422
+			ypos                  920
+			wide                  1258
+			tall                  40
+			visible               1
+			enabled               0
+			zpos                  3
+			labelText             ""
+			font                  DefaultBold_20
+			textAlignment         west
+			fgcolor_override      "192 208 219 255"
+		}
+
+		FooterButtons
+		{
+			ControlName           CNestedPanel
+			InheritProperties     FooterButtons
+		}
+	}
+}

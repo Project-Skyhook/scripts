@@ -67,6 +67,14 @@ void function PopulateSkillElem( var elem, ItemFlavor character )
 			RuiSetColorAlpha( rui, "tintColorHighlight", <1,1,1>, 1 )
 			break
 		case "ultimate":
+            if ( !CharacterClass_HasUltimateAbility( character ) )
+            {
+                RuiSetImage( rui, "skillIcon", $"rui/alter/ability_unavailable" )
+                RuiSetString( rui, "skillName", Localize( "#ARENAS_ABILITY_UNAVAILABLE" ) )
+                RuiSetString( rui, "skillDesc", "" )
+                RuiSetString( rui, "skillType", Localize( "#ULTIMATE" ) )
+                break
+            }
 			RuiSetImage( rui, "skillIcon", ItemFlavor_GetIcon( CharacterClass_GetUltimateAbility( character ) ) )
 			RuiSetString( rui, "skillName", Localize( ItemFlavor_GetLongName( CharacterClass_GetUltimateAbility( character ) ) ) )
 			RuiSetString( rui, "skillDesc", Localize( ItemFlavor_GetLongDescription( CharacterClass_GetUltimateAbility( character ) ) ) )

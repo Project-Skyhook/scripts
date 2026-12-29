@@ -137,14 +137,6 @@ void function InitWeaponScripts()
 	MpWeaponZipline_Init()
 	MpWeaponAlternatorSMG_Init()
 	MpWeaponThermiteGrenade_Init()
-	MeleeWraithKunai_Init()
-	MpWeaponWraithKunaiPrimary_Init()
-	MeleeBoloSword_Init()
-	MpWeaponPoloSwordPrimary_Init()
-	MeleeBloodhoundAxe_Init()
-	MpWeaponBloodhoundAxePrimary_Init()
-	MeleeLifelineBaton_Init()
-	MpWeaponLifelineBatonPrimary_Init()
 	MpWeaponDeployableCover_Init()
 
 	#if DEVELOPER
@@ -172,6 +164,7 @@ void function InitWeaponScripts()
 	MpWeaponPhaseTunnel_Init()
 	MpWeaponTeslaTrap_Init()
 	MpWeaponTrophy_Init()
+	Legends_InitAbilities()
 
 	MpWeaponBasicBolt_Init()
 
@@ -1731,7 +1724,6 @@ GravityLandData function GetGravityLandData( vector startPos, vector parentVeloc
 	//float MAX_TIME_ELAPSE = 6.0
 	float timeElapsePerTrace = 0.1
 
-	float sv_gravity = 750.0
 	float ent_gravity = 1.0
 	float gravityScale = 1.0
 
@@ -1744,7 +1736,7 @@ GravityLandData function GetGravityLandData( vector startPos, vector parentVeloc
 
 	while ( returnData.elapsedTime <= timeLimit )
 	{
-		objectVelocity.z -= ( ent_gravity * sv_gravity * timeElapsePerTrace * gravityScale )
+		objectVelocity.z -= ( ent_gravity * WORLD_GRAVITY * timeElapsePerTrace * gravityScale )
 
 		traceEnd += objectVelocity * timeElapsePerTrace
 		returnData.points.append( traceEnd )
@@ -4803,7 +4795,7 @@ vector function Get2DLineIntersection( vector A, vector B, vector C, vector D )
 
 int function GetSlotForWeapon( entity player, entity weapon )
 {
-	array<int> slots = [ WEAPON_INVENTORY_SLOT_PRIMARY_0, WEAPON_INVENTORY_SLOT_PRIMARY_1, WEAPON_INVENTORY_SLOT_ANTI_TITAN ]
+	array<int> slots = [ WEAPON_INVENTORY_SLOT_PRIMARY_0, WEAPON_INVENTORY_SLOT_PRIMARY_1, WEAPON_INVENTORY_SLOT_ANTI_TITAN, WEAPON_INVENTORY_SLOT_GADGET ]
 	foreach ( slot in slots )
 	{
 		if ( player.GetNormalWeapon( slot ) == weapon )
@@ -4869,8 +4861,10 @@ string function GetAttachmentPointStyle( string attachmentPoint, string weaponNa
 			break
 
 		case "barrel":
+			if ( SURVIVAL_Loot_IsRefValid( weaponName ) && IsValidAttachment( "laser_sight_l1" )
+				&& GetAttachmentData( "laser_sight_l1" ).compatibleWeapons.contains( SURVIVAL_Loot_GetLootDataByRef( weaponName ).baseWeapon ) )
+				return "laser_sight"
 			return "barrel_stabilizer"
-			break
 
 		case "mag":
 			LootData weaponData = SURVIVAL_Loot_GetLootDataByRef( weaponName )
@@ -4880,6 +4874,8 @@ string function GetAttachmentPointStyle( string attachmentPoint, string weaponNa
 				return "mag_energy"
 			if ( weaponData.ammoType == "shotgun" )
 				return "mag_shotgun"
+			if ( weaponData.ammoType == "sniper" )
+				return "mag_sniper"
 			break
 
 		case "hopup":

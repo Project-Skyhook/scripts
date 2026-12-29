@@ -31,7 +31,6 @@ struct
 	#if SERVER
 		table< entity, array<int> > entitySonarHandles
 		table< entity, array<entity> > entitySonarFXs
-		table< int, int > teamSonarCount
 		array< void functionref( entity, vector, int, entity ) > sonarStartCallbacks = []
 		int sonarRegisteredPropScriptsArrayID
 	#endif //Server
@@ -119,7 +118,7 @@ void function SonarStart( entity ent, vector position, int sonarTeam, entity son
 	if ( !(ent in file.entitySonarFXs) )
 		file.entitySonarFXs[ent] <- []
 
-	ent.HighlightEnableForTeam( sonarTeam )
+	IncrementSonarPerTeam( ent, sonarTeam )
 
 	table signalData = { owner = sonarOwner, pos = position }
 	Signal( ent, "SonarPing", signalData )
@@ -178,8 +177,7 @@ void function SonarEnd( entity ent, int team )
 
 	ent.s.inSonarTriggerCount--
 
-	if ( (ent.s.inSonarTriggerCount < file.teamSonarCount[team]) || (ent.s.inSonarTriggerCount <= 0) || (file.teamSonarCount[team] <= 0) )
-		ent.HighlightDisableForTeam( team )
+	DecrementSonarPerTeam( ent, team )
 
 	if ( ent.s.inSonarTriggerCount < 1 )
 	{
@@ -190,10 +188,6 @@ void function SonarEnd( entity ent, int team )
 			StatusEffect_Stop( ent, statusEffectHandle )
 			file.entitySonarHandles[ent].fastremovebyvalue( statusEffectHandle )
 		}
-		ent.HighlightSetTeamBitField( 0 )
-
-		if ( ent.IsPlayer() )
-			ent.SetCloakFlicker( 0, 0 )
 
 		if ( file.entitySonarFXs[ent].len() )
 		{
@@ -205,22 +199,31 @@ void function SonarEnd( entity ent, int team )
 	}
 }
 
-void function IncrementSonarPerTeam( int team )
+// A scan belongs to one target and one team. Multiple sources can reveal the same target.
+void function IncrementSonarPerTeam( entity ent, int team )
 {
-	if ( !(team in file.teamSonarCount) )
-		file.teamSonarCount[team] <- 0
-	file.teamSonarCount[team]++
+	if ( !( "sonarCountByTeam" in ent.s ) )
+		ent.s.sonarCountByTeam <- {}
+
+	if ( !( team in ent.s.sonarCountByTeam ) )
+	{
+		ent.s.sonarCountByTeam[team] <- 0
+		ent.HighlightEnableForTeam( team )
+	}
+	ent.s.sonarCountByTeam[team]++
 }
 
-void function DecrementSonarPerTeam( int team )
+void function DecrementSonarPerTeam( entity ent, int team )
 {
-	if ( team in file.teamSonarCount )
+	ent.s.sonarCountByTeam[team]--
+	if ( ent.s.sonarCountByTeam[team] == 0 )
 	{
-		file.teamSonarCount[team]--
-
-		if ( file.teamSonarCount[team] <= 0 )
-			file.teamSonarCount[team] = 0
+		delete ent.s.sonarCountByTeam[team]
+		ent.HighlightDisableForTeam( team )
 	}
+
+	if ( ent.IsPlayer() && ent.s.sonarCountByTeam.len() == 0 )
+		ent.SetCloakFlicker( 0, 0 )
 }
 #endif //SERVER
 

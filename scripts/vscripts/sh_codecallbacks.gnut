@@ -98,8 +98,8 @@ void function CodeCallbacksShared_Init()
 	RegisterSignal( "PlayerPressedUse" )
 
 	#if CLIENT
-		RegisterConCommandTriggeredCallback( "-useAndReload", CancelDisembark )
-		RegisterConCommandTriggeredCallback( "-use", CancelDisembark )
+		AddConCommandCallback( "-useAndReload", CancelDisembark )
+		AddConCommandCallback( "-use", CancelDisembark )
 	#endif
 
 	#if SERVER

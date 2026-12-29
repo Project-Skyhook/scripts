@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/levels/sh_crypto_tt_common.nut
 //	Kings Canyon MU2 Crypto Map Room Satellite Scan
-//	Backported from Season 21 Respawn logic for Skyhook
+//	Backported from Respawn logic for Skyhook
 //=========================================================
 
 global function CryptoTT_Init

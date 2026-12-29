@@ -1,4 +1,5 @@
 const string PING_CENTER_OFFSET = "0.4 0.55 0"
+global const int INT_INDEX_PING_COMMON_QUANTITY = 4
 global function PlayerWaypoints_Init
 
 #if CLIENT
@@ -30,6 +31,8 @@ global function GetPingedEntForLocWaypoint
 
 #if SERVER
 global function CreateWaypoint_Custom
+global function CreatePlayerWaypoint_Wrapper
+global function Waypoint_SetQuantityForWaypoint
 
 global function CreateWaypoint_BasicEnt
 global function CreateWaypoint_BasicPos
@@ -97,6 +100,12 @@ global enum eWaypoint
 	//
 
 	BASIC_POI,
+
+	REDEPLOY_BALLOON_LIFE,
+
+	DEATHBOX_NETWORK,
+	NEWCASTLE_MOBILE_SHIELD_LOCATOR,
+	DEVICE_DISABLED,
 
 	_count
 }
@@ -1569,6 +1578,12 @@ array<entity> function Waypoints_GetActiveLootPings()
 #endif // CLIENT
 
 #if SERVER
+// How many of something a ping stands for, such as the age of a deathbox.
+void function Waypoint_SetQuantityForWaypoint( entity wp, int val )
+{
+	wp.SetWaypointInt( INT_INDEX_PING_COMMON_QUANTITY, val )
+}
+
 entity function CreatePlayerWaypoint_Wrapper( int waypointType )
 {
 	entity wp = CreatePlayerWaypoint( waypointType )
@@ -1838,6 +1853,7 @@ float function GetDefaultTimeoutForPingType( entity player, int pingType )
 			return 3600.0
 
 		case ePingType.ENEMY_SPECIFIC:
+		case ePingType.ASH_PASSIVE_ID_ATTACKER:
 			return 8.0
 
 		case ePingType.ENEMY_TRAP:

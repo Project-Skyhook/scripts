@@ -20,6 +20,7 @@ global function Bleedout_GetRevivingPlayer
 global function BleedoutState_GetPlayerBleedoutState
 
 #if SERVER
+global function Bleedout_AddSelfResEligibilityCallback
 global function BleedoutState_SetPlayerBleedoutState
 global function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged
 #endif // SERVER
@@ -40,6 +41,7 @@ const bool DEFAULT_DEATH_ON_TEAM_BLEEDOUT = true
 //MEDIC BLEEDOUT RULES
 const float MEDIC_FIRSTAID_TIME = 4.5
 const float GIB_DOME_REVIVE_TIME = 4.5
+const float FASTER_REVIVES_TIME_SCALE = 0.8
 
 global enum eReviveTypes
 {
@@ -66,7 +68,8 @@ struct
 	array<BleedoutData> bleedoutTypes
 
 #if SERVER
-	array< void functionref( entity ) > Callbacks_OnPlayerBleedoutStateChanged
+	array< bool functionref( entity ) > selfResEligibilityCallbacks
+	array< void functionref( entity, int ) > Callbacks_OnPlayerBleedoutStateChanged
 #endif // SERVER
 } file
 
@@ -278,7 +281,12 @@ float function Bleedout_GetFirstAidTime( entity player )
 	int type = player.GetPlayerNetInt( "bleedoutType" )
 
 	if ( PlayerHasPassive( player, ePassives.PAS_MEDIC ) )
+	{
+		if ( PlayerHasPassive( player, ePassives.PAS_FASTER_REVIVES ) )
+			return MEDIC_FIRSTAID_TIME * FASTER_REVIVES_TIME_SCALE
+
 		return MEDIC_FIRSTAID_TIME
+	}
 
 	if ( GibraltarIsInDome( player ) && GetCurrentPlaylistVarInt( "gibraltar_fast_revive", 0 ) == 1 )
 		return GIB_DOME_REVIVE_TIME
@@ -336,11 +344,28 @@ entity function Bleedout_GetRevivingPlayer( entity player )
 }
 
 
+#if SERVER
+void function Bleedout_AddSelfResEligibilityCallback( bool functionref( entity ) callbackFunc )
+{
+	file.selfResEligibilityCallbacks.append( callbackFunc )
+}
+#endif
+
 bool function Bleedout_GetSelfResEnabled( entity player )
 {
+	if ( Wildcard_Enabled() && player.GetPlayerNetBool( "wcSelf" ) )
+		return true
 	//If player has self-res from equipment
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) && !player.GetPlayerNetBool( "usedSelfRevive" ) )
 		return true
+
+	#if SERVER
+		foreach ( bool functionref( entity ) callbackFunc in file.selfResEligibilityCallbacks )
+		{
+			if ( callbackFunc( player ) )
+				return true
+		}
+	#endif
 
 	int type = player.GetPlayerNetInt( "bleedoutType" )
 	return file.bleedoutTypes[ type ].enableSelfRes
@@ -427,6 +452,8 @@ bool function Bleedout_PlayerCanSelfRes( entity player )
 	if ( !Bleedout_PlayerCanBeRessed( player ) )
 		return false
 
+	if ( Wildcard_Enabled() && player.GetPlayerNetBool( "wcSelf" ) )
+		return true
 	bool hasSelfRes = false
 
 	if ( PlayerHasPassive( player, ePassives.PAS_SELF_REVIVE ) )
@@ -454,7 +481,7 @@ int function Bleedout_GetPlayerBleedoutTypeCount()
 }
 
 #if SERVER
-void function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged( void functionref( entity ) callbackFunc )
+void function BleedoutState_AddCallback_OnPlayerBleedoutStateChanged( void functionref( entity, int ) callbackFunc )
 {
 	Assert( !file.Callbacks_OnPlayerBleedoutStateChanged.contains( callbackFunc ), "Already added " + string( callbackFunc ) + " with BleedoutState_AddCallback_OnPlayerBleedoutStateChanged" )
 	file.Callbacks_OnPlayerBleedoutStateChanged.append( callbackFunc )
@@ -473,7 +500,7 @@ void function BleedoutState_SetPlayerBleedoutState( entity player, int newState 
 
 	foreach( callbackFunc in file.Callbacks_OnPlayerBleedoutStateChanged )
 	{
-		callbackFunc( player )
+		callbackFunc( player, newState )
 	}
 }
 #endif // SERVER

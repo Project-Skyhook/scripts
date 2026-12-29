@@ -35,6 +35,11 @@ global function UICallback_OnInventoryButtonAltAction
 global function UICallback_PingInventoryItem
 
 global function UICallback_UpdateEquipmentButton
+global function UICallback_UpdateInventoryUpgrade
+global function UICallback_UpdateChargeRequest
+global function UICallback_PingInventoryRequest
+global function UICallback_UpdateSling
+global function UICallback_SwapSling
 global function UICallback_OnEquipmentButtonAction
 global function UICallback_OnEquipmentButtonAltAction
 global function UICallback_PingEquipmentItem
@@ -133,6 +138,7 @@ void function Cl_Survival_InventoryInit()
 	AddCallback_OnUpdateTooltip( eTooltipStyle.WEAPON_LOOT_PROMPT, OnUpdateLootPrompt )
 
 	AddCallback_LocalPlayerPickedUpLoot( TryUpdateGroundList )
+	AddCallback_OnPlayerConsumableInventoryChanged( ResetInventoryMenu )
 
 	AddLocalPlayerTookDamageCallback( TryCloseSurvivalInventoryFromDamage )
 	AddLocalPlayerTookDamageCallback( ShowHealHint )
@@ -328,6 +334,10 @@ void function EquipmentAction( int lootAction, string equipmentSlot )
 					int slot         = es.weaponSlot
 					player.ClientCommand( "weaponSelectPrimary" + slot )
 				}
+				else if ( equipmentSlot == GADGET_SLOT )
+				{
+					GadgetSlot_Equip( player )
+				}
 			}
 			break
 
@@ -389,6 +399,8 @@ void function GroundAction( int lootAction, string guid, bool isAltAction, bool 
 		case eLootAction.PICKUP:
 		case eLootAction.EQUIP:
 		case eLootAction.SWAP:
+		case eLootAction.EQUIP_AKIMBO:
+		case eLootAction.EQUIP_TO_SLING:
 			RunUIScript( "SurvivalMenu_AckAction" )
 			GetLocalClientPlayer().ClientCommand( "PickupSurvivalItem " + guid + " " + extraFlags + " " + boxString )
 			break
@@ -645,7 +657,7 @@ void function TrackDistanceFromDeathBox( entity player, entity deathBox )
 
 	while ( Survival_IsGroundlistOpen() )
 	{
-		if ( Distance( player.GetOrigin(), deathBox.GetOrigin() ) > DEATH_BOX_MAX_DIST || file.filteredGroundItems.len() == 0 )
+		if ( !IsPlayerCloseEnoughToDeathBoxToLoot( player, deathBox ) || file.filteredGroundItems.len() == 0 )
 			return
 
 		WaitFrame()
@@ -836,6 +848,251 @@ int function GetCommsActionForBackpackItem( var button, int position )
 }
 
 
+entity function InventoryChargeWeapon( entity player, var button )
+{
+	EquipmentSlot slot = Survival_GetEquipmentSlotDataByRef( Hud_GetScriptID( button ) )
+	entity weapon = player.GetNormalWeapon( slot.weaponSlot )
+	if ( !ChargedWeapon_IsSupported( weapon ) )
+		return null
+
+	return weapon
+}
+
+int function ChargeRequestAction( entity weapon )
+{
+	return Rampage_IsWeapon( weapon ) ? eCommsAction.INVENTORY_NEED_THERMITE : eCommsAction.INVENTORY_NEED_SHIELDS
+}
+
+void function UICallback_UpdateChargeRequest( var button )
+{
+	entity player = GetLocalClientPlayer()
+	entity weapon = InventoryChargeWeapon( player, button )
+	bool show = IsValid( weapon ) && IsAlive( player ) && player == GetLocalViewPlayer()
+	Hud_SetVisible( button, show )
+	Hud_ClearToolTipData( button )
+	if ( !show )
+		return
+
+	LootData item = SURVIVAL_Loot_GetLootDataByRef( ChargedWeapon_GetConsumable( weapon ) )
+	var rui = Hud_GetRui( button )
+	RuiSetImage( rui, "iconImage", item.hudIcon )
+	RuiSetString( rui, "iconName", Localize( item.pickupString ) )
+	RuiSetImage( rui, "borderImage", $"rui/menu/inventory/border_ThermitePing" )
+
+	ToolTipData tip
+	PopulateTooltipWithTitleAndDesc( item, tip )
+	tip.commsAction = ChargeRequestAction( weapon )
+	tip.image = item.hudIcon
+	if ( !IsPingEnabledForPlayer( player ) )
+		tip.tooltipFlags = tip.tooltipFlags | eToolTipFlag.PING_DISSABLED
+	Hud_SetToolTipData( button, tip )
+	RunUIScript( "SurvivalQuickInventory_SetClientUpdateDefaultTooltipData", button )
+}
+
+void function UICallback_PingInventoryRequest( var button )
+{
+	entity player = GetLocalClientPlayer()
+	if ( !IsAlive( player ) || player != GetLocalViewPlayer() || !IsPingEnabledForPlayer( player ) )
+		return
+
+	int action = eCommsAction.BLANK
+	string slot = Hud_GetScriptID( button )
+	if ( slot == "main_weapon0" || slot == "main_weapon1" )
+	{
+		entity weapon = InventoryChargeWeapon( player, button )
+		if ( IsValid( weapon ) )
+			action = ChargeRequestAction( weapon )
+	}
+	else if ( UpgradeCore_IsEnabled() )
+	{
+		int index = int( slot )
+		if ( UpgradeCore_IsUpgradeSelected( player, index ) )
+			action = eCommsAction.PING_HAS_UPGRADE_0 + index
+		else if ( UpgradeCore_IsUpgradeSelectable( player, index ) )
+			action = eCommsAction.PING_XP_LEVEL_UP_ABILITY
+	}
+
+	if ( action != eCommsAction.BLANK )
+	{
+		EmitSoundOnEntity( player, PING_SOUND_DEFAULT )
+		Quickchat( player, action )
+	}
+}
+
+bool function CanSwapInventorySling( entity player, int slot )
+{
+	if ( !IsAlive( player ) || player != GetLocalViewPlayer() || !DoesPlayerHaveWeaponSling( player ) || IsBallisticUltActive( player ) )
+		return false
+
+	entity weapon = player.GetNormalWeapon( slot )
+	if ( IsValid( weapon ) )
+		return CanPlayerEquipWeaponRefToSling( player, SURVIVAL_GetLootDataFromWeapon( weapon ).ref )
+
+	return !IsPlayerWeaponSlingEmpty( player )
+}
+
+void function UICallback_UpdateSling( var button, var decoration, int focusSlot )
+{
+	entity player = GetLocalClientPlayer()
+	bool show = IsAlive( player ) && player == GetLocalViewPlayer() && DoesPlayerHaveWeaponSling( player )
+	Hud_SetVisible( button, show )
+	Hud_SetVisible( decoration, show )
+	var connector = Hud_GetRui( decoration )
+	RuiSetBool( connector, "highlightLeftConnector", show && focusSlot == WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	RuiSetBool( connector, "highlightRightConnector", show && focusSlot == WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+	if ( !show )
+		return
+
+	entity weapon = GetPlayerSlingWeapon( player )
+	bool inUlt = IsBallisticUltActive( player )
+	RuiSetBool( connector, "isNonSwappableWeapon", focusSlot >= 0 ? !CanSwapInventorySling( player, focusSlot ) : inUlt )
+	asset icon = $""
+	string title = Localize( "#SLING_EMPTY" )
+	int tier = eLootTier.NONE
+	if ( IsValid( weapon ) )
+	{
+		LootData data = SURVIVAL_Loot_GetLootDataByRef( weapon.GetWeaponClassName() )
+		icon = data.hudIcon
+		title = Localize( "#PAS_WEAPON_SLING" ) + "  " + Localize( data.pickupString )
+		tier = inUlt ? eLootTier.LEGENDARY : SURVIVAL_GetLootDataFromWeapon( weapon ).tier
+	}
+
+	Hud_SetLocked( button, inUlt )
+	Hud_SetSelected( button, IsPlayerHoldingSlingWeapon( player ) )
+	var rui = Hud_GetRui( button )
+	RuiSetBool( rui, "isAltWeaponSlot", true )
+	RuiSetBool( rui, "isAltWeapon", true )
+	RuiSetImage( rui, "iconImage", icon )
+	RuiSetInt( rui, "lootTier", tier )
+
+	string slotLabel = IsValid( weapon ) ? "#PAS_WEAPON_SLING" : "#SLING_EMPTY"
+	RuiSetString( rui, "weaponSlotString", slotLabel )
+	RuiSetString( rui, "weaponSlotStringConsole", slotLabel )
+	RuiSetString( rui, "weaponName", "" )
+	RuiSetString( rui, "skinName", "" )
+	RuiSetInt( rui, "count", IsValid( weapon ) ? weapon.GetWeaponPrimaryClipCount() : 0 )
+
+	ToolTipData tip
+	tip.titleText = title
+	tip.descText = Localize( "#PAS_WEAPON_SLING_DESC" )
+	tip.tooltipStyle = eTooltipStyle.DEFAULT
+	if ( !inUlt )
+	{
+		tip.actionHint1 = Localize( "#LOOT_SWAP", Localize( "#MENU_WEAPON_SLOT_CONSOLE0" ) )
+		tip.actionHint2 = Localize( "%[X_BUTTON|MOUSE2]%" ) + " " + Localize( "#PROMPT_SWAP" ) + " - " + Localize( "#MENU_WEAPON_SLOT_CONSOLE1" )
+	}
+	Hud_SetToolTipData( button, tip )
+	RunUIScript( "SurvivalQuickInventory_SetClientUpdateDefaultTooltipData", button )
+}
+
+void function UICallback_SwapSling( bool secondSlot )
+{
+	entity player = GetLocalClientPlayer()
+	int slot = secondSlot ? WEAPON_INVENTORY_SLOT_PRIMARY_1 : WEAPON_INVENTORY_SLOT_PRIMARY_0
+	if ( CanSwapInventorySling( player, slot ) )
+		LegendServerCall_Send_Int( "ClientCallback_Sur_SlingToMainWeaponSlot", slot )
+}
+
+
+void function InventoryUpgradeImage( var panel, string name, asset image, vector color, float alpha, bool flip = false, asset mask = $"" )
+{
+	var rui = Hud_GetRui( Hud_GetChild( panel, name ) )
+	RuiSetImage( rui, "assetPath", image )
+	RuiSetImage( rui, "assetMaskPath", mask )
+	RuiSetColorAlpha( rui, "imageColor", color, alpha )
+	RuiSetBool( rui, "imageFlipHorizontal", flip )
+}
+
+vector function InventoryUpgradeColor( int level )
+{
+	int tier = UpgradeCore_GetArmorTierForLevel( level )
+	return SrgbToLinear( GetKeyColor( COLORID_TEXT_LOOT_TIER0, tier ) / 255.0 )
+}
+
+void function UICallback_UpdateInventoryUpgrade( var tree, var armor )
+{
+	entity player = GetLocalClientPlayer()
+	bool show = UpgradeCore_IsEnabled() && IsAlive( player ) && player == GetLocalViewPlayer()
+	Hud_SetVisible( armor, show )
+	Hud_SetVisible( tree, show )
+	if ( !show )
+		return
+
+	int level = UpgradeCore_GetPlayerLevel( player )
+	vector color = InventoryUpgradeColor( level )
+	InventoryUpgradeImage( armor, "Background", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_bg", <0,0,0>, 0.5 )
+	InventoryUpgradeImage( armor, "Frame", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_frame", <1,1,1>, 0.07 )
+	InventoryUpgradeImage( armor, "Border", $"rui/hud/upgrades/lgnd_upgrades_inventory_armor_border", color, 0.35 )
+	InventoryUpgradeImage( armor, "Icon", $"rui/hud/loot/loot_armor_upgrade", color, 1.0 )
+	InventoryUpgradeImage( armor, "Arrows", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_frame", <0.31,0.36,0.36>, 0.25 )
+	InventoryUpgradeImage( armor, "Charge", $"rui/hud/upgrades/lgnd_upgrades_inventory_connection_icon", color, 1.0 )
+	InventoryUpgradeImage( armor, "Bracket", $"rui/menu/inventory/gear_container_side_bracket", <1,1,1>, 0.5, true )
+
+	array<UpgradeCoreChoice> choices = UpgradeCore_GetUpgradesForPlayer( player )
+	Hud_SetVisible( tree, choices.len() > 0 )
+	InventoryUpgradeImage( tree, "LeftBracket", $"rui/hud/upgrades/legend_upgrades_tree_bracket", <1,1,1>, 0.07, true )
+	InventoryUpgradeImage( tree, "RightBracket", $"rui/hud/upgrades/legend_upgrades_tree_bracket", <1,1,1>, 0.07 )
+	for ( int i = 0; i <= UPGRADE_CORE_TOTAL_LEVELS; i++ )
+	{
+		var row = Hud_GetChild( tree, "Tier" + i )
+		bool unlocked = level >= i
+		vector tierColor = InventoryUpgradeColor( i )
+		vector outline = unlocked ? tierColor : <0.3,0.3,0.3>
+		InventoryUpgradeImage( row, "Background", $"rui/gladiator_cards/upgrades/legend_upgrades_glad_card_bg", <0,0,0>, unlocked ? 0.5 : 0.4 )
+		InventoryUpgradeImage( row, "Outline", $"rui/gladiator_cards/upgrades/legend_upgrades_glad_card_outline", outline, unlocked ? 1.0 : 0.05 )
+		InventoryUpgradeImage( row, "Icon", $"rui/hud/loot/loot_armor_upgrade", tierColor, 1.0 )
+		Hud_SetText( Hud_GetChild( row, "Level" ), Localize( "#LVL_N", string( i + 1 ) ) )
+		asset connector = level > i ? $"rui/hud/upgrades/legend_upgrades_tree_arrow_line_unlocked" : $"rui/hud/upgrades/legend_upgrades_tree_arrow_line"
+		InventoryUpgradeImage( row, "Connector", connector, <1,1,1>, i == UPGRADE_CORE_TOTAL_LEVELS ? 0.0 : 1.0 )
+		for ( int side = 0; side < UPGRADE_CORE_UPGRADES_PER_LEVEL; side++ )
+		{
+			int index = (i - 1) * UPGRADE_CORE_UPGRADES_PER_LEVEL + side
+			string prefix = side == 0 ? "Left" : "Right"
+			bool hasChoice = index >= 0 && index < UPGRADE_CORE_NUM_UPGRADES && index < choices.len()
+			foreach ( suffix in ["Background", "Gradient", "Border", "Outline", "Icon", "Lock", "Connector", "Arrow"] )
+				Hud_SetVisible( Hud_GetChild( row, prefix + suffix ), hasChoice )
+			if ( index >= 0 && index < UPGRADE_CORE_NUM_UPGRADES )
+				Hud_SetVisible( Hud_GetChild( tree, "UpgradeChoice" + index ), hasChoice )
+			if ( hasChoice )
+				UpdateInventoryChoice( player, row, tree, index, choices[index], prefix, i, tierColor )
+		}
+	}
+}
+
+void function UpdateInventoryChoice( entity player, var row, var tree, int index, UpgradeCoreChoice choice, string prefix, int level, vector color )
+{
+	var button = Hud_GetChild( tree, "UpgradeChoice" + index )
+	bool selected = UpgradeCore_IsUpgradeSelected( player, index )
+	bool available = UpgradeCore_IsUpgradeSelectable( player, index )
+	bool locked = UpgradeCore_GetPlayerLevel( player ) < level
+	bool flip = prefix == "Right"
+	float alpha = selected || available ? 1.0 : 0.08
+	vector edgeColor = locked ? <0.3,0.3,0.3> : color
+	asset gradient = $"rui/gradient_ud_compressed"
+	asset fill = $"rui/hud/upgrades/legend_upgrades_tree_upgrade_bg"
+	asset edge = $"rui/hud/upgrades/legend_upgrades_tree_upgrade_outline"
+	InventoryUpgradeImage( row, prefix + "Background", fill, <0,0,0>, selected || available ? 0.7 : 0.4, flip )
+	InventoryUpgradeImage( row, prefix + "Gradient", gradient, color, 0.05, flip, fill )
+	InventoryUpgradeImage( row, prefix + "Border", edge, edgeColor, 0.05, flip )
+	InventoryUpgradeImage( row, prefix + "Outline", gradient, edgeColor, alpha, flip, edge )
+	InventoryUpgradeImage( row, prefix + "Connector", $"rui/hud/upgrades/legend_upgrades_tree_upgrade_line", edgeColor, locked ? 0.05 : (selected || available ? 1.0 : 0.0), flip )
+	InventoryUpgradeImage( row, prefix + "Arrow", $"rui/hud/upgrades/legend_upgrades_choice_arrows", edgeColor, locked ? 0.05 : 1.0, !flip )
+	InventoryUpgradeImage( row, prefix + "Icon", choice.icon, <1,1,1>, alpha )
+	InventoryUpgradeImage( row, prefix + "Lock", $"rui/menu/buttons/lock", <1,1,1>, locked ? 1.0 : 0.0 )
+	Hud_SetLocked( button, !available )
+	InventoryUpgradeImage( tree, "UpgradeChoice" + index, edge, <1,1,1>, 0.0, flip )
+
+	ToolTipData tip
+	if ( (selected || available) && IsPingEnabledForPlayer( player ) )
+		tip.commsAction = selected ? eCommsAction.PING_HAS_UPGRADE_0 + index : eCommsAction.PING_XP_LEVEL_UP_ABILITY
+	tip.titleText = Localize( "#HUD_LEVEL_N", string( level + 1 ) ) + "  " + Localize( choice.title )
+	tip.descText = Localize( choice.desc ) + "\n" + Localize( selected ? "#EQUIPPED_LOOT_REWARD" : (available ? "#CORE_UPGRADE_HOLD_TO_SELECT" : "#LOCKED") )
+	tip.tooltipStyle = eTooltipStyle.DEFAULT
+	Hud_SetToolTipData( button, tip )
+	RunUIScript( "SurvivalQuickInventory_SetClientUpdateDefaultTooltipData", button )
+}
+
+
 void function UICallback_UpdateEquipmentButton( var button )
 {
 	entity player        = GetLocalClientPlayer()
@@ -851,7 +1108,8 @@ void function UICallback_UpdateEquipmentButton( var button )
 	LootData data    = EquipmentSlot_GetEquippedLootDataForSlot( player, equipmentSlot )
 	string equipment = data.ref
 
-	RuiSetImage( rui, "iconImage", GetEmptyEquipmentImage( equipmentSlot ) )
+	asset emptyIcon = equipmentSlot == "armor" && UpgradeCore_IsEnabled() ? $"rui/hud/loot/loot_upgrade_core_none" : GetEmptyEquipmentImage( equipmentSlot )
+	RuiSetImage( rui, "iconImage", emptyIcon )
 	RuiSetInt( rui, "lootTier", 0 )
 	RuiSetInt( rui, "count", 0 )
 	RuiSetString( rui, "passiveText", "" )
@@ -1325,7 +1583,14 @@ void function UICallback_UpdateGroundItem( var button, int position )
 		RuiSetImage( rui, "ammoTypeImage", icon )
 	}
 
-	Hud_SetLocked( button, !groundLootData.isRelevant )
+	// Mirror the same item permission used by the authoritative pickup. Keep the
+	// real item, icon and count visible while disabling disallowed remote rows.
+	bool policyBlocked = IsValid( file.currentGroundListData.deathBox ) &&
+		!IsPlayerWithinStandardDeathBoxUseDistance( player, file.currentGroundListData.deathBox ) &&
+		!Survival_CanPickupFromDeathBox( player, file.currentGroundListData.deathBox, ent )
+	if ( policyBlocked )
+		Hud_SetEnabled( button, false )
+	Hud_SetLocked( button, policyBlocked || !groundLootData.isRelevant )
 	RuiSetBool( rui, "isUpgrade", groundLootData.isUpgrade )
 
 	ToolTipData dt
@@ -2289,10 +2554,16 @@ void function UICallback_GetLootDataFromButton( var button, int position )
 	else
 	{
 		string equipmentSlot = Hud_GetScriptID( button )
-
-		LootData data = EquipmentSlot_GetEquippedLootDataForSlot( player, equipmentSlot )
-
-		ref = data.ref
+		if ( equipmentSlot == "sling_weapon" )
+		{
+			entity weapon = GetPlayerSlingWeapon( player )
+			if ( IsValid( weapon ) )
+				ref = SURVIVAL_GetLootDataFromWeapon( weapon ).ref
+		}
+		else
+		{
+			ref = EquipmentSlot_GetEquippedLootDataForSlot( player, equipmentSlot ).ref
+		}
 	}
 
 	RunUIScript( "ClientCallback_SetTempButtonRef", ref )
@@ -2320,7 +2591,11 @@ void function UICallback_GetMouseDragAllowedFromButton( var button, int position
 	else
 	{
 		string equipmentSlot = Hud_GetScriptID( button )
-		if ( EquipmentSlot_IsAttachmentSlot( equipmentSlot ) )
+		if ( equipmentSlot == "sling_weapon" )
+		{
+			allowed = DoesPlayerHaveWeaponSling( player ) && !IsBallisticUltActive( player ) && !IsPlayerWeaponSlingEmpty( player )
+		}
+		else if ( EquipmentSlot_IsAttachmentSlot( equipmentSlot ) )
 		{
 			EquipmentSlot es = Survival_GetEquipmentSlotDataByRef( equipmentSlot )
 			EquipmentSlot ws = Survival_GetEquipmentSlotDataByRef( es.attachmentWeaponSlot )
@@ -2349,6 +2624,17 @@ void function UICallback_OnInventoryMouseDrop( var dropButton, var sourcePanel, 
 		sourceEquipmentSlot = Hud_GetScriptID( sourceButton )
 
 	string dropEquipmentSlot = Hud_GetScriptID( dropButton )
+	if ( sourceEquipmentSlot == "sling_weapon" || dropEquipmentSlot == "sling_weapon" )
+	{
+		string mainSlot = sourceEquipmentSlot == "sling_weapon" ? dropEquipmentSlot : sourceEquipmentSlot
+		bool valid = mainSlot == "main_weapon0" || mainSlot == "main_weapon1"
+		bool second = mainSlot == "main_weapon1"
+		if ( initOnly )
+			Hud_SetLocked( dropButton, !valid || !CanSwapInventorySling( GetLocalClientPlayer(), second ? WEAPON_INVENTORY_SLOT_PRIMARY_1 : WEAPON_INVENTORY_SLOT_PRIMARY_0 ) )
+		else if ( valid )
+			UICallback_SwapSling( second )
+		return
+	}
 
 	string sourceEquipmentWeaponSlot
 
@@ -2684,12 +2970,13 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 	RuiSetImage( rui, "playerIcon", classIcon )
 
 	RuiSetInt( rui, "micStatus", player.HasMic() ? 3 : -1 ) //
+	UpgradeCore_InitPlayerRui( rui )
 
 	while ( 1 )
 	{
 		foreach ( equipSlot, es in EquipmentSlot_GetAllEquipmentSlots() )
 		{
-			if ( es.trackingNetInt != "" )
+			if ( es.unitFrameTierVar != "" )
 			{
 				LootData data = EquipmentSlot_GetEquippedLootDataForSlot( player, equipSlot )
 				int tier      = data.tier
@@ -2706,9 +2993,12 @@ void function TEMP_UpdatePlayerRui( var rui, entity player )
 
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
+				if ( equipSlot == "armor" )
+					UpgradeCore_SetArmorRui( rui, player, data, false )
 			}
 		}
 
+		UpgradeCore_UpdateInventoryRui( rui, player )
 		RuiSetString( rui, "name", player.GetPlayerName() )
 		RuiSetFloat( rui, "playerHealthFrac", GetHealthFrac( player ) )
 		RuiSetFloat( rui, "playerShieldFrac", GetShieldHealthFrac( player ) )
@@ -2745,6 +3035,7 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 	RuiSetImage( rui, "icon", classIcon )
 
 	RuiSetInt( rui, "micStatus", ent.HasMic() ? 3 : -1 ) //
+	UpgradeCore_InitPlayerRui( rui )
 
 	bool weaponDrivenConsumables = WeaponDrivenConsumablesEnabled()
 
@@ -2752,7 +3043,7 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 	{
 		foreach ( equipSlot, es in EquipmentSlot_GetAllEquipmentSlots() )
 		{
-			if ( es.trackingNetInt != "" )
+			if ( es.unitFrameTierVar != "" )
 			{
 				LootData data = EquipmentSlot_GetEquippedLootDataForSlot( ent, equipSlot )
 				int tier      = data.tier
@@ -2760,9 +3051,12 @@ void function TEMP_UpdateTeammateRui( var rui, entity ent )
 
 				RuiSetInt( rui, es.unitFrameTierVar, tier )
 				RuiSetImage( rui, es.unitFrameImageVar, hudIcon )
+				if ( equipSlot == "armor" )
+					UpgradeCore_SetArmorRui( rui, ent, data )
 			}
 		}
 
+		UpgradeCore_UpdateInventoryRui( rui, ent )
 		RuiSetString( rui, "name", ent.GetPlayerName() )
 		RuiSetFloat( rui, "healthFrac", GetHealthFrac( ent ) )
 		RuiSetFloat( rui, "shieldFrac", GetShieldHealthFrac( ent ) )

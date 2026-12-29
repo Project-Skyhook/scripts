@@ -234,13 +234,17 @@ ItemFlavor function CustomizeButton_GetItemFlavor( var button )
 
 string function CustomizeMenus_GetCollectedString( LoadoutEntry entry, array<ItemFlavor> itemList, bool ignoreDefaultItemForCount )
 {
-	int owned = GetUnlockedItemFlavorsForLoadoutSlot( LocalClientEHI(), entry ).len()
-	int total = itemList.len()
-
-	if ( ignoreDefaultItemForCount )
+	int owned = 0
+	int total = 0
+	EHI playerEHI = LocalClientEHI()
+	foreach ( ItemFlavor item in itemList )
 	{
-		owned--
-		total--
+		if ( ignoreDefaultItemForCount && item == entry.defaultItemFlavor )
+			continue
+
+		total++
+		if ( IsItemFlavorUnlockedForLoadoutSlot( playerEHI, entry, item ) )
+			owned++
 	}
 
 	return Localize( "#COLLECTED_ITEMS", owned, total )
@@ -728,26 +732,8 @@ void function UpdateCustomizeItemButton( CustomizeButtonContext cbc, bool justAd
 
 		if ( !isOwned )
 		{
-			ItemFlavorPurchasabilityInfo ifpi = GRX_GetItemPurchasabilityInfo( cbc.itemFlavor )
-			//Assert( ifpi.craftingOfferOrNull != null )
-			if ( ifpi.craftingOfferOrNull != null )
-			{
-				GRXScriptOffer offer = expect GRXScriptOffer(ifpi.craftingOfferOrNull)
-				Assert( offer.prices.len() == 1 )
-				Assert( offer.prices[0].flavors[0] == GRX_CURRENCIES[GRX_CURRENCY_CRAFTING] )
-
-				// How much does it cost?
-				int craftingPrice = offer.prices[0].quantities[0]
-				RuiSetInt( rui, "craftingPrice", craftingPrice )
-
-				// Can we afford it?
-				RuiSetBool( rui, "canAfford", GRX_CanAfford( offer.prices[0], 1 ) )
-			}
-			else
-			{
-				RuiSetInt( rui, "craftingPrice", -1 )
-				RuiSetBool( rui, "canAfford", false )
-			}
+			RuiSetInt( rui, "craftingPrice", -1 )
+			RuiSetBool( rui, "canAfford", false )
 		}
 	}
 
@@ -936,7 +922,7 @@ array<LoadoutEntry> function GetAppropriateLoadoutSlotsForItemFlavor( ItemFlavor
 			break
 
 		case eItemType.melee_skin:
-			return [ Loadout_MeleeSkin( MeleeSkin_GetCharacterFlavor( itemFlav ) ) ]
+			return [ Loadout_MeleeSkin() ]
 			break
 
 		case eItemType.music_pack:

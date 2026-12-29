@@ -60,6 +60,7 @@ struct
 	var inventoryGridStatic
 
 	var mainInventoryPanel
+	int upgradeLayoutWidth = 0
 
 	var characterDetailsPanel
 	var characterDetailsRui
@@ -249,6 +250,87 @@ void function OnShowCharacterDetails( var panel )
 	RunClientScript( "UICallback_UpdateCharacterDetailsPanel", file.characterDetailsPanel )
 }
 
+void function PlaceUpgradeElement( var parentPanel, string name, var panelData, float scale, float x, float y )
+{
+	table node = expect table( panelData )
+	var elem = Hud_GetChild( parentPanel, name )
+	Hud_SetPos( elem, int( (x + (expect float( node.layoutX ))) * scale + 0.5 ), int( (y + (expect float( node.layoutY ))) * scale + 0.5 ) )
+	Hud_SetSize( elem, int( (expect float( node.layoutWidth )) * scale + 0.5 ), int( (expect float( node.layoutHeight )) * scale + 0.5 ) )
+}
+
+void function LayoutInventoryUpgrades()
+{
+	var tree = Hud_GetChild( file.mainInventoryPanel, "PlayerUpgradeInfo" )
+	int width = Hud_GetWidth( tree )
+	if ( width <= 0 || width == file.upgradeLayoutWidth )
+		return
+
+	array<table> tiers = []
+	for ( int i = 0; i <= UPGRADE_CORE_TOTAL_LEVELS; i++ )
+	{
+		bool choices = i > 0 && i * UPGRADE_CORE_UPGRADES_PER_LEVEL <= UPGRADE_CORE_NUM_UPGRADES
+		tiers.append( { hasUpgrades = choices, showTitle = false, showDescription = false, leftUpgrade = {}, rightUpgrade = {}, evoShield = {} } )
+	}
+	table layout = RTK_BindLayout( "ui_rtk/menus/legend_upgrades/legend_upgrades_inventory.rpak", 416, 448, tiers )
+	table core = RTK_Layout( "ui_rtk/menus/legend_upgrades/components/legend_upgrades_inventory_armor_core.rpak", 375, 130 )
+	if ( !("UpgradesTree" in layout) || !("Container" in core) )
+		return
+
+	table upgrades = expect table( layout.UpgradesTree )
+	array paths = expect array( upgrades.layoutChildren )
+	if ( paths.len() != tiers.len() )
+		return
+
+	table background = expect table( layout["Wrapper/Background"] )
+	// Keep the pinned inventory and the scroll grid in VGUI. RTK supplies
+	// the art and hit bounds within each of the two pinned controls.
+	float scale = width / 468.0
+	float x = (468.0 - expect float( upgrades.layoutWidth )) * 0.5
+	float y = (488.0 - expect float( background.layoutHeight )) * 0.5
+	for ( int i = 0; i < tiers.len(); i++ )
+	{
+		string path = expect string( paths[i] )
+		table tier = expect table( layout[path] )
+		float tierY = expect float( tier.layoutY )
+		var row = Hud_GetChild( tree, "Tier" + i )
+		Hud_SetPos( row, int( x * scale + 0.5 ), int( (y + tierY) * scale + 0.5 ) )
+		foreach ( name in ["Background", "Outline", "Icon", "LeftArrow", "RightArrow"] )
+			PlaceUpgradeElement( row, name, layout[path + "/EvoShield/" + name], scale, 0.0, -tierY )
+
+		// The connector belongs to the next shield but extends above its
+		// clipping rectangle. Draw it at the bottom of the preceding row.
+		if ( i + 1 < tiers.len() )
+		{
+			string nextPath = expect string( paths[i + 1] )
+			PlaceUpgradeElement( row, "Connector", layout[nextPath + "/EvoShield/ConnectorLine"], scale, 0.0, -tierY )
+		}
+		if ( !(expect bool( tiers[i].hasUpgrades )) )
+			continue
+		foreach ( int side, string prefix in ["Left", "Right"] )
+		{
+			string skill = path + "/" + prefix + "Skill/SkillDirectional"
+			int index = (i - 1) * UPGRADE_CORE_UPGRADES_PER_LEVEL + side
+			PlaceUpgradeElement( tree, "UpgradeChoice" + index, layout[skill], scale, x, y )
+			foreach ( name in ["Background", "Gradient", "Border", "Outline", "Connector"] )
+				PlaceUpgradeElement( row, prefix + name, layout[skill], scale, 0.0, -tierY )
+			foreach ( name in ["Icon", "Lock"] )
+				PlaceUpgradeElement( row, prefix + name, layout[skill + "/" + name], scale, 0.0, -tierY )
+		}
+	}
+
+	var armor = Hud_GetChild( file.mainInventoryPanel, "ArmorLevel" )
+	string armorPath = "Container/ArmorLevelContainer/"
+	string charge = "Container/ChargeIcon/"
+	PlaceUpgradeElement( armor, "Background", core[armorPath + "BG"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Border", core[armorPath + "Border"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Frame", core[armorPath + "Frame"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Icon", core[armorPath + "ArmorIcon"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Arrows", core[charge + "Arrows"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Charge", core[charge + "EnergyIcon"], scale, 0.0, 1.0 )
+	PlaceUpgradeElement( armor, "Bracket", core[charge + "RightBracket"], scale, 0.0, 1.0 )
+	file.upgradeLayoutWidth = width
+}
+
 void function OnSurvivalQuickInventoryPanel_Show( var panel )
 {
 	var menu = GetParentMenu( panel )
@@ -258,6 +340,7 @@ void function OnSurvivalQuickInventoryPanel_Show( var panel )
 
 	file.compactModeEnabled = false
 
+	LayoutInventoryUpgrades()
 	SurvivalQuickInventory_OnUpdate()
 
 	Hud_Show( file.mainInventoryPanel )
@@ -286,6 +369,7 @@ void function OnSurvivalQuickInventoryPanel_Refresh()
 
 void function OnSurvivalQuickInventoryPanel_Hide( var panel )
 {
+	Signal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
 	Hud_SetHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo0" ), Hud_GetBaseHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo0" ) ) )
 	Hud_SetHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo1" ), Hud_GetBaseHeight( Hud_GetChild( file.mainInventoryPanel, "TeammateInfo1" ) ) )
 
@@ -314,6 +398,12 @@ void function SurvivalQuickInventory_OnUpdate()
 
 	if ( IsLobby() )
 		return
+
+	var tree = Hud_GetChild( file.mainInventoryPanel, "PlayerUpgradeInfo" )
+	RunClientScript( "UICallback_UpdateInventoryUpgrade", tree, Hud_GetChild( file.mainInventoryPanel, "ArmorLevel" ) )
+	UpdateSlingDecoration()
+	for ( int slot = 0; slot < 2; slot++ )
+		RunClientScript( "UICallback_UpdateChargeRequest", Hud_GetChild( file.mainInventoryPanel, "MainWeaponChargeUp" + slot ) )
 
 	foreach ( button in file.equipmentButtons )
 	{
@@ -400,8 +490,103 @@ void function OnEquipmentCommand( var button, string command )
 }
 
 
+void function UpdateSlingDecoration()
+{
+	if ( IsLobby() || !IsFullyConnected() )
+		return
+
+	int focusSlot = -1
+	for ( int slot = 0; slot < 2; slot++ )
+	{
+		var button = Hud_GetChild( file.mainInventoryPanel, "MainWeapon" + slot )
+		if ( GetDpadNavigationActive() ? Hud_IsFocused( button ) : GetMouseFocus() == button )
+			focusSlot = slot
+	}
+	RunClientScript( "UICallback_UpdateSling", Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ), Hud_GetChild( file.mainInventoryPanel, "SlingDecorations" ), focusSlot )
+}
+
+void function OnChargeRequestClick( var button )
+{
+	OnEquipmentButtonClick( file.equipmentButtons[ Hud_GetScriptID( button ) ] )
+}
+
+void function OnInventoryRequestCommand( var button, string command )
+{
+	if ( command == "+ping" && !IsLobby() && IsFullyConnected() )
+		RunClientScript( "UICallback_PingInventoryRequest", button )
+}
+
+bool function OnInventoryRequestKeyPress( var button, int keyId, bool isDown )
+{
+	if ( !isDown || keyId != BUTTON_SHOULDER_RIGHT )
+		return false
+
+	OnInventoryRequestCommand( button, "+ping" )
+	return true
+}
+
+void function OnInventoryUpgradeFocus( var button )
+{
+	RuiSetColorAlpha( Hud_GetRui( button ), "imageColor", <1,1,1>, 1.0 )
+}
+
+void function OnInventoryUpgradeBlur( var button )
+{
+	RuiSetColorAlpha( Hud_GetRui( button ), "imageColor", <1,1,1>, 0.0 )
+}
+
+void function OnInventoryUpgradeClick( var button )
+{
+	if ( IsFullyConnected() && !Hud_IsLocked( button ) )
+		thread StartEquipmentExtendedUse( button, 0.4, true )
+}
+
+void function OnSlingClick( var button )
+{
+	if ( !IsFullyConnected() || Hud_IsLocked( button ) )
+		return
+
+	if ( InputIsButtonDown( MOUSE_LEFT ) )
+		thread TrackMouseDrag( file.mainInventoryPanel, button, -1, OnSlingClickAction )
+	else
+		OnSlingClickAction( file.mainInventoryPanel, button, -1 )
+}
+
+void function OnSlingClickAction( var panel, var button, int index )
+{
+	if ( IsFullyConnected() )
+		RunClientScript( "UICallback_SwapSling", false )
+}
+
+void function OnSlingClickRight( var button )
+{
+	if ( IsFullyConnected() )
+		RunClientScript( "UICallback_SwapSling", true )
+}
+
 void function InitMainInventoryPanel( var panel )
 {
+	file.upgradeLayoutWidth = 0
+	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICK, OnSlingClick )
+	Hud_AddEventHandler( Hud_GetChild( panel, "SlingWeapon" ), UIE_CLICKRIGHT, OnSlingClickRight )
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+	{
+		var button = Hud_GetChild( Hud_GetChild( panel, "PlayerUpgradeInfo" ), "UpgradeChoice" + i )
+		Hud_AddEventHandler( button, UIE_CLICK, OnInventoryUpgradeClick )
+		Hud_AddEventHandler( button, UIE_GET_FOCUS, OnInventoryUpgradeFocus )
+		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnInventoryUpgradeBlur )
+		Hud_AddKeyPressHandler( button, OnInventoryRequestKeyPress )
+		Hud_SetCommandHandler( button, OnInventoryRequestCommand )
+	}
+
+	for ( int slot = 0; slot < 2; slot++ )
+	{
+		var button = Hud_GetChild( panel, "MainWeaponChargeUp" + slot )
+		Hud_AddEventHandler( button, UIE_CLICK, OnChargeRequestClick )
+		Hud_AddKeyPressHandler( button, OnInventoryRequestKeyPress )
+		Hud_SetCommandHandler( button, OnInventoryRequestCommand )
+	}
+
 	array<var> buttons = GetElementsByClassname( GetParentMenu( panel ), "SurvivalEquipment" )
 	foreach ( button in buttons )
 	{
@@ -423,6 +608,9 @@ void function InitMainInventoryPanel( var panel )
 
 void function OnEquipmentItemGetFocus( var button )
 {
+	if ( Hud_GetScriptID( button ) == "main_weapon0" || Hud_GetScriptID( button ) == "main_weapon1" )
+		UpdateSlingDecoration()
+
 	if ( GetMouseFocus() != button && !GetDpadNavigationActive() )
 		return
 
@@ -443,6 +631,9 @@ void function OnEquipmentItemGetFocus( var button )
 
 void function OnEquipmentItemLoseFocus( var button )
 {
+	if ( Hud_GetScriptID( button ) == "main_weapon0" || Hud_GetScriptID( button ) == "main_weapon1" )
+		UpdateSlingDecoration()
+
 	SetTabNavigationEnabled( Hud_GetParent( file.mainPanel ), true )
 
 	if( !GetDpadNavigationActive() )
@@ -893,6 +1084,9 @@ void function StartMouseDrag( var panel, var button, int index )
 
 	foreach ( slot in file.allDropSlots )
 	{
+		if ( Hud_GetScriptID( slot ) == "sling_weapon" && !Hud_IsVisible( Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" ) ) )
+			continue
+
 		RunClientScript( "UICallback_OnInventoryMouseDrop", slot, panel, button, index, true )
 		Hud_Show( slot )
 		Hud_SetEnabled( slot, true )
@@ -976,7 +1170,7 @@ void function ClientCallback_StartEquipmentExtendedUse( var button, float durati
 	thread StartEquipmentExtendedUse( button, duration )
 }
 
-void function StartEquipmentExtendedUse( var button, float duration )
+void function StartEquipmentExtendedUse( var button, float duration, bool upgrade = false )
 {
 	Signal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
 	EndSignal( uiGlobal.signalDummy, "StartEquipmentExtendedUse" )
@@ -989,7 +1183,7 @@ void function StartEquipmentExtendedUse( var button, float duration )
 	RuiSetBool( rui, "isVisible", true )
 	RuiSetGameTime( rui, "startTime", Time() )
 	RuiSetFloat( rui, "duration", duration )
-	RuiSetString( rui, "holdButtonHint", "%[X_BUTTON|MOUSE2]%" )
+	RuiSetString( rui, "holdButtonHint", upgrade ? "%[A_BUTTON|MOUSE1]%" : "%[X_BUTTON|MOUSE2]%" )
 	float uiEndTime = Time() + duration
 
 	EmitUISound( "survival_titan_linking_loop" )
@@ -1004,44 +1198,108 @@ void function StartEquipmentExtendedUse( var button, float duration )
 		}
 	)
 
-	bool isButtonFocused = GetMouseFocus() == button || ( GetDpadNavigationActive() && Hud_IsFocused( button ) )
-	while ( ( InputIsButtonDown( MOUSE_RIGHT ) || InputIsButtonDown( BUTTON_X ) ) && Time() < uiEndTime && isButtonFocused )
+	int key = IsControllerModeActive() ? (upgrade ? BUTTON_A : BUTTON_X) : (upgrade ? MOUSE_LEFT : MOUSE_RIGHT)
+	while ( Time() < uiEndTime )
 	{
+		if ( !InputIsButtonDown( key ) || !(GetMouseFocus() == button || (GetDpadNavigationActive() && Hud_IsFocused( button ))) )
+			return
+
 		vector screenPos = ConvertCursorToScreenPos()
 		Hud_SetPos( elem, screenPos.x - Hud_GetWidth( elem )*0.5, screenPos.y - Hud_GetHeight( elem )*0.5 )
 		WaitFrame()
 	}
 
-	if ( Time() < uiEndTime )
+	if ( IsLobby() || !IsFullyConnected() )
 		return
 
-	if ( IsLobby() )
-		return
-
-	EmitUISound( "ui_menu_store_purchase_success" )
-
-	if ( IsConnected() )
+	if ( upgrade )
+	{
+		if ( !Hud_IsLocked( button ) )
+			RunClientScript( "UpgradeCore_SelectOption", int( Hud_GetScriptID( button ) ) )
+	}
+	else
+	{
+		EmitUISound( "ui_menu_store_purchase_success" )
 		RunClientScript( "UICallback_OnEquipmentButtonAltAction", button, true )
+	}
 }
 
 //
+void function UpdateInventoryLayout( var panel, bool hasSling )
+{
+	var primary = Hud_GetChild( panel, "MainWeapon0" )
+	var secondary = Hud_GetChild( panel, "MainWeapon1" )
+	var sling = Hud_GetChild( panel, "SlingWeapon" )
+	var grid = file.inventoryGridStatic
+	var first = Hud_GetChild( grid, "GridButton0x0" )
+	Hud_SetWidth( Hud_GetChild( panel, "BackerInventoryBG" ), Hud_GetWidth( grid ) + ContentScaledXAsInt( 20 ) )
+	var tree = Hud_GetChild( panel, "PlayerUpgradeInfo" )
+	Hud_SetY( primary, Hud_GetBaseY( primary ) + ContentScaledYAsInt( hasSling ? 50 : 0 ) )
+	Hud_SetNavDown( primary, hasSling ? sling : first )
+	Hud_SetNavDown( secondary, hasSling ? sling : Hud_GetChild( grid, "GridButton0x4" ) )
+	Hud_SetNavDown( sling, first )
+
+	var armor = Hud_GetChild( panel, "Armor" )
+	var helmet = Hud_GetChild( panel, "Helmet" )
+	var incap = Hud_GetChild( panel, "IncapShield" )
+	bool core = UpgradeCore_IsEnabled()
+	// Move the inner slot first so the two pins never point at each other.
+	if ( core )
+	{
+		Hud_SetPinSibling( helmet, "IncapShield" )
+		Hud_SetPinSibling( armor, "Helmet" )
+	}
+	else
+	{
+		Hud_SetPinSibling( armor, "IncapShield" )
+		Hud_SetPinSibling( helmet, "Armor" )
+	}
+	Hud_SetX( armor, core ? ContentScaledXAsInt( 38 ) : Hud_GetBaseX( armor ) )
+	var outer = core ? armor : helmet
+	var inner = core ? helmet : armor
+	Hud_SetNavLeft( outer, null )
+	Hud_SetNavRight( outer, inner )
+	Hud_SetNavLeft( inner, outer )
+	Hud_SetNavRight( inner, incap )
+	Hud_SetNavLeft( incap, inner )
+	Hud_SetNavUp( outer, Hud_GetChild( grid, "GridButton1x1" ) )
+	Hud_SetNavUp( inner, Hud_GetChild( grid, "GridButton1x2" ) )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x0" ), outer )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x1" ), outer )
+	Hud_SetNavDown( Hud_GetChild( grid, "GridButton1x2" ), inner )
+
+	var left = Hud_GetChild( tree, "UpgradeChoice1" )
+	Hud_SetNavLeft( primary, core ? left : null )
+	Hud_SetNavLeft( first, core ? left : null )
+	Hud_SetNavLeft( Hud_GetChild( grid, "GridButton1x0" ), core ? Hud_GetChild( tree, "UpgradeChoice3" ) : null )
+	for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+	{
+		var option = Hud_GetChild( tree, "UpgradeChoice" + i )
+		if ( i < UPGRADE_CORE_UPGRADES_PER_LEVEL )
+			Hud_SetNavUp( option, primary )
+		else
+			Hud_SetNavDown( option, outer )
+		if ( i % 2 == 1 )
+			Hud_SetNavRight( option, Hud_GetChild( grid, "GridButton" + (i / 2) + "x0" ) )
+	}
+}
+
 void function UpdateBackpackDpadNav()
 {
 	if( !Hud_HasChild( file.inventoryGridStatic, "GridButton0x0" ) )
 		return
 
-	const int MAX_BACKPACK_SLOTS = 7
-	var mainWeap0 = Hud_GetChild( file.mainInventoryPanel, "MainWeapon0" )
+	var sling = Hud_GetChild( file.mainInventoryPanel, "SlingWeapon" )
+	bool hasSling = Hud_IsVisible( sling )
+	var navUp = hasSling ? sling : Hud_GetChild( file.mainInventoryPanel, "MainWeapon0" )
 
-	for( int i = 0; i < MAX_BACKPACK_SLOTS; i++ )
+	for ( int i = 0; i < SURVIVAL_BACKPACK_LIMIT_MAX / INVENTORY_ROWS; i++ )
 	{
 		var gridBtn = Hud_GetChild( file.inventoryGridStatic, "GridButton0x" + i )
-		Hud_SetNavUp( gridBtn, mainWeap0 )
+		Hud_SetNavUp( gridBtn, navUp )
 	}
 
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x0" ), Hud_GetChild( file.mainInventoryPanel, "Helmet" ) )
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x1" ), Hud_GetChild( file.mainInventoryPanel, "Helmet" ) )
-	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x2" ), Hud_GetChild( file.mainInventoryPanel, "Armor" ) )
+	UpdateInventoryLayout( file.mainInventoryPanel, hasSling )
 	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x3" ), Hud_GetChild( file.mainInventoryPanel, "IncapShield" ) )
 	Hud_SetNavDown( Hud_GetChild( file.inventoryGridStatic, "GridButton1x4" ), Hud_GetChild( file.mainInventoryPanel, "BackPack" ) )
 	#if(false)

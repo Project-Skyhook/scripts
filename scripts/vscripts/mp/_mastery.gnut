@@ -1,0 +1,1082 @@
+global function Mastery_Init
+global function Mastery_Start
+global function Mastery_Attack
+global function Mastery_Hit
+global function Mastery_Down
+global function Mastery_Kill
+global function Mastery_Assist
+global function Mastery_Revive
+global function Mastery_Event
+global function Mastery_Stick
+global function Mastery_ShieldBreak
+global function Mastery_Flush
+global function Mastery_Disconnect
+
+struct Target
+{
+	int damage = 0
+	int hits = 0
+	int clipHits = 0
+	int shotHits = 0
+	bool firstCharged = false
+	bool hip = false
+	bool ads = false
+	bool downed = false
+	bool brokeKnockdown = false
+	bool otherGun = false
+	entity firstGun
+	float head = -100.0
+	float hit = -100.0
+	float returnFire = -100.0
+	float chargeRifle = -100.0
+	float cracked = -100.0
+	float stuck = -100.0
+	float down = -100.0
+	float farCrack = -100.0
+}
+
+struct Gun
+{
+	string name
+	float held = 0.0
+	int damage = 0
+	int kills = 0
+	int heads = 0
+	float bonus = 0.0
+	float otherBonus = 0.0
+	int[5] credits
+	int[5] count
+	int shots = 0
+	int hits = 0
+	int targets = 0
+	int clip = -1
+	int clipShots = 0
+	int clipHits = 0
+	int clipDamage = 0
+	int burstHits = 0
+	int burstHeads = 0
+	int burstsHit = 0
+	int fired = 0
+	int continuous = 0
+	int streak = 0
+	int reloads = 0
+	int tactical = 0
+	int lastHeadShot = -1
+	int modes = 0
+	int magazineDowns = 0
+	int breaks = 0
+	bool reloading = false
+	bool hot = false
+	bool emptied = false
+	bool full = false
+	bool overheated = false
+	bool holding = false
+	bool holdingFromDoor = false
+	bool spunUp = false
+	bool startedFull = false
+	bool swappedAmmo = false
+	bool ads = false
+	bool sliding = false
+	bool air = false
+	bool zip = false
+	bool semi = false
+	bool light = false
+	float lastShot = -100.0
+	float trigger = -100.0
+	float switched = -100.0
+	float swapped = -100.0
+	float reloaded = -100.0
+	float previous = -100.0
+	float lastHot = -100.0
+	float overheatedAt = -100.0
+	float rotation = -100.0
+	entity lastHead
+	entity lastDown
+	table<entity, Target> enemies
+	table<entity, bool> cracked
+	table<entity, bool> wiped
+	array<int> damageWindow
+}
+
+struct Combat
+{
+	table<string, Gun> guns
+	table<string, float> events
+	table<entity, float> sources
+	table<entity, string> hits
+	entity active
+	entity downedBy
+	string downWeapon = ""
+	int qualified = -1
+	int mode = 0
+	float lastDown = -100.0
+	float killBonus = 0.0
+	float yaw = 0.0
+	float turn = 0.0
+	float turnStart = -100.0
+	bool wasDown = false
+}
+
+struct
+{
+	table<entity, Combat> players
+	bool sampling = false
+} file
+
+Combat function Record( entity p )
+{
+	if ( !(p in file.players) )
+	{
+		Combat state
+		file.players[p] <- state
+	}
+	return file.players[p]
+}
+
+Gun function Weapon( Combat state, string name )
+{
+	if ( !(name in state.guns) )
+	{
+		Gun gun
+		gun.name = name
+		state.guns[name] <- gun
+	}
+	return state.guns[name]
+}
+
+Target function Enemy( Gun gun, entity victim )
+{
+	if ( !(victim in gun.enemies) )
+	{
+		Target enemy
+		gun.enemies[victim] <- enemy
+	}
+	return gun.enemies[victim]
+}
+
+bool function Active()
+{
+	return file.sampling && GetGameState() == eGameState.Playing
+}
+
+string function Source( var info )
+{
+	if ( info == null )
+		return ""
+	entity weapon = DamageInfo_GetWeapon( info )
+	if ( IsValid( weapon ) )
+		return Mastery_Class( weapon.GetWeaponClassName() )
+	int id = DamageInfo_GetDamageSourceIdentifier( info )
+	return id > 0 ? Mastery_Class( DamageSourceIDToString( id ) ) : ""
+}
+
+void function Credit( Gun gun, int tier, bool valid = true )
+{
+	if ( valid )
+		gun.credits[tier]++
+}
+
+// A single-match condition pays once even if the player exceeds its threshold.
+void function Threshold( Gun gun, int tier, bool valid, int needed, int amount = 1 )
+{
+	if ( valid )
+	{
+		gun.count[tier] += amount
+		if ( gun.count[tier] >= needed )
+			gun.credits[tier] = 1
+	}
+}
+
+bool function Recent( Combat state, string event, float seconds )
+{
+	return event in state.events && Time() - state.events[event] <= seconds
+}
+
+void function Mastery_Init()
+{
+	AddCallback_OnAirdropOpened( OnAirdrop )
+	Loot_AddCallback_OnPlayerLootPickup( OnPickup )
+	AddCallback_OnNPCKilled( OnNPC )
+	AddCallback_OnPlayerRespawned( OnRespawn )
+}
+
+void function OnRespawn( entity p )
+{
+	if ( !Active() )
+		return
+	Combat state = Record( p )
+	state.downedBy = null
+	state.downWeapon = ""
+	state.qualified = -1
+	state.active = null
+	foreach ( other in file.players )
+		foreach ( gun in other.guns )
+			if ( p in gun.enemies )
+				delete gun.enemies[p]
+}
+
+void function OnPickup( entity player, entity loot, string ref, bool willDestroy )
+{
+	if ( ref == "mp_weapon_semipistol" || ref == "mp_weapon_shotgun_pistol" )
+		Mastery_Event( player, ref )
+}
+
+void function OnAirdrop( entity drop, entity p )
+{
+	Mastery_Event( p, "drop" )
+}
+
+void function OnNPC( entity npc, entity attacker, var info )
+{
+	if ( Active() && IsValid( attacker ) && attacker.IsPlayer() && !attacker.IsBot()
+		&& npc.GetClassName() == "npc_prowler" && Source( info ) == "mp_weapon_pdw" )
+		Threshold( Weapon( Record( attacker ), "mp_weapon_pdw" ), 0, true, 5 )
+}
+
+void function Mastery_Disconnect( entity p )
+{
+	if ( p in file.players )
+		delete file.players[p]
+	foreach ( other in file.players )
+	{
+		if ( p in other.sources )
+			delete other.sources[p]
+		if ( p in other.hits )
+			delete other.hits[p]
+		foreach ( gun in other.guns )
+		{
+			if ( p in gun.enemies )
+				delete gun.enemies[p]
+			if ( p in gun.cracked )
+				delete gun.cracked[p]
+			if ( p in gun.wiped )
+				delete gun.wiped[p]
+		}
+	}
+}
+
+void function Mastery_Event( entity p, string event )
+{
+	if ( !Active() || !IsValid( p ) || !p.IsPlayer() )
+		return
+	Combat state = Record( p )
+	state.events[event] <- Time()
+	if ( event == "door" && "mp_weapon_dragon_lmg" in state.guns )
+	{
+		Gun gun = state.guns["mp_weapon_dragon_lmg"]
+		gun.holdingFromDoor = gun.holding && Time() - gun.lastShot < 0.25
+	}
+}
+
+void function Mastery_Stick( entity p, entity victim )
+{
+	if ( Active() && IsValid( p ) && p.IsPlayer() && IsValid( victim ) && victim.IsPlayer() )
+		Enemy( Weapon( Record( p ), "mp_weapon_energy_ar" ), victim ).stuck = Time()
+}
+
+void function Mastery_ShieldBreak( entity p, entity victim, var info )
+{
+	if ( !Active() || !IsValid( p ) || !p.IsPlayer() || p.IsBot() )
+		return
+	string name = Source( info )
+	if ( name == "" )
+		return
+	Gun gun = Weapon( Record( p ), name )
+	Target enemy = Enemy( gun, victim )
+	if ( enemy.downed && !enemy.brokeKnockdown )
+	{
+		enemy.brokeKnockdown = true
+		if ( name == "mp_weapon_lmg" )
+			Credit( gun, 2 )
+	}
+}
+
+void function Mastery_Revive( entity patient )
+{
+	if ( !Active() )
+		return
+	Combat state = Record( patient )
+	state.downedBy = null
+	state.downWeapon = ""
+	state.qualified = -1
+	foreach ( other in file.players )
+		foreach ( gun in other.guns )
+			if ( patient in gun.enemies )
+			{
+				gun.enemies[patient].downed = false
+				gun.enemies[patient].brokeKnockdown = false
+			}
+}
+
+void function ResetMagazine( Gun gun )
+{
+	gun.clipDamage = 0
+	gun.magazineDowns = 0
+	gun.clipShots = 0
+	gun.clipHits = 0
+	gun.burstsHit = 0
+	gun.breaks = 0
+	gun.fired = 0
+	gun.continuous = 0
+	gun.holding = false
+	foreach ( enemy in gun.enemies )
+		enemy.clipHits = 0
+}
+
+void function UpdateWeapon( Combat state, entity p, entity w, float elapsed )
+{
+	string name = IsValid( w ) ? Mastery_Class( w.GetWeaponClassName() ) : ""
+	if ( name == "" )
+	{
+		state.active = null
+		return
+	}
+	Gun gun = Weapon( state, name )
+	gun.held += elapsed
+	int clip = w.GetWeaponPrimaryClipCount()
+	if ( state.active != w )
+	{
+		state.active = w
+		gun.switched = Time()
+		gun.clip = clip
+		gun.reloading = false
+		ResetMagazine( gun )
+	}
+
+	if ( name == "mp_weapon_car" )
+	{
+		bool swapping = w.HasMod( "ammo_type_swap" )
+		if ( swapping && !gun.swappedAmmo )
+			gun.swapped = Time()
+		gun.swappedAmmo = swapping
+	}
+	if ( clip > gun.clip && gun.reloading )
+	{
+		gun.reloaded = Time()
+		gun.reloads++
+		if ( gun.clip > 0 )
+			gun.tactical++
+		ResetMagazine( gun )
+	}
+	gun.reloading = w.IsReloading()
+	gun.clip = clip
+	if ( !p.IsInputCommandHeld( IN_ATTACK ) )
+	{
+		gun.holding = false
+		gun.holdingFromDoor = false
+		gun.continuous = 0
+		gun.fired = 0
+	}
+	if ( name == "mp_weapon_lstar" && w.GetWeaponChargeFraction() >= 1.0 )
+	{
+		gun.overheated = true
+		gun.overheatedAt = Time()
+	}
+	if ( name == "mp_weapon_nemesis" && Nemesis_GetCharge( w ) < 1.0 )
+		gun.lastHot = -100.0
+	if ( name == "mp_weapon_sniper" )
+	{
+		float yaw = p.EyeAngles().y
+		float delta = yaw - state.yaw
+		if ( delta > 180 )
+			delta -= 360
+		if ( delta < -180 )
+			delta += 360
+		if ( Time() - state.turnStart > 1.0 || delta * state.turn < 0 )
+		{
+			state.turn = 0.0
+			state.turnStart = Time()
+		}
+		state.turn += delta
+		if ( fabs( state.turn ) >= 355.0 )
+		{
+			gun.rotation = Time()
+			state.turn = 0.0
+		}
+		state.yaw = yaw
+	}
+}
+
+void function Mastery_Start()
+{
+	if ( file.sampling || !GetCurrentPlaylistVarBool( "enable_mastery_weapon", true ) )
+		return
+	file.sampling = true
+	float last = Time()
+	while ( GetGameState() == eGameState.Playing )
+	{
+		float elapsed = min( Time() - last, 0.3 )
+		last = Time()
+		foreach ( p in GetPlayerArray() )
+		{
+			if ( !IsAlive( p ) )
+				continue
+			Combat state = Record( p )
+			if ( p.ContextAction_IsReviving() || Bleedout_IsPlayerGettingFirstAid( p ) )
+				state.events["pair"] <- last
+			if ( p.IsBot() || Bleedout_IsBleedingOut( p ) )
+			{
+				state.active = null
+				continue
+			}
+			UpdateWeapon( state, p, p.GetActiveWeapon( eActiveInventorySlot.mainHand ), elapsed )
+		}
+		wait 0.1
+	}
+	file.sampling = false
+}
+
+void function Mastery_Attack( entity p, entity w, string classname )
+{
+	string name = Mastery_Class( classname )
+	if ( !Active() || name == "" || !IsValid( w ) )
+		return
+	Combat state = Record( p )
+	UpdateWeapon( state, p, w, 0.0 )
+	Gun gun = Weapon( state, name )
+	if ( !gun.holding )
+		gun.trigger = Time()
+	gun.holding = true
+	gun.fired++
+	gun.shots++
+	gun.clipShots++
+	gun.targets = 0
+	gun.lastShot = Time()
+	gun.ads = p.GetZoomFrac() >= 0.5
+	gun.sliding = p.IsSliding()
+	gun.air = !p.IsOnGround()
+	gun.zip = p.IsZiplining()
+	gun.semi = w.HasMod( "altfire" )
+	gun.light = classname == "mp_weapon_car_light"
+	gun.hot = Sentinel_IsEnergized( w ) || (name == "mp_weapon_nemesis" && Nemesis_GetCharge( w ) >= 1.0)
+	gun.full = w.GetWeaponChargeFraction() >= 0.99 || w.HasMod( "charged" ) || w.HasMod( "std_charge_dmg_lv5" )
+	gun.emptied = gun.emptied || gun.clip <= 0
+	gun.spunUp = name == "mp_weapon_esaw" && Time() - gun.trigger >= (w.HasMod( "hopup_turbocharger" ) ? 0.85 : 1.5)
+	if ( gun.clipShots == 1 )
+		gun.startedFull = gun.clip >= w.GetWeaponPrimaryClipCountMax() - 1
+	if ( name == "mp_weapon_mastiff" )
+	{
+		gun.damageWindow.append( 0 )
+		if ( gun.damageWindow.len() > 6 )
+			gun.damageWindow.remove( 0 )
+	}
+	int burst = name == "mp_weapon_pdw" ? 5 : 3
+	if ( gun.semi || (gun.clipShots - 1) % burst == 0 )
+	{
+		gun.burstHits = 0
+		gun.burstHeads = 0
+	}
+	foreach ( enemy in gun.enemies )
+		enemy.shotHits = 0
+}
+
+void function Crack( Gun gun, Target enemy, entity victim, int shields, float meters )
+{
+	enemy.cracked = Time()
+	if ( meters >= 50 )
+		enemy.farCrack = Time()
+	switch ( gun.name )
+	{
+		case "mp_weapon_vinson":
+			Threshold( gun, 4, true, 10 )
+			break
+		case "mp_weapon_semipistol":
+			Credit( gun, 0, shields == 50 )
+			break
+		case "mp_weapon_g2":
+			if ( meters >= 100 && ++gun.breaks >= 2 )
+				gun.credits[4] = 1
+			break
+		case "mp_weapon_lmg":
+			foreach ( other, cracked in gun.cracked )
+				if ( other != victim && IsValid( other ) && other.GetTeam() == victim.GetTeam() )
+					gun.credits[0] = 1
+			gun.cracked[victim] <- true
+			break
+		case "mp_weapon_defender":
+			Threshold( gun, 1, gun.full, 3 )
+			break
+	}
+}
+
+void function Mastery_Hit( entity p, entity victim, var info, int amount )
+{
+	if ( !Active() )
+		return
+	Combat state = Record( p )
+	Combat target = Record( victim )
+	string name = Source( info )
+	target.sources[p] <- Time()
+	target.hits[p] <- name
+	state.events["hit." + victim.GetTeam()] <- Time()
+	foreach ( other in target.guns )
+	{
+		Target rival = Enemy( other, p )
+		rival.returnFire = Time()
+		if ( name == "mp_weapon_defender" )
+			rival.chargeRifle = Time()
+	}
+	int shield = victim.GetShieldHealth()
+	bool cracked = shield > 0 && amount >= shield
+	if ( cracked && "mp_weapon_alternator_smg" in target.guns )
+		target.guns["mp_weapon_alternator_smg"].count[3] = 0
+	if ( name == "" || p.IsBot() )
+		return
+
+	Gun gun = Weapon( state, name )
+	Target enemy = Enemy( gun, victim )
+	bool head = (DamageInfo_GetCustomDamageType( info ) & DF_HEADSHOT) != 0
+	float meters = Distance( p.GetOrigin(), victim.GetOrigin() ) * 0.0254
+	if ( cracked )
+		Crack( gun, enemy, victim, victim.GetShieldHealthMax(), meters )
+	if ( enemy.shotHits == 0 )
+		gun.targets++
+	enemy.shotHits++
+	enemy.clipHits++
+	enemy.hits++
+	enemy.damage += amount
+	enemy.hit = Time()
+	enemy.hip = enemy.hip || !gun.ads
+	enemy.ads = enemy.ads || gun.ads
+	if ( enemy.hits == 1 )
+	{
+		enemy.firstCharged = gun.full
+		enemy.firstGun = DamageInfo_GetWeapon( info )
+	}
+	else if ( IsValid( enemy.firstGun ) && enemy.firstGun != DamageInfo_GetWeapon( info ) )
+		enemy.otherGun = true
+	gun.hits++
+	gun.damage += amount
+	gun.clipDamage += amount
+	gun.clipHits++
+	gun.burstHits++
+	entity w = DamageInfo_GetWeapon( info )
+	if ( head )
+	{
+		gun.heads++
+		gun.burstHeads++
+		enemy.head = Time()
+		if ( gun.shots != gun.lastHeadShot )
+		{
+			bool valid = name != "mp_weapon_sentinel" || (IsValid( w ) && w.HasMod( "marksmans_tempo_active" ))
+			bool next = gun.lastHeadShot + 1 == gun.shots && (gun.lastHead == victim || name == "mp_weapon_dmr")
+			gun.streak = valid ? (next ? gun.streak + 1 : 1) : 0
+			gun.lastHead = victim
+			gun.lastHeadShot = gun.shots
+			if ( name == "mp_weapon_dmr" && gun.streak >= 3 )
+				gun.credits[4] = 1
+			if ( (name == "mp_weapon_wingman" || name == "mp_weapon_sentinel") && gun.streak == 2 )
+			{
+				Credit( gun, 2 )
+				gun.streak = 0
+			}
+		}
+	}
+	switch ( name )
+	{
+		case "mp_weapon_rspn101":
+			Threshold( gun, 2, true, 1000, amount )
+			break
+		case "mp_weapon_hemlok":
+			Credit( gun, 2, !gun.semi && gun.burstHeads > 0 && gun.burstHits == 3 )
+			break
+		case "mp_weapon_mastiff":
+			Credit( gun, 0, enemy.shotHits == 5 )
+			Credit( gun, 1, gun.targets == 2 && enemy.shotHits == 1 )
+			if ( gun.damageWindow.len() )
+			{
+				gun.damageWindow[gun.damageWindow.len()-1] += amount
+				int sum = 0
+				foreach ( dmg in gun.damageWindow )
+					sum += dmg
+				if ( sum >= 400 )
+				{
+					Credit( gun, 4 )
+					gun.damageWindow.clear()
+				}
+			}
+			break
+		case "mp_weapon_shotgun_pistol":
+			Threshold( gun, 3, true, 1500, amount )
+			break
+		case "mp_weapon_g2":
+			Threshold( gun, 3, meters >= 120, 500, amount )
+			break
+		case "mp_weapon_doubletake":
+			Threshold( gun, 3, enemy.shotHits == 3, 10 )
+			break
+		case "mp_weapon_r97":
+			if ( IsValid( w ) )
+				Credit( gun, 4, gun.startedFull && gun.clipShots == w.GetWeaponPrimaryClipCountMax() && gun.clipShots == gun.clipHits )
+			break
+		case "mp_weapon_pdw":
+			if ( gun.burstHits == 1 && IsValid( w ) && w.HasMod( "highcal_mag_l3" ) )
+			{
+				gun.burstsHit++
+				Credit( gun, 2, gun.startedFull && gun.burstsHit == (w.GetWeaponPrimaryClipCountMax() + 4) / 5 )
+			}
+			break
+		case "mp_weapon_defender":
+			Credit( gun, 3, gun.targets == 2 && enemy.shotHits == 1 )
+			break
+		case "mp_weapon_sniper":
+			Credit( gun, 2, gun.targets == 2 && enemy.shotHits == 1 )
+			if ( gun.clipDamage >= 500 )
+			{
+				Credit( gun, 0 )
+				gun.clipDamage = 0
+			}
+			break
+	}
+}
+
+bool function HighTier( string attachment )
+{
+	return attachment != "" && SURVIVAL_Loot_GetLootDataByRef( attachment ).tier >= 3
+}
+
+bool function Outside( entity p )
+{
+	return GameRules_GetGameMode() == SURVIVAL && !SURVIVAL_PosInSafeZone( p.GetOrigin() )
+}
+
+bool function HasPair( entity p, string classname )
+{
+	int count = 0
+	foreach ( gun in p.GetMainWeapons() )
+		if ( IsValid( gun ) && gun.GetWeaponClassName() == classname )
+			count++
+	return count >= 2
+}
+
+bool function DoubleDown( Gun gun, entity victim, bool condition, float seconds = 5.0 )
+{
+	bool pair = condition && gun.lastDown != victim && Time() - gun.previous <= seconds
+	gun.lastDown = victim
+	gun.previous = condition && !pair ? Time() : -100.0
+	return pair
+}
+
+bool function OpponentHas( entity victim, string classname )
+{
+	entity other = victim.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	return IsValid( other ) && other.GetWeaponClassName() == classname
+}
+
+void function Mastery_Down( entity victim, entity p, var info )
+{
+	if ( !Active() || !IsValid( p ) || !p.IsPlayer() || p == victim || p.GetTeam() == victim.GetTeam() )
+		return
+	Combat state = Record( p )
+	Combat target = Record( victim )
+	if ( IsValid( target.downedBy ) )
+		return
+	string name = Source( info )
+	target.downedBy = p
+	target.wasDown = true
+	target.downWeapon = name
+	target.qualified = -1
+	target.mode = 0
+	target.events["down"] <- Time()
+	target.events["downed." + p.GetEntIndex()] <- Time()
+	if ( name == "" || p.IsBot() )
+		return
+
+	Gun gun = Weapon( state, name )
+	Target enemy = Enemy( gun, victim )
+	enemy.down = Time()
+	enemy.downed = true
+	float meters = Distance( p.GetOrigin(), victim.GetOrigin() ) * 0.0254
+	bool head = (DamageInfo_GetCustomDamageType( info ) & DF_HEADSHOT) != 0
+	bool ads = gun.ads
+	bool air = !victim.IsOnGround()
+	bool hip = !ads
+	entity w = DamageInfo_GetWeapon( info )
+	string sight = IsValid( w ) ? GetInstalledWeaponAttachment( w, "sight" ) : ""
+	string mag = IsValid( w ) ? GetInstalledWeaponAttachment( w, "mag" ) : ""
+	string barrel = IsValid( w ) ? GetInstalledWeaponAttachment( w, "barrel" ) : ""
+	string stock = IsValid( w ) ? GetInstalledWeaponAttachment( w, "grip" ) : ""
+	bool laser = barrel.find( "laser_sight" ) == 0 || (IsValid( w ) && GetInstalledWeaponAttachment( w, "laser_sight" ) != "")
+	bool turbo = IsValid( w ) && w.HasMod( "hopup_turbocharger" )
+	bool recentPickup = Recent( state, name, 15 )
+	bool fresh = Time() - gun.switched <= 5
+	bool held = gun.fired >= 2 && gun.holding
+
+	// Use the strongest applicable bonus on this knock, then pay it only on a confirmed kill.
+	array<entity> team = GetPlayerArrayOfTeam( p.GetTeam() )
+	int alive = 0
+	foreach ( mate in team )
+		if ( IsAlive( mate ) && !Bleedout_IsBleedingOut( mate ) )
+			alive++
+	bool clutch = alive == 1 && team.len() > 1
+	if ( clutch || Time() - state.lastDown <= 4 || enemy.damage >= 0.8 * (victim.GetMaxHealth() + victim.GetShieldHealthMax()) || gun.air )
+		target.killBonus = 20.0
+	else if ( gun.zip || gun.sliding )
+		target.killBonus = 15.0
+	else
+		target.killBonus = enemy.damage <= 30 ? 5.0 : 0.0
+	state.lastDown = Time()
+
+	switch ( name )
+	{
+		case "mp_weapon_vinson":
+			Credit( gun, 0, ads && sight != "" )
+			Credit( gun, 1, gun.semi && meters >= 50 )
+			Credit( gun, 2, hip && enemy.ads )
+			Credit( gun, 3, Recent( state, "revive", 15 ) )
+			break
+		case "mp_weapon_rspn101":
+			Credit( gun, 0, ads && meters >= 50 )
+			target.qualified = (Outside( victim ) ? 1 : 0) + (sight != "" && barrel != "" && stock != "" && mag != "" ? 2 : 0)
+			if ( DoubleDown( gun, victim, true ) )
+				Credit( gun, 4, gun.reloads == 1 && gun.tactical == 1 )
+			gun.reloads = 0
+			gun.tactical = 0
+			break
+		case "mp_weapon_energy_ar":
+			Credit( gun, 0, Time() - enemy.returnFire <= 5 )
+			Credit( gun, 1, Recent( target, "healing", 5 ) )
+			target.qualified = turbo ? 1 : 0
+			Credit( gun, 4, Time() - enemy.stuck <= 5 )
+			break
+		case "mp_weapon_hemlok":
+			Credit( gun, 0, ads && gun.semi )
+			Credit( gun, 3, !gun.semi && ads && gun.burstHits == 3 )
+			Credit( gun, 4, DoubleDown( gun, victim, meters >= 50 ) )
+			break
+		case "mp_weapon_nemesis":
+			Credit( gun, 0, gun.hot )
+			target.qualified = (Recent( target, "killed." + p.GetTeam(), 10 ) ? 1 : 0) + (("downed." + victim.GetEntIndex()) in state.events ? 2 : 0)
+			if ( DoubleDown( gun, victim, true ) )
+			{
+				Credit( gun, 3, gun.reloads == 1 )
+				Credit( gun, 4, gun.hot && Time() - gun.lastHot <= 5 )
+			}
+			gun.reloads = 0
+			gun.lastHot = gun.hot ? Time() : -100.0
+			break
+		case "mp_weapon_semipistol":
+			Credit( gun, 1, recentPickup )
+			Threshold( gun, 2, mag == "bullets_mag_l3", 3 )
+			Credit( gun, 3, Time() - enemy.cracked <= 5 )
+			Threshold( gun, 4, enemy.otherGun && HasPair( p, name ), 2 )
+			break
+		case "mp_weapon_autopistol":
+			Credit( gun, 0, fresh )
+			Credit( gun, 2, hip && HighTier( mag ) )
+			Credit( gun, 3, hip && gun.sliding )
+			Credit( gun, 4, Time() - gun.reloaded <= 5 )
+			break
+		case "mp_weapon_wingman":
+			Credit( gun, 0, ads )
+			Credit( gun, 1, meters >= 70 )
+			Credit( gun, 3, OpponentHas( victim, name ) )
+			Credit( gun, 4, gun.air && air )
+			break
+		case "mp_weapon_energy_shotgun":
+			Credit( gun, 0, enemy.shotHits >= 9 )
+			Credit( gun, 1, hip && air )
+			Credit( gun, 2, Recent( state, "door", 5 ) )
+			Threshold( gun, 3, gun.full, 3 )
+			Threshold( gun, 4, gun.sliding, 3 )
+			break
+		case "mp_weapon_mastiff":
+			Credit( gun, 2, head && ads )
+			Credit( gun, 3, HighTier( mag ) )
+			break
+		case "mp_weapon_shotgun":
+			Credit( gun, 0, held )
+			Credit( gun, 1, hip && HighTier( mag ) )
+			Credit( gun, 2, Recent( state, "grenadeDoor", 5 ) )
+			Threshold( gun, 3, hip && held, 2 )
+			Credit( gun, 4, DoubleDown( gun, victim, hip ) )
+			break
+		case "mp_weapon_shotgun_pistol":
+			Credit( gun, 0, recentPickup )
+			Credit( gun, 1, held && ads )
+			Credit( gun, 2, ads && meters >= 25 )
+			target.qualified = HasPair( p, name ) ? 1 : 0
+			break
+		case "mp_weapon_3030":
+			Credit( gun, 0, gun.full )
+			Credit( gun, 1, ads && enemy.firstCharged && !gun.full && enemy.hits > 1 )
+			Threshold( gun, 2, !gun.emptied && gun.clip > 0, 3 )
+			Credit( gun, 3, gun.full && head && meters >= 150 )
+			target.qualified = sight == "optic_ranged_hcog" && HighTier( stock ) && HighTier( mag ) ? 1 : 0
+			break
+		case "mp_weapon_g2":
+			Credit( gun, 0, ads && sight == "" )
+			Credit( gun, 1, enemy.head >= gun.switched && Time() - enemy.head <= 30 )
+			Credit( gun, 2, meters >= 80 )
+			break
+		case "mp_weapon_doubletake":
+			Credit( gun, 0, hip )
+			Credit( gun, 1, gun.full )
+			Credit( gun, 2, victim.ContextAction_IsMeleeExecution() )
+			Threshold( gun, 4, gun.full && head, 2 )
+			break
+		case "mp_weapon_bow":
+			Credit( gun, 0, ads && gun.full )
+			Credit( gun, 1, hip && meters <= 5 )
+			Threshold( gun, 2, head, 2 )
+			Credit( gun, 3, !Outside( p ) && Outside( victim ) )
+			Credit( gun, 4, DoubleDown( gun, victim, meters >= 120 ) )
+			break
+		case "mp_weapon_r97":
+			Credit( gun, 0, air )
+			Credit( gun, 1, hip && held )
+			Threshold( gun, 2, fresh, 3 )
+			Threshold( gun, 3, meters <= 10 && laser, 2 )
+			break
+		case "mp_weapon_car":
+			Credit( gun, 0, !gun.light && mag.find( "bullets_mag" ) == 0 )
+			Credit( gun, 1, gun.light && mag.find( "highcal_mag" ) == 0 )
+			target.mode = gun.light ? 1 : 2
+			Credit( gun, 4, Time() - gun.swapped <= 20 )
+			break
+		case "mp_weapon_volt_smg":
+			Credit( gun, 0, ads && meters >= 40 )
+			Credit( gun, 1, p.GetHealth() <= 20 )
+			Credit( gun, 2, gun.sliding && held )
+			Threshold( gun, 3, DoubleDown( gun, victim, true ), 1 )
+			Credit( gun, 4, meters <= 10 && Time() - enemy.farCrack <= 8 )
+			break
+		case "mp_weapon_alternator_smg":
+			Credit( gun, 0, ads && sight == "" )
+			Credit( gun, 1, ads && enemy.hip )
+			Credit( gun, 2, Time() - gun.reloaded <= 5 )
+			Threshold( gun, 3, p.GetShieldHealth() > 0, 2 )
+			target.qualified = HighTier( mag ) ? 1 : 0
+			break
+		case "mp_weapon_pdw":
+			Credit( gun, 1, hip && gun.sliding && laser )
+			target.qualified = (Outside( p ) && Outside( victim ) ? 1 : 0) + (HighTier( mag ) && HighTier( stock ) && HighTier( barrel ) ? 2 : 0)
+			break
+		case "mp_weapon_dragon_lmg":
+			Credit( gun, 0, gun.hot && p.GetOrigin().z > victim.GetOrigin().z )
+			Credit( gun, 1, gun.hot && IsValid( w ) && p.AmmoPool_GetCount( w.GetWeaponAmmoPoolType() ) == 0 )
+			Credit( gun, 3, gun.holdingFromDoor && Recent( state, "door", 5 ) )
+			Threshold( gun, 4, gun.hot && meters >= 40, 2 )
+			break
+		case "mp_weapon_esaw":
+			Credit( gun, 0, gun.spunUp )
+			target.qualified = (hip && turbo ? 1 : 0) + (HighTier( barrel ) && HighTier( stock ) && HighTier( mag ) && sight != "" ? 2 : 0)
+			Credit( gun, 3, OpponentHas( victim, "mp_weapon_energy_ar" ) && Time() - enemy.returnFire <= 5 )
+			gun.continuous++
+			Credit( gun, 4, gun.continuous == 2 )
+			break
+		case "mp_weapon_lstar":
+			Credit( gun, 0, hip && meters <= 10 && Time() - gun.overheatedAt > 10 )
+			Credit( gun, 1, OpponentHas( victim, name ) )
+			entity other = victim.GetActiveWeapon( eActiveInventorySlot.mainHand )
+			Credit( gun, 3, IsValid( other ) && other.IsReloading() )
+			Threshold( gun, 4, !gun.overheated, 3 )
+			break
+		case "mp_weapon_dmr":
+			bool helped = false
+			foreach ( source, stamp in target.sources )
+				if ( source != p && IsValid( source ) && source.GetTeam() == p.GetTeam() && Time() - stamp <= 8 )
+					helped = true
+			Credit( gun, 0, head && helped )
+			Credit( gun, 1, Recent( target, "drop", 5 ) )
+			Credit( gun, 2, Recent( target, "hit." + p.GetTeam(), 8 ) )
+			Credit( gun, 3, Recent( target, "spawn", 15 ) )
+			break
+		case "mp_weapon_sentinel":
+			Credit( gun, 0, gun.hot )
+			Credit( gun, 1, head && Recent( target, "box", 5 ) )
+			Credit( gun, 3, head && meters >= 200 )
+			Credit( gun, 4, gun.hot && head && air )
+			break
+		case "mp_weapon_defender":
+			Credit( gun, 0, ads && sight.find( "optic_sniper" ) == 0 )
+			Credit( gun, 2, Time() - enemy.chargeRifle <= 20 )
+			break
+		case "mp_weapon_sniper":
+			Credit( gun, 1, enemy.hits == 1 )
+			Credit( gun, 3, Player_IsSkydiving( victim ) )
+			Credit( gun, 4, hip && Time() - gun.rotation <= 1 )
+			break
+	}
+	if ( name == "mp_weapon_lmg" || name == "mp_weapon_dragon_lmg" )
+	{
+		gun.magazineDowns++
+		if ( gun.magazineDowns >= 2 )
+			gun.credits[name == "mp_weapon_lmg" ? 3 : 2] = 1
+	}
+}
+
+void function Mastery_Kill( entity victim, entity p, var info )
+{
+	if ( !Active() || !IsValid( victim ) || !victim.IsPlayer() )
+		return
+	Combat target = Record( victim )
+	bool knocked = IsValid( target.downedBy )
+	if ( !knocked )
+		Mastery_Down( victim, p, info )
+	if ( !IsValid( target.downedBy ) )
+		return
+
+	entity killer = target.downedBy
+	Combat state = Record( killer )
+	state.events["killed." + victim.GetTeam()] <- Time()
+	if ( knocked && IsValid( p ) && p.IsPlayer() && !p.IsBot() && p.GetTeam() != victim.GetTeam() )
+	{
+		string finishing = Source( info )
+		if ( finishing != "" )
+		{
+			Gun finisher = Weapon( Record( p ), finishing )
+			Target enemy = Enemy( finisher, victim )
+			if ( finishing == "mp_weapon_autopistol" )
+				Credit( finisher, 1 )
+			if ( finishing == "mp_weapon_hemlok" )
+				Credit( finisher, 1, enemy.downed && Time() - enemy.down <= 5 )
+			if ( finishing == "mp_weapon_lstar" )
+				Credit( finisher, 2, enemy.downed && enemy.brokeKnockdown && finisher.overheatedAt < enemy.down )
+			if ( finishing == "mp_weapon_defender" )
+				Threshold( finisher, 4, enemy.downed && Distance( p.GetOrigin(), victim.GetOrigin() ) * 0.0254 >= 200, 2 )
+		}
+	}
+	if ( target.downWeapon == "" || killer.IsBot() )
+		return
+	Gun gun = Weapon( state, target.downWeapon )
+	gun.kills++
+	float bonus = target.killBonus
+	gun.bonus += bonus
+	gun.otherBonus += bonus == 20 ? 9.0 : (bonus == 15 ? 6.8 : (bonus == 5 ? 2.3 : 0.0))
+	int flags = target.qualified
+	switch ( gun.name )
+	{
+		case "mp_weapon_rspn101":
+			Credit( gun, 1, (flags & 1) != 0 )
+			Threshold( gun, 3, (flags & 2) != 0, 3 )
+			break
+		case "mp_weapon_energy_ar":
+			if ( Recent( target, "pair", 8 ) )
+			{
+				string key = "pair." + victim.GetTeam()
+				if ( Recent( state, key, 8 ) )
+				{
+					Credit( gun, 2 )
+					delete state.events[key]
+				}
+				else
+					state.events[key] <- Time()
+			}
+			Threshold( gun, 3, flags == 1, 5 )
+			break
+		case "mp_weapon_nemesis":
+			Credit( gun, 1, (flags & 1) != 0 )
+			Credit( gun, 2, (flags & 2) != 0 )
+			break
+		case "mp_weapon_shotgun_pistol":
+			Threshold( gun, 4, flags == 1, 3 )
+			break
+		case "mp_weapon_3030":
+			if ( flags == 1 )
+			{
+				gun.wiped[victim] <- true
+				bool cleared = true
+				foreach ( member in GetPlayerArrayOfTeam( victim.GetTeam() ) )
+					if ( !(member in gun.wiped) )
+						cleared = false
+				Credit( gun, 4, cleared )
+			}
+			break
+		case "mp_weapon_car":
+			gun.modes = gun.modes | target.mode
+			Threshold( gun, 2, gun.modes == 3, 1 )
+			Threshold( gun, 3, !state.wasDown, 3 )
+			break
+		case "mp_weapon_alternator_smg":
+			Threshold( gun, 4, flags == 1, 3 )
+			break
+		case "mp_weapon_pdw":
+			Threshold( gun, 3, (flags & 1) != 0, 2 )
+			Threshold( gun, 4, (flags & 2) != 0, 5 )
+			break
+		case "mp_weapon_esaw":
+			Credit( gun, 1, (flags & 1) != 0 )
+			Credit( gun, 2, (flags & 2) != 0 )
+			break
+	}
+}
+
+void function Mastery_Assist( entity p, entity victim )
+{
+	if ( Active() && victim in file.players && p in file.players[victim].hits && file.players[victim].hits[p] == "mp_weapon_lmg" )
+		Threshold( Weapon( Record( p ), "mp_weapon_lmg" ), 1, true, 3 )
+}
+
+int function CalculateXP( Gun gun, bool br, int placement, float totalHeld )
+{
+	int value = gun.kills * (br ? 50 : 20) + int( br ? gun.bonus : gun.otherBonus )
+	value += int( gun.damage * (br ? 0.15 : 0.05) ) + gun.heads * (br ? 5 : 2)
+	value += int( int( gun.held ) * (br ? 1.5 : 0.5) )
+	if ( br && placement > 0 && placement <= 10 && totalHeld > 0 )
+	{
+		array<int> bonuses = [0, 50, 30, 25, 20, 15, 15, 15, 10, 10, 10]
+		value += int( bonuses[placement] * int( gun.held ) / totalHeld )
+	}
+	return value
+}
+
+void function ApplyProgress( MasteryWeapon def, MasteryProgress progress, Gun gun, int xp, table<string, string> batch )
+{
+	int level = Mastery_Level( progress.xp )
+	progress.earned = minint( xp, Mastery_XPAtLevel( MASTERY_MAX_LEVEL ) - progress.xp )
+	progress.xp += progress.earned
+	progress.kills += gun.kills
+	progress.damage += gun.damage
+	progress.heads += gun.heads
+	if ( def.classname == "mp_weapon_lmg" && gun.shots >= 500 && gun.hits * 100 >= gun.shots * 51 )
+		gun.credits[4] = 1
+	bool complete = Mastery_Complete( def, progress )
+	foreach ( i, goal in def.goals )
+	{
+		if ( level < 20 * (i + 1) || progress.trials[i] >= goal )
+			continue
+		progress.trials[i] = minint( goal, progress.trials[i] + gun.credits[i] )
+		if ( progress.trials[i] == goal && !(i == 0 && progress.trials[2] >= def.goals[2]) )
+			batch["mastery.reward." + def.rewards[i]] <- i == 2 ? "2" : "1"
+	}
+	if ( !complete && Mastery_Complete( def, progress ) )
+		batch["mastery.reward." + def.rewards[5]] <- "1"
+	batch["mastery." + def.classname] <- Mastery_Encode( progress )
+}
+
+void function Mastery_Flush( entity p, int placement, table<string, string> batch )
+{
+	if ( !(p in file.players) )
+		return
+	Combat state = file.players[p]
+	bool br = GameRules_GetGameMode() == SURVIVAL
+	float total = 0.0
+	foreach ( gun in state.guns )
+		total += float( int( gun.held ) )
+	bool newFrame = false
+	array<MasteryWeapon> roster = Mastery_Weapons()
+	foreach ( def in roster )
+	{
+		if ( !(def.classname in state.guns) )
+			continue
+		Gun gun = state.guns[def.classname]
+		int xp = CalculateXP( gun, br, placement, total )
+		string raw = SkyhookStats_GetPlayerLoadoutSlot( p.GetEntIndex(), "mastery." + def.classname )
+		MasteryProgress progress = Mastery_Decode( raw )
+		ApplyProgress( def, progress, gun, xp, batch )
+		if ( ("mastery.reward." + def.rewards[5]) in batch )
+			newFrame = true
+	}
+	if ( newFrame )
+	{
+		foreach ( def in roster )
+		{
+			string key = "mastery." + def.classname
+			string raw = key in batch ? batch[key] : SkyhookStats_GetPlayerLoadoutSlot( p.GetEntIndex(), key )
+			if ( !Mastery_Complete( def, Mastery_Decode( raw ) ) )
+				return
+		}
+		batch["mastery.reward." + MASTERY_ALL_FRAME] <- "1"
+	}
+}

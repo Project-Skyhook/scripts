@@ -1,0 +1,127 @@
+untyped
+
+#if CLIENT
+global function AutopistolFusion_UpdateUiSnapshot
+#endif
+
+
+// Optional SDK closures need old-engine dynamic lookup. Keep that compatibility
+// boundary in this small file; paired grants and purchase authority stay typed.
+global function Akimbo_NativeAvailable
+global function Akimbo_NativeModeAvailable
+global function Akimbo_NativeRetailWingmanAvailable
+global function Akimbo_NativeBind
+global function Akimbo_NativeUnbind
+global function Akimbo_NativeSharedClip
+#if SERVER
+global function Akimbo_NativePrepareActivation
+global function Akimbo_NativeSetActive
+global function Akimbo_NativeBalance
+#endif
+
+struct
+{
+	bool checked = false
+	var api = null
+    int capabilities = 0
+} nativeBridgeFile
+
+var function Akimbo_NativeApi()
+{
+	if ( nativeBridgeFile.checked )
+		return nativeBridgeFile.api
+	nativeBridgeFile.checked = true
+	// Coded natives live in a separate engine registry. The optional plugin
+	// publishes this explicit facade through the SDK's normal script runner.
+	try
+	{
+		var candidate = getroottable().ArenasAkimbo_NativeApi
+		int capabilities = expect int( candidate.AkimboNative_GetCapabilities() )
+		if ( (capabilities & 0x3F) == 0x3F )
+		{
+			nativeBridgeFile.api = candidate
+            nativeBridgeFile.capabilities = capabilities
+		}
+	}
+	catch ( error )
+	{
+		// Missing optional backend leaves ordinary weapons available.
+	}
+	return nativeBridgeFile.api
+}
+
+bool function Akimbo_NativeAvailable()
+{
+	return Akimbo_NativeApi() != null
+}
+
+bool function Akimbo_NativeModeAvailable()
+{
+    return Akimbo_NativeAvailable() && (nativeBridgeFile.capabilities & 0x40) != 0
+}
+
+bool function Akimbo_NativeBind( int firstIndex, int firstHandle, int secondIndex, int secondHandle )
+{
+	if ( !Akimbo_NativeAvailable() )
+		return false
+	var api = Akimbo_NativeApi()
+	return expect bool( api.AkimboNative_BindPair( firstIndex, firstHandle, secondIndex, secondHandle ) )
+}
+
+bool function Akimbo_NativeUnbind( int index, int handle )
+{
+	if ( !Akimbo_NativeAvailable() )
+		return false
+	var api = Akimbo_NativeApi()
+	return expect bool( api.AkimboNative_UnbindPair( index, handle ) )
+}
+
+int function Akimbo_NativeSharedClip( int index, int handle )
+{
+	if ( !Akimbo_NativeAvailable() )
+		return -1
+	var api = Akimbo_NativeApi()
+	return expect int( api.AkimboNative_GetSharedClip( index, handle ) )
+}
+
+#if SERVER
+bool function Akimbo_NativePrepareActivation( int index, int handle )
+{
+    if ( !Akimbo_NativeAvailable() || (nativeBridgeFile.capabilities & 0x80) == 0 )
+        return false
+    var api = Akimbo_NativeApi()
+    return expect bool( api.AkimboNative_PrepareActivation( index, handle ) )
+}
+
+bool function Akimbo_NativeSetActive( int index, int handle, bool active )
+{
+	if ( !Akimbo_NativeAvailable() )
+		return false
+	var api = Akimbo_NativeApi()
+	return expect bool( api.AkimboNative_SetPairActive( index, handle, active ) )
+}
+
+bool function Akimbo_NativeBalance( int index, int handle )
+{
+	if ( !Akimbo_NativeAvailable() )
+		return false
+	var api = Akimbo_NativeApi()
+	return expect bool( api.AkimboNative_BalanceClips( index, handle ) )
+}
+#endif
+
+// New class support is advertised only by the reviewed runtime revision.
+bool function Akimbo_NativeRetailWingmanAvailable()
+{
+    return Akimbo_NativeAvailable() && (nativeBridgeFile.capabilities & 0x100) != 0
+}
+
+#if CLIENT
+bool function AutopistolFusion_UpdateUiSnapshot( int index, int handle, float fov, bool cloaked )
+{
+    if ( !Akimbo_NativeAvailable() || (nativeBridgeFile.capabilities & 0x200) == 0 )
+        return false
+    var api = Akimbo_NativeApi()
+    return expect bool( api.AutopistolFusion_UpdateUiInputs( index, handle, fov, cloaked ) )
+}
+#endif

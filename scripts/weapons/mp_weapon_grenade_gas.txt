@@ -301,6 +301,11 @@ WeaponData
 
 	Mods
 	{
+		copycat_mod
+		{
+			"regen_ammo_refill_rate"	"*1.20"
+		}
+
 		survival_armor_cooldown_mod
 		{
 			"regen_ammo_refill_rate"    "*1.25"

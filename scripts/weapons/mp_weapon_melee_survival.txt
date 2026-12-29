@@ -36,6 +36,7 @@ WeaponData
 	"zoom_fov"										"70"
 	"zoom_effects"                                  "0"
 
+	"activitymodifier"								"unarmed"
 	"move_speed_modifier"							"1.15"
 
 	// Menu
@@ -116,6 +117,32 @@ WeaponData
 
 	active_crosshair_count				"1"
 	rui_crosshair_index					"0"
+
+	Mods
+	{
+		pariah_ads_melee
+		{
+			"zoom_effects" "1"
+			"zoom_fov" "60"
+			"ads_move_speed_scale" "1.498500"
+		}
+		seer_heartbeat_sensor_active
+		{
+			"move_speed_modifier" "0.767384"
+			"zoomed_convar_sensitivity_index" "7"
+		}
+		vantage_jet_drive
+		{
+			"activitymodifier" "jet_driving"
+		}
+		vantage_ads_melee
+		{
+			"zoom_effects" "1"
+			"zoom_fov" "26.275600"
+			"zoomed_convar_sensitivity_index" "2"
+			"ads_move_speed_scale" "0.950000"
+		}
+	}
 
 	RUI_CrosshairData
 	{

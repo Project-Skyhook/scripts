@@ -19,7 +19,7 @@
         "labelText"             ""
         "visible"				"1"
 		"sound_focus"           ""
-		"sound_accept"          "UI_Menu_Accept"
+		"sound_accept"          ""
         "cursorPriority"        "-1"
 
         "pin_to_sibling"		"PanelFrame"

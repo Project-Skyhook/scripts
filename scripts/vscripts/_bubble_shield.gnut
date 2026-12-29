@@ -216,6 +216,7 @@ entity function CreateBubbleShieldWithSettings( int team, vector origin, vector 
 	SetTeam( bubbleShield, team )
 	array<entity> bubbleShieldFXs
 
+	int shieldFXIndex = effectName == EMPTY_MODEL ? BUBBLE_SHIELD_FX_PARTICLE_SYSTEM_INDEX : GetParticleSystemIndex( effectName )
 	vector coloredFXOrigin = origin + Vector( 0, 0, 25 )
 	table bubbleShieldDotS = expect table( bubbleShield.s )
 	if ( team == TEAM_UNASSIGNED )
@@ -228,12 +229,12 @@ entity function CreateBubbleShieldWithSettings( int team, vector origin, vector 
 	else
 	{
 		//Create friendly and enemy colored particle systems
-		entity friendlyColoredFX = StartParticleEffectInWorld_ReturnEntity( BUBBLE_SHIELD_FX_PARTICLE_SYSTEM_INDEX, coloredFXOrigin, <0, 0, 0> )
+		entity friendlyColoredFX = StartParticleEffectInWorld_ReturnEntity( shieldFXIndex, coloredFXOrigin, <0, 0, 0> )
 		SetTeam( friendlyColoredFX, team )
 		friendlyColoredFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_FRIENDLY
 		EffectSetControlPointVector(  friendlyColoredFX, 1, FRIENDLY_COLOR_FX )
 
-		entity enemyColoredFX = StartParticleEffectInWorld_ReturnEntity( BUBBLE_SHIELD_FX_PARTICLE_SYSTEM_INDEX, coloredFXOrigin, <0, 0, 0> )
+		entity enemyColoredFX = StartParticleEffectInWorld_ReturnEntity( shieldFXIndex, coloredFXOrigin, <0, 0, 0> )
 		SetTeam( enemyColoredFX, team )
 		enemyColoredFX.kv.VisibilityFlags = ENTITY_VISIBLE_TO_ENEMY
 		EffectSetControlPointVector(  enemyColoredFX, 1, ENEMY_COLOR_FX )

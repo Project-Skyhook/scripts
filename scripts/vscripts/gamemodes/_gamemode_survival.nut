@@ -8,6 +8,7 @@ global function JetwashFX
 global function Survival_PlayerRespawnedTeammate
 global function UpdateDeathBoxHighlight
 global function HandleSquadElimination
+global function PlayerFullyDoomed
 // these probably doesn't belong here
 //----------------------------------
 global function Survival_GetMapFloorZ
@@ -167,9 +168,7 @@ void function Sequence_Playing()
 		int i = 0
 		foreach ( player in GetPlayerArray() )
 		{
-			// circle
-			float r = float(i) / float(GetPlayerArray().len()) * 2 * PI
-			player.SetOrigin( pos + 500.0 * <sin( r ), cos( r ), 0.0> )
+			player.SetOrigin( FindOpenSpotAround( player, pos, i, GetPlayerArray().len() ) )
 
 			DecideRespawnPlayer( player )
 
@@ -471,7 +470,10 @@ void function HandleSquadElimination( int team )
 	foreach ( entity squadPlayer in squadPlayers )
 	{
 		if ( IsValid( squadPlayer ) )
+		{
+			squadPlayer.Signal( "SquadEliminated" )
 			Survival_CleanupPlayerPermanents( squadPlayer )
+		}
 	}
 
 	UpdateMatchSummaryPersistentVars( team )
@@ -690,14 +692,15 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 	int dmgInt = int( damage + 0.5 )
 	if ( dmgInt > 0 && sourceId != eDamageSourceId.bleedout )
 	{
-		int attackerEHandle = (IsValid( attacker ) && attacker.IsPlayer()) ? attacker.GetEncodedEHandle() : -1
+		entity recapAttacker = IsValid( attacker ) && !attacker.IsPlayer() ? GetPlayerFromEntity( attacker ) : attacker
+		int attackerEHandle = IsValid( recapAttacker ) && recapAttacker.IsPlayer() ? recapAttacker.GetEncodedEHandle() : -1
 		int victimEHandle = victim.GetEncodedEHandle()
 		float hpFrac = clamp( float( maxint( 0, victim.GetHealth() ) ) / max( 1.0, float( victim.GetMaxHealth() ) ), 0.0, 1.0 )
 		float shFrac = victim.GetShieldHealthMax() > 0 ? clamp( float( maxint( 0, victim.GetShieldHealth() ) ) / float( victim.GetShieldHealthMax() ), 0.0, 1.0 ) : 0.0
 
 		DeathRecap_RecordEventForPlayer( victim, attackerEHandle, victimEHandle, sourceId, damageType, dmgInt, isHeadshot, hpFrac, shFrac )
-		if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim )
-			DeathRecap_RecordEventForPlayer( attacker, attackerEHandle, victimEHandle, sourceId, damageType, dmgInt, isHeadshot, hpFrac, shFrac )
+		if ( IsValid( recapAttacker ) && recapAttacker.IsPlayer() && recapAttacker != victim )
+			DeathRecap_RecordEventForPlayer( recapAttacker, attackerEHandle, victimEHandle, sourceId, damageType, dmgInt, isHeadshot, hpFrac, shFrac )
 	}
 
 	if ( Bleedout_IsBleedingOut( victim ) )
@@ -708,11 +711,12 @@ void function OnPlayerDamaged( entity victim, var damageInfo )
 
 	int currentHealth = victim.GetHealth()
 	if ( !( damageType & DF_BYPASS_SHIELD ) )
-		currentHealth += victim.GetShieldHealth()
+		currentHealth += victim.GetShieldHealth() + GetPlayerExtraShields( victim )
 
 	vector damagePosition = DamageInfo_GetDamagePosition( damageInfo )
 
 	StoreDamageHistoryAndUpdate( victim, Time() + 30, damage, damagePosition, damageType, sourceId, attacker )
+	UpgradeCore_PlayerDealtDamage( attacker, victim, min( damage, float( currentHealth ) ) )
 
 	if ( currentHealth - damage <= 0 && PlayerRevivingEnabled() && !IsInstantDeath( damageInfo ) )
 	{
@@ -767,6 +771,17 @@ array<ConsumableInventoryItem> function GetAllDroppableItems( entity player )
 
 		item.type = data.index
 		item.count = weapon.GetWeaponPrimaryClipCount()
+
+		// A pair of pistols is left behind as two single ones.
+		if ( IsAkimboRef( data.ref ) && !IsArenaMode() )
+		{
+			item.type = SURVIVAL_Loot_GetLootDataByRef( GetWeaponFamily( data.ref ) ).index
+
+			ConsumableInventoryItem secondItem
+			secondItem.type = item.type
+			secondItem.count = maxint( 0, Akimbo_GetMateClip( weapon ) )
+			final.append( secondItem )
+		}
 
 		final.append( item )
 
@@ -908,6 +923,14 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 	bool teamEliminated = victimTeam.len() == 0
 
 	bool canPlayerBeRespawned = PlayerRespawnEnabled() && !teamEliminated
+	if ( Wildcard_Enabled() )
+	{
+		// A knock can store the primary weapons. Recover them before the redeploy snapshot.
+		if ( victim.p.storedWeapons.len() > 0 )
+			RetrievePilotWeapons( victim )
+		Wildcard_OnEliminated( victim, sourceId )
+		canPlayerBeRespawned = !teamEliminated && Wildcard_StartRespawn( victim )
+	}
 
 	// PlayerFullyDoomed MUST be called before HandleSquadElimination
 	// HandleSquadElimination accesses player.p.respawnChanceExpiryTime which is set by PlayerFullyDoomed
@@ -923,7 +946,7 @@ void function OnPlayerKilled( entity victim, entity attacker, var damageInfo )
 
 	int droppableItems = GetAllDroppableItems( victim ).len()
 
-	if ( canPlayerBeRespawned || droppableItems > 0 )
+	if ( !Wildcard_Enabled() && ( canPlayerBeRespawned || droppableItems > 0 ) )
 		CreateSurvivalDeathBoxForPlayer( victim, IsValid( creditedKiller ) ? creditedKiller : attacker, damageInfo )
 
 	UpdatePlayerCounts()

@@ -67,6 +67,7 @@ void function ShDoors_Init()
 		RegisterSignal( "TryDoorInteraction" )
 		RegisterSignal( "DoorIdle" )
 		RegisterSignal( "DoorOperating" )
+		RegisterSignal( "OnDoorReset" )
 		//RegisterSignal( "DelayedSetDoorUsable" )
 		RegisterSignal( "OperateLinkedDoor" )
 		RegisterSignal( "BlockableDoor_ThreadedRegen" )
@@ -1582,6 +1583,9 @@ void function BlockableDoor_OnDamage( entity door, var damageInfo )
 		#endif
 
 		StartParticleEffectInWorld( GetParticleSystemIndex( BLOCKABLE_DOOR_DESTRUCTION_FX ), doorCenter, VectorToAngles( effectDir ) )
+		Mastery_Event( attacker, "door" )
+		if ( (DamageInfo_GetCustomDamageType( damageInfo ) & DF_EXPLOSION) != 0 )
+			Mastery_Event( attacker, "grenadeDoor" )
 		string destroySound
 		if ( bool(DamageInfo_GetCustomDamageType( damageInfo ) & DF_MELEE) )
 		{

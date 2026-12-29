@@ -3248,16 +3248,48 @@ Scheme
 			style					RuiButton
 		}
 
+		TabsBackgroundShort
+		{
+			wide					f0
+			tall					44
+			visible					1
+			rui						"ui/short_tabs_background.rpak"
+		}
+
+		TabButtonShort
+		{
+			classname				TabButtonClass
+			wide					160
+			tall					44
+			polyShape				"0.0 0.0 1.0 0.0 1.0 1.0 0.0 1.0"
+			visible					1
+			enabled					1
+			style					RuiButton
+			rui						"ui/tab_button_short.rpak"
+			labelText				""
+			cursorVelocityModifier	0.7
+			sound_focus				"UI_Menu_Focus_Large"
+			sound_accept			"UI_Menu_LegendTab_Select"
+		}
+
+		TabsBackgroundTallWithCapstone
+		{
+			wide					f0
+			tall					84
+			visible					1
+			rui						"ui/tall_tabs_background_with_capstone.rpak"
+		}
+
 		TabButtonLobby
 		{
 			classname				TabButtonClass
-			wide					284
-    		polyShape               "0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0" // height / width to determine offsets
+			wide					190
+    		polyShape               "0.0 0.0 1.0 0.0 1.0 1.0 0.0 1.0"
 			tall					84
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_lobby.rpak"
+            rui						"ui/tab_button_tall.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_focus             "UI_Menu_Focus_Large"
@@ -3299,13 +3331,13 @@ Scheme
 		TabButtonSettings
 		{
 			classname				TabButtonClass
-			wide					284
-    		polyShape               "0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0" // height / width to determine offsets
+			wide					190
+    		polyShape               "0.0 0.0 1.0 0.0 1.0 1.0 0.0 1.0"
 			tall					84
 			visible					1
 			enabled					1
 			style					RuiButton
-            rui						"ui/tab_button_lobby.rpak"
+            rui						"ui/tab_button_tall.rpak"
 			labelText				""
 			cursorVelocityModifier  0.7
 			sound_focus             "UI_Menu_Focus_Large"
@@ -3870,7 +3902,7 @@ Scheme
 			rui                     "ui/userinfo.rpak"
 			wide                    394
 			tall                    84
-			visible                 1
+			visible                 0
 			sound_focus             ""
 			sound_accept            ""
 		}
@@ -3951,22 +3983,21 @@ Scheme
 		LobbyCharacterButton
 		{
             classname               CharacterButtonClass
-			wide					194
-			tall					126
+			wide					77
+			tall					88
 			visible					0
 			enabled					1
-            rui						"ui/lobby_character_button.rpak"
+            rui						"ui/character_select_class_button.rpak"
 			labelText				""
 			style					RuiButton
-			polyShape               "0.375 0.0 1.0 0.0 0.625 1.0 0.0 1.0"
 			rightClickEvents		1
 			middleClickEvents       1
 			sound_focus             "UI_Menu_Focus"
 			sound_accept			""
             cursorVelocityModifier  0.7
 
-            pin_corner_to_sibling	TOP_LEFT
-            pin_to_sibling_corner	TOP_LEFT
+            pin_corner_to_sibling	CENTER
+            pin_to_sibling_corner	CENTER
 		}
 		
 		LobbyCreditButton
@@ -4558,14 +4589,22 @@ Scheme
         Logo
         {
             classname               LogoRui
-            xpos					-48
-            ypos					0
-            zpos					10
-            wide					123
-            tall					143
+            zpos					0
+            wide					f0
+            tall					84
             visible					1
-            proportionalToParent    1
-            rui 					"ui/tab_logo.rpak"
+            rui						"ui/tall_tabs_background_with_capstone.rpak"
+
+            ruiArgs
+            {
+                smallLogo			"rui/rui_screens/apex_logo"
+                smallLogoBg			"rui/events/s25bp/season_lobby_diamond"
+                bannerLeftImage		"rui/events/s25bp/season_lobby_bg"
+                bannerRightImage	"rui/events/s25bp/season_lobby_rightside_bg"
+                smallLogoSize		"96 96"
+                smallLogoScale		1.0
+                callToActionWidth	190.0
+            }
         }
 
 		MenuArrowButtonUp

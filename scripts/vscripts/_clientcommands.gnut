@@ -10,6 +10,7 @@ void function ClientCommands_Init()
 {
 	AddClientCommandCallback( "noclip", ClientCommand_noclip )
 	AddClientCommandCallback( "infinite_ammo", ClientCommand_infinite_ammo )
+	AddClientCommandCallback( "givecurrentammo", ClientCommand_GiveCurrentAmmo )
 	AddClientCommandCallback( "ToggleThirdPerson", ClientCommand_ToggleThirdPerson )
 	AddClientCommandCallback( "ToggleHUD", ClientCommand_ToggleHUD )
 
@@ -74,6 +75,46 @@ bool function ClientCommand_ToggleHUD( entity player, array<string> args )
 	}
 
 	return true
+}
+
+bool function ClientCommand_GiveCurrentAmmo( entity player, array<string> args )
+{
+	if ( GetConVarInt( "sv_cheats" ) != 1 || !IsValid( player ) || !IsAlive( player ) )
+		return false
+
+	entity weapon = player.GetActiveWeapon( eActiveInventorySlot.mainHand )
+	if ( !IsValid( weapon ) || weapon.IsWeaponOffhand() || (weapon.GetWeaponTypeFlags() & WPT_PRIMARY) == 0 )
+		return false
+
+	if ( !weapon.GetWeaponSettingBool( eWeaponVar.uses_ammo_pool ) )
+	{
+		int reserve = weapon.GetWeaponPrimaryAmmoCountMax( AMMOSOURCE_STOCKPILE )
+		if ( reserve > 0 )
+			weapon.SetWeaponPrimaryAmmoCount( AMMOSOURCE_STOCKPILE, reserve )
+		return reserve > 0
+	}
+
+	int pool = weapon.GetWeaponAmmoPoolType()
+	string ref = AmmoType_GetRefFromIndex( pool )
+	if ( ref == "" || !SURVIVAL_Loot_IsRefValid( ref ) )
+		return false
+
+	LootData ammo = SURVIVAL_Loot_GetLootDataByRef( ref )
+	int count = player.AmmoPool_GetCount( pool )
+	int amount = SURVIVAL_GetInventorySlotCountForPlayer( player, ammo )
+
+	// As on pickup, the pool change updates the backpack. Only simulate the inventory add.
+	if ( GetCurrentPlaylistVarInt( "survival_menu_enabled", 1 ) == 1 )
+	{
+		amount = SURVIVAL_AddToPlayerInventory( player, ref, amount, false )
+		if ( amount > 0 && player.AmmoPool_GetCapacity() < count + amount )
+			player.AmmoPool_SetCapacity( 65535 )
+	}
+
+	amount = minint( player.AmmoPool_GetCapacity() - count, amount )
+	if ( amount > 0 )
+		player.AmmoPool_SetCount( pool, count + amount )
+	return amount > 0
 }
 
 // Gives a gun infinite reloads

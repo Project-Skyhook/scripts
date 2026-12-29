@@ -3,6 +3,7 @@ global function ShQuickchat_Init
 global function AddCallback_OnQuickchatEvent
 global function Quickchat
 global function QuickchatToLivingAndDead
+global function HandlePingCommsAction
 global function HandleBroadcastCommsAction
 global function ServerToClient_BroadcastCommsActionToTeam
 global function GetChatTitleColorForPlayer
@@ -128,6 +129,71 @@ void function LoadCommsActionsFromDatatable()
 
 			file.actions[commsAction] <- action
 	}
+
+	// Survival items came after the table was made.
+	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_RESPAWN_MOBILE, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.PING_LOOT_REDEPLOY_BALLOON, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ITEM_COPYCAT_KIT, "#PING_LOOT", "ping_foundAccelerant" )
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_GADGET, "#INVENTORY_NEED_GADGET", "" )
+
+	// So did sniper ammo.
+	RegisterGadgetCommsAction( eCommsAction.PING_WEAPON_SENTINEL, "#PING_LOOT", "ping_foundSentinel" )
+	RegisterGadgetCommsAction( eCommsAction.PING_AMMO_SNIPER, "#PING_LOOT_QTY", "ping_foundAmmoSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_1, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_2, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_3, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	RegisterGadgetCommsAction( eCommsAction.PING_ATTACHMENT_MAG_SNIPER_4, "#PING_TIERED_LOOT", "ping_foundAmmoMagSniper" )
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_1].subEvent = "SUB_TYPE_LEVEL1"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_2].subEvent = "SUB_TYPE_LEVEL2"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_3].subEvent = "SUB_TYPE_LEVEL3"
+	file.actions[eCommsAction.PING_ATTACHMENT_MAG_SNIPER_4].subEvent = "SUB_TYPE_LEVEL4"
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_AMMO_SNIPER, "#INVENTORY_NEED_AMMO_SNIPER", "ping_needAmmoSniper" )
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_ATTACHMENT_MAG_SNIPER, "#INVENTORY_NEED_ATTACHMENT_MAG_SNIPER", "ping_needAmmoMagSniper" )
+
+	RegisterGadgetCommsAction( eCommsAction.INVENTORY_NEED_THERMITE, "#INVENTORY_NEED_THERMITE", "" )
+
+	RegisterGadgetCommsAction( eCommsAction.PING_XP_LEVEL_UP_ABILITY, "#PING_XP_LEVEL_UP_ABILITY", "" )
+	for ( int index = 0; index < UPGRADE_CORE_NUM_UPGRADES; index++ )
+		RegisterGadgetCommsAction( eCommsAction.PING_HAS_UPGRADE_0 + index, "#PING_HAS_UPGRADE", "" )
+
+	RegisterLegendCommsAction( eCommsAction.PING_REPLICATOR, "#CRAFTING_WORKBENCH", "#CRAFTING_WORKBENCH", "#PING_REPLICATOR", "", $"rui/hud/ping/icon_ping_crafting_2_hexagon" )
+	RegisterLegendCommsAction( eCommsAction.PING_EVAC_TOWER, "#SURVIVAL_PICKUP_REDEPLOY_BALLOON", "#SURVIVAL_PICKUP_REDEPLOY_BALLOON", "#PING_TEXT", "", $"rui/hud/evac_tower/evac_tower_minimap" )
+	RegisterLegendCommsAction( eCommsAction.PING_GRAVITY_CANNON, "#PROMPT_PING_GRAVITYCANNON", "#PROMPT_PING_GRAVITYCANNON", "#PING_GRAVITYCANNON", "", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.PING_CHARGE_TOWER, "#PROMPT_PING_CHARGE_PYLON", "#PROMPT_PING_CHARGE_PYLON", "#PING_CHARGE_PYLON", "", $"rui/hud/common/objective_marker" )
+
+	// And the later legends.
+	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_FROM_MAP_DATAKNIFE", "ping_deathBox", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE, "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE", "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE_SHORT", "#PING_ENEMY_MARKED_DATAKNIFE", "", $"rui/hud/ping/icon_ping_enemy" )
+	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_MARKED_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_MARKED_DATAKNIFE", "", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.SPAWN_BREACH, "#PROMPT_PING_PHASE_BREACH", "", "", "", $"rui/hud/ping/icon_ping_phase_tunnel" )
+	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_TETHERED, "", "", "", "", $"rui/hud/poi_icons/poi_ash_tether" )
+	RegisterLegendCommsAction( eCommsAction.PING_MAGGIE_WRECKING_BALL, "#PROMPT_PING_MAGGIE_WRECKING_BALL", "#PROMPT_PING_MAGGIE_WRECKING_BALL", "#PING_MAGGIE_WRECKING_BALL", "", $"rui/hud/ping/icon_ping_watch" )
+	RegisterLegendCommsAction( eCommsAction.ABILITY_BLACK_MARKET_NEUTRAL, "#PROMPT_PING_BLACK_MARKET", "#PROMPT_PING_BLACK_MARKET_SHORT", "#PING_BLACK_MARKET_NEUTRAL", "ping_blackMarketNeutral", $"rui/hud/ultimate_icons/ultimate_loba" )
+	RegisterLegendCommsAction( eCommsAction.PING_ABILITY_ECHO_LOCATOR, "#WPN_ECHO_LOCATOR", "", "", "", $"rui/hud/ultimate_icons/ultimate_seer" )
+	RegisterLegendCommsAction( eCommsAction.HEARTBEAT_SENSOR_DETECT_ENEMY, "", "", "", "ping_passiveDetectEnemy", $"" )
+	RegisterLegendCommsAction( eCommsAction.HEARTBEAT_SENSOR_NO_ENEMY, "", "", "", "ping_passiveDetectNegative", $"" )
+}
+
+
+void function RegisterGadgetCommsAction( int commsAction, string chatText, string aliasSubname )
+{
+	CommsAction action
+	action.chatText = chatText
+	action.aliasSubname = aliasSubname
+	action.hasCalm = aliasSubname != ""
+	action.hasUrgent = aliasSubname != ""
+	action.index = commsAction
+
+	file.actions[commsAction] <- action
+}
+
+
+void function RegisterLegendCommsAction( int commsAction, string menuText, string shortText, string chatText, string aliasSubname, asset icon )
+{
+	RegisterGadgetCommsAction( commsAction, chatText, aliasSubname )
+	file.actions[commsAction].menuText = menuText
+	file.actions[commsAction].shortText = shortText
+	file.actions[commsAction].defaultIcon = icon
 }
 
 
@@ -223,6 +289,9 @@ float function GetPlayerLastSaid( entity player, int actionIndex )
 
 array<string> function GetSubjectNamesForCommsAction( int commsAction, entity subjectEnt )
 {
+	if ( commsAction == eCommsAction.PING_EVAC_TOWER )
+		return ["#SURVIVAL_PICKUP_REDEPLOY_BALLOON"]
+
 	if ( !IsValid( subjectEnt ) )
 		return [""]
 
@@ -519,6 +588,11 @@ void function ServerToClient_BroadcastCommsActionToTeam( entity player, int comm
 
 void function HandleBroadcastCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags )
 {
+	HandlePingCommsAction( player, commsAction, subjectEnt, subjectPos, commsFlags, 0 )
+}
+
+void function HandlePingCommsAction( entity player, int commsAction, entity subjectEnt, vector subjectPos, int commsFlags, int squadSize )
+{
 	if ( !file.quickchatInitialized )
 		return
 
@@ -554,12 +628,39 @@ void function HandleBroadcastCommsAction( entity player, int commsAction, entity
 		array<string> subjectNames = GetSubjectNamesForCommsAction( commsAction, subjectEnt )
 		vector subjectColor        = GetSubjectColorForCommsAction( subjectEnt )
 		string subjectTier         = GetSubjectLootTierForCommsAction( subjectEnt )
+		string countText = ""
+		if ( commsAction >= eCommsAction.PING_HAS_UPGRADE_0 && commsAction <= eCommsAction.PING_HAS_UPGRADE_3 )
+		{
+			int index = commsAction - eCommsAction.PING_HAS_UPGRADE_0
+			array<UpgradeCoreChoice> upgrades = UpgradeCore_GetUpgradesForPlayer( player )
+			if ( index < upgrades.len() )
+				subjectNames = [ upgrades[index].title ]
+		}
+		if ( squadSize > 0 && commsAction == eCommsAction.PING_ENEMY_SPOTTED_SPECIFIC && IsValid( subjectEnt ) )
+		{
+			int tier
+			if ( subjectEnt.IsPlayer() )
+			{
+				ItemFlavor character = LoadoutSlot_GetItemFlavor( ToEHI( subjectEnt ), Loadout_CharacterClass() )
+				subjectNames = [ ItemFlavor_GetShortName( character ) ]
+				tier = EquipmentSlot_GetEquipmentTier( subjectEnt, "armor" )
+			}
+			else
+			{
+				subjectNames = [ "#SURVIVAL_TRAINING_DUMMIE_NAME" ]
+				tier = UpgradeCore_GetTierForShieldAmount( subjectEnt.GetShieldHealthMax() )
+			}
+			chatText = "#PING_VANTAGE_ENEMY_SPOTTED"
+			subjectTier = string( tier )
+			subjectColor = GetKeyColor( COLORID_TEXT_LOOT_TIER0, tier )
+			countText = string( squadSize )
+		}
 
 		if ( !PlayerIsPingMuted( player ) )
 		{
 			foreach ( string subjectName in subjectNames )
 			{
-				Obituary_Print_Localized( Localize( chatText, playerName, Localize( subjectName ), subjectTier ), playerColor, subjectColor, <255, 255, 255>, <0, 0, 0>, 0.5 )
+				Obituary_Print_Localized( Localize( chatText, playerName, Localize( subjectName ), subjectTier, countText ), playerColor, subjectColor, <255, 255, 255>, <0, 0, 0>, 0.5 )
 			}
 		}
 	}
@@ -785,6 +886,14 @@ bool function ClientCommand_Quickchat( entity player, array<string> args )
 
 	int index = int( args[0] )
 	if ( index < 0 || !(index in file.actions) )
+		return true
+
+	if ( index >= eCommsAction.PING_HAS_UPGRADE_0 && index <= eCommsAction.PING_HAS_UPGRADE_3 )
+	{
+		if ( !UpgradeCore_IsUpgradeSelected( player, index - eCommsAction.PING_HAS_UPGRADE_0 ) )
+			return true
+	}
+	if ( index == eCommsAction.PING_XP_LEVEL_UP_ABILITY && UpgradeCore_GetCurrentLevelChoices( player ).len() == 0 )
 		return true
 
 	entity subject = null

@@ -77,129 +77,73 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			}
 		}
 
-		// Native Apex Top Tab Bar (exact same RUI & slanted tabs as LobbyMenu)
 		TabsBg
 		{
 			ControlName				RuiPanel
-			xpos					0
-			ypos					0
-			zpos					10
-			wide					f0
-			tall					84
-			visible					1
-			enabled					1
-			rui						"ui/tabs_background.rpak"
-		}
-
-		Logo
-		{
-			ControlName				RuiPanel
 			InheritProperties		Logo
-			zpos					14
-			pin_to_sibling			TabsBg
+			ruiArgs
+			{
+				smallLogo			"rui/menu/season/emblem"
+				smallLogoBg			"rui/menu/season/diamond"
+				bannerLeftImage		"rui/menu/season/header_left"
+				bannerRightImage	"rui/menu/season/header_right"
+			}
+			zpos					10
+			pin_to_sibling			ScreenFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT
 		}
 
-		// 4 Centered Native Slanted Apex Lobby Tabs (284x84, 80px diagonal interlock, x=512..1408)
 		GmTab0
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				0
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-512
-			ypos					0
+			xpos					-380
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "PUBLIC MATCH" isInactive 0 }
 			pin_to_sibling			TabsBg
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP
 		}
 
 		GmTab1
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				1
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-716
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "LTM & EVENTS" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab0
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		GmTab2
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				2
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-920
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "ARENAS" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab1
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		GmTab3
 		{
 			ControlName				RuiButton
-			style					RuiButton
+			InheritProperties		TabButtonLobby
 			classname				GmTopTabClass
 			scriptID				3
-			wide					284
-			tall					84
-			polyShape				"0.0 0.0 0.71 0.0 1.0 1.0 0.29 1.0"
-			xpos					-1124
-			ypos					0
+			xpos					0
 			zpos					12
-			visible					1
-			enabled					1
-			labelText				""
-			rui						"ui/tab_button_lobby.rpak"
-			cursorVelocityModifier	0.7
-			sound_focus				"UI_Menu_Focus_Large"
-			sound_accept			"UI_Menu_ApexTab_Select"
-			ruiArgs { buttonText "PRIVATE" isInactive 0 }
-			pin_to_sibling			TabsBg
+			pin_to_sibling			GmTab2
 			pin_corner_to_sibling	TOP_LEFT
-			pin_to_sibling_corner	TOP_LEFT
+			pin_to_sibling_corner	TOP_RIGHT
 		}
 
 		// 4 Tall Showcase Mode Cards (386x650, y=212) — PUBLIC MATCH cols 0..2 + LTM cols 0..3
@@ -291,7 +235,7 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			pin_to_sibling_corner	TOP_LEFT
 		}
 
-		// 3 Centered Tall Arenas Cards (386x650, y=212, COMING SOON locked showcase!)
+		// 3 Centered Tall Arenas Cards (386x650, y=212)
 		GmArena0
 		{
 			ControlName				RuiButton
@@ -307,7 +251,6 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			enabled					0
 			rui						"ui/gm_mode_card.rpak"
 			cursorVelocityModifier	0.7
-			ruiArgs { titleText "ARENAS (3V3)" subtitleText "Round-based 3v3 tactical combat with buy phase." mapText "Phase Runner" metaText "3V3  ·  BUY PHASE" accentType 5 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
 			pin_to_sibling			GmSelectFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT
@@ -328,7 +271,6 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			enabled					0
 			rui						"ui/gm_mode_card.rpak"
 			cursorVelocityModifier	0.7
-			ruiArgs { titleText "RANKED ARENAS" subtitleText "Climb the Arenas ranks in intense 3v3 sudden-death rounds." mapText "Party Crasher" metaText "COMPETITIVE  ·  3V3" accentType 1 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
 			pin_to_sibling			GmSelectFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT
@@ -349,7 +291,6 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			enabled					0
 			rui						"ui/gm_mode_card.rpak"
 			cursorVelocityModifier	0.7
-			ruiArgs { titleText "ARENAS FLASH EVENT" subtitleText "Rotating Arena maps with custom loadouts and overtime." mapText "Overflow" metaText "ROTATING MAPS" accentType 4 isSelected 0 isFocused 0 isComingSoon 1 isVisible 0 showRankCrest 0 crestText "" }
 			pin_to_sibling			GmSelectFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT
@@ -574,6 +515,54 @@ resource/ui/menus/dialog_gamemode_select_v2.menu
 			cursorVelocityModifier	0.7
 			sound_accept			"UI_Menu_GameMode_Select"
 			ruiArgs { tagText "PRIVATE MATCH" titleText "CREATE MATCH" descText "Host a private, friends-only, or public match with full map, playlist, and visibility configuration." ctaText "HOST CUSTOM MATCH  >" isAccent 0 isFocused 0 isVisible 0 }
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmMixEmblem
+		{
+			ControlName				RuiPanel
+			wide					84
+			tall					84
+			xpos					-1256
+			ypos					-631
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/rtk_image.rpak"
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmEventEmblem
+		{
+			ControlName				RuiPanel
+			wide					84
+			tall					84
+			xpos					-452
+			ypos					-631
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/rtk_image.rpak"
+			pin_to_sibling			GmSelectFrame
+			pin_corner_to_sibling	TOP_LEFT
+			pin_to_sibling_corner	TOP_LEFT
+		}
+
+		GmRotation
+		{
+			ControlName				RuiPanel
+			wide					625
+			tall					175
+			xpos					-1043
+			ypos					-928
+			zpos					15
+			visible					0
+			enabled					0
+			rui						"ui/s31/gamemode_mixtape_rotation.rpak"
 			pin_to_sibling			GmSelectFrame
 			pin_corner_to_sibling	TOP_LEFT
 			pin_to_sibling_corner	TOP_LEFT

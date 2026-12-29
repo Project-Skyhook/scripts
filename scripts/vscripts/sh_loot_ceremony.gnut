@@ -1,3 +1,5 @@
+global const asset VOIDWALKER_BUNDLE_SKIN = $"settings/itemflav/character_skin/wraith/season02_event02_legendary_01.rpak"
+
 #if SERVER
 global function LootBoxCeremony_Init
 #endif
@@ -235,7 +237,7 @@ struct FileLevelStruct
 	#if CLIENT && DEVELOPER
 		bool           debugShowCustomRewards = false
 		array< asset > debugCustomRewardAssets = [
-			$"settings/itemflav/character_skin/wraith/legendary_01.rpak",
+			$"settings/itemflav/character_skin/wraith/rare_01.rpak",
 			$"settings/itemflav/gcard_stance/wraith/epic_05.rpak",
 			$"settings/itemflav/weapon_skin/hemlok/rare_04.rpak"
 		]
@@ -1491,7 +1493,7 @@ void function ShowRewardBasedOnItemType( int itemType, ItemFlavor item, vector a
 			break
 
 		case eItemType.account_pack:
-			if ( item == TEMP_GetVoidwalkerBundle() )
+			if ( item == TEMP_GetVoidwalkerBundle() && IsValidItemFlavorSettingsAsset( VOIDWALKER_BUNDLE_SKIN ) )
 				thread ShowRewards_VoidwalkerBundle( item, attachOrigin, attachAngles, rarity, displayIndex, attachment )
 			else
 				thread ShowRewards_LootTick( item, attachOrigin, attachAngles, rarity, quantity, displayIndex, attachment )
@@ -1700,7 +1702,7 @@ void function ShowRewards_VoidwalkerBundle( ItemFlavor item, vector origin, vect
 	origin += <0, 0, CHARACTER_SKIN_Z_OFFSET>
 
 	entity mover             = CreateClientsideScriptMover( $"mdl/dev/empty_model.rmdl", origin, angles )
-	ItemFlavor characterItem = GetItemFlavorByAsset( $"settings/itemflav/character_skin/wraith/season02_event02_legendary_01.rpak" )
+	ItemFlavor characterItem = GetItemFlavorByAsset( VOIDWALKER_BUNDLE_SKIN )
 
 	entity characterModel = CreateClientSidePropDynamic( origin, angles, $"mdl/dev/empty_model.rmdl" )
 	CharacterSkin_Apply( characterModel, characterItem )
@@ -3005,7 +3007,7 @@ array<LoadoutEntry> function EquipButton_GetItemLoadoutEntries( ItemFlavor item,
 			break
 
 		case eItemType.melee_skin:
-			entry = [ Loadout_MeleeSkin( MeleeSkin_GetCharacterFlavor( item ) ) ]
+			entry = [ Loadout_MeleeSkin() ]
 			break
 
 		case eItemType.gladiator_card_badge:
@@ -3331,7 +3333,7 @@ void function PopulateInspectMenuDetails_WeaponSkin( ItemFlavor item, int rarity
 #if CLIENT
 void function PopulateInspectMenuDetails_MeleeSkin( ItemFlavor item, int rarity, int quantity )
 {
-	PopulateInspectMenuDetails( item, rarity, quantity, ItemFlavor_GetShortName( MeleeSkin_GetCharacterFlavor( item ) ) )
+	PopulateInspectMenuDetails( item, rarity, quantity, ItemFlavor_GetTypeName( item ) )
 }
 #endif
 
@@ -5287,6 +5289,7 @@ ItemFlavor ornull function GetNextLootBox()
 
 #if CLIENT || UI
 // Voidwalker Event Bundle
+
 ItemFlavor function TEMP_GetVoidwalkerBundle()
 {
 	return GetItemFlavorByAsset( $"settings/itemflav/pack/cosmetic_event_season02_event02_wraith.rpak" )

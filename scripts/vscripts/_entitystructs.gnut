@@ -1,3 +1,10 @@
+global struct WeaponMissileMultipleTargetData
+{
+	vector pos
+	vector normal
+	float delay
+}
+
 global struct BeamEffect
 {
 	entity effect
@@ -349,6 +356,7 @@ global struct ServerEntityStruct
 	EHIScriptStruct ehiss
 	bool isBusy = false
 	string lootRef
+	int evoDamage = 0
 	int __itemFlavorNetworkId
 	int spawnSource
 	string sourceWeaponClassname
@@ -362,6 +370,7 @@ global struct ServerEntityStruct
 	array<void functionref( entity vehicle )> onPlayerUseButtonReleased
 	array<void functionref( entity )> onEntityDestroyedCallbacks
 	bool functionref( entity player, entity ent ) canUseEntityCallback
+	array<bool functionref( entity player )> entOnShadowHealthExhaustedCallbacks
 	bool headshotImmunity
 	bool forceHeadshotDeath
 	bool isLeftDoor
@@ -404,6 +413,32 @@ global struct ServerEntityStruct
 
 	//Trophy Structs
 	float pylonhealth
+	array<entity> coverWalls
+
+	// Legends added after Season 3
+	array<entity> activeCopycatTraps
+	asset altModel
+	asset baseModel
+	bool blocksThermite = false
+	bool canBeDamagedFromGas = false
+	bool canBurn = false
+	bool castleWallIsEnergized = false
+	bool destroyIfBubbleShieldParentDestroyed
+	bool ignoreJumpPad = false
+	bool ignoreSafePushMode = false
+	bool isInWarpTrigger
+	float lastDeathTime
+	entity lastOwner
+	bool lastWallSegment
+	bool lockdownBuff = false
+	array<entity> mortarRingBurnInflictors
+	array<entity> mortarRingPreburnInflictors
+	bool noFriendlyFireProtection = false
+	entity oppositeDoorForReinforcement
+	float phaseTunnelExitTime
+	bool preventStickyEnts = false
+	array< entity > spikeCoreTriggers
+	void functionref( entity trap, int newTeam ) trapSetTeamFunc
 }
 
 global struct MeritData
@@ -441,6 +476,8 @@ global struct ServerPlayerStruct
 	bool						partyMember
 
 	bool[OFFHAND_COUNT]			offhandSlotLocked = [ false, false, false, false, false, false ]
+	float						copycatTactCharge = 0.0
+	float						copycatUltCharge = 0.0
 	float[OFFHAND_COUNT]		lastPilotOffhandUseTime = [ -99.0, -99.0, -99.0, -99.0, -99.0, -99.0 ]
 	float[OFFHAND_COUNT]		lastPilotOffhandChargeFrac = [ -1.0, -1.0, -1.0, -1.0, -1.0, -1.0 ]
 	float[OFFHAND_COUNT]		lastPilotClipFrac = [ 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 ]
@@ -674,6 +711,18 @@ global struct ServerPlayerStruct
 	// This is for Octane's ability chatter
 	float lastStimChatterTime = -30
 	float lastJumpPadChatterTime = -30
+	int savedTotemHealth = 50
+	float totemRecallTime
+
+	// Legends added after Season 3
+	bool infiniteGameModeAmmo = false
+	float lastShieldMineDamageTime = 0
+	float lastTimeDeactivatedJetpack
+	float nextAllowUseValkUltTime
+	table<entity, float> playerToTimeThatAssistCreditLastsTable
+	array<entity> realmLinkedEntities
+	entity sonarRoundsAttacker
+	entity valkUltProxyEnt
 }
 
 global struct ServerPlayerWaypoint
@@ -802,6 +851,27 @@ global struct ServerWeaponStruct
 	bool ziplineGrenadeCollided
 	entity ziplineStartModel
 	var ziplineStartPos
+	bool wasFired
+
+	entity translocate_initialProjectile
+	entity translocate_redirectedProjectile
+	bool translocate_hasProjectilePlanted
+	bool ornull translocate_wasTeleportSuccessState = null
+	array<vector> translocate_projectileThrowPathTaken
+	int ornull translocate_wallClimbBlockStatusEffectID = null
+	int ornull translocate_doubleJumpBlockStatusEffectID = null
+	int ornull translocate_wallHangBlockStatusEffectID = null
+
+	// Legends added after Season 3
+	bool fromWall
+	array<string> modsToRemoveOnDrop
+	int activeRiotDrills = 0
+	bool conduitSelfCastPending = false
+	array<entity> valkAlliesWaitingForLaunch
+	array<entity> valkLaunchedTeammates
+	array<WeaponMissileMultipleTargetData> valkTac_targetData
+	float valkUltStartTime
+	float voDebounceTime = -1.0
 }
 
 
@@ -861,6 +931,22 @@ global struct ServerProjectileStruct
 	vector ownerLocationDebug
 	vector savedSurfaceNormal
 	float lastTeleportTime
+
+	// legends added after Season 3
+	void functionref( entity, DeployableCollisionParams ) deployFunc
+	void functionref( entity, DeployableCollisionParams ) bounceFunc
+	vector savedVel
+	int refundAmount
+
+	// Legends added after Season 3
+	bool bombletFireLinked = false
+	bool bombletIgnited = false
+	bool bombletLanded = false
+	vector mortarRingDirForFireEffect
+	vector mortarRingDirFromCenter
+	vector trackingPosition
+	int valkTacGrenadeHandle
+	vector valkTacMissileStartPos
 }
 
 // hooked up to entity.soul in code

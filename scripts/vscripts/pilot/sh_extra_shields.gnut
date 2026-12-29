@@ -1,0 +1,249 @@
+// Overshield granted by picking up a shield core that holds more shields than your level allows.
+// It sits on top of the normal shields, lasts a while and then decays.
+
+global function ExtraShields_Init
+
+#if SERVER || CLIENT
+global function ExtraShields_RegisterNetworking
+global function GetPlayerExtraShields
+global function GetPlayerExtraShieldsTier
+#endif
+
+#if CLIENT
+global function ExtraShields_UpdateIndicator
+#endif
+
+#if SERVER
+global function SetPlayerExtraShields
+global function SetPlayerExtraShieldsTier
+global function ExtraShields_AbsorbDamage
+global function ExtraShields_SetFromCore
+#endif
+
+const string EXTRA_SHIELDS_DURATION_NETFLOAT = "extra_shields_duration"
+const float EXTRA_SHIELDS_TOTAL_DURATION = 28.0
+const int EXTRA_SHIELD_DECAY_RATE = 2
+const float SHIELD_DURATION_TICK_WAIT = 0.1
+
+// States of the extra_shield_indicator layout
+const int EXTRA_SHIELD_STATE_ACTIVE = 2
+const int EXTRA_SHIELD_STATE_DECAY = 3
+
+struct
+{
+	#if CLIENT
+		var durationRui
+	#endif
+} file
+
+
+void function ExtraShields_Init()
+{
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	#if SERVER
+		RegisterSignal( "ExtraShieldsChanged" )
+		AddCallback_OnPlayerKilled( ExtraShields_OnPlayerKilled )
+	#endif
+}
+
+
+#if SERVER || CLIENT
+void function ExtraShields_RegisterNetworking()
+{
+	if ( !UpgradeCore_IsEnabled() )
+		return
+
+	RegisterNetworkedVariable( EXTRA_SHIELDS_DURATION_NETFLOAT, SNDC_PLAYER_EXCLUSIVE, SNVT_FLOAT_RANGE, EXTRA_SHIELDS_TOTAL_DURATION, 0.0, EXTRA_SHIELDS_TOTAL_DURATION )
+}
+
+
+int function GetPlayerExtraShields( entity player )
+{
+	return UpgradeCore_GetState( player, eUpgradeCoreState.EXTRA_SHIELDS )
+}
+
+
+int function GetPlayerExtraShieldsTier( entity player )
+{
+	return maxint( UpgradeCore_GetState( player, eUpgradeCoreState.EXTRA_SHIELDS_TIER ), 1 )
+}
+#endif
+
+
+#if SERVER
+void function ExtraShields_OnPlayerKilled( entity victim, entity attacker, var damageInfo )
+{
+	if ( IsValid( victim ) && victim.IsPlayer() )
+		thread ExtraShields_ResetDelayed( victim )
+}
+
+
+void function ExtraShields_ResetDelayed( entity victim )
+{
+	// The death box needs to know the overshield that was left, so clear it a frame later.
+	WaitFrame()
+
+	if ( !IsValid( victim ) )
+		return
+
+	SetPlayerExtraShields( victim, 0 )
+	SetPlayerExtraShieldsTier( victim, 1 )
+}
+
+
+void function SetPlayerExtraShields( entity player, int val )
+{
+	if ( !UpgradeCore_IsEnabled() || ( val <= 0 && GetPlayerExtraShields( player ) == 0 ) )
+		return
+
+	UpgradeCore_SetState( player, eUpgradeCoreState.EXTRA_SHIELDS, maxint( val, 0 ) )
+	player.Signal( "ExtraShieldsChanged" )
+
+	if ( val <= 0 )
+		thread RegenExtraShieldDuration( player )
+	else
+		thread DecayExtraShields( player, val )
+}
+
+
+void function SetPlayerExtraShieldsTier( entity player, int val )
+{
+	if ( UpgradeCore_IsEnabled() )
+		UpgradeCore_SetState( player, eUpgradeCoreState.EXTRA_SHIELDS_TIER, val )
+}
+
+
+void function ExtraShields_SetFromCore( entity player, int shields, int capacity )
+{
+	SetPlayerExtraShieldsTier( player, maxint( UpgradeCore_GetTierForShieldAmount( shields ), 1 ) )
+	SetPlayerExtraShields( player, shields - capacity )
+}
+
+
+// Takes the damage out of the overshield first and returns how much of it was absorbed.
+int function ExtraShields_AbsorbDamage( entity player, float shieldDamage )
+{
+	int extraShields = GetPlayerExtraShields( player )
+	if ( extraShields <= 0 )
+		return 0
+
+	int absorbed = minint( extraShields, int( ceil( shieldDamage ) ) )
+	SetPlayerExtraShields( player, extraShields - absorbed )
+
+	if ( absorbed == extraShields )
+		thread ExtraShields_ReturnToOwnTier( player )
+
+	return absorbed
+}
+
+
+void function ExtraShields_ReturnToOwnTier( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "OnDeath" )
+
+	// Runs in the middle of a damage event when the overshield breaks, so let that finish first.
+	WaitEndFrame()
+
+	if ( GetPlayerExtraShields( player ) > 0 )
+		return
+
+	if ( UpgradeCore_IsEquipmentArmorCore( EquipmentSlot_GetEquippedLootDataForSlot( player, "armor" ).ref ) )
+		SURVIVAL_GivePlayerEquipment( player, UpgradeCore_GetPlayerShieldCoreRef( player ), player.GetShieldHealth() )
+}
+
+
+void function RegenExtraShieldDuration( entity player )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "ExtraShieldsChanged" )
+
+	float duration = player.GetPlayerNetFloat( EXTRA_SHIELDS_DURATION_NETFLOAT )
+	while ( duration < EXTRA_SHIELDS_TOTAL_DURATION )
+	{
+		wait SHIELD_DURATION_TICK_WAIT
+		duration = min( duration + SHIELD_DURATION_TICK_WAIT, EXTRA_SHIELDS_TOTAL_DURATION )
+		player.SetPlayerNetFloat( EXTRA_SHIELDS_DURATION_NETFLOAT, duration )
+	}
+}
+
+
+void function DecayExtraShields( entity player, int extraShields )
+{
+	player.EndSignal( "OnDestroy" )
+	player.EndSignal( "ExtraShieldsChanged" )
+
+	float duration = player.GetPlayerNetFloat( EXTRA_SHIELDS_DURATION_NETFLOAT )
+	while ( duration > 0.0 )
+	{
+		wait SHIELD_DURATION_TICK_WAIT
+		duration = max( duration - SHIELD_DURATION_TICK_WAIT, 0.0 )
+		player.SetPlayerNetFloat( EXTRA_SHIELDS_DURATION_NETFLOAT, duration )
+	}
+
+	int decayRate = GetCurrentPlaylistVarInt( "extra_shield_decay_rate", EXTRA_SHIELD_DECAY_RATE )
+	while ( extraShields > 0 )
+	{
+		wait SHIELD_DURATION_TICK_WAIT
+		extraShields = maxint( extraShields - decayRate, 0 )
+		UpgradeCore_SetState( player, eUpgradeCoreState.EXTRA_SHIELDS, extraShields )
+	}
+
+	thread ExtraShields_ReturnToOwnTier( player )
+	thread RegenExtraShieldDuration( player )
+}
+#endif
+
+
+#if CLIENT
+void function ExtraShields_UpdateIndicator( entity player )
+{
+	if ( player != GetLocalViewPlayer() )
+		return
+
+	if ( GetPlayerExtraShields( player ) <= 0 )
+	{
+		if ( file.durationRui != null )
+			RuiDestroyIfAlive( file.durationRui )
+		file.durationRui = null
+		return
+	}
+
+	if ( file.durationRui == null )
+	{
+		file.durationRui = CreateCockpitPostFXRui( $"ui/extra_shield_indicator.rpak", HUD_Z_BASE )
+		RuiSetFloat( file.durationRui, "timeTotal", EXTRA_SHIELDS_TOTAL_DURATION )
+		thread ExtraShields_IndicatorThink( player )
+	}
+
+	RuiSetInt( file.durationRui, "tierColor", GetPlayerExtraShieldsTier( player ) )
+}
+
+
+void function ExtraShields_IndicatorThink( entity player )
+{
+	var rui = file.durationRui
+
+	OnThreadEnd(
+		function() : ( rui )
+		{
+			RuiDestroyIfAlive( rui )
+			if ( file.durationRui == rui )
+				file.durationRui = null
+		}
+	)
+
+	player.EndSignal( "OnDestroy" )
+
+	while ( file.durationRui == rui && player == GetLocalViewPlayer() )
+	{
+		// Only the owner receives the duration; a spectator just sees that the overshield is up.
+		float remaining = player == GetLocalClientPlayer() ? player.GetPlayerNetFloat( EXTRA_SHIELDS_DURATION_NETFLOAT ) : EXTRA_SHIELDS_TOTAL_DURATION
+		RuiSetFloat( rui, "timeRemaining", remaining )
+		RuiSetInt( rui, "state", remaining > 0.0 ? EXTRA_SHIELD_STATE_ACTIVE : EXTRA_SHIELD_STATE_DECAY )
+		WaitFrame()
+	}
+}
+#endif

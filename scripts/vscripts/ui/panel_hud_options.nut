@@ -54,6 +54,14 @@ void function InitHudOptionsPanel( var panel )
 		Hud_SetVisible( Hud_GetChild( contentPanel, "SwitchChatMessages" ), IsAccessibilityAvailable() )
 	#endif //PC_PROG
 
+	var reticleColorButton = Hud_GetChild( contentPanel, "BtnAimColorMenu" )
+	SetupSettingsButton( reticleColorButton, "Reticle Color", "Choose the color of the reticle when aiming through a sight.", $"rui/menu/settings/settings_hud" )
+	AddButtonEventHandler( reticleColorButton, UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "AimColorOptionsMenu" ) ) )
+
+	var laserColorButton = Hud_GetChild( contentPanel, "BtnLaserColorMenu" )
+	SetupSettingsButton( laserColorButton, "#HUD_LASER_SIGHT", "#HUD_LASER_SIGHT_DESC", $"rui/menu/settings/settings_hud" )
+	AddButtonEventHandler( laserColorButton, UIE_CLICK, OpenLaserColorOptions )
+
 	AddPanelFooterOption( panel, LEFT, BUTTON_B, true, "#B_BUTTON_BACK", "#B_BUTTON_BACK" )
 	AddPanelFooterOption( panel, LEFT, BUTTON_BACK, true, "#BACKBUTTON_RESTORE_DEFAULTS", "#RESTORE_DEFAULTS", OpenConfirmRestoreHUDDefaultsDialog )
 	AddPanelFooterOption( panel, LEFT, -1, false, "#FOOTER_CHOICE_HINT", "" )
@@ -81,6 +89,12 @@ void function InitHudOptionsPanel( var panel )
 	file.conVarDataList.append( CreateSettingsConVarData( "damage_indicator_style_pilot", eConVarType.INT ) )
 	file.conVarDataList.append( CreateSettingsConVarData( "player_setting_damage_closes_deathbox_menu", eConVarType.INT ) )
 	file.conVarDataList.append( CreateSettingsConVarData( "speechtotext_enabled", eConVarType.INT ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "laserSightColor", eConVarType.STRING ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "reticle_color", eConVarType.STRING ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "reticle_color_mode", eConVarType.INT ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "reticle_color_r", eConVarType.INT ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "reticle_color_g", eConVarType.INT ) )
+	file.conVarDataList.append( CreateSettingsConVarData( "reticle_color_b", eConVarType.INT ) )
 	#if PC_PROG
 		file.conVarDataList.append( CreateSettingsConVarData( "hudchat_play_text_to_speech", eConVarType.INT ) )
 	#endif
@@ -130,6 +144,12 @@ void function RestoreHUDDefaults()
 	SetConVarToDefault( "weapon_setting_autocycle_on_empty" )
 	SetConVarToDefault( "hud_setting_chainHeal" )
 	SetConVarToDefault( "player_setting_autosprint" )
+	SetConVarToDefault( "laserSightColor" )
+	SetConVarToDefault( "reticle_color" )
+	SetConVarToDefault( "reticle_color_mode" )
+	SetConVarToDefault( "reticle_color_r" )
+	SetConVarToDefault( "reticle_color_g" )
+	SetConVarToDefault( "reticle_color_b" )
 	SetConVarToDefault( "player_setting_damage_closes_deathbox_menu" )
 
 	#if PC_PROG

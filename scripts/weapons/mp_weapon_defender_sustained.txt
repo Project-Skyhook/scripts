@@ -298,6 +298,7 @@ WeaponData
 		Args
 		{
 			vis							player_zoomfrac
+			centerOffset				weapon_ads_center_offset
 			ammo						weapon_ammo
 			clipCount					weapon_ammoClipCount
 			clipSize					weapon_clipSize

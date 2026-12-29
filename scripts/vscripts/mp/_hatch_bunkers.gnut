@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/_hatch_bunkers.gnut
 //	Kings Canyon MU2 Underground Hatch Bunkers
-//	Backported from Season 21 Respawn server/client logic for Skyhook
+//	Backported from Respawn server/client logic for Skyhook
 //=========================================================
 
 global function InitHatchBunkers

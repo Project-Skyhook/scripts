@@ -16,6 +16,7 @@ global function ListPanel_FocusFirstItem
 global function ListPanel_UpdateSelectedState
 global function ListPanel_SetScrollCallback
 global function ListPanel_SetItemHeightCallback
+global function ListPanel_SetItemWidthCallback
 global function ListPanel_SetItemHeaderCheckCallback
 
 global function ListPanel_SetCommandHandler
@@ -31,6 +32,7 @@ struct ListElementData
 {
 	int assignedIndex
 	var button
+	bool isHeader = false
 }
 
 struct ListPanelData
@@ -45,12 +47,18 @@ struct ListPanelData
 
 	bool exclusiveSelection = false
 	bool needsInitialFocus = false
+	bool useItemGrid = false
+	bool separateHeaderPool = false
+	array<int> gridX
+	array<int> gridY
 
 	int paddingVert = 8
+	int paddingHoriz = 8
 
 	array<var> listButtonElements = []
 
 	array<ListElementData> availableElements = []
+	array<ListElementData> availableHeaderElements = []
 	array<ListElementData> usedElements = []
 
 	int   lastItemCount = -1
@@ -66,6 +74,7 @@ struct ListPanelData
 	array<int> lastVisibleIndices = []
 
 	int buttonHeight = 0
+	int buttonWidth = 0
 	int panelHeight = 0
 
 	void functionref( var panel, var button, int index )   bindCallback
@@ -76,6 +85,7 @@ struct ListPanelData
 	ListPanelListDef  functionref( var panel )             listDefCallback
 	void functionref( var panel, float scrollValue )       scrollCallback
 	float functionref( var panel, int index ) 				getHeightCallbackFunc
+	float functionref( var panel, int index ) 				getWidthCallbackFunc
 	bool functionref( var panel, int index ) 				getIsHeaderCallback
 
 	bool functionref( var panel, var button, int position, int keyId, bool isDown ) keyPressHandler
@@ -155,11 +165,12 @@ void function ListPanelScrollUpdate()
 }
 
 
-void function ListPanel_InitPanel( var panel, void functionref( var panel, var button, int index ) bindCallback, ListPanelListDef functionref( var panel ) listDefCallback, void functionref( var button ) buttonInitCallback )
+void function ListPanel_InitPanel( var panel, void functionref( var panel, var button, int index ) bindCallback, ListPanelListDef functionref( var panel ) listDefCallback, void functionref( var button ) buttonInitCallback, bool useItemGrid = false )
 {
 	ListPanelData data
 
 	data.panel = panel
+	data.useItemGrid = useItemGrid
 	data.bindCallback = bindCallback
 	//
 	data.listDefCallback = listDefCallback
@@ -178,6 +189,19 @@ void function ListPanel_InitPanel( var panel, void functionref( var panel, var b
 		index++
 	}
 
+	// A grid can provide a different authored RUI for category headings.
+	// Ordinary lists and grids with a single control type retain their pool.
+	data.separateHeaderPool = useItemGrid && Hud_HasChild( panel, "HeaderButton0" )
+	if ( data.separateHeaderPool )
+	{
+		int headerIndex = 0
+		while ( Hud_HasChild( panel, "HeaderButton" + headerIndex ) )
+		{
+			listButtonElements.append( Hud_GetChild( panel, "HeaderButton" + headerIndex ) )
+			headerIndex++
+		}
+	}
+
 	foreach ( button in listButtonElements )
 	{
 		Hud_SetKeyValue( button, "parentPanel", panel )
@@ -194,7 +218,11 @@ void function ListPanel_InitPanel( var panel, void functionref( var panel, var b
 		buttonData.assignedIndex = -1
 		buttonData.button = button
 
-		data.availableElements.append( buttonData )
+		buttonData.isHeader = data.separateHeaderPool && Hud_GetScriptID( button ) == "list_category"
+		if ( buttonData.isHeader )
+			data.availableHeaderElements.append( buttonData )
+		else
+			data.availableElements.append( buttonData )
 
 		if ( buttonInitCallback != null )
 			buttonInitCallback( button )
@@ -212,6 +240,8 @@ void function ListPanel_InitPanel( var panel, void functionref( var panel, var b
 
 	int panelWidth  = Hud_GetWidth( panel )
 	int panelHeight = Hud_GetHeight( panel )
+	data.paddingHoriz = ContentScaledXAsInt( data.paddingHoriz )
+	data.buttonWidth = data.useItemGrid ? panelWidth : buttonWidth
 
 	data.panelHeight = panelHeight
 
@@ -456,6 +486,11 @@ void function UpdateSelectedState( ListPanelData data )
 
 	foreach ( ListElementData buttonData in data.usedElements )
 	{
+		if ( data.separateHeaderPool && buttonData.isHeader )
+		{
+			Hud_SetEnabled( buttonData.button, false )
+			continue
+		}
 		if ( !hasSelection || Hud_IsSelected( buttonData.button ) )
 			Hud_SetEnabled( buttonData.button, true )
 		else
@@ -548,6 +583,9 @@ int function GetIndexAtOffset( ListPanelData data, float offset )
 
 float function GetOffsetForIndex( ListPanelData data, int index )
 {
+	if ( data.useItemGrid && index >= 0 && index < data.gridY.len() )
+		return float( data.gridY[index] )
+
 	if ( data.indexAtOffset.len() > 0 )
 	{
 		return float( data.indexAtOffset[index] )
@@ -582,8 +620,32 @@ void function ListPanel_FocusFirstItem( var panel, bool delayUntilFirstUpdate = 
 
 	data.needsInitialFocus = delayUntilFirstUpdate
 
+	if ( data.useItemGrid && delayUntilFirstUpdate )
+	{
+		// A new page must not inherit the previous page's clicked row.
+		data.lastClickedAssignedIndex = -1
+		data.lastFocusedIndex = 0
+	}
+
 	if ( data.usedElements.len() == 0 || delayUntilFirstUpdate || !IsControllerModeActive() )
 		return
+
+	if ( data.useItemGrid )
+	{
+		var firstButton = null
+		int firstIndex = ListPanel_GetItemCount( data )
+		foreach ( ListElementData buttonData in data.usedElements )
+		{
+			if ( buttonData.assignedIndex >= firstIndex || ListPanel_IsHeaderItemAtIndex( data, buttonData.assignedIndex ) )
+				continue
+			firstButton = buttonData.button
+			firstIndex = buttonData.assignedIndex
+		}
+		if ( firstButton != null )
+			Hud_SetFocused( firstButton )
+		UpdateSelectedState( data )
+		return
+	}
 
 	if( !ListPanel_IsHeaderItemAtIndex( data, 0 ) )
 		Hud_SetFocused( GetElementDataForItemIndex( data, 0 ).button )
@@ -595,6 +657,21 @@ void function ListPanel_FocusFirstItem( var panel, bool delayUntilFirstUpdate = 
 
 array<int> function GetVisibleListItemsIndices( ListPanelData data, float offset )
 {
+	if ( data.useItemGrid )
+	{
+		array<int> gridIndices
+		int margin = data.buttonHeight + data.paddingVert
+		for ( int index = 0; index < ListPanel_GetItemCount( data ); index++ )
+		{
+			if ( data.indexAtOffset[index] < offset - margin )
+				continue
+			if ( data.gridY[index] > offset + data.panelHeight + margin )
+				break
+			gridIndices.append( index )
+		}
+		return gridIndices
+	}
+
 	int firstIndex = GetIndexAtOffset( data, offset )
 	array<int> visibleIndices
 
@@ -651,26 +728,35 @@ void function UpdateButtonElements( ListPanelData data, bool forceRefresh = fals
 		return // don't allow scrolling when an element is selected
 	}
 
-	data.listOffset = clamp( lastOffset + (data.scrollValue * SCROLL_SPEED), 0, (data.totalListSize - (data.panelHeight / data.totalListSize) * data.totalListSize) )
+	data.listOffset = clamp( lastOffset + (data.scrollValue * SCROLL_SPEED), 0, max( 0, data.totalListSize - data.panelHeight ) )
 	data.listOffset = max( data.listOffset, 0 )
 
 	array<int> visibleIndices = GetVisibleListItemsIndices( data, data.listOffset )
 
 	foreach ( itemIndex in lastVisibleIndices )
 	{
-		if ( visibleIndices.contains( itemIndex ) )
+		bool needsDifferentControl = false
+		if ( data.separateHeaderPool && HasElementDataForItemIndex( data, itemIndex ) )
+			needsDifferentControl = GetElementDataForItemIndex( data, itemIndex ).isHeader != ListPanel_IsHeaderItemAtIndex( data, itemIndex )
+		if ( visibleIndices.contains( itemIndex ) && !needsDifferentControl )
 			continue
 
-		foreach ( ListElementData buttonData in data.usedElements )
+		for ( int i = data.usedElements.len() - 1; i >= 0; i-- )
 		{
+			ListElementData buttonData = data.usedElements[i]
 			if ( buttonData.assignedIndex == itemIndex )
 			{
-				data.availableElements.append( buttonData )
-				data.usedElements.removebyvalue( buttonData )
+				if ( buttonData.isHeader )
+					data.availableHeaderElements.append( buttonData )
+				else
+					data.availableElements.append( buttonData )
+				data.usedElements.remove( i )
 				Hud_Hide( buttonData.button )
 			}
 		}
 	}
+
+	array<var> renderedButtons
 
 	foreach ( visIndex, itemIndex in visibleIndices )
 	{
@@ -681,6 +767,15 @@ void function UpdateButtonElements( ListPanelData data, bool forceRefresh = fals
 				ListElementData buttonData = GetElementDataForItemIndex( data, itemIndex )
 				Hud_Hide( buttonData.button )
 			}
+			continue
+		}
+
+		// Requested indices can outnumber the recycled button pool.
+		bool needsHeader = data.separateHeaderPool && ListPanel_IsHeaderItemAtIndex( data, itemIndex )
+		int availableCount = needsHeader ? data.availableHeaderElements.len() : data.availableElements.len()
+		if ( availableCount == 0 && !HasElementDataForItemIndex( data, itemIndex ) )
+		{
+			Warning( "ListPanel: no free button for item " + itemIndex )
 			continue
 		}
 
@@ -695,20 +790,39 @@ void function UpdateButtonElements( ListPanelData data, bool forceRefresh = fals
 		Hud_SetY( listButton, newY )
 		Hud_SetHeight( listButton, ListPanel_GetItemHeight( data, itemIndex ) )
 
-		if ( visIndex == 0 )
+		if ( data.useItemGrid || data.getWidthCallbackFunc != null )
+			Hud_SetWidth( listButton, ListPanel_GetItemWidth( data, itemIndex ) )
+
+		if ( data.useItemGrid )
+		{
+			Hud_SetX( listButton, data.gridX[itemIndex] )
+			Hud_SetY( listButton, data.gridY[itemIndex] - data.listOffset )
+			// Heading programs may draw the category's remaining extent, so
+			// update them after their current scroll position is established.
+			if ( data.separateHeaderPool && buttonData.isHeader )
+				data.bindCallback( data.panel, listButton, itemIndex )
+		}
+
+		if ( data.separateHeaderPool && buttonData.isHeader )
+		{
+			Hud_Show( listButton )
+			continue
+		}
+
+		// Navigation only links buttons that were actually assigned above.
+		if ( renderedButtons.len() == 0 )
 		{
 			Hud_SetNavUp( listButton, listButton )
 		}
 		else
 		{
-			int lastItemIndex              = visibleIndices[visIndex - 1]
-			ListElementData lastButtonData = GetElementDataForItemIndex( data, lastItemIndex )
-			Hud_SetNavUp( listButton, lastButtonData.button )
-			Hud_SetNavDown( lastButtonData.button, listButton )
+			var previousButton = renderedButtons.top()
+			Hud_SetNavUp( listButton, previousButton )
+			Hud_SetNavDown( previousButton, listButton )
 		}
 
-		if ( visIndex == visibleIndices.len() - 1 )
-			Hud_SetNavDown( listButton, listButton )
+		Hud_SetNavDown( listButton, listButton )
+		renderedButtons.append( listButton )
 
 		Hud_Show( listButton )
 	}
@@ -739,7 +853,8 @@ ListElementData function GetElementDataForItemIndex( ListPanelData data, int ite
 		return buttonData
 	}
 
-	ListElementData newButtonData = data.availableElements.pop()
+	bool needsHeader = data.separateHeaderPool && ListPanel_IsHeaderItemAtIndex( data, itemIndex )
+	ListElementData newButtonData = needsHeader ? data.availableHeaderElements.pop() : data.availableElements.pop()
 	newButtonData.assignedIndex = itemIndex
 	data.usedElements.append( newButtonData )
 	data.bindCallback( data.panel, newButtonData.button, itemIndex )
@@ -781,6 +896,31 @@ void function UpdateButtonFocus( ListPanelData data )
 
 	if( IsControllerModeActive() && usedElemCount > 0 && data.lastClickedAssignedIndex >= 0 )
 	{
+		if ( data.useItemGrid )
+		{
+			// Recycled grids can have no free controls. Restore focus using an
+			// existing visible item instead of allocating a stale row index.
+			var focusButton = null
+			int nearestDistance = INT_MAX
+			foreach ( ListElementData buttonData in data.usedElements )
+			{
+				if ( ListPanel_IsHeaderItemAtIndex( data, buttonData.assignedIndex ) )
+					continue
+				int distance = buttonData.assignedIndex - data.lastClickedAssignedIndex
+				if ( distance < 0 )
+					distance = -distance
+				if ( distance >= nearestDistance )
+					continue
+				focusButton = buttonData.button
+				nearestDistance = distance
+			}
+			if ( focusButton != null )
+				Hud_SetFocused( focusButton )
+			UpdateSelectedState( data )
+			data.lastClickedAssignedIndex = -1
+			return
+		}
+
 		int buttonToFocusIndex = data.lastClickedAssignedIndex
 		int itemCount = ListPanel_GetItemCount( data )
 
@@ -885,6 +1025,11 @@ void function ListPanel_SetExclusiveSelection( var panel, bool state )
 	file.listPanels[string(panel)].exclusiveSelection = state
 }
 
+
+void function ListPanel_SetItemWidthCallback( var panel, float functionref( var panel, int index ) callbackFunc )
+{
+	file.listPanels[string(panel)].getWidthCallbackFunc = callbackFunc
+}
 
 void function ListPanel_SetItemHeightCallback( var panel, float functionref( var panel, int index ) callbackFunc )
 {
@@ -1001,8 +1146,53 @@ bool function ListPanel_IsHeaderItemAtIndex( ListPanelData data, int index )
 }
 
 
+int function ListPanel_GetItemWidth( ListPanelData data, int index )
+{
+	if ( data.getWidthCallbackFunc == null )
+		return data.buttonWidth
+	if ( data.useItemGrid )
+	{
+		float fraction = clamp( data.getWidthCallbackFunc( data.panel, index ), 0.001, 1.0 )
+		return maxint( 1, int( fraction * (data.buttonWidth + data.paddingHoriz) ) - data.paddingHoriz )
+	}
+	return int( data.getWidthCallbackFunc( data.panel, index ) * data.buttonWidth )
+}
+
+// Opt-in item grids use their own width/height/header callbacks, without
+// consulting the ground-loot menu's private item arrays.
+float function ListPanel_GetGridSize( ListPanelData data )
+{
+	int count = ListPanel_GetItemCount( data )
+	data.gridX.resize( count )
+	data.gridY.resize( count )
+	data.indexAtOffset.resize( count )
+	int x = 0
+	int y = 0
+	int rowHeight = 0
+	for ( int index = 0; index < count; index++ )
+	{
+		int width = ListPanel_GetItemWidth( data, index )
+		int height = ListPanel_GetItemHeight( data, index )
+		if ( x > 0 && (ListPanel_IsHeaderItemAtIndex( data, index ) || x + width > data.buttonWidth) )
+		{
+			y += rowHeight + data.paddingVert
+			x = 0
+			rowHeight = 0
+		}
+		data.gridX[index] = x
+		data.gridY[index] = y
+		data.indexAtOffset[index] = y + height + data.paddingVert
+		rowHeight = maxint( rowHeight, height )
+		x += width + data.paddingHoriz
+	}
+	return float( y + rowHeight )
+}
+
 float function ListPanel_GetTotalSize( ListPanelData data, bool updateOffsets = false )
 {
+	if ( data.useItemGrid )
+		return ListPanel_GetGridSize( data )
+
 	var panel            = data.panel
 	int baseButtonHeight = data.buttonHeight
 	int listItemCount    = ListPanel_GetItemCount( data )

@@ -104,6 +104,13 @@ global const array<asset> ENTITLEMENT_ASSETS = [
 ]
 
 
+// The first melee is the default for new players and invalid selections.
+global const array<asset> MELEE_SKIN_ASSETS =
+[
+	$"settings/itemflav/melee_skin/default.rpak",
+	$"settings/itemflav/melee_skin/utility_knife.rpak",
+]
+
 global const array<asset> WEAPON_ASSETS =
 [
 	$"settings/itemflav/loot/main_weapon/alternator.rpak",
@@ -129,3 +136,39 @@ global const array<asset> WEAPON_ASSETS =
 	$"settings/itemflav/loot/main_weapon/lstar.rpak",
 	$"settings/itemflav/loot/main_weapon/chargerifle.rpak",
 ]
+
+// Character mods declare their settings assets in mod.vdf. The SDK resolves
+// their saved ItemFlavor IDs before the persistence schema is loaded.
+global function GetCustomCharacterAssets
+
+// Legends that came after Season 3.
+global const array<asset> LATER_CHARACTER_ASSETS = [
+	$"settings/itemflav/character/loba.rpak",
+	$"settings/itemflav/character/rampart.rpak",
+	$"settings/itemflav/character/horizon.rpak",
+	$"settings/itemflav/character/fuse.rpak",
+	$"settings/itemflav/character/valkyrie.rpak",
+	$"settings/itemflav/character/seer.rpak",
+	$"settings/itemflav/character/ash.rpak",
+	$"settings/itemflav/character/madmaggie.rpak",
+	$"settings/itemflav/character/newcastle.rpak",
+	$"settings/itemflav/character/vantage.rpak",
+	$"settings/itemflav/character/catalyst.rpak",
+	$"settings/itemflav/character/ballistic.rpak",
+	$"settings/itemflav/character/conduit.rpak",
+	$"settings/itemflav/character/alter.rpak",
+	$"settings/itemflav/character/revenant.rpak",
+]
+
+array<asset> function GetCustomCharacterAssets()
+{
+	array<asset> result = clone LATER_CHARACTER_ASSETS
+
+	foreach ( string assetPath in ModSystem_GetCustomCharacterAssets() )
+	{
+		asset characterAsset = GetAssetFromString( assetPath )
+		if ( !CHARACTER_ASSETS.contains( characterAsset ) && !result.contains( characterAsset ) )
+			result.append( characterAsset )
+	}
+	return result
+}

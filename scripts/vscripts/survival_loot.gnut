@@ -24,12 +24,17 @@ global function SpawnNothing
 global function SpawnAllOptics
 global function SURVIVAL_DropMainWeapon
 global function SURVIVAL_DropBackpackItem
+global function PlayerThrowLoot
 global function Loot_AddCallback_OnPlayerLootPickup
+global function Loot_AddCallback_OnPolicyDeathBoxPickup
+global function Loot_DispatchPolicyDeathBoxPickup
 global function SURVIVAL_NumItemsInInventory
 global function ResetPlayerInventory
 global function GetAllLootZones
 global function GetLootHotZone
 global function SURVIVAL_LootTierForLootGroup
+global function ApplyPlayerWeaponCosmeticsToWeapon
+global function Survival_UpdatePlayerPrimaryWeaponNetVars
 global function InfiniteAmmoEnabled
 global function Survival_SetInventoryEnabled
 global function LootZones_GetRefForOrigin
@@ -59,6 +64,7 @@ struct {
 	LootZone hotZone
 	table<vector, array<string> > vaultLootSpawned
 	array< void functionref( entity, entity, string, bool ) > onPlayerLootPickupCallbacks
+	array< void functionref( entity, entity, string, int, bool, entity, int ) > callbacksOnPolicyDeathBoxPickup
 } file
 
 bool function InfiniteAmmoEnabled()
@@ -233,12 +239,13 @@ string function GetNextOrdnance( entity player, string currentOrdnance = "" )
 	if ( allPlayerOrdnances.len() == 0 )
 		return ""
 
-	int ornull currentOrdnancePos = 0
+	// If the current stack was exhausted, start at the first remaining type.
+	int ornull currentOrdnancePos = -1
 	if ( currentOrdnance != "" )
 	{
 		currentOrdnancePos = allPlayerOrdnances.find( currentOrdnance )
 		if ( currentOrdnancePos == null )
-			currentOrdnancePos = 0
+			currentOrdnancePos = -1
 	}
 
 	expect int( currentOrdnancePos )
@@ -291,6 +298,9 @@ void function OnWeaponAttack_OrdnanceControl( entity player, entity weapon, stri
 		return
 
 	LootData data = SURVIVAL_GetLootDataFromWeapon( weapon )
+
+	if ( data.lootType == eLootType.GADGET && ammoUsed > 0 )
+		GadgetSlot_OnWeaponUsed( player, weapon )
 
 	if ( data.lootType == eLootType.ORDNANCE )
 	{
@@ -649,6 +659,11 @@ bool function ClientCommand_SwapSurvivalItem( entity player, array<string> args 
 			return true
 	}
 
+	// Check the exact requested box item before dropping the current stack. The
+	// central pickup repeats this check immediately before applying the action.
+	if ( IsValid( deathBox ) && !Survival_CanPickupFromDeathBox( player, deathBox, lootEnt ) )
+		return true
+
 	if ( deathBox != null )
 	{
 		SURVIVAL_RemoveFromPlayerInventory( player, itemToThrowData.ref, itemToThrow.count )
@@ -943,10 +958,14 @@ bool function ClientCommand_Sur_DropEquipment( entity player, array<string> args
 		if ( itemData.ref == "" )
 			return true
 
-		entity spawnedItem = PlayerThrowLoot( player, itemData.ref )
+		int shields = player.GetShieldHealth() + GetPlayerExtraShields( player )
+		entity spawnedItem = PlayerThrowLoot( player, UpgradeCore_GetRefForDroppedArmor( itemData.ref, shields ) )
 
 		if ( itemData.lootType == eLootType.ARMOR )
-			spawnedItem.SetSurvivalProperty( player.GetShieldHealth() )
+		{
+			spawnedItem.SetSurvivalProperty( shields )
+			spawnedItem.e.evoDamage = EvolvingArmor_GetDamage( player )
+		}
 
 		Inventory_SetPlayerEquipment( player, "", slotRef )
 	}
@@ -1198,6 +1217,12 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 	int weapon1Ammo =  ( IsValid( weapon1 ) && weapon1.UsesClipsForAmmo() ) ? weapon1.GetWeaponPrimaryClipCount() : 0
 	array<string> ornull weapon1Mods = IsValid( weapon1 ) ? weapon1.GetMods() : null
 
+	// The second gun of a pair moves along with the first.
+	int weapon0MateClip = Akimbo_GetMateClip( weapon0 )
+	int weapon1MateClip = Akimbo_GetMateClip( weapon1 )
+	Akimbo_ClearSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_0 )
+	Akimbo_ClearSlot( player, WEAPON_INVENTORY_SLOT_PRIMARY_1 )
+
 	if ( IsValid( weapon0 ) )
 		player.TakeNormalWeaponByIndexNow( WEAPON_INVENTORY_SLOT_PRIMARY_0 )
 
@@ -1215,8 +1240,9 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 		else
 			newWeapon1 = player.GiveWeapon_NoDeploy( weapon0ClassName, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon0Mods, false )
 
-		if ( IsValid( newWeapon1 ) && weapon0Ammo > 0 )
+		if ( IsValid( newWeapon1 ) && (weapon0Ammo > 0 || weapon0MateClip >= 0) )
 			newWeapon1.SetWeaponPrimaryClipCount( weapon0Ammo )
+		Akimbo_RestoreMate( player, newWeapon1, WEAPON_INVENTORY_SLOT_PRIMARY_1, weapon0MateClip )
 	}
 
 	if ( weapon1ClassName != "" )
@@ -1230,8 +1256,9 @@ bool function ClientCommand_Sur_SwapPrimaryPositions( entity player, array<strin
 		else
 			newWeapon0 = player.GiveWeapon_NoDeploy( weapon1ClassName, WEAPON_INVENTORY_SLOT_PRIMARY_0, weapon1Mods, false )
 
-		if ( IsValid( newWeapon0 ) && weapon1Ammo > 0 )
+		if ( IsValid( newWeapon0 ) && (weapon1Ammo > 0 || weapon1MateClip >= 0) )
 			newWeapon0.SetWeaponPrimaryClipCount( weapon1Ammo )
+		Akimbo_RestoreMate( player, newWeapon0, WEAPON_INVENTORY_SLOT_PRIMARY_0, weapon1MateClip )
 	}
 
 	Survival_UpdatePlayerPrimaryWeaponNetVars( player )
@@ -1290,7 +1317,7 @@ bool function ClientCommand_BackpackClosed( entity player, array<string> args )
 
 bool function LootTypeHasAnyChanceToSpawn( string ref )
 {
-	if ( ref == "blank" )
+	if ( ref == "blank" || SURVIVAL_Loot_IsRefDisabled( ref ) )
 		return false
 
 	LootData itemData = SURVIVAL_Loot_GetLootDataByRef( ref )
@@ -1374,7 +1401,7 @@ void function EquipAttachments_Internal( entity player, entity weapon, string it
 
 		VerifyToggleMods( modToRemove, mods )
 
-		// S21 QoL: Auto-transfer replaced attachment to stowed weapon if compatible & higher tier!
+		// QoL: Auto-transfer replaced attachment to stowed weapon if compatible & higher tier!
 		bool transferredToStowed = false
 		if ( attachRemovedModToStowedIfBetter && SURVIVAL_Loot_IsRefValid( modToRemove ) )
 		{
@@ -1570,7 +1597,9 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 
 		array<string> activeMods = activeWeapon.GetMods()
 
-		if ( !activeMods.contains( "gold" ) )
+		// Attachments of gold and tiered weapons are part of the weapon
+		bool locked = SURVIVAL_Weapon_IsAttachmentLocked( oldEquipData.ref ) || WeaponLootRefIsLockedSet( newEquip )
+		if ( !activeMods.contains( "gold" ) && !locked )
 		{
 			table<string, string> suitableAttachmentsFromWeapon = GetCompatibleAttachmentsFromWeapon( player, activeWeapon, newEquipData.baseWeapon )
 			foreach ( wepPoint, wepMod in suitableAttachmentsFromWeapon )
@@ -1634,16 +1663,15 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 		}
 	}
 
-	if ( !InfiniteAmmoEnabled() )
+	array<string> validWeaponMods = GetWeaponMods_Global( newEquipData.baseWeapon )
+	if ( !InfiniteAmmoEnabled() && validWeaponMods.contains( "survival_finite_ammo" ) )
 		mods.append( "survival_finite_ammo" )
 
 	foreach ( possibleHopupMod in newEquipData.baseMods )
 		ApplyDefaultToggledMods( newEquipData.baseWeapon, possibleHopupMod, mods )
 
-	array<string> validWeaponMods = GetWeaponMods_Global( newEquipData.baseWeapon )
-
 	// Auto-pickup suitable attachments from inventory
-	if ( !mods.contains( "gold" ) )
+	if ( !mods.contains( "gold" ) && !WeaponLootRefIsLockedSet( newEquip ) )
 	{
 		table<string, string> suitableAttachmentsFromInventory = GetCompatibleAttachmentsFromInventory( player, newEquipData.baseWeapon )
 		foreach ( point, mod in suitableAttachmentsFromInventory )
@@ -1687,6 +1715,7 @@ void function SURVIVAL_GiveMainWeapon( entity player, entity pickup, entity acti
 	entity weapon = player.GiveWeapon( newEquipData.baseWeapon, WEAPON_INVENTORY_SLOT_ANY, safeMods )
 	if ( IsValid( weapon ) )
 	{
+		SetWeaponLockedSet( weapon, GetLockedSetFromName( newEquip ) )
 		ApplyPlayerWeaponCosmeticsToWeapon( player, weapon )
 		player.SetActiveWeaponBySlot( eActiveInventorySlot.mainHand, GetSlotForWeapon( player, weapon ) )
 	}
@@ -1720,10 +1749,15 @@ vector function GetThrowOrigin( entity player )
 
 entity function SpawnGenericLoot( string ref, vector origin, vector angles, int count )
 {
+	ref = EvolvingArmor_GetRef( ref )
 	LootData data = SURVIVAL_Loot_GetLootDataByRef( ref )
 
 	entity loot = CreateEntity( "prop_survival" )
 	loot.SetOrigin( origin )
+	bool isCore = UpgradeCore_IsEquipmentArmorCore( ref )
+	// Only the cache still uses Y-up. The shield core has a working reference pose.
+	if ( data.lootType == eLootType.EVO_PICKUP )
+		angles = AnglesCompose( angles, <0, 90, 90> )
 	loot.SetAngles( angles )
 
 	//loot.kv.solid = SOLID_VPHYSICS
@@ -1754,7 +1788,10 @@ entity function SpawnGenericLoot( string ref, vector origin, vector angles, int 
 	loot.SetSkin( 0 )
 
 	loot.kv.renderamt = 255
-	loot.kv.rendercolor = "255 255 255"
+	if ( ref == "armor_pickup_lv5_evolving" )
+		loot.kv.rendercolor = GetFXRarityColorForTier( data.tier )
+	else
+		loot.kv.rendercolor = "255 255 255"
 
 	if ( data.skinOverride > 0 )
 		loot.SetSkin( data.skinOverride )
@@ -1770,7 +1807,41 @@ entity function SpawnGenericLoot( string ref, vector origin, vector angles, int 
 
 	DispatchSpawn( loot )
 
+	if ( isCore && UpgradeCore_IsEnabled() )
+		thread ShowShieldCoreHologram( loot, data.tier, data.skinOverride )
+
 	return loot
+}
+
+void function ShowShieldCoreHologram( entity loot, int tier, int skin )
+{
+	// A swap or drop sets the remaining charge and death box parent after spawn.
+	loot.EndSignal( "OnDestroy" )
+	loot.EndSignal( "OnItemPickup" )
+	WaitFrame()
+	entity lootParent = loot.GetParent()
+	if ( IsValid( lootParent ) && lootParent.GetNetworkedClassName() == "prop_death_box" )
+		return
+
+	if ( loot.GetSurvivalProperty() <= 0 )
+	{
+		loot.SetSkin( 0 )
+		return
+	}
+
+	// Red is loot tier five but the core has no gold skin.
+	loot.SetSkin( skin )
+	entity fx = StartParticleEffectInWorld_ReturnEntity( GetParticleSystemIndex( SHIELD_CORE_FX ), loot.GetOrigin(), loot.GetAngles() )
+	fx.SetParent( loot )
+	EffectSetControlPointVector( fx, 1, GetFXRarityColorForTier( tier ) )
+	OnThreadEnd(
+		function() : ( fx )
+		{
+			if ( IsValid( fx ) )
+				fx.Destroy()
+		}
+	)
+	WaitForever()
 }
 
 void function SetItemSpawnSource( entity drop, int spawnSource, entity owner )
@@ -1944,6 +2015,14 @@ void function SURVIVAL_GivePlayerEquipment( entity player, string newEquip, int 
 	// newEquip - ref
 	// Inventory_SetPlayerEquipment( entity player, string itemRef, string equipmentSlot, int propertyValue = 0 )
 	LootData data = SURVIVAL_Loot_GetLootDataByRef( newEquip )
+
+	// A core below the player's level becomes a core of that level.
+	if ( UpgradeCore_IsEquipmentArmorCore( newEquip ) && UpgradeCore_GetPlayerArmorTier( player ) > data.tier )
+	{
+		newEquip = UpgradeCore_GetPlayerShieldCoreRef( player )
+		data = SURVIVAL_Loot_GetLootDataByRef( newEquip )
+	}
+
 	string slot = ""
 	/*
 	ARMOR
@@ -1970,6 +2049,9 @@ void function SURVIVAL_GivePlayerEquipment( entity player, string newEquip, int 
 			break
 		case eLootType.INCAPSHIELD:
 			slot = "incapshield"
+			break
+		case eLootType.GADGET:
+			slot = GADGET_SLOT
 			break
 		default:
 			return
@@ -2021,12 +2103,28 @@ array<entity> function CreateEntitiesForDroppedWeaponAndAttachments( entity play
 {
 	LootData dropWeaponData = SURVIVAL_GetLootDataFromWeapon( weaponToDrop )
 
+	// A pair of pistols falls apart into two single ones.
+	int mateClip = -1
+	if ( IsAkimboRef( dropWeaponData.ref ) && !IsArenaMode() )
+	{
+		mateClip = Akimbo_GetMateClip( weaponToDrop )
+		dropWeaponData = SURVIVAL_Loot_GetLootDataByRef( GetWeaponFamily( dropWeaponData.ref ) )
+	}
+
 	entity droppedWeapon = SpawnGenericLoot( dropWeaponData.ref, origin, <0, 0, 90>, 1 )
 	droppedWeapon.SetClipCount( weaponToDrop.GetWeaponPrimaryClipCount() )
 
 	BroadcastItemDrop( player, dropWeaponData.ref )
 
 	array<entity> lootToDrop = [ droppedWeapon ]
+
+	if ( mateClip >= 0 )
+	{
+		entity secondWeapon = SpawnGenericLoot( dropWeaponData.ref, origin, <0, 0, 90>, 1 )
+		secondWeapon.SetClipCount( mateClip )
+		lootToDrop.append( secondWeapon )
+		Akimbo_ClearSlot( player, weaponToDrop.GetInventoryIndex() )
+	}
 
 	foreach ( esRef, mod in GetAllWeaponAttachments( weaponToDrop ) )
 	{
@@ -2128,6 +2226,23 @@ void function Loot_AddCallback_OnPlayerLootPickup( void functionref( entity user
 {
 	Assert( !file.onPlayerLootPickupCallbacks.contains( callback ) )
 	file.onPlayerLootPickupCallbacks.append( callback )
+}
+
+// Separate opt-in route: intentionally does not enable the dormant Retail list.
+void function Loot_AddCallback_OnPolicyDeathBoxPickup( void functionref(entity, entity, string, int, bool, entity, int) callbackFunc )
+{
+    Assert( !file.callbacksOnPolicyDeathBoxPickup.contains( callbackFunc ), "Duplicate policy deathbox pickup callback" )
+    file.callbacksOnPolicyDeathBoxPickup.append( callbackFunc )
+}
+
+// Internal success route from Survival_PickupItem; do not call speculatively.
+// Callbacks must not yield: consumption must be recorded before another request.
+void function Loot_DispatchPolicyDeathBoxPickup( entity player, entity lootEnt, string ref, int unitsPickedUp, bool willDestroy, entity deathBox, int pickupFlags )
+{
+    if ( unitsPickedUp <= 0 || !IsValid( player ) || !IsValid( lootEnt ) || !IsValidAndUsableDeathBoxEnt( deathBox ) )
+        return
+    foreach ( callbackFunc in file.callbacksOnPolicyDeathBoxPickup )
+        callbackFunc( player, lootEnt, ref, unitsPickedUp, willDestroy, deathBox, pickupFlags )
 }
 
 int function SURVIVAL_NumItemsInInventory( entity player, string itemRef )

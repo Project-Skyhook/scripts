@@ -1,7 +1,7 @@
 //=========================================================
 //	mp/sh_charge_pylons.gnut
 //	Kings Canyon MU2+ Charge Towers (Capacitor, Artillery, etc.)
-//	Backported from Season 21 Respawn server/client logic for Skyhook
+//	Backported from Respawn server/client logic for Skyhook
 //=========================================================
 
 global function ShChargePylons_Init

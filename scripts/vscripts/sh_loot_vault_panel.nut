@@ -267,6 +267,7 @@ void function VaultPanelUseSuccess( entity panel, entity player, ExtendedUseSett
 		panel.SetSkin( 0 )
 		GradeFlagsClear( panel, eGradeFlags.IS_LOCKED )
 		PlayBattleChatterLineToSpeakerAndTeam( player, "bc_vaultOpened" )
+		UpgradeCore_OnVaultOpened( player )
 	#endif
 
 	if ( panelData.panelState != ePanelState.UNLOCKING )

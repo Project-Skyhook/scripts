@@ -87,7 +87,7 @@ void function ModeButton_Init( var button, string playlistName )
 	InitButtonRCP( button )
 	var rui = Hud_GetRui( button )
 
-	string name = GetPlaylistVarString( playlistName, "name", "#HUD_UNKNONWN" )
+	string name = GetPlaylistVarString( playlistName, "name", "#HUD_UNKNOWN" )
 	RuiSetString( rui, "buttonText", Localize( name ) )
 
 	bool isPlaylistAvailable = Lobby_IsPlaylistAvailable( playlistName )

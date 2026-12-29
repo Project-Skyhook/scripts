@@ -301,12 +301,19 @@ bool function GetStat_Bool( entity player, StatEntry entry, int when = eStatGetW
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return false }
+			return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current ))
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
-			catch ( e ) { try { return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return false } }
+			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
+			try
+			{
+				return expect bool(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			}
+			catch ( errSopmBool )
+			{
+				return expect bool(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			}
 		}
 		unreachable
 	#endif
@@ -323,8 +330,7 @@ int function GetStat_Int( entity player, StatEntry entry, int when = eStatGetWhe
 			Assert( when != eStatGetWhen.CURRENT || IsLobby(), "Cannot get current stats in client or UI VM during a match (they could be out of date)." )
 	#endif
 
-	if ( (when == eStatGetWhen.CURRENT || when == eStatGetWhen.START_OF_CURRENT_MATCH)
-			&& entry.behavior == eStatBehavior.CALCULATED && !entry.shouldCache )
+	if ( entry.behavior == eStatBehavior.CALCULATED && !entry.shouldCache )
 		return entry.calcFunc_Int( player, entry.calcSourceEntries, when )
 
 	#if SERVER
@@ -340,12 +346,19 @@ int function GetStat_Int( entity player, StatEntry entry, int when = eStatGetWhe
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return 0 }
+			return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current ))
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
-			catch ( e ) { try { return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return 0 } }
+			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
+			try
+			{
+				return expect int(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			}
+			catch ( errSopmInt )
+			{
+				return expect int(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			}
 		}
 		unreachable
 	#endif
@@ -377,12 +390,19 @@ float function GetStat_Float( entity player, StatEntry entry, int when = eStatGe
 		{
 			if ( !(entry.flags & eStatFlags.PERSISTENCE_WRITE_IMMEDIATELY) )
 				Assert( when != eStatGetWhen.CURRENT || IsLobby() )
-			try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e ) { return 0.0 }
+			return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current ))
 		}
 		else if ( when == eStatGetWhen.START_OF_PREVIOUS_MATCH )
 		{
-			try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch )) }
-			catch ( e ) { try { return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current )) } catch ( e2 ) { return 0.0 } }
+			Assert( entry.flags & eStatFlags.STORE_START_OF_PREVIOUS_MATCH, "Tried to get with eStatGetWhen.START_OF_PREVIOUS_MATCH on a stat that does not have eStatFlags.STORE_START_OF_PREVIOUS_MATCH set." )
+			try
+			{
+				return expect float(player.GetPersistentVar( entry.persistenceFullKey_StartOfPreviousMatch ))
+			}
+			catch ( errSopmFloat )
+			{
+				return expect float(player.GetPersistentVar( entry.persistenceFullKey_Current ))
+			}
 		}
 		unreachable
 	#endif

@@ -1,0 +1,7 @@
+#base "mp_ability_transport_portal_datapad.txt"
+WeaponData
+{
+ "weapon_type_flags" "WPT_INCAP_SHIELD"
+ "activitymodifier1p" "knocked"
+ "charge_time" "2.5"
+}

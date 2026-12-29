@@ -17,10 +17,13 @@ void function RemoteFunctions_Init_Begin()
 	_RegisteringFunctions = true
 
 	// Custom
-	Remote_RegisterClientFunction("ServerCallback_TDM_DoAnnouncement", "float", 0.0, 256.0, 32, "int", 0, 255)
-	Remote_RegisterClientFunction("ServerCallback_TDM_SetSelectedLocation","int", 0, 255)
-	Remote_RegisterClientFunction("ServerCallback_TDM_DoLocationIntroCutscene")
-	Remote_RegisterClientFunction("ServerCallback_TDM_PlayerKilled")
+	if ( GameRules_GetGameMode() == CUSTOM_TDM )
+	{
+		Remote_RegisterClientFunction("ServerCallback_TDM_DoAnnouncement", "float", 0.0, 256.0, 32, "int", 0, 255)
+		Remote_RegisterClientFunction("ServerCallback_TDM_SetSelectedLocation","int", 0, 255)
+		Remote_RegisterClientFunction("ServerCallback_TDM_DoLocationIntroCutscene")
+		Remote_RegisterClientFunction("ServerCallback_TDM_PlayerKilled")
+	}
 	Remote_RegisterClientFunction("ServerCallback_KillReplayHud_Activate")
 	Remote_RegisterClientFunction("ServerCallback_KillReplayHud_Deactivate")
 
@@ -31,12 +34,13 @@ void function RemoteFunctions_Init_Begin()
 	Remote_RegisterClientFunction( "ServerCallback_SkydiveTrailStart", "entity" )
 	Remote_RegisterClientFunction( "ServerCallback_SkydiveTrailEnd", "entity" )
 
-	RegisterNetworkedVariable( "skyDiveTrailOverrideIndex", SNDC_PLAYER_GLOBAL, SNVT_INT, -1 )
+	RegisterNetworkedVariable( "skyDiveTrailOverrideIndex", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 
 
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_EventNotification" )
 
 	Remote_RegisterClientFunction( "ServerCallback_UpdateHudWeaponData", "entity" )
+	Remote_RegisterClientFunction( "ServerCallback_UpdateOffhandRuis" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_ShowWoundedMarker" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_HideWoundedMarker" )
 	Remote_RegisterUntypedFunction_deprecated( "ServerCallback_BLEEDOUT_StartFirstAidProgressBar" )
@@ -58,6 +62,7 @@ void function RemoteFunctions_Init_Begin()
 	// -------------
 	RegisterEntityVar( "player", "nextRespawnTime", 0 )
 	RegisterEntityVar( "player", "musicPackAssigned", 0 )
+	RegisterEntityVar( "weaponx", "weaponLockedSet", 0, true )
 	// -------------
 	// end
 
@@ -165,7 +170,10 @@ void function RemoteFunctions_Init_Begin()
 			Remote_RegisterUIFunction( "CloseCTFRespawnMenu" )
 			// END CTF
 		case CUSTOM_TDM:
+			if ( Mixtape_Mode() != 0 )
+				Mixtape_RegisterNetwork()
 		case MENUFALL:
+		case SURVIVAL_ARENAS:
 		case SURVIVAL:
 			RegisterNetworkedVariable( "isPlayerShadowForm", SNDC_PLAYER_GLOBAL, SNVT_BOOL, false )
 			RegisterNetworkedVariable( "hasDeathFieldImmunity", SNDC_PLAYER_EXCLUSIVE, SNVT_BOOL, false )
@@ -189,7 +197,7 @@ void function RemoteFunctions_Init_Begin()
 			RegisterNetworkedVariable( "championSquad1EEH", SNDC_GLOBAL, SNVT_BIG_INT, EncodedEHandle_null )
 			RegisterNetworkedVariable( "championSquad2EEH", SNDC_GLOBAL, SNVT_BIG_INT, EncodedEHandle_null )
 
-			RegisterNetworkedVariable( "ultimateCredits", SNDC_PLAYER_GLOBAL, SNVT_UNSIGNED_INT, 0 )
+			RegisterNetworkedVariable( "ultimateCredits", SNDC_PLAYER_EXCLUSIVE, SNVT_UNSIGNED_INT, 0 )
 			Remote_RegisterClientFunction( "ServerCallback_Mirage_DecoysDeployed", "bool" )
 			Remote_RegisterClientFunction( "ServerCallback_MatchEndAnnouncement", "bool", "int", INT_MIN, INT_MAX )
 
@@ -245,6 +253,8 @@ void function RemoteFunctions_Init_Begin()
 			Remote_RegisterClientFunction( "ServerCallback_SetCommsDialogueEnabled", "int", 0, 2 )
 
 			Inventory_RegisterNetworking()
+			Crafting_RegisterNetworking()
+			UpgradeCore_RegisterNetworking()
 			PlayerMatchState_RegisterNetworking()
 			Waypoints_RegisterNetworking()
 			RespawnBeacons_RegisterNetworking()
@@ -301,11 +311,11 @@ void function RemoteFunctions_Init_Begin()
 			RegisterNetworkedVariable( "playerObservedCount", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 0 )
 
 			// RANKED & APEX ELITE
-			RegisterNetworkedVariable( "currentEliteStreak", SNDC_PLAYER_GLOBAL, SNVT_INT, -1 )
+			RegisterNetworkedVariable( "currentEliteStreak", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 			Remote_RegisterClientFunction( "ServerCallback_UpdateEliteBadge", "int", INT_MIN, INT_MAX, "bool" )
 
-			RegisterNetworkedVariable( "currentRankedScore", SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, -1 )
-			RegisterNetworkedVariable( "currentRankedLadderPosition", SNDC_PLAYER_GLOBAL, SNVT_BIG_INT, -1 )
+			RegisterNetworkedVariable( "currentRankedScore", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, -1 )
+			RegisterNetworkedVariable( "currentRankedLadderPosition", SNDC_PLAYER_EXCLUSIVE, SNVT_BIG_INT, -1 )
 			RegisterNetworkedVariable( "inMatchRankScoreProgress", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, -1 )
 			RegisterNetworkedVariable( "rankedKillAssistMultiplier", SNDC_PLAYER_EXCLUSIVE, SNVT_INT, 10 )
 
@@ -487,23 +497,16 @@ void function RemoteFunctions_Init_Begin()
 
 	Remote_RegisterClientFunction( "ServerToClient_ScreenCoverTransition", "float", 0.0, 5000.0, 32 )
 
+	Remote_RegisterClientFunction( "ServerToClient_OnRedeployBalloonZiplineStart", "entity" )
+	Remote_RegisterClientFunction( "ServerToClient_OnRedeployBalloonZiplineStop" )
+
 	//
 	Remote_RegisterClientFunction( "ServerCallback_WatchForSyncedMeleeCancelPeriod", "float", 0.0, 10.0 )
 	Remote_RegisterClientFunction( "ServerCallback_SyncedMeleeDone" )
 
 	Remote_RegisterClientFunction( "ServerCallback_SetWeaponPreviewState", "bool" )
+	Remote_RegisterClientFunction( "ServerCallback_Skyhook_CacheSquadMember", "bool", "entity", "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, 99999999, "int", 0, 999999999 )
 	Remote_RegisterClientFunction( "ServerCallback_Skyhook_CacheLastMatch", "int", 0, INT_MAX, "int", 0, INT_MAX, "int", 0, 50000, "int", 0, INT_MAX, "int", 0, 10000, "int", 0, 10000000, "int", 0, 50000, "int", 0, 1000000, "int", 0, 1000000 )
-
-	if ( IsLobby())
-	{
-		Remote_RegisterClientFunction( "ServerCallback_LobbyVM_UpdateUI" )
-		Remote_RegisterClientFunction( "ServerCallback_LobbyVM_StartingMatch" )
-		Remote_RegisterClientFunction( "ServerCallback_LobbyVM_SelectionUpdated", "int", 0, 255 )
-		Remote_RegisterClientFunction( "ServerCallback_ServerBrowser_JoinServer", "int", 0, 999 )
-		Remote_RegisterClientFunction( "ServerCallback_ServerBrowser_RefreshServers" )
-
-		Remote_RegisterUntypedFunction_deprecated( "ServerCallback_LobbyVM_BuildClientString" )
-	}
 
 	if ( !IsLobby() )
 	{

@@ -681,7 +681,7 @@ bool function GRX_IsInventoryReady( entity player = null )
 	#elseif UI
 		player = GetUIPlayer()
 	#endif
-	return false
+	return true // Everything is unlocked, so there is no store inventory to wait for.
 }
 #endif
 

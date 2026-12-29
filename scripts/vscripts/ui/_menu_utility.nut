@@ -661,6 +661,10 @@ bool function PointInBounds( vector point, UIPos pos, UISize size )
 
 asset function GetMapImageForMapName( string mapName )
 {
+	asset customImage = GetCustomMapImage( mapName )
+	if ( customImage != $"" )
+		return customImage
+
 	if ( mapName in mapImages )
 		return mapImages[mapName]
 

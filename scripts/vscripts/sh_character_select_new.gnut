@@ -27,6 +27,16 @@ global function UI_CloseCharacterSelect
 global function ClientToUI_UpdateSquadMute
 #endif
 
+global function CharacterSelect_GetModernDisplayRole
+
+#if CLIENT || UI
+global function CharacterSelect_GetModernPortrait
+global function CharacterSelect_GetModernRoleIcon
+global function CharacterSelect_SetupClassShelf
+
+global const int CHARACTER_SELECT_DISPLAY_ROLE_COUNT = 5
+#endif
+
 #if CLIENT
 global function OpenCharacterSelectNewMenu
 global function DoSquadCardsPresentation
@@ -56,6 +66,7 @@ const string LIGHT_RIML_NAME = "char_sel_light_rim_l"
 const string LIGHT_RIMR_NAME = "char_sel_light_rim_r"
 
 const CAMERA_FOV = 35.5
+const float CAMERA_YAW_OFFSET = 8.751
 const CAMERA_TRANSITION_DURATION = 0.25
 const MAIN_DOF_NEAR_START = 7.5
 const MAIN_DOF_NEAR_END = 7.7
@@ -119,6 +130,7 @@ struct FileLevelStruct
 		var        buttonHintRui
 		array<var> characterButtons
 		array<var> characterButtonRuis
+		array<var> portraitTopologies
 		int        colorCorrection
 
 		int localClientLockstepIndex
@@ -137,13 +149,16 @@ struct FileLevelStruct
 
 		var                              backgroundRuiTopo
 		var                              backgroundRui
-		var                              countdownRui
+		var                              scrollingBGRui
+		array<var>                       classShelfRuis
+		array<var>                       classShelfTopologies
+		array<var>                       upgradeRuis
+		array<var>                       upgradeTopologies
 		array<var>                       ruiPlayerBarRuis
 		array<var>                       gCardRuiHandles
 		array<NestedGladiatorCardHandle> nestedGladiatorCardHandles
 
-		table<int, ItemFlavor> buttonIndexCharacterMap
-		array<int>             buttonIndexUsed
+		array<ItemFlavor>      buttonCharacters
 		array<int>             lockedButtonIndexies
 
 		ItemFlavor ornull desiredCharacterOrNull = null
@@ -164,7 +179,6 @@ struct FileLevelStruct
 		int championSquad1EHI = -1
 		int championSquad2EHI = -1
 
-		bool isUpdatePlayerModelRunning = false
 	#endif
 }
 FileLevelStruct& fileLevel
@@ -186,7 +200,7 @@ struct {
 #if UI
 void function UI_InitCharacterSelectNewMenu( var newMenuArg )
 {
-	fileForever.menu = GetMenu( "CharacterSelectMenuNew" )
+	fileForever.menu = newMenuArg
 
 	AddMenuEventHandler( fileForever.menu, eUIEvent.MENU_NAVIGATE_BACK, UI_OnCharacterSelectMenu_NavBack )
 
@@ -253,8 +267,6 @@ void function CharacterSelectNewMenu_Init()
 
 	#if CLIENT
 		RegisterSignal( "UpdateScene" )
-		RegisterSignal( "UpdatingModel" )
-		RegisterSignal( "PlayerModelUpdated" )
 		RegisterSignal( "UpdatingAnim" )
 		RegisterSignal( "CharacterSelectClosing" )
 		RegisterSignal( "LocalPlayerPickingSounds" )
@@ -567,6 +579,106 @@ bool function ShouldPlayIntroQuip()
 }
 #endif
 
+#if CLIENT || UI
+asset function CharacterSelect_GetModernPortrait( ItemFlavor character )
+{
+	// This screen owns the genuine portrait image providers, including the
+	// four post-S3 legends whose gallery images are absent from the base atlas.
+	asset portrait = CharacterClass_GetGalleryPortrait( character )
+	switch ( portrait )
+	{
+		case $"rui/menu/buttons/lobby_character_select/bloodhound": return $"rui/select/4638c90d336c32a2"
+		case $"rui/menu/buttons/lobby_character_select/gibraltar": return $"rui/select/996f5e7d4ef76549"
+		case $"rui/menu/buttons/lobby_character_select/lifeline": return portrait // Use the original S3 gallery art.
+		case $"rui/menu/buttons/lobby_character_select/pathfinder": return $"rui/select/d886a10fc565299c"
+		case $"rui/menu/buttons/lobby_character_select/wraith": return $"rui/select/29ad1c902140f77d"
+		case $"rui/menu/buttons/lobby_character_select/bangalore": return $"rui/select/a0249c4d16d0f616"
+		case $"rui/menu/buttons/lobby_character_select/caustic": return $"rui/select/8cde8e9bcaff7b87"
+		case $"rui/menu/buttons/lobby_character_select/mirage": return $"rui/select/6fbb1a503c513803"
+		case $"rui/menu/buttons/lobby_character_select/octane": return $"rui/select/e2f630593163a629"
+		case $"rui/menu/buttons/lobby_character_select/wattson": return $"rui/select/014dc29862724e8e"
+		case $"rui/menu/buttons/lobby_character_select/crypto": return $"rui/select/597b07d110ce0939"
+		case $"rui/menu/buttons/lobby_character_select/revenant": return $"rui/select/a824e9b81e05488f"
+		case $"rui/menu/buttons/lobby_character_select/loba": return $"rui/select/a6b4bf0b9354b3cd"
+		case $"rui/menu/buttons/lobby_character_select/rampart": return $"rui/select/1b7dc7fe98ff9cae"
+		case $"rui/menu/buttons/lobby_character_select/alter": return $"rui/select/b8bc47c9eb32a4d4"
+	}
+	return portrait
+}
+
+#endif
+
+int function CharacterSelect_GetModernDisplayRole( ItemFlavor character )
+{
+	// Shared by the class shelf and Replicator banner eligibility.
+	switch ( ItemFlavor_GetAsset( character ) )
+	{
+		case $"settings/itemflav/character/bangalore.rpak":
+		case $"settings/itemflav/character/fuse.rpak":
+		case $"settings/itemflav/character/ash.rpak":
+		case $"settings/itemflav/character/madmaggie.rpak":
+		case $"settings/itemflav/character/ballistic.rpak":
+			return 0
+		case $"settings/itemflav/character/pathfinder.rpak":
+		case $"settings/itemflav/character/wraith.rpak":
+		case $"settings/itemflav/character/octane.rpak":
+		case $"settings/itemflav/character/revenant.rpak":
+		case $"settings/itemflav/character/alter.rpak":
+		case $"settings/itemflav/character/horizon.rpak":
+		case $"settings/itemflav/character/valkyrie.rpak":
+			return 1
+		case $"settings/itemflav/character/bloodhound.rpak":
+		case $"settings/itemflav/character/crypto.rpak":
+		case $"settings/itemflav/character/seer.rpak":
+		case $"settings/itemflav/character/vantage.rpak":
+			return 2
+		case $"settings/itemflav/character/gibraltar.rpak":
+		case $"settings/itemflav/character/lifeline.rpak":
+		case $"settings/itemflav/character/mirage.rpak":
+		case $"settings/itemflav/character/loba.rpak":
+		case $"settings/itemflav/character/newcastle.rpak":
+		case $"settings/itemflav/character/conduit.rpak":
+			return 3
+		case $"settings/itemflav/character/caustic.rpak":
+		case $"settings/itemflav/character/wattson.rpak":
+		case $"settings/itemflav/character/rampart.rpak":
+		case $"settings/itemflav/character/catalyst.rpak":
+			return 4
+	}
+
+	// Legends added by mods go with the closest class.
+	switch ( CharacterClass_GetRole( character ) )
+	{
+		case eCharacterClassRole.RECON:
+			return 2
+		case eCharacterClassRole.SUPPORT:
+			return 3
+		case eCharacterClassRole.DEFENSE:
+			return 4
+	}
+	return 0
+}
+
+#if CLIENT || UI
+asset function CharacterSelect_GetModernRoleIcon( int displayRole )
+{
+	array<asset> icons = [$"rui/select/45cd3cf1f03d1f17", $"rui/select/3fbaf7ff8943939a", $"rui/select/dd126d1d275eeacb", $"rui/select/1bb3320f5e0af90f", $"rui/select/03f3eb40e116e303"]
+	return icons[displayRole]
+}
+
+void function CharacterSelect_SetupClassShelf( var shelfRui, int displayRole, int width )
+{
+	array<string> titles = ["#ROLE_ASSAULT", "#ROLE_SKIRMISHER", "#ROLE_RECON", "#ROLE_SUPPORT", "#ROLE_CONTROLLER"]
+	array<vector> colors = [<0.95, 0.52, 0.007>, <0.7, 0.68, 0.21>, <0.82, 0.4, 0.95>, <0.36, 0.68, 0.28>, <0.27, 0.54, 0.73>]
+
+	RuiSetBool( shelfRui, "classPerksEnabled", true )
+	RuiSetFloat( shelfRui, "shelfWidth", float( width ) )
+	RuiSetColorAlpha( shelfRui, "shelfColor", SrgbToLinear( colors[displayRole] ), 1.0 )
+	RuiSetString( shelfRui, "roleString", titles[displayRole] )
+	RuiSetImage( shelfRui, "roleIcon", CharacterSelect_GetModernRoleIcon( displayRole ) )
+}
+#endif // CLIENT || UI
+
 #if UI
 void function UI_RunCharacterSelect( bool isBrowseMode, bool menuEntsExist )
 {
@@ -648,6 +760,7 @@ void function _OpenCharacterSelectNewMenu( var menu )
 
 	if ( fileLevel.isBrowseMode )
 	{
+		fileLevel.desiredMenuState = eNewCharacterSelectMenuState.PICKING
 		ItemFlavor character = LoadoutSlot_GetItemFlavor( LocalClientEHI(), Loadout_CharacterClass() )
 		int buttonIndex = GetButtonIndexForCharacter( character )
 		if ( buttonIndex >= 0)
@@ -660,6 +773,7 @@ void function _OpenCharacterSelectNewMenu( var menu )
 
 void function UpdateMenuElementHandles( var menu )
 {
+	ClearClassShelves()
 	fileLevel.menu = menu
 	fileLevel.whiteFlash = Hud_GetChild( menu, "WhiteFlash" )
 	fileLevel.portraitsPanel = Hud_GetChild( menu, "PortraitsPanel" )
@@ -692,14 +806,12 @@ void function UpdateMenuElementHandles( var menu )
 		if ( button in fileLevel.buttonEventHandlersAdded_Focus )
 		{
 			Hud_RemoveEventHandler( button, UIE_GET_FOCUS, OnLoadoutButton_Focused )
+			Hud_RemoveEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 			delete fileLevel.buttonEventHandlersAdded_Focus[ button ]
 		}
 		Hud_AddEventHandler( button, UIE_GET_FOCUS, OnLoadoutButton_Focused )
+		Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 		fileLevel.buttonEventHandlersAdded_Focus[ button ] <- true
-
-		//Hud_RemoveEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
-
-		//Hud_AddEventHandler( button, UIE_LOSE_FOCUS, OnLoadoutButton_LostFocus )
 
 		Hud_SetVisible( button, false )
 	}
@@ -740,48 +852,160 @@ void function UpdateMenuButtons()
 	allCharacters.extend( lockedCharacters )
 	allCharacters.extend( disabledCharacters )
 
-	Assert( allCharacters.len() < NUM_CHARACTER_SELECT_BUTTONS, "Character select doesn't have enough character buttons. Has " + NUM_CHARACTER_SELECT_BUTTONS + " but needs " + allCharacters.len() )
-	fileLevel.buttonIndexUsed.clear()
-
-	table<int, ItemFlavor> mappingTable = GetCharacterButtonMapping( allCharacters, NUM_CHARACTER_SELECT_BUTTONS )
-	foreach( int buttonIndex, ItemFlavor itemFlav in mappingTable )
+	Assert( allCharacters.len() <= NUM_CHARACTER_SELECT_BUTTONS, "Character select doesn't have enough character buttons. Has " + NUM_CHARACTER_SELECT_BUTTONS + " but needs " + allCharacters.len() )
+	// The class shelves have no empty cells. Use the sparse menu indices
+	// only for ordering, then bind the same contiguous controls for focus and clicks.
+	fileLevel.lockedButtonIndexies.clear()
+	fileLevel.buttonCharacters = GetCharacterButtonOrder( allCharacters, NUM_CHARACTER_SELECT_BUTTONS )
+	foreach ( int buttonIndex, ItemFlavor itemFlav in fileLevel.buttonCharacters )
 	{
-		var button    = fileLevel.characterButtons[buttonIndex]
-		var buttonRui = fileLevel.characterButtonRuis[buttonIndex]
-
 		if ( lockedCharacters.contains( itemFlav ) )
 			fileLevel.lockedButtonIndexies.append( buttonIndex )
-
-		//
-		fileLevel.buttonIndexCharacterMap[ buttonIndex ] <- itemFlav
-		fileLevel.buttonIndexUsed.append( buttonIndex )
-
-		//
-		RuiSetImage( buttonRui, "portraitImage", CharacterClass_GetGalleryPortrait( itemFlav ) )
-		RuiSetImage( buttonRui, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( itemFlav ) )
-		RuiSetString( buttonRui, "portraitName", Localize( ItemFlavor_GetLongName( itemFlav ) ) )
-		RuiSetImage( buttonRui, "roleImage", CharacterClass_GetCharacterRoleImage( itemFlav ) )
 	}
 
-	array<int> rowSizes = GetCharacterButtonRowSizes( allCharacters.len() )
-	array< array<var> > buttonRows
+	LayoutCompactCharacterButtons()
+	UpdateButtonStates()
+}
 
-	int buttonIndex = 0
-	foreach ( rowSize in rowSizes )
+void function ClearClassShelves()
+{
+	foreach ( int index, var topology in fileLevel.portraitTopologies )
+	{
+		RuiDestroyIfAlive( fileLevel.characterButtonRuis[index] )
+		RuiTopology_Destroy( topology )
+		if ( IsValid( fileLevel.characterButtons[index] ) )
+			fileLevel.characterButtonRuis[index] = Hud_GetRui( fileLevel.characterButtons[index] )
+	}
+	fileLevel.portraitTopologies.clear()
+	foreach ( var shelf in fileLevel.classShelfRuis )
+		RuiDestroyIfAlive( shelf )
+	fileLevel.classShelfRuis.clear()
+	foreach ( var topology in fileLevel.classShelfTopologies )
+		RuiTopology_Destroy( topology )
+	fileLevel.classShelfTopologies.clear()
+	foreach ( var card in fileLevel.upgradeRuis )
+		RuiDestroyIfAlive( card )
+	fileLevel.upgradeRuis.clear()
+	foreach ( var plane in fileLevel.upgradeTopologies )
+		RuiTopology_Destroy( plane )
+	fileLevel.upgradeTopologies.clear()
+}
+
+void function LayoutCompactCharacterButtons()
+{
+	ClearClassShelves()
+	array<array<int> > groups
+	for ( int role = 0; role < CHARACTER_SELECT_DISPLAY_ROLE_COUNT; role++ )
+	{
+		array<int> members
+		groups.append( members )
+	}
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
+		groups[CharacterSelect_GetModernDisplayRole( character )].append( index )
+	// The label artwork has a minimum footprint even for a one-legend class.
+	// Center each run of portraits inside that space and keep both rows centered.
+	int portraitWidth = 77
+	int portraitHeight = 88
+	int pitch = portraitWidth + 6
+	int minimumShelfWidth = 268
+	int groupGap = 32
+	int rowPitch = 139
+	// Match details share the screen with the squad strip and pick timer.
+	int footerHeight = fileLevel.isBrowseMode ? 0 : 88
+	int top = fileLevel.detailsPanelVisible ? 570 - footerHeight : 710
+	UISize screen = GetScreenSize()
+	float scale = float( screen.height ) / 1080.0
+	Hud_SetY( fileLevel.detailsPanel, -int( footerHeight * scale ) )
+
+	// The skill layout draws beyond a small VGUI panel. Scale the whole
+	// authored 500 x 480 surface and keep the two rows above the portraits.
+	if ( !fileLevel.detailsPanelVisible && UpgradeCore_IsEnabled() )
+	{
+		float cardScale = 0.64 * scale
+		float leftCenter = min( screen.width * 0.5 + 457 * scale, screen.width - 503 * scale )
+		for ( int i = 0; i < UPGRADE_CORE_NUM_UPGRADES; i++ )
+		{
+			float centerX = leftCenter + (i % UPGRADE_CORE_UPGRADES_PER_LEVEL) * 284 * scale
+			float centerY = (358 + (i / UPGRADE_CORE_UPGRADES_PER_LEVEL) * 226) * scale
+			vector origin = <centerX - 250 * cardScale, centerY - 240 * cardScale, 0>
+			var plane = RuiTopology_CreatePlane( origin, <500 * cardScale, 0, 0>, <0, 480 * cardScale, 0>, false )
+			var card = RuiCreate( $"ui/character_skill_display.rpak", plane, RUI_DRAW_POSTEFFECTS, 300 )
+			RuiSetResolution( card, 500.0, 480.0 )
+			RuiSetVisible( card, false )
+			fileLevel.upgradeTopologies.append( plane )
+			fileLevel.upgradeRuis.append( card )
+		}
+	}
+
+	// Drawing all square cards in VGUI exhausts the menu draw before the last
+	// portrait and details. Keep input on the buttons and draw with the class shelves.
+	vector right = <int( portraitWidth * scale ), 0, 0>
+	vector down = <0, int( portraitHeight * scale ), 0>
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
+	{
+		RuiSetBool( Hud_GetRui( fileLevel.characterButtons[index] ), "isVisible", false )
+		var plane = RuiTopology_CreatePlane( <0, 0, 0>, right, down, false )
+		var portrait = RuiCreate( $"ui/character_select_class_button.rpak", plane, RUI_DRAW_POSTEFFECTS, 300 )
+		fileLevel.portraitTopologies.append( plane )
+		fileLevel.characterButtonRuis[index] = portrait
+		RuiSetResolution( portrait, float( portraitWidth ), float( portraitHeight ) )
+		RuiSetFloat2( portrait, "actualRes", <portraitWidth, portraitHeight, 0> )
+		RuiSetImage( portrait, "portraitImage", CharacterSelect_GetModernPortrait( character ) )
+		RuiSetImage( portrait, "portraitBackground", CharacterClass_GetGalleryPortraitBackground( character ) )
+		RuiSetString( portrait, "portraitName", Localize( ItemFlavor_GetLongName( character ) ) )
+	}
+
+	array<array<var> > rows = [[], []]
+	for ( int row = 0; row < 2; row++ )
+	{
+		int first = row == 0 ? 0 : 2
+		int last = row == 0 ? 2 : 5
+		int width = 0
+		for ( int group = first; group < last; group++ )
+		{
+			if ( groups[group].len() == 0 ) continue
+			if ( width > 0 ) width += groupGap
+			width += maxint( minimumShelfWidth, groups[group].len() * pitch - 6 )
+		}
+		int offset = -width / 2
+		int rowY = top + row * rowPitch
+		for ( int group = first; group < last; group++ )
+		{
+			if ( groups[group].len() == 0 ) continue
+			int groupWidth = groups[group].len() * pitch - 6
+			int slotWidth = maxint( minimumShelfWidth, groupWidth )
+			int left = offset + (slotWidth - groupWidth) / 2
+			// Full-screen class labels crowd the last four buttons out of the menu draw.
+			// Render them with the footer, centered on the bottom edge of each class.
+			vector origin = <left * scale, (rowY + portraitHeight + 5 - 540) * scale, 0>
+			var topology = RuiTopology_CreatePlane( origin, <screen.width, 0, 0>, <0, screen.height, 0>, false )
+			var shelf = RuiCreate( $"ui/character_button_shelf.rpak", topology, RUI_DRAW_POSTEFFECTS, 299 )
+			fileLevel.classShelfTopologies.append( topology )
+			fileLevel.classShelfRuis.append( shelf )
+			RuiSetResolution( shelf, screen.width / scale, 1080.0 )
+			CharacterSelect_SetupClassShelf( shelf, group, groupWidth )
+			foreach ( int column, int index in groups[group] )
+			{
+				var button = fileLevel.characterButtons[index]
+				Hud_SetPinSibling( button, "PortraitAnchor" )
+				Hud_SetX( button, int( (960 - left - column * pitch) * scale ) )
+				Hud_SetY( button, int( (1080 - rowY) * scale ) )
+				vector position = <screen.width * 0.5 + (left + column * pitch) * scale, rowY * scale, 0>
+				RuiTopology_UpdatePos( fileLevel.portraitTopologies[index], position, right, down )
+				RuiSetImage( fileLevel.characterButtonRuis[index], "roleImage", CharacterSelect_GetModernRoleIcon( group ) )
+				rows[row].append( button )
+			}
+			offset += slotWidth + groupGap
+		}
+		if ( rows[row].len() > 0 ) SetNavLeftRight( rows[row] )
+	}
+	for ( int column = 0; column < maxint( rows[0].len(), rows[1].len() ); column++ )
 	{
 		array<var> buttons
-		int last = buttonIndex + rowSize
-
-		while ( buttonIndex < last )
-		{
-			buttons.append( fileLevel.characterButtons[buttonIndex] )
-			buttonIndex++
-		}
-
-		buttonRows.append( buttons )
+		foreach ( row in rows )
+			if ( column < row.len() ) buttons.append( row[column] )
+		SetNavUpDown( buttons )
 	}
-	LayoutCharacterButtons( buttonRows )
-	UpdateButtonStates()
 }
 #endif //CLIENT
 
@@ -874,6 +1098,7 @@ void function CloseCharacterSelectNewMenu()
 
 void function OnCharacterSelectNewMenuClosed_RemoveCallbacks()
 {
+	ClearClassShelves()
 	RemoveCallback_ItemFlavorLoadoutSlotDidChange_AnyPlayer( Loadout_CharacterClass(), OnTeammateLoadoutSelectionChanged, false )
 	foreach( ItemFlavor character in GetAllCharacters() )
 	{
@@ -890,9 +1115,13 @@ void function CreateCharacterSelectClientEnts()
 	entity targetCamera = GetEntByScriptName( CAMERA_ENT_NAME )
 	vector cameraOrigin = targetCamera.GetOrigin()
 
+	// The map's marker frames the old left slot. Turning the view puts the legend
+	// in the middle; the backdrop turns with it.
+	vector cameraTurn = <0, CAMERA_YAW_OFFSET, 0>
+
 	entity targetPilot = GetEntByScriptName( CHARACTER_ENT_NAME )
 
-	fileLevel.camera = CreateClientSidePointCamera( cameraOrigin, targetCamera.GetAngles(), CAMERA_FOV )
+	fileLevel.camera = CreateClientSidePointCamera( cameraOrigin, targetCamera.GetAngles() + cameraTurn, CAMERA_FOV )
 
 	fileLevel.characterNode = CreateScriptRef( targetPilot.GetOrigin(), targetPilot.GetAngles() )
 
@@ -905,13 +1134,16 @@ void function CreateCharacterSelectClientEnts()
 
 		entity targetBackground = GetEntByScriptName( BACKGROUND_ENT_NAME )
 
-		fileLevel.backgroundModelGeo = CreateClientSidePropDynamic( targetBackground.GetOrigin() - <0, 0, 24>, targetBackground.GetAngles(), BACKGROUND_GEO_MODEL )
+		vector backgroundOrigin = cameraOrigin + RotateVector( targetBackground.GetOrigin() - cameraOrigin, cameraTurn ) - <0, 0, 24>
+		vector backgroundAngles = targetBackground.GetAngles() + cameraTurn
+
+		fileLevel.backgroundModelGeo = CreateClientSidePropDynamic( backgroundOrigin, backgroundAngles, BACKGROUND_GEO_MODEL )
 		fileLevel.backgroundModelGeo.kv.solid = 0
 		fileLevel.backgroundModelGeo.kv.disableshadows = 1
 		fileLevel.backgroundModelGeo.kv.fadedist = -1
 		fileLevel.backgroundModelGeo.MakeSafeForUIScriptHack()
 
-		fileLevel.backgroundModelSmoke = CreateClientSidePropDynamic( targetBackground.GetOrigin() - <0, 0, 24>, targetBackground.GetAngles(), BACKGROUND_SMOKE_MODEL )
+		fileLevel.backgroundModelSmoke = CreateClientSidePropDynamic( backgroundOrigin, backgroundAngles, BACKGROUND_SMOKE_MODEL )
 		fileLevel.backgroundModelSmoke.kv.solid = 0
 		fileLevel.backgroundModelSmoke.kv.disableshadows = 1
 		fileLevel.backgroundModelSmoke.kv.fadedist = -1
@@ -937,48 +1169,15 @@ void function CreateCharacterSelectClientEnts()
 		fileLevel.rimLightR.SetTweakLightUpdateShadowsEveryFrame( true )
 	}
 
-	// In-World RUI for name
+	// Large scrolling name behind the legend
 	vector backgroundRuiOrigin = cameraOrigin + (targetCamera.GetForwardVector() * 200)
-	vector backgroundRuiAngles = targetPilot.GetAngles()
+	vector backgroundRuiAngles = targetPilot.GetAngles() - cameraTurn
 
 	fileLevel.backgroundRuiTopo = CreateRUITopology_Worldspace( backgroundRuiOrigin, backgroundRuiAngles * -1, RUI_NAME_PLATE_WIDTH, RUI_NAME_PLATE_HEIGHT )
-	fileLevel.backgroundRui = RuiCreate( $"ui/character_select_name_plate_new.rpak", fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
+	fileLevel.scrollingBGRui = RuiCreate( $"ui/character_select_scrolling_bg.rpak", fileLevel.backgroundRuiTopo, RUI_DRAW_WORLD, 0 )
+	fileLevel.backgroundRui = CreateFullscreenRui( $"ui/character_select_class_name_plate.rpak", 300 )
 
 	Chroma_BeginCharacterSelect()
-
-	if ( !fileLevel.isBrowseMode )
-	{
-		fileLevel.countdownRui = CreateFullscreenRui( $"ui/character_select_timer_new.rpak" )
-		RuiSetResolutionToScreenSize( fileLevel.countdownRui )
-		float pickStartTime = GetGlobalNetTime( "pickLoadoutGamestateStartTime" )
-		Assert( pickStartTime > -1 )
-		RuiSetGameTime( fileLevel.countdownRui, "countdownEndTime", pickStartTime )
-		RuiSetInt( fileLevel.countdownRui, "yourPick", fileLevel.localClientLockstepIndex + 1 )
-		thread CountdownTimerSounds()
-	}
-}
-
-void function CountdownTimerSounds()
-{
-	entity player = GetLocalClientPlayer()
-	EndSignal( player, "OnDestroy" )
-
-	wait max( 0.0, SCREEN_COVER_TRANSITION_IN_DURATION + SCREEN_COVER_TRANSITION_OUT_DURATION - 1.0 )
-
-	float timeRemaining = GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) - Time()
-
-	if ( timeRemaining <= 1.0 )
-		return
-
-	wait max( 0.0, timeRemaining % 1.0 )
-	wait 0.5
-
-	while( Time() < GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) )
-	{
-		timeRemaining = GetGlobalNetTime( "pickLoadoutGamestateStartTime" ) - Time()
-		EmitSoundOnEntity( player, "UI_Survival_Intro_PreLegendSelect_Countdown" )
-		wait 1.0
-	}
 }
 
 void function UpdateCamera()
@@ -1003,15 +1202,16 @@ void function UpdateCamera()
 void function FooterRui()
 {
 	int NUM_PLAYERS = MAX_TEAM_PLAYERS
-	float startTime = Time()
+	UISize screenSize = GetScreenSize()
+	float aspectRatio = float( screenSize.width ) / float( screenSize.height )
+	float virtualHeight = 1080.0
+	float virtualWidth = virtualHeight * aspectRatio
 
 	for ( int i = 0 ; i < NUM_PLAYERS ; i++ )
 	{
-		var rui = CreateFullscreenRui( $"ui/character_select_footer_bars.rpak", 300 )
-
-		UISize screenSize = GetScreenSize()
-		float aspectRatio = float( screenSize.width ) / float( screenSize.height )
-		RuiSetResolution( rui, 1080.0 * aspectRatio, 1080.0 )
+		var rui = CreateFullscreenRui( $"ui/character_select_perk_footer_bars.rpak", 300 )
+		RuiSetResolution( rui, virtualWidth, virtualHeight )
+		RuiSetFloat2( rui, "virtualRes", <virtualWidth, virtualHeight, 0> )
 
 		RuiSetInt( rui, "numPlayers", NUM_PLAYERS )
 		RuiSetInt( rui, "playerIndex", i )
@@ -1021,9 +1221,6 @@ void function FooterRui()
 		RuiSetBool( rui, "isDisconnected", false )
 		RuiSetString( rui, "playerName", "" )
 		RuiSetBool( rui, "isJumpmaster", false )
-
-		UISize virtualSize = GetScreenSize()//GetCurrentVirtualScreenSize( false )
-		RuiSetFloat2( rui, "virtualRes", <1080.0 * aspectRatio, 1080.0, 0> )
 
 		entity ornull playerForSlot = GetTeammateForPickingIndex( i )
 		if ( playerForSlot != null )
@@ -1063,15 +1260,15 @@ void function DeleteMenuEntities()
 		RuiDestroyIfAlive( fileLevel.backgroundRui )
 		fileLevel.backgroundRui = null
 	}
+	if ( fileLevel.scrollingBGRui != null )
+	{
+		RuiDestroyIfAlive( fileLevel.scrollingBGRui )
+		fileLevel.scrollingBGRui = null
+	}
 	if ( fileLevel.backgroundRuiTopo != null )
 	{
 		RuiTopology_Destroy( fileLevel.backgroundRuiTopo )
 		fileLevel.backgroundRuiTopo = null
-	}
-	if ( fileLevel.countdownRui != null )
-	{
-		RuiDestroyIfAlive( fileLevel.countdownRui )
-		fileLevel.countdownRui = null
 	}
 
 	foreach( var rui in fileLevel.gCardRuiHandles )
@@ -1141,10 +1338,32 @@ void function ReloadMenu()
 //	╚═════╝  ╚═════╝    ╚═╝      ╚═╝    ╚═════╝ ╚═╝  ╚═══╝    ╚═╝  ╚═╝ ╚═════╝   ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
 
 #if CLIENT
+void function UpdateUpgradePreview( ItemFlavor ornull character )
+{
+	array<UpgradeCoreChoice> upgrades
+	if ( character != null && !fileLevel.detailsPanelVisible && UpgradeCore_IsEnabled() )
+		upgrades = UpgradeCore_GetUpgradesForCharacter( expect ItemFlavor( character ) )
+
+	foreach ( int i, var rui in fileLevel.upgradeRuis )
+	{
+		RuiSetVisible( rui, i < upgrades.len() )
+		if ( i >= upgrades.len() )
+			continue
+
+		UpgradeCoreChoice choice = upgrades[i]
+		RuiSetGameTime( rui, "initTime", Time() )
+		RuiSetImage( rui, "skillIcon", choice.icon )
+		RuiSetString( rui, "skillType", Localize( "#HUD_LEVEL_N", string( 2 + i / UPGRADE_CORE_UPGRADES_PER_LEVEL ) ) )
+		RuiSetString( rui, "skillName", Localize( choice.title ) )
+		RuiSetString( rui, "skillDesc", Localize( choice.shortDesc ) )
+	}
+}
+
 void function UpdateForFocusOnButtonIndex( int buttonIndex )
 {
-	ItemFlavor itemFlav = fileLevel.buttonIndexCharacterMap[buttonIndex]
+	ItemFlavor itemFlav = fileLevel.buttonCharacters[buttonIndex]
 
+	UpdateUpgradePreview( itemFlav )
 	UpdateCharacterDetailsMenu( fileLevel.detailsRui, itemFlav, false )
 	Hud_SetVisible( fileLevel.detailsPanel, fileLevel.detailsPanelVisible )
 
@@ -1183,12 +1402,22 @@ void function UpdateForFocusOnButtonIndex( int buttonIndex )
 	//UpdateButtonStates()
 }
 
+void function OnLoadoutButton_LostFocus( var button )
+{
+	int index = fileLevel.characterButtons.find( button )
+	if ( index >= 0 && index < fileLevel.portraitTopologies.len() )
+		RuiSetBool( fileLevel.characterButtonRuis[index], "isFocused", false )
+}
+
 void function OnLoadoutButton_Focused( var button )
 {
+	int index = fileLevel.characterButtons.find( button )
+	if ( index >= 0 && index < fileLevel.portraitTopologies.len() )
+		RuiSetBool( fileLevel.characterButtonRuis[index], "isFocused", true )
+
 	if ( fileLevel.isBrowseMode && ((Time() - fileLevel.isBrowseModeStartTime) < 0.1) )
 		return
 
-	int index = fileLevel.characterButtons.find( button )
 	UpdateForFocusOnButtonIndex( index )
 }
 
@@ -1221,7 +1450,7 @@ void function OnLoadoutButton_Activate( var button )
 		return
 
 	int buttonIndex      = fileLevel.characterButtons.find( button )
-	ItemFlavor character = fileLevel.buttonIndexCharacterMap[ buttonIndex ]
+	ItemFlavor character = fileLevel.buttonCharacters[ buttonIndex ]
 
 	if ( fileLevel.isBrowseMode )
 	{
@@ -1320,6 +1549,7 @@ void function OnLoadoutButton_RightClick()
 	if ( !fileLevel.detailsPanelVisible )
 		EmitSoundOnEntity( GetLocalClientPlayer(), "UI_Menu_Legend_Details" )
 	fileLevel.detailsPanelVisible = !fileLevel.detailsPanelVisible
+	LayoutCompactCharacterButtons()
 	UpdateButtonStates()
 }
 #endif //CLIENT
@@ -1514,12 +1744,6 @@ void function OnLockStepPlayerIndexChanged( entity player, int oldValue, int new
 	if ( !actuallyChanged )
 		return
 
-	if ( player == GetLocalClientPlayer() )
-	{
-		if ( fileLevel.countdownRui != null )
-			RuiSetInt( fileLevel.countdownRui, "yourPick", newValue + 1 )
-	}
-
 	// Update Button States
 	UpdateButtonStates()
 }
@@ -1605,15 +1829,19 @@ void function UpdateButtonStates()
 		if ( !IsValid( button ) )
 			return
 
-		if ( (!fileLevel.isBrowseMode && (currentLockStepIndex < 0 || currentLockStepIndex >= MAX_TEAM_PLAYERS)) || !fileLevel.buttonIndexUsed.contains( i ) )
+		if ( (!fileLevel.isBrowseMode && (currentLockStepIndex < 0 || currentLockStepIndex >= MAX_TEAM_PLAYERS)) || i >= fileLevel.buttonCharacters.len() )
 		{
 			// Lockstep index is -1, meaning the countdown is showing, so hide all buttons
 			// OR
 			// Lockstep index is = MAX_TEAM_PLAYERS, meaning all players have got their turn, but we want to leave the buttons visible
 			// Button not used, make sure it's hidden and disabled
 
-			if ( currentLockStepIndex < 0 || Time() >= GetGlobalNetTime( "squadPresentationStartTime" ) )
+			if ( i >= fileLevel.buttonCharacters.len() || currentLockStepIndex < 0 || Time() >= GetGlobalNetTime( "squadPresentationStartTime" ) )
+			{
 				Hud_SetVisible( button, false )
+				if ( i < fileLevel.portraitTopologies.len() )
+					RuiSetBool( fileLevel.characterButtonRuis[i], "isVisible", false )
+			}
 
 			Hud_SetEnabled( button, false )
 
@@ -1621,7 +1849,7 @@ void function UpdateButtonStates()
 		}
 
 		var buttonRui        = fileLevel.characterButtonRuis[i]
-		ItemFlavor character = fileLevel.buttonIndexCharacterMap[ i ]
+		ItemFlavor character = fileLevel.buttonCharacters[ i ]
 
 		// Button is used. Set defaults
 		Hud_SetVisible( button, true )
@@ -1643,6 +1871,10 @@ void function UpdateButtonStates()
 		}
 
 		bool isLocked = fileLevel.lockedButtonIndexies.contains( i )
+		RuiSetBool( buttonRui, "isVisible", true )
+		RuiSetBool( buttonRui, "isFocused", Hud_IsFocused( button ) )
+		RuiSetBool( buttonRui, "isLocked", isLocked )
+		RuiSetBool( buttonRui, "isDisabled", isLocked )
 		if ( isLocked )
 		{
 			Hud_SetLocked( button, true )
@@ -1699,7 +1931,6 @@ void function UpdateButtonStates()
 
 		// Update selecting status
 		RuiSetBool( playerRui, "isSelecting", currentLockStepIndex == i )
-		RuiSetBool( playerRui, "showingCharacterDetails", fileLevel.detailsPanelVisible )
 		RuiSetFloat( playerRui, "gcardsStartTime", GetGlobalNetTime( "squadPresentationStartTime" ) )
 
 		if ( i == currentLockStepIndex )
@@ -1712,7 +1943,7 @@ void function UpdateButtonStates()
 			RuiSetGameTime( playerRui, "selectingStartTime", 0.0 )
 			RuiSetGameTime( playerRui, "selectingEndTime", 0.0 )
 		}
-		else if ( i < currentLockStepIndex )
+		else
 		{
 			RuiSetGameTime( playerRui, "selectingStartTime", Time() + 999 )
 			RuiSetGameTime( playerRui, "selectingEndTime", Time() + 999 )
@@ -1746,6 +1977,7 @@ void function UpdateButtonStates()
 				RuiSetString( playerRui, "playerName", player.GetPlayerName() )
 				RuiTrackInt( playerRui, "micStatus", player, RUI_TRACK_MIC_STATUS )
 				RuiSetImage( playerRui, "lockedPortraitImage", lockedPortrait )
+				RuiSetImage( playerRui, "lockedClassIcon", CharacterSelect_GetModernRoleIcon( CharacterSelect_GetModernDisplayRole( character ) ) )
 				RuiSetBool( playerRui, "statusTextVisible", true )
 				RuiSetBool( playerRui, "isDisconnected", false )
 				RuiSetBool( playerRui, "isJumpmaster", isJumpmaster )
@@ -1758,6 +1990,7 @@ void function UpdateButtonStates()
 				RuiSetString( playerRui, "playerName", player.GetPlayerName() )
 				RuiTrackInt( playerRui, "micStatus", player, RUI_TRACK_MIC_STATUS )
 				RuiSetImage( playerRui, "lockedPortraitImage", $"" )
+				RuiSetImage( playerRui, "lockedClassIcon", $"" )
 				RuiSetBool( playerRui, "statusTextVisible", true )
 				RuiSetBool( playerRui, "isDisconnected", false )
 				RuiSetBool( playerRui, "isJumpmaster", isJumpmaster )
@@ -1768,6 +2001,7 @@ void function UpdateButtonStates()
 			// Player disconnected or never existed
 			RuiSetBool( playerRui, "lockedCharacter", false )
 			RuiSetImage( playerRui, "lockedPortraitImage", $"" )
+			RuiSetImage( playerRui, "lockedClassIcon", $"" )
 			RuiSetInt( playerRui, "playerTeamColorIndex", -1 )
 
 			if ( i in fileLevel.connectedPlayerNames )
@@ -1783,9 +2017,9 @@ void function UpdateButtonStates()
 			}
 			else
 			{
-				// Never had a player
+				// Keep the picking index available for late arrivals.
 				RuiSetString( playerRui, "characterName", "" )
-				RuiSetString( playerRui, "playerName", "" )
+				RuiSetString( playerRui, "playerName", Localize( "#CHARACTER_SELECT_EMPTY_SLOT" ) )
 				RuiSetInt( playerRui, "micStatus", 3 )
 				RuiSetBool( playerRui, "statusTextVisible", false )
 				RuiSetBool( playerRui, "isDisconnected", false )
@@ -1794,46 +2028,24 @@ void function UpdateButtonStates()
 		}
 	}
 
-	// Update Details Panel
-	if ( fileLevel.detailsPanelVisible )
+	// Both previews follow the hovered portrait, then the current pick.
+	ItemFlavor ornull detailsCharacter = fileLevel.desiredCharacterOrNull
+	foreach ( int index, ItemFlavor character in fileLevel.buttonCharacters )
 	{
-		Hud_SetVisible( fileLevel.detailsPanel, true )
-
-		ItemFlavor ornull detailsCharacter = null
-
-		// Update with hovered button character
-		for ( int i = 0 ; i < fileLevel.characterButtons.len() ; i++ )
+		if ( Hud_IsFocused( fileLevel.characterButtons[index] ) )
 		{
-			var button = fileLevel.characterButtons[i]
-
-			if ( !Hud_IsFocused( button ) )
-				continue
-
-			detailsCharacter = fileLevel.buttonIndexCharacterMap[ i ]
+			detailsCharacter = character
 			break
 		}
-
-		// If no hovered button we can use whatever the menu character is
-		if ( detailsCharacter == null )
-			detailsCharacter = fileLevel.desiredCharacterOrNull
-
-		if ( detailsCharacter != null )
-		{
-			UpdateCharacterDetailsMenu( fileLevel.detailsRui, expect ItemFlavor( detailsCharacter ), false )
-			Hud_SetVisible( fileLevel.detailsPanel, true )
-		}
-		else
-		{
-			Hud_SetVisible( fileLevel.detailsPanel, false )
-		}
 	}
-	else
-	{
-		Hud_SetVisible( fileLevel.detailsPanel, false )
-	}
+
+	bool picking = fileLevel.isBrowseMode || (currentLockStepIndex >= 0 && currentLockStepIndex < MAX_TEAM_PLAYERS)
+	UpdateUpgradePreview( picking ? detailsCharacter : null )
+	Hud_SetVisible( fileLevel.detailsPanel, fileLevel.detailsPanelVisible && detailsCharacter != null )
+	if ( fileLevel.detailsPanelVisible && detailsCharacter != null )
+		UpdateCharacterDetailsMenu( fileLevel.detailsRui, expect ItemFlavor( detailsCharacter ), false )
 
 	// Update Footer Text
-	RuiSetBool( fileLevel.buttonHintRui, "showingCharacterDetails", fileLevel.detailsPanelVisible )
 
 	string topString    = ""
 	string bottomString = ""
@@ -1929,7 +2141,7 @@ void function UpdateSceneThink()
 		}
 
 		// Don't update the model or animation if we are seeing a lock-in sequence
-		if ( currentPickIndex != fileLevel.localClientLockstepIndex && fileLevel.lastLockedPlayer != GetTeammateForPickingIndex( currentPickIndex ) && Time() - fileLevel.lockSequenceAnimTime < READY_ANIM_MIN_DURATION )
+		if ( !fileLevel.isBrowseMode && currentPickIndex != fileLevel.localClientLockstepIndex && fileLevel.lastLockedPlayer != GetTeammateForPickingIndex( currentPickIndex ) && Time() - fileLevel.lockSequenceAnimTime < READY_ANIM_MIN_DURATION )
 		{
 			shouldUpdateAnim = false
 			shouldUpdateModel = false
@@ -1965,9 +2177,6 @@ void function UpdateSceneThink()
 			shouldUpdateAnim = true
 			playedPickingAnimForCharacter = false
 			playedReadyAnimForCharacter = false
-
-			// Update the model
-			thread UpdatePlayerModel( expect ItemFlavor(currentCharacterOrNull) )
 		}
 
 		if ( shouldUpdateAnim )
@@ -1979,7 +2188,7 @@ void function UpdateSceneThink()
 			if ( currentMenuState == eNewCharacterSelectMenuState.LOCKED )
 				playedReadyAnimForCharacter = true
 
-			thread UpdatePlayerAnim( expect ItemFlavor(currentCharacterOrNull), currentMenuState )
+			thread UpdatePlayerModel( expect ItemFlavor(currentCharacterOrNull), currentMenuState )
 		}
 	}
 }
@@ -1990,36 +2199,21 @@ void function SetChromaCharacter( ItemFlavor character )
 	Chroma_SetBaseLayer( CHROMALOOP_SMOKE, CHROMATRANS_VERTICAL, CharacterClass_GetChromaGradient( character ), 0.5 )
 }
 
-void function UpdatePlayerModel( ItemFlavor character )
+void function UpdatePlayerModel( ItemFlavor character, int currentMenuState )
 {
-	//Signal( fileLevel.signalDummy, "UpdatingModel" )
-	//EndSignal( fileLevel.signalDummy, "UpdatingModel" )
-
-	//fileLevel.isUpdatePlayerModelRunning = true
-	//OnThreadEnd( void function() {
-	//	fileLevel.isUpdatePlayerModelRunning = false
-	//} )
-//
-	if ( !fileLevel.menuEntsExist )
+	if ( !fileLevel.menuEntsExist || !IsValid( fileLevel.characterModel ) )
 		return
 
-	if ( !IsValid( fileLevel.characterModel ) )
+	// A delayed loadout response must not replace a newer preview.
+	Signal( fileLevel.signalDummy, "UpdatingAnim" )
+	EndSignal( fileLevel.signalDummy, "UpdatingAnim" )
+	EndSignal( fileLevel.signalDummy, "CharacterSelectClosing" )
+
+	entity ornull pickingPlayer = fileLevel.isBrowseMode ? GetLocalClientPlayer() : GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
+	if ( pickingPlayer == null )
 		return
 
-	entity ornull pickingPlayer = GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
-	if ( pickingPlayer == null )//&& !fileLevel.isBrowseMode )
-		return
-	//else
-	//	pickingPlayer = GetLocalClientPlayer()
-
-	// Apply Model and Skin
-	//expect entity( pickingPlayer )
 	ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( expect entity( pickingPlayer ) ), Loadout_CharacterSkin( character ) )
-
-
-
-	//ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( pickingPlayer ), Loadout_CharacterSkin( character ) )
-
 	if ( !IsValid( fileLevel.characterModel ) )
 		return
 
@@ -2027,8 +2221,6 @@ void function UpdatePlayerModel( ItemFlavor character )
 	CharacterSkin_Apply( fileLevel.characterModel, characterSkin )
 
 	fileLevel.characterModel.Show()
-
-	//Signal( fileLevel.signalDummy, "PlayerModelUpdated" )
 
 	// Model swap effect
 	vector rarityColor           = ItemFlavor_GetQualityColor( characterSkin )
@@ -2070,31 +2262,21 @@ void function UpdatePlayerModel( ItemFlavor character )
 	RuiSetString( fileLevel.backgroundRui, "nameString", Localize( ItemFlavor_GetLongName( character ) ) )
 	RuiSetString( fileLevel.backgroundRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
 	RuiSetFloat( fileLevel.backgroundRui, "startTime", Time() )
+	RuiSetBool( fileLevel.backgroundRui, "higherTitle", true )
+	RuiSetBool( fileLevel.backgroundRui, "showPerkInfo", false )
+	RuiSetBool( fileLevel.backgroundRui, "showLegendInfo", false )
+
+	UISize screenSize = GetScreenSize()
+	RuiSetString( fileLevel.scrollingBGRui, "nameString", Localize( ItemFlavor_GetLongName( character ) ) )
+	RuiSetString( fileLevel.scrollingBGRui, "footnoteString", Localize( CharacterClass_GetCharacterSelectSubtitle( character ) ) )
+	RuiSetFloat( fileLevel.scrollingBGRui, "startTime", Time() )
+	RuiSetBool( fileLevel.scrollingBGRui, "is16x10", GetNearestAspectRatio( screenSize.width, screenSize.height ) == 1.6 )
+
+	UpdatePlayerAnim( character, currentMenuState )
 }
 
 void function UpdatePlayerAnim( ItemFlavor character, int currentMenuState )
 {
-	if ( !fileLevel.menuEntsExist )
-		return
-
-	Signal( fileLevel.signalDummy, "UpdatingAnim" )
-	EndSignal( fileLevel.signalDummy, "UpdatingAnim" )
-	EndSignal( fileLevel.signalDummy, "CharacterSelectClosing" )
-
-	//if ( fileLevel.isUpdatePlayerModelRunning )
-	//	WaitSignal( fileLevel.signalDummy, "PlayerModelUpdated" )
-
-	//entity ornull pickingPlayer = GetTeammateForPickingIndex( GetGlobalNetInt( "characterSelectLockstepIndex" ) )
-	//if ( pickingPlayer == null && !fileLevel.isBrowseMode )
-	//	return
-	//else
-	//	pickingPlayer = GetLocalClientPlayer()
-
-	//expect entity( pickingPlayer )
-
-	//
-	//ItemFlavor characterSkin = LoadoutSlot_WaitForItemFlavor( ToEHI( pickingPlayer ), Loadout_CharacterSkin( character ) )
-
 	if ( currentMenuState == eNewCharacterSelectMenuState.PICKING )
 	{
 		printt( "| PICKING ANIM", fileLevel.characterModel.GetModelName() )
@@ -2439,7 +2621,12 @@ void function CharacterSelect_OnClientConnected( entity player )
 		if ( validLockstepIndexies.contains( squadPlayerIndex ) )
 			validLockstepIndexies.removebyvalue( squadPlayerIndex )
 	}
-	Assert( validLockstepIndexies.len() > 0, "Player joined lock-step late, and the team was full. Couldn't assign the late player a lockstep index" )
+	// The team can be over-full when bots or admins are put on it. Everyone has a turn already, so this player just doesn't get one.
+	if ( validLockstepIndexies.len() == 0 )
+	{
+		player.SetPlayerNetInt( "characterSelectLockstepPlayerIndex", -1 )
+		return
+	}
 
 	// Give the player the last available lockstep index that isn't used. We want to give them the last one possible in hopes they will get to pick a character. If we give them the FIRST available they're more likely to miss their turn.
 	int pickIndex = validLockstepIndexies.pop()
@@ -2662,12 +2849,7 @@ entity ornull function GetPlayerWithLockedCharacter( ItemFlavor character, array
 
 int function GetButtonIndexForCharacter( ItemFlavor character )
 {
-	foreach( int index, ItemFlavor itemFlav in fileLevel.buttonIndexCharacterMap )
-	{
-		if ( character == itemFlav )
-			return index
-	}
-	return -1
+	return fileLevel.buttonCharacters.find( character )
 }
 
 array<entity> function GetPlayerSquad()
@@ -2805,10 +2987,15 @@ void function UpdateCharacterDetailsMenu( var detailsRui, ItemFlavor character, 
 		RuiSetColorAlpha( detailsRui, "ultimateColorHighlight", SrgbToLinear( colorData.ultimateColorHighlight ), 1 )
 	}
 
-	RuiSetImage( detailsRui, "ultimateIcon", ItemFlavor_GetIcon( CharacterClass_GetUltimateAbility( character ) ) )
-	RuiSetString( detailsRui, "ultimateName", Localize( ItemFlavor_GetLongName( CharacterClass_GetUltimateAbility( character ) ) ) )
-	RuiSetString( detailsRui, "ultimateDesc", Localize( ItemFlavor_GetLongDescription( CharacterClass_GetUltimateAbility( character ) ) ) )
+	RuiSetImage( detailsRui, "ultimateIcon", (CharacterClass_HasUltimateAbility( character ) ? ItemFlavor_GetIcon( CharacterClass_GetUltimateAbility( character ) ) : $"rui/alter/ability_unavailable") )
+	RuiSetString( detailsRui, "ultimateName", (CharacterClass_HasUltimateAbility( character ) ? Localize( ItemFlavor_GetLongName( CharacterClass_GetUltimateAbility( character ) ) ) : Localize( "#ARENAS_ABILITY_UNAVAILABLE" )) )
+	RuiSetString( detailsRui, "ultimateDesc", (CharacterClass_HasUltimateAbility( character ) ? Localize( ItemFlavor_GetLongDescription( CharacterClass_GetUltimateAbility( character ) ) ) : "") )
 	RuiSetString( detailsRui, "ultimateType", Localize( "#ULTIMATE" ) )
+	if ( !CharacterClass_HasUltimateAbility( character ) )
+	{
+		RuiSetColorAlpha( detailsRui, "ultimateColor", SrgbToLinear( <0.45, 0.45, 0.45> ), 1 )
+		RuiSetColorAlpha( detailsRui, "ultimateColorHighlight", SrgbToLinear( <0.45, 0.45, 0.45> ), 1 )
+	}
 
 	RuiSetImage( detailsRui, "tacticalIcon", ItemFlavor_GetIcon( CharacterClass_GetTacticalAbility( character ) ) )
 	RuiSetString( detailsRui, "tacticalName", Localize( ItemFlavor_GetLongName( CharacterClass_GetTacticalAbility( character ) ) ) )

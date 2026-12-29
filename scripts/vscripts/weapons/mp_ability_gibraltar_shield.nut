@@ -50,7 +50,7 @@ void function MpAbilityGibraltarShield_Init()
 	RegisterSignal( "DestroyPlayerShield" )
 
 	#if CLIENT
-	RegisterConCommandTriggeredCallback( "+scriptCommand5", GunShieldTogglePressed )
+	AddConCommandCallback( "+scriptCommand5", GunShieldTogglePressed )
 	#endif
 
 	#if SERVER
@@ -384,7 +384,7 @@ void function GibraltarShield_OnDamaged( entity ent, var damageInfo )
 
 				ent.Destroy()
 
-				// S21 Bleed-Through: apply excess damage past remaining gunshield HP onto Gibraltar
+				// Bleed-Through: apply excess damage past remaining gunshield HP onto Gibraltar
 				if ( carryoverDamage > 0.0 && IsAlive( owner ) )
 				{
 					entity dmgInflictor = IsValid( inflictor ) ? inflictor : attacker

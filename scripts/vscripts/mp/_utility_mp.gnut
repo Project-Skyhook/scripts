@@ -152,7 +152,6 @@ bool function HasGameStateProtection( entity ent )
 		case eGameState.Playing:
 		case eGameState.SuddenDeath:
 		case eGameState.Epilogue:
-		case eGameState.Resolution:
 			return false
 
 		case eGameState.Prematch:
