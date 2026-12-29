@@ -150,6 +150,8 @@ bool function OnWeaponChargeBegin_weapon_bow( entity weapon )
 		return false
 
 	#if CLIENT
+		// A new draw can be predicted before the previous shot's cleanup arrives.
+		Bow_ClearShot( weapon )
 		if ( InPrediction() && IsFirstTimePredicted() )
 			thread Bow_DrawLights( weapon )
 	#endif
@@ -172,6 +174,7 @@ bool function OnWeaponChargeLevelIncreased_weapon_bow( entity weapon )
 	return true
 }
 
+#if SERVER
 void function Bow_ClearAfterRelease( entity weapon )
 {
 	weapon.EndSignal( "OnDestroy" )
@@ -179,13 +182,15 @@ void function Bow_ClearAfterRelease( entity weapon )
 	WaitFrame()
 	Bow_ClearShot( weapon )
 }
+#endif
 
 void function OnWeaponChargeEnd_weapon_bow( entity weapon )
 {
 	#if CLIENT
 		weapon.Signal( "BowStopDraw" )
+	#else
+		thread Bow_ClearAfterRelease( weapon )
 	#endif
-	thread Bow_ClearAfterRelease( weapon )
 }
 
 var function OnWeaponPrimaryAttack_weapon_bow( entity weapon, WeaponPrimaryAttackParams attackParams )
