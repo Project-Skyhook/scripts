@@ -569,11 +569,11 @@ void function InitPresentationData()
 		pd.useCharacterOffsets = false
 		pd.maxYawDegrees = 0
 		pd.maxPitchDegrees = 0
-		pd.fov = 17.0
+		pd.fov = 35.5
 		pd.dofNearStart = DEFAULT_DOF_NEAR_START
 		pd.dofNearEnd = DEFAULT_DOF_NEAR_END
-		pd.dofFarStart = 850.0
-		pd.dofFarEnd = 2000.0
+		pd.dofFarStart = 4500.0
+		pd.dofFarEnd = 5000.0
 		pd.csmTexelScale1 = 0.22
 		pd.csmTexelScale2 = 0.55
 		pd.csmStartDistance = 70.0
