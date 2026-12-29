@@ -83,7 +83,7 @@ void function UiNewnessQueries_LevelInit()
 		NEWNESS_QUERIES.GCardFramesSectionButton[character] <- gcardFramesSectionButtonRQ
 
 		Newness_ReverseQuery gcardStancesSectionButtonRQ
-		Newness_ReverseQuery_Setup( gcardStancesSectionButtonRQ, [], GetValidItemFlavorsForLoadoutSlot( EHI_null, Loadout_GladiatorCardStance( character ) ) )
+		Newness_ReverseQuery_Setup( gcardStancesSectionButtonRQ, [], GLADIATOR_CARDS_POSES_ENABLED ? GetValidItemFlavorsForLoadoutSlot( EHI_null, Loadout_GladiatorCardStance( character ) ) : [] )
 		#if NEWNESS_DEBUG
 			NEWNESS_DEBUG_AddPrintCallback( gcardStancesSectionButtonRQ, ItemFlavor_GetHumanReadableRef( character ) + " gcard stances" )
 		#endif

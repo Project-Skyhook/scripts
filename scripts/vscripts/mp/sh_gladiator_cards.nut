@@ -113,6 +113,7 @@ global const int GLADIATOR_CARDS_NUM_TRACKERS = 3
 global const float GLADIATOR_CARDS_STAT_TRACKER_MAX_PRECISION = 100.0
 
 global const int GLADIATOR_CARDS_NUM_FRAME_KEY_COLORS = 3
+global const bool GLADIATOR_CARDS_POSES_ENABLED = false
 
 const bool GLADCARD_CC_DEBUG_PRINTS_ENABLED = false
 
@@ -1260,9 +1261,10 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 		entry.DEV_name = ItemFlavor_GetHumanReadableRef( characterClass ) + " GCard Stance"
 		entry.stryderCharDataArrayIndex = ePlayerStryderCharDataArraySlots.BANNER_STANCE
 		entry.defaultItemFlavor = stanceList[0]//GetItemFlavorByAsset( $"settings/itemflav/gladiator_card_stance/all_proto_default.rpak" )
+		// Preserve the saved and networked stance IDs even when the pose layer is disabled.
 		entry.validItemFlavorList = stanceList
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
-			return !IsLobby()
+			return !GLADIATOR_CARDS_POSES_ENABLED || !IsLobby()
 		}
 		entry.isActiveConditions = { [Loadout_CharacterClass()] = { [characterClass] = true, }, }
 		entry.networkTo = eLoadoutNetworking.PLAYER_GLOBAL
@@ -1708,7 +1710,7 @@ void function ActualUpdateNestedGladiatorCard( NestedGladiatorCardHandle handle 
 				if ( skinOrNull == null && havePlayer && LoadoutSlot_IsReady( handle.currentOwnerEHI, skinSlot ) )
 					skinOrNull = LoadoutSlot_GetItemFlavor( handle.currentOwnerEHI, skinSlot )
 
-				if ( handle.presentation != eGladCardPresentation.FRONT_FRAME_ONLY )
+				if ( GLADIATOR_CARDS_POSES_ENABLED && handle.presentation != eGladCardPresentation.FRONT_FRAME_ONLY )
 				{
 					if ( handle.overrideStance != null )
 					{
