@@ -1208,9 +1208,10 @@ void function ShadowSquadApplyCharacterSkin( entity player )
 
 
 #if SERVER
-void function SetShadowAbilitiesSkin( entity player )
+void function SetShadowAbilitiesSkin( entity player, int skinIdx = -1 )
 {
-	int skinIdx = player.GetSkinIndexByName( "ShadowSqaud" )
+	if ( skinIdx <= 0 )
+		skinIdx = player.GetSkinIndexByName( "ShadowSqaud" )
 	if ( skinIdx > 0 )
 	{
 		player.SetSkin( skinIdx )

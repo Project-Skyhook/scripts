@@ -522,7 +522,7 @@ void function ShadowForm_Start( entity player, entity weapon )
 
 		thread ShadowForm_CreateShieldAroundPlayer( player )
 
-		SetShadowAbilitiesSkin( player )
+		SetShadowAbilitiesSkin( player, player.GetSkinIndexByName( "ForgedShadows" ) )
 		file.shadowFormEffectID[player] <- StatusEffect_AddTimed( player, eStatusEffect.shadow_form, 1.0, file.duration, 0.0 )
 		{}
 
