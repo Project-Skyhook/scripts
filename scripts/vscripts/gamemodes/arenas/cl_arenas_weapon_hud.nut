@@ -238,7 +238,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer, var rui )
 		// The ammo badge shares one slot. Tempest takes priority until its timer ends.
 		asset ammoBonus = $""
 		if ( tempest )
-			ammoBonus = $"rui/hud/ultimate_icons/ultimate_ballistic"
+			ammoBonus = $"rui/hud/character_abilities/icon_caliber_fast_reload_dongle_2x_size"
 		else if ( IsValid( weapon ) && weapon.HasMod( GUNNER_MOD_NAME ) )
 			ammoBonus = $"rui/hud/character_abilities/rampart_passive_weapon_hud_dongle"
 
