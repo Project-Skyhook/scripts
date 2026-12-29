@@ -2379,6 +2379,7 @@ void function SetMenuCamera( entity player, int presentationType, bool interpola
 	}
 	cameraTarget.SetOrigin( cameraOrigin )
 
+	clGlobal.menuCamera.SetFogEnable( presentationType == ePresentationType.PLAY )
 	clGlobal.menuCamera.SetTarget( cameraTarget, fov, interpolate, EASING_CUBIC_INOUT, TRANSITION_DURATION )
 
 	//EASING_LINEAR
