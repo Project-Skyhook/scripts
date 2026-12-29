@@ -137,7 +137,8 @@ void function OnItemFlavorRegistered_Character( ItemFlavor characterClass )
 					entry.defaultItemFlavor = skin
 			}
 		}
-		entry.validItemFlavorList = skinList
+		// Keep skin IDs registered for old saves. Only Revenant can equip alternate skins.
+		entry.validItemFlavorList = ItemFlavor_GetAsset( characterClass ) == $"settings/itemflav/character/revenant.rpak" ? skinList : [ entry.defaultItemFlavor ]
 		entry.isSlotLocked = bool function( EHI playerEHI ) {
 			return !IsLobby()
 		}
