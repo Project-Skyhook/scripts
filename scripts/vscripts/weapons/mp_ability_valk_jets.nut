@@ -42,7 +42,7 @@ struct
 		var jetPackRui
 	#endif
 
-	table<entity, float>                  valkToJumpHeldStartTime
+	table<entity, bool>                   valkJetControlsActive
 	table<entity, array<entity> >         valkToJumpJetFXs
 
 	#if SERVER
@@ -58,6 +58,7 @@ void function MpAbilityValkJets_Init()
 
 	RegisterSignal( "JetpackPassiveRemoved" )
 	RegisterSignal( "JetpackOff" )
+	RegisterSignal( "ValkJetControlsActive" )
 	RegisterSignal( "ValkFreefallEnd" )
 	RegisterSignal( "ValkFlightReveal" )
 	RegisterSignal( "ValkTeammateStartTracking" )
@@ -544,6 +545,8 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 {
 	entity owner = weapon.GetWeaponOwner()
 
+	if ( !(owner in file.valkJetControlsActive) )
+		Valk_BeginJetControls( owner, weapon )
 	owner.SetActivateJetpack( true )
 
 	#if CLIENT
@@ -555,11 +558,7 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 	#endif
 
 	#if SERVER
-		thread Valk_HoldJetControls( owner, weapon )
 		owner.Signal( "JumpPadStart" )
-		array<string> attachments = [ "vent_left", "vent_right" ]
-		CreateValkJumpJetEffects( owner, attachments, SKYWARD_JUMPJETS_FRIENDLY, SKYWARD_JUMPJETS_ENEMY, false ) // todo: don't use a single file struct field for all players
-		// todo: Do FX in thread?
 	#endif
 
 	#if CLIENT
@@ -578,7 +577,92 @@ void function OnWeaponActivate_ability_valk_jets( entity weapon )
 	}
 }
 
+void function Valk_BeginJetControls( entity player, entity weapon )
+{
+	file.valkJetControlsActive[player] <- true
+	#if SERVER
+		weapon.Signal( "ValkJetControlsActive" )
+		if ( weapon.IsInCustomActivity() && weapon.GetWeaponActivity() == ACT_VM_HOLSTER )
+			weapon.StopCustomActivity()
+
+		thread Valk_HoldJetControls( player, weapon )
+		CreateValkJumpJetEffects( player, [ "vent_left", "vent_right" ], SKYWARD_JUMPJETS_FRIENDLY, SKYWARD_JUMPJETS_ENEMY, false )
+	#elseif CLIENT
+		if ( player == GetLocalViewPlayer() )
+			thread Valk_MoveJetControls( player, weapon )
+	#endif
+}
+
+void function Valk_EndJetControls( entity player )
+{
+	player.Signal( "JetpackOff" )
+	if ( player in file.valkJetControlsActive )
+	{
+		delete file.valkJetControlsActive[player]
+		player.p.lastTimeDeactivatedJetpack = Time()
+		#if SERVER
+			DestroyValkJumpJetEffects( player )
+		#endif
+	}
+}
+
+#if CLIENT
+string function Valk_JetControlSequence( float forward, float right )
+{
+	if ( fabs( right ) > fabs( forward ) && fabs( right ) > 0.2 )
+		return right > 0.0 ? "draw_to_charge_right" : "draw_to_charge_left"
+
+	if ( fabs( forward ) > 0.2 )
+		return forward > 0.0 ? "charge_forward" : "charge_backward"
+
+	return "charge"
+}
+
+void function Valk_MoveJetControls( entity player, entity weapon )
+{
+	EndSignal( player, "OnDestroy", "OnDeath", "JetpackOff" )
+	EndSignal( weapon, "OnDestroy" )
+
+	// Let the native draw and the server's charge transition run first.
+	string previous = "charge"
+	WaitFrame()
+	while ( true )
+	{
+		entity viewModel = weapon.GetWeaponViewmodel()
+		if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon && IsValid( viewModel ) && weapon.GetWeaponActivity() == ACT_VM_CHARGE )
+		{
+			string pose = Valk_JetControlSequence( player.GetInputAxisForward(), player.GetInputAxisRight() )
+			if ( pose != previous )
+			{
+				viewModel.Anim_Play( pose )
+				previous = pose
+			}
+		}
+		WaitFrame()
+	}
+}
+#endif
+
 #if SERVER
+void function Valk_PutAwayJetControls( entity player, entity weapon )
+{
+	EndSignal( player, "OnDestroy", "OnDeath", "JetpackPassiveRemoved" )
+	EndSignal( weapon, "OnDestroy", "ValkJetControlsActive" )
+
+	if ( weapon.IsInCustomActivity() && weapon.GetWeaponActivity() == ACT_VM_CHARGE )
+		weapon.StopCustomActivity()
+
+	if ( weapon.StartCustomActivity( "ACT_VM_HOLSTER", WCAF_ISINTERRUPTIBLE ) )
+	{
+		float endTime = Time() + weapon.GetCustomActivityDuration()
+		while ( Time() < endTime && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon && weapon.IsInCustomActivity() && weapon.GetWeaponActivity() == ACT_VM_HOLSTER )
+			WaitFrame()
+	}
+
+	if ( player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+		player.ClearOffhand( eActiveInventorySlot.mainHand )
+}
+
 void function Valk_HoldJetControls( entity player, entity weapon )
 {
 	EndSignal( player, "OnDestroy", "OnDeath", "JetpackOff", "JetpackPassiveRemoved" )
@@ -618,24 +702,23 @@ void function OnWeaponDeactivate_ability_valk_jets( entity weapon )
 	if ( !IsValid( valk ) )
 		return
 
-	valk.Signal( "JetpackOff" )
+	Valk_EndJetControls( valk )
 	valk.SetActivateJetpack( false )
-	valk.p.lastTimeDeactivatedJetpack = Time()
-	#if SERVER
-		DestroyValkJumpJetEffects( valk )
-	#endif
 }
 
 void function OnPassiveChanged( entity player, int passive, bool didHave, bool nowHas )
 {
 	if ( didHave )
 	{
+		Valk_EndJetControls( player )
 		#if SERVER
 		entity weapon = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
 
 		if ( IsValid( weapon ) && weapon.GetWeaponClassName() == "mp_ability_valk_jets" )
+		{
 			player.Signal( "JetpackPassiveRemoved" )
 			TakePlayerOffhandEquipment( player, "mp_ability_valk_jets" )
+		}
 		#endif
 	}
 	if ( nowHas )
@@ -652,6 +735,7 @@ void function OnPassiveChanged( entity player, int passive, bool didHave, bool n
 
 void function CodeCallback_OnPlayerJetpackStop( entity player )
 {
+	Valk_EndJetControls( player )
 	player.SetActivateJetpack( false )
 
 	#if SERVER
@@ -663,17 +747,24 @@ void function CodeCallback_OnPlayerJetpackStop( entity player )
 
 		entity weapon = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
 
-		if ( IsValid( weapon ) )
-			Player_FastHolster( weapon )
-		else
-			return
+		if ( IsValid( weapon ) && weapon.GetWeaponClassName() == "mp_ability_valk_jets" && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == weapon )
+		{
+			if ( !weapon.IsInCustomActivity() || weapon.GetWeaponActivity() != ACT_VM_HOLSTER )
+				thread Valk_PutAwayJetControls( player, weapon )
+		}
 	#endif
 }
 
 void function CodeCallback_OnPlayerJetpackStart( entity player )
 {
+	entity jets = player.GetOffhandWeapon( OFFHAND_EQUIPMENT )
+	bool hasJets = IsValid( jets ) && jets.GetWeaponClassName() == "mp_ability_valk_jets"
+	// A second jump during the put-away can reuse the active weapon without another draw.
+	if ( hasJets && player.GetActiveWeapon( eActiveInventorySlot.mainHand ) == jets && !(player in file.valkJetControlsActive) )
+		Valk_BeginJetControls( player, jets )
+
 	#if SERVER
-		if ( IsValid( player.GetOffhandWeapon( OFFHAND_EQUIPMENT ) ) )
+		if ( hasJets )
 			player.SetActiveWeaponByName( eActiveInventorySlot.mainHand, "mp_ability_valk_jets" )
 
 		if ( !(player in file.valkPassiveVODebounce) )
