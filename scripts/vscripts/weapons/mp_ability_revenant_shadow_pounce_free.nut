@@ -13,6 +13,7 @@ global function OnWeaponOwnerChanged_shadow_pounce_free
 // 1P
 const string SHADOW_POUNCE_CHARGE_PREP_SOUND_1P = "Revenant_Pounce_Windup_1P"
 const string SHADOW_POUNCE_LAUNCH_SOUND_1P = "revenant_pounce_launch_1p"
+const string SHADOW_POUNCE_IMPACT_SOUND_1P = "revenant_heavyland_default"
 const string SHADOW_POUNCE_CANCEL_SOUND_1P = "Revenant_Pounce_Cancel_1P"
 const string SHADOW_POUNCE_FULL_CHARGE_SOUND_1P = "Revenant_Pounce_FullyCharged_1P"
 
@@ -329,7 +330,12 @@ void function ShadowPounce_LaunchPlayer( entity player, float startTime )
 	#endif
 
 	#if CLIENT
-		EmitSoundOnEntity( player, SHADOW_POUNCE_LAUNCH_SOUND_1P )
+		// The ground trace is visual only. Play both sounds once on takeoff.
+		if ( IsFirstTimePredicted() )
+		{
+			EmitSoundOnEntity( player, SHADOW_POUNCE_LAUNCH_SOUND_1P )
+			EmitSoundOnEntity( player, SHADOW_POUNCE_IMPACT_SOUND_1P )
+		}
 	#endif
 }
 
