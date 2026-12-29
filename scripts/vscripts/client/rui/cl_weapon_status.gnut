@@ -403,6 +403,8 @@ void function WeaponStatusSetWeaponInspect( bool inspect )
 	RuiSetBool( file.weapon_hud_rui, "weaponInspect", inspect )
 	array<var> additionalWeaponInspectRuis
 	additionalWeaponInspectRuis.append( GetCryptoAnimatedTacticalRui() )
+	additionalWeaponInspectRuis.append( GetVantageTacticalRui() )
+	additionalWeaponInspectRuis.append( GetSlingPassiveRui() )
 	additionalWeaponInspectRuis.append( GetBubbleBunkerRui() )
 	foreach ( rui in additionalWeaponInspectRuis )
 	{

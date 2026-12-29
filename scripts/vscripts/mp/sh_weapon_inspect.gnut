@@ -1,6 +1,7 @@
 global function ShWeaponInspect_Init
 #if CLIENT
 global function SCB_WeaponInspectHint
+global function IsWeaponInspectHidingHud
 #endif
 
 const float GLADIATOR_CARD_INSPECT_SHOW_TIME = 5.0
@@ -100,6 +101,11 @@ void function WatchWeaponInspectState( entity player, entity weapon )
 
 		WaitFrame()
 	}
+}
+
+bool function IsWeaponInspectHidingHud()
+{
+	return file.weaponInspectHideHudCount > 0
 }
 
 void function WeaponInspectHideHudElements( bool hide )

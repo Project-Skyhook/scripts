@@ -139,7 +139,7 @@ void function TrackSilenceHud( entity localPlayer )
 				RuiSetBool( overlays[1], "isSilenced", true )
 				RuiSetFloat( overlays[0], "silenceEffectDuration", file.effectDurationRev )
 			}
-			bool show = GetHudDefaultVisibility() && !IsScoreboardShown() && !IsViewingDeathScreen()
+			bool show = GetHudDefaultVisibility() && !IsWeaponInspectHidingHud() && !IsScoreboardShown() && !IsViewingDeathScreen()
 				&& (GetGameState() == eGameState.Prematch || GetGameState() == eGameState.Playing)
 			RuiSetBool( overlays[0], "isVisible", show )
 			RuiSetBool( overlays[1], "isVisible", show )
