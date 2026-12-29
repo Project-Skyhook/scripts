@@ -2,7 +2,7 @@ global function MpAbilityPortableAutoLoader_Init
 global function IsBallisticUltActive
 global function DoesPlayerHaveAutoLoaderBuff
 #if CLIENT
-global function OnPrimaryWeaponStatusUpdate_FastReloadIcon
+global function AutoLoader_UpdateWeaponHudTimer
 #endif
 global function OnWeaponAttemptOffhandSwitch_portableAutoLoader
 global function OnWeaponTossReleaseAnimEvent_ability_portable_auto_loader
@@ -704,19 +704,15 @@ void function ApplyTimeIncreaseToUlt( entity victim, entity attacker, var damage
 #endif //SERVER
 
 #if CLIENT
-void function OnPrimaryWeaponStatusUpdate_FastReloadIcon( var weaponRui, int seconds )
+void function AutoLoader_UpdateWeaponHudTimer( var weaponRui, int seconds )
 {
 	if ( seconds > 0 )
 	{
-		RuiSetBool( weaponRui, "showPassiveBonusIconAmmo", true )
-		RuiSetImage( weaponRui, "passiveBonusIconAmmo", $"rui/hud/ultimate_icons/ultimate_ballistic" )
 		RuiSetBool( weaponRui, "showUltimateBonusWeaponInfo", true )
 		RuiSetString( weaponRui, "ultimateBonusWeaponInfoText", Localize( "#MOD_FAST_RELOAD_NAME" ) + "   " + Localize( "#TIME_REMAINING_SECONDS", string( seconds ) ) )
 	}
 	else
 	{
-		RuiSetBool( weaponRui, "showPassiveBonusIconAmmo", false )
-		RuiSetImage( weaponRui, "passiveBonusIconAmmo", $"" )
 		RuiSetBool( weaponRui, "showUltimateBonusWeaponInfo", false )
 		RuiSetString( weaponRui, "ultimateBonusWeaponInfoText", "" )
 	}

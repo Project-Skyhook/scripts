@@ -174,6 +174,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer, var rui )
 	int previousGrade = 0
 	bool visible = false
 	int tempestSeconds = 0
+	asset previousAmmoBonus = $""
 	RuiSetBool( rui, "isVisible", false )
 	RuiSetBool( rui, "isTitan", false )
 	RuiSetBool( rui, "showButtonHints", ShouldShowButtonHints() )
@@ -186,7 +187,7 @@ void function Arenas_TrackWeaponHud( entity localPlayer, var rui )
 		if ( tempestSeconds != seconds )
 		{
 			tempestSeconds = seconds
-			OnPrimaryWeaponStatusUpdate_FastReloadIcon( rui, seconds )
+			AutoLoader_UpdateWeaponHudTimer( rui, seconds )
 		}
 		int state = GetGameState()
 		bool show = GetHudDefaultVisibility() && !IsViewingDeathScreen() && !file.shopOpen && (IsArenaDuelsMode() || !IsScoreboardShown()) && IsValid( player ) && IsAlive( player ) && !player.IsTitan()
@@ -232,6 +233,20 @@ void function Arenas_TrackWeaponHud( entity localPlayer, var rui )
 			bool hasDisplayWeapon = IsValid( weapon ) && (weapon == primary || weapon == secondary || activeAbility)
 			if ( !hasDisplayWeapon )
 				weapon = null
+		}
+
+		// The ammo badge shares one slot. Tempest takes priority until its timer ends.
+		asset ammoBonus = $""
+		if ( tempest )
+			ammoBonus = $"rui/hud/ultimate_icons/ultimate_ballistic"
+		else if ( IsValid( weapon ) && weapon.HasMod( GUNNER_MOD_NAME ) )
+			ammoBonus = $"rui/hud/character_abilities/rampart_passive_weapon_hud_dongle"
+
+		if ( ammoBonus != previousAmmoBonus )
+		{
+			previousAmmoBonus = ammoBonus
+			RuiSetBool( rui, "showPassiveBonusIconAmmo", ammoBonus != $"" )
+			RuiSetImage( rui, "passiveBonusIconAmmo", ammoBonus )
 		}
 
 		if ( visible != show )
