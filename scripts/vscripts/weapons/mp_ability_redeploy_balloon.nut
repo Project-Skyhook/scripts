@@ -18,7 +18,8 @@ global function ServerToClient_OnRedeployBalloonZiplineStop
 global const string REDEPLOY_BALLOON_WEAPON_REF = "mp_ability_redeploy_balloon"
 
 const int REDEPLOY_BALLOON_CLACKER_SKIN = 1
-const string REDEPLOY_BALLOON_INFLATABLE_SCRIPTNAME = "redeploy_balloon_inflatable"
+global const string REDEPLOY_BALLOON_INFLATABLE_SCRIPTNAME = "redeploy_balloon_inflatable"
+global const string REDEPLOY_BALLOON_PING_NAME = "redeploy_balloon_tower"
 
 const asset REDEPLOY_BALLOON_INFLATABLE_MODEL = $"mdl/props/evac_tower_balloon/evac_tower_balloon.rmdl"
 const asset REDEPLOY_BALLOON_ROCKET_MODEL = $"mdl/props/evac_tower_rocket/evac_tower_rocket.rmdl"
@@ -360,6 +361,7 @@ void function RedeployBalloon_Active( RedeployBalloonData balloon, int team, vec
 	// The end of the zipline falls down with the weight
 	entity mover  = CreateScriptMover( topPos )
 	entity weight = CreatePropDynamic( REDEPLOY_BALLOON_WEIGHT_MODEL, topPos, <0, 0, 0>, SOLID_VPHYSICS, 10000 )
+	weight.SetScriptName( REDEPLOY_BALLOON_PING_NAME )
 	weight.Anim_Play( "evac_tower_idle" )
 	weight.DisallowZiplines()
 	weight.DisableGrappleAttachment()
@@ -368,6 +370,7 @@ void function RedeployBalloon_Active( RedeployBalloonData balloon, int team, vec
 	balloon.weight = weight
 
 	entity ziplineStart = CreateEntity( "zipline" )
+	ziplineStart.SetScriptName( REDEPLOY_BALLOON_PING_NAME )
 	ziplineStart.kv.Material = "cable/zipline.vmt"
 	ziplineStart.kv.ZiplineAutoDetachDistance = "0"
 	ziplineStart.kv._zipline_rest_point_0 = topPos.x + " " + topPos.y + " " + topPos.z
@@ -382,6 +385,7 @@ void function RedeployBalloon_Active( RedeployBalloonData balloon, int team, vec
 	ziplineStart.Zipline_DisableResting()
 
 	entity ziplineEnd = CreateEntity( "zipline_end" )
+	ziplineEnd.SetScriptName( REDEPLOY_BALLOON_PING_NAME )
 	ziplineEnd.kv.ZiplineAutoDetachDistance = "0"
 	ziplineEnd.kv.ZiplineFadeDistance = REDEPLOY_BALLOON_ZIPLINE_FADE_DISTANCE
 	ziplineEnd.SetOrigin( topPos - <0, 0, 0.1> ) // The game crashes when both ends are at the same place

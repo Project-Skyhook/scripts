@@ -173,6 +173,11 @@ global enum ePingType
 	MAGGIE_WRECKING_BALL,
 	ABILITY_BLACK_MARKET,
 	ABILITY_ECHO_LOCATOR,
+
+	REPLICATOR,
+	EVAC_TOWER,
+	GRAVITY_CANNON,
+	CHARGE_TOWER,
 	_count
 }
 
@@ -1022,9 +1027,9 @@ void function OnPingDown( entity player )
 		entity ziplineEnt = GetZiplineUseEntity( player )
 		if ( IsValid( ziplineEnt ) )
 		{
-			int pingType      = ePingType.ZIPLINE
+			int pingType      = GetWorldObjectPingType( ziplineEnt, ePingType.ZIPLINE )
 			vector pingOrigin = player.GetUsePromptPosition()
-			entity pingEnt    = player.GetUsePromptEntity()
+			entity pingEnt    = ziplineEnt
 
 			int ticketId = GetNewTicketID()
 			PingCommandExecuteUsePrompt( pingType, pingOrigin, pingEnt, ticketId )
@@ -1699,27 +1704,31 @@ entity function GetGeyserForHitEnt( entity hitEnt )
 }
 
 //
-bool function IsJumpTowerName( string scriptName )
+int function GetWorldObjectPingType( entity ent, int fallback )
 {
-	switch( scriptName )
+	switch ( ent.GetScriptName() )
 	{
 		case JUMPTOWER_PING_NAME:
-			return true
+		case "jump_tower_flag":
+		case "skydive_tower":
+			return ePingType.JUMPTOWER
+
+		case REDEPLOY_BALLOON_INFLATABLE_SCRIPTNAME:
+		case REDEPLOY_BALLOON_PING_NAME:
+			return ePingType.EVAC_TOWER
+
+		case "gravity_cannon":
+			return ePingType.GRAVITY_CANNON
+
+		case "charge_pylon_button":
+		case "charge_pylon_battery_geo":
+			return ePingType.CHARGE_TOWER
 	}
-	return false
-}
 
+	if ( Crafting_IsStation( ent ) )
+		return ePingType.REPLICATOR
 
-entity function GetJumpTowerForHitEnt( entity hitEnt )
-{
-	if ( IsJumpTowerName( hitEnt.GetScriptName() ) )
-		return hitEnt
-
-	entity parentEnt = hitEnt.GetParent()
-	if ( IsValid( parentEnt ) && IsJumpTowerName( parentEnt.GetScriptName() ) )
-		return parentEnt
-
-	return null
+	return fallback
 }
 
 #if(true)
@@ -2097,10 +2106,19 @@ PingCommandParams function GetPingParamsForHitEnt( entity hitEnt, entity player,
 	}
 
 	{
-		entity jumpTower = GetJumpTowerForHitEnt( processedHitEnt )
-		if ( IsValid( jumpTower ) )
+		int objectType = GetWorldObjectPingType( processedHitEnt, -1 )
+		if ( objectType != -1 )
 		{
-			result.hitEnt = jumpTower
+			result.hitEnt = processedHitEnt
+			result.pingType = objectType
+			return result
+		}
+
+		// Tower props can be parented. Loot on a Replicator is a separate target.
+		entity parentEnt = processedHitEnt.GetParent()
+		if ( IsValid( parentEnt ) && parentEnt.GetScriptName() == JUMPTOWER_PING_NAME )
+		{
+			result.hitEnt = parentEnt
 			result.pingType = ePingType.JUMPTOWER
 			return result
 		}
@@ -2493,6 +2511,18 @@ int function GetCommsActionForPing( entity pingingPlayer, int pingType, entity p
 
 		case ePingType.JUMPTOWER:
 			return eCommsAction.PING_JUMPTOWER
+
+		case ePingType.REPLICATOR:
+			return eCommsAction.PING_REPLICATOR
+
+		case ePingType.EVAC_TOWER:
+			return eCommsAction.PING_EVAC_TOWER
+
+		case ePingType.GRAVITY_CANNON:
+			return eCommsAction.PING_GRAVITY_CANNON
+
+		case ePingType.CHARGE_TOWER:
+			return eCommsAction.PING_CHARGE_TOWER
 
 		case ePingType.GEYSER:
 			return eCommsAction.PING_GEYSER

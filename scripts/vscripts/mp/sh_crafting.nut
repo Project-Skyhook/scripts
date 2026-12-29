@@ -1,6 +1,7 @@
 global function Crafting_Init
 global function Crafting_RegisterNetworking
 global function Crafting_IsReserved
+global function Crafting_IsStation
 global function Crafting_Count
 
 #if SERVER
@@ -209,7 +210,11 @@ bool function Crafting_IsReserved( entity player, entity loot )
 	if ( !IsValid( owner ) || owner == player )
 		return false
 
-	entity station = loot.GetParent()
+	return Crafting_IsStation( loot.GetParent() )
+}
+
+bool function Crafting_IsStation( entity station )
+{
 	return IsValid( station ) && (station.GetScriptName() == STATION || station.GetScriptName() == AIRDROP || Crafting_IsClassic( station ))
 }
 

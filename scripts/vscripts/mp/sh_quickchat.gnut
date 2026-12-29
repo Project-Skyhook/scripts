@@ -156,6 +156,11 @@ void function LoadCommsActionsFromDatatable()
 	for ( int index = 0; index < UPGRADE_CORE_NUM_UPGRADES; index++ )
 		RegisterGadgetCommsAction( eCommsAction.PING_HAS_UPGRADE_0 + index, "#PING_HAS_UPGRADE", "" )
 
+	RegisterLegendCommsAction( eCommsAction.PING_REPLICATOR, "#CRAFTING_WORKBENCH", "#CRAFTING_WORKBENCH", "#PING_REPLICATOR", "", $"rui/hud/ping/icon_ping_crafting_2_hexagon" )
+	RegisterLegendCommsAction( eCommsAction.PING_EVAC_TOWER, "#SURVIVAL_PICKUP_REDEPLOY_BALLOON", "#SURVIVAL_PICKUP_REDEPLOY_BALLOON", "#PING_TEXT", "", $"rui/hud/evac_tower/evac_tower_minimap" )
+	RegisterLegendCommsAction( eCommsAction.PING_GRAVITY_CANNON, "#PROMPT_PING_GRAVITYCANNON", "#PROMPT_PING_GRAVITYCANNON", "#PING_GRAVITYCANNON", "", $"rui/hud/common/objective_marker" )
+	RegisterLegendCommsAction( eCommsAction.PING_CHARGE_TOWER, "#PROMPT_PING_CHARGE_PYLON", "#PROMPT_PING_CHARGE_PYLON", "#PING_CHARGE_PYLON", "", $"rui/hud/common/objective_marker" )
+
 	// And the later legends.
 	RegisterLegendCommsAction( eCommsAction.PING_DEATHBOX_FROM_MAP_BY_DATAKNIFE, "#PROMPT_PING_DEATHBOX", "#PROMPT_PING_DEATHBOX_SHORT", "#PING_DEATHBOX_FROM_MAP_DATAKNIFE", "ping_deathBox", $"rui/hud/common/objective_marker" )
 	RegisterLegendCommsAction( eCommsAction.PING_ENEMY_MARKED_BY_DATAKNIFE, "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE", "#PROMPT_PING_ENEMY_MARKED_DATAKNIFE_SHORT", "#PING_ENEMY_MARKED_DATAKNIFE", "", $"rui/hud/ping/icon_ping_enemy" )
@@ -284,6 +289,9 @@ float function GetPlayerLastSaid( entity player, int actionIndex )
 
 array<string> function GetSubjectNamesForCommsAction( int commsAction, entity subjectEnt )
 {
+	if ( commsAction == eCommsAction.PING_EVAC_TOWER )
+		return ["#SURVIVAL_PICKUP_REDEPLOY_BALLOON"]
+
 	if ( !IsValid( subjectEnt ) )
 		return [""]
 
