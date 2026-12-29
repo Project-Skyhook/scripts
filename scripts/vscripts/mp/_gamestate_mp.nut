@@ -187,7 +187,7 @@ void function ApplyShotPropulsion( entity player, entity weapon, string weaponNa
 {
 	if ( GetGameState() != eGameState.Playing || !IsAlive( player ) || !player.IsPlayer() || !IsValid( weapon ) )
 		return
-	if ( ammoUsed <= 0 || weapon.IsTossWeapon() )
+	if ( ammoUsed <= 0 || weapon.IsTossWeapon() || player.IsOnGround() )
 		return
 	if ( weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_0 ) && weapon != player.GetNormalWeapon( WEAPON_INVENTORY_SLOT_PRIMARY_1 ) )
 		return
