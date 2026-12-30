@@ -39,6 +39,7 @@ struct BotSquadDropPlan
 
 struct BotSquadObjective
 {
+	array<int> realms
 	vector targetPos = <0, 0, 0>
 	int goalType = BOT_GOAL_OBJECTIVE
 	float expireTime = 0.0
@@ -46,6 +47,7 @@ struct BotSquadObjective
 
 struct BotFightHotspot
 {
+	array<int> realms
 	vector pos = <0, 0, 0>
 	float expireTime = 0.0
 	int teamA = 0
@@ -604,6 +606,33 @@ void function SkyhookBots_AssignLegendToBot( entity player, bool applyToLivingPl
 	}
 }
 
+array<int> function SkyhookBots_SharedRealms( entity first, entity second )
+{
+	array<int> shared
+	foreach ( int realm in first.GetRealms() )
+		if ( second.IsInRealm( realm ) )
+			shared.append( realm )
+	return shared
+}
+
+bool function SkyhookBots_InAnyRealm( entity player, array<int> realms )
+{
+	foreach ( int realm in realms )
+		if ( player.IsInRealm( realm ) )
+			return true
+	return false
+}
+
+bool function SkyhookBots_HasSquadObjective( entity bot )
+{
+	int team = bot.GetTeam()
+	if ( !(team in file.squadObjectives) )
+		return false
+
+	BotSquadObjective obj = file.squadObjectives[ team ]
+	return obj.realms.len() == 0 || SkyhookBots_InAnyRealm( bot, obj.realms )
+}
+
 void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 {
 	if ( !IsValid( victim ) || !victim.IsPlayer() )
@@ -613,7 +642,7 @@ void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 		return
 
 	entity attacker = DamageInfo_GetAttacker( damageInfo )
-	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() )
+	if ( IsValid( attacker ) && attacker.IsPlayer() && attacker != victim && attacker.GetTeam() != victim.GetTeam() && attacker.DoesShareRealms( victim ) )
 	{
 		float dmgAmt = DamageInfo_GetDamage( damageInfo )
 		if ( victim.IsBot() )
@@ -630,6 +659,7 @@ void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 		{
 			float now = Time()
 			vector fightPos = victim.GetOrigin()
+			array<int> realms = SkyhookBots_SharedRealms( victim, attacker )
 			bool merged = false
 			for ( int i = file.recentFights.len() - 1; i >= 0; --i )
 			{
@@ -638,8 +668,11 @@ void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 					file.recentFights.remove( i )
 					continue
 				}
-				if ( Distance2D( file.recentFights[ i ].pos, fightPos ) < 1600.0 )
+				if ( Distance2D( file.recentFights[ i ].pos, fightPos ) < 1600.0 &&
+					SkyhookBots_InAnyRealm( victim, file.recentFights[ i ].realms ) &&
+					SkyhookBots_InAnyRealm( attacker, file.recentFights[ i ].realms ) )
 				{
+					file.recentFights[ i ].realms = realms
 					file.recentFights[ i ].pos = fightPos
 					file.recentFights[ i ].expireTime = now + 18.0
 					merged = true
@@ -651,6 +684,7 @@ void function SkyhookBots_OnPlayerDamaged( entity victim, var damageInfo )
 				if ( file.recentFights.len() >= 12 )
 					file.recentFights.remove( 0 )
 				BotFightHotspot hs
+				hs.realms = realms
 				hs.pos = fightPos
 				hs.expireTime = now + 18.0
 				hs.teamA = attacker.GetTeam()
@@ -1172,7 +1206,7 @@ int function SkyhookBots_ComputeSquadRole( entity bot )
 	int idx = 0
 	foreach ( entity mate in GetPlayerArrayOfTeam_Alive( bot.GetTeam() ) )
 	{
-		if ( !IsValid( mate ) )
+		if ( !IsValid( mate ) || !bot.DoesShareRealms( mate ) )
 			continue
 		if ( mate == bot )
 			return idx % 3
@@ -1325,7 +1359,7 @@ bool function SkyhookBots_IsReviveSpotSafe( entity bot, entity downedAlly )
 	int myTeam = bot.GetTeam()
 	foreach ( entity other in GetPlayerArray() )
 	{
-		if ( !IsValid( other ) || !IsAlive( other ) || other.GetTeam() == myTeam )
+		if ( !IsValid( other ) || !IsAlive( other ) || other.GetTeam() == myTeam || !bot.DoesShareRealms( other ) )
 			continue
 		if ( Bleedout_IsBleedingOut( other ) )
 			continue
@@ -1351,7 +1385,7 @@ bool function SkyhookBots_TryReviveTeammate( entity bot, int currentGoal )
 
 	foreach ( entity mate in GetPlayerArrayOfTeam( bot.GetTeam() ) )
 	{
-		if ( !IsValid( mate ) || mate == bot || !IsAlive( mate ) )
+		if ( !IsValid( mate ) || mate == bot || !IsAlive( mate ) || !bot.DoesShareRealms( mate ) )
 			continue
 		if ( !Bleedout_IsBleedingOut( mate ) )
 			continue
@@ -1953,7 +1987,7 @@ vector function SkyhookBots_PickRedeploySkydiveTarget( entity bot )
 	vector botPos = bot.GetOrigin()
 
 	// 1. If a squad objective is already inside the safe ring, dive straight there
-	if ( team in file.squadObjectives )
+	if ( SkyhookBots_HasSquadObjective( bot ) )
 	{
 		vector objPos = file.squadObjectives[ team ].targetPos
 		if ( !SURVIVAL_DeathFieldIsValid() )
@@ -2032,7 +2066,7 @@ void function SkyhookBots_SyncRLContext( entity bot, BotScriptState st, float no
 	entity closestDownedEnt = null
 	foreach ( entity mate in GetPlayerArrayOfTeam_Alive( myTeam ) )
 	{
-		if ( IsValid( mate ) && mate != bot && Bleedout_IsBleedingOut( mate ) )
+		if ( IsValid( mate ) && mate != bot && bot.DoesShareRealms( mate ) && Bleedout_IsBleedingOut( mate ) )
 		{
 			float d = Distance( botPos, mate.GetOrigin() )
 			if ( d < closestDownedDist )
@@ -2057,7 +2091,7 @@ void function SkyhookBots_SyncRLContext( entity bot, BotScriptState st, float no
 	float best3PDist = 8000.0
 	foreach ( BotFightHotspot hs in file.recentFights )
 	{
-		if ( now >= hs.expireTime )
+		if ( now >= hs.expireTime || !SkyhookBots_InAnyRealm( bot, hs.realms ) )
 			continue
 		if ( hs.teamA == myTeam || hs.teamB == myTeam )
 			continue
@@ -2079,7 +2113,7 @@ void function SkyhookBots_SyncRLContext( entity bot, BotScriptState st, float no
 		refDest = (df.endRadius > 50.0) ? df.nextCenter : df.center
 		hasRefDest = true
 	}
-	if ( myTeam in file.squadObjectives && now < file.squadObjectives[ myTeam ].expireTime )
+	if ( SkyhookBots_HasSquadObjective( bot ) && now < file.squadObjectives[ myTeam ].expireTime )
 	{
 		refDest = file.squadObjectives[ myTeam ].targetPos
 		hasRefDest = true
@@ -2615,7 +2649,7 @@ void function SkyhookBots_UpdateSurvivalObjective( entity bot, BotScriptState st
 	}
 
 	// Mark arrived POI visited so squads keep sweeping across the map instead of camping one spot
-	if ( team in file.squadObjectives )
+	if ( SkyhookBots_HasSquadObjective( bot ) )
 	{
 		BotSquadObjective existing = file.squadObjectives[ team ]
 		if ( Distance2D( botPos, existing.targetPos ) <= 520.0 )
@@ -2635,23 +2669,24 @@ void function SkyhookBots_UpdateSurvivalObjective( entity bot, BotScriptState st
 	// 2. Push active gunfire / third-party fights up to 16,000u (~400m)!
 	vector bestFightPos = <0, 0, 0>
 	float bestFightDist = 16000.0
-	bool foundFight = false
+	array<int> fightRealms
 	foreach ( BotFightHotspot hs in file.recentFights )
 	{
-		if ( now >= hs.expireTime )
+		if ( now >= hs.expireTime || !SkyhookBots_InAnyRealm( bot, hs.realms ) )
 			continue
 		float d = Distance2D( botPos, hs.pos )
 		if ( d < bestFightDist && d > 320.0 )
 		{
 			bestFightDist = d
 			bestFightPos = hs.pos
-			foundFight = true
+			fightRealms = hs.realms
 		}
 	}
 
-	if ( foundFight )
+	if ( fightRealms.len() > 0 )
 	{
 		BotSquadObjective obj
+		obj.realms = fightRealms
 		obj.targetPos = bestFightPos
 		obj.goalType = BOT_GOAL_OBJECTIVE
 		obj.expireTime = now + 9.0
@@ -2676,6 +2711,7 @@ void function SkyhookBots_UpdateSurvivalObjective( entity bot, BotScriptState st
 		if ( enemySafe )
 		{
 			BotSquadObjective obj
+			obj.realms = SkyhookBots_SharedRealms( bot, nearestEnemy )
 			obj.targetPos = enemyPos
 			obj.goalType = BOT_GOAL_OBJECTIVE
 			obj.expireTime = now + 7.5
@@ -2713,7 +2749,7 @@ entity function SkyhookBots_FindNearestEnemy( entity bot )
 	{
 		if ( !IsValid( other ) || other == bot || !IsAlive( other ) )
 			continue
-		if ( other.GetTeam() == myTeam || other.IsInvulnerable() )
+		if ( other.GetTeam() == myTeam || !bot.DoesShareRealms( other ) || other.IsInvulnerable() )
 			continue
 		if ( other.Player_IsFreefalling() || other.GetPlayerNetBool( "playerInPlane" ) )
 			continue
