@@ -69,7 +69,7 @@ void function InitHudOptionsPanel( var panel )
 	//AddPanelFooterOption( panel, LEFT, BUTTON_Y, false, "#Y_BUTTON_XBOX_HELP", "", OpenXboxHelp )
 	//#endif // DURANGO_PROG
 
-	ScrollPanel_InitPanel( panel )
+	ScrollPanel_InitPanel( panel, Hud_GetChild( contentPanel, "CombatHeader" ) )
 	ScrollPanel_InitScrollBar( panel, Hud_GetChild( panel, "ScrollBar" ) )
 
 	file.conVarDataList.append( CreateSettingsConVarData( "hud_setting_showButtonHints", eConVarType.INT ) )
@@ -198,7 +198,7 @@ void function OnHudOptionsPanel_Show( var panel )
 
 void function OnHudOptionsPanel_Hide( var panel )
 {
-	ScrollPanel_SetActive( panel, false )
+	ScrollPanel_SetActive( panel, false, true )
 
 	SaveSettingsConVars( file.conVarDataList )
 	SavePlayerSettings()

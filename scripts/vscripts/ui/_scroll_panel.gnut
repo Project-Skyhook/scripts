@@ -17,6 +17,8 @@ struct ScrollPanelData
 	bool isInitialized = false
 	var  panel = null
 	var  contentPanel = null
+	var  contentTop = null
+	int  measuredPanelHeight = 0
 
 	bool isActive = false
 	bool isScrollActive = false
@@ -142,7 +144,7 @@ void function ScrollPanelScrollUpdate()
 }
 
 
-void function ScrollPanel_InitPanel( var panel )
+void function ScrollPanel_InitPanel( var panel, var contentTop = null )
 {
 	Assert( Hud_HasChild( panel, "ContentPanel" ) )
 	ScrollPanelData data
@@ -159,6 +161,7 @@ void function ScrollPanel_InitPanel( var panel )
 	data.paddingVert = ContentScaledYAsInt( data.paddingVert )
 
 	data.contentPanel = Hud_GetChild( panel, "ContentPanel" )
+	data.contentTop = contentTop
 
 	MeasureScrollPanel( data )
 
@@ -350,7 +353,27 @@ ScrollPanelData function GetDataForPanel( var panel )
 
 void function MeasureScrollPanel( ScrollPanelData data )
 {
-	if ( Hud_HasChild( data.contentPanel, "PanelBottom" ) )
+	data.panelHeight = Hud_GetHeight( data.panel )
+	if ( data.contentTop != null )
+	{
+		// reopening a scrolled list can update its parent before the pinned rows, so reuse the settled span until UI scale changes
+		if ( data.measuredPanelHeight != data.panelHeight )
+		{
+			var bottom = Hud_GetChild( data.contentPanel, "PanelBottom" )
+			int span = Hud_GetAbsY( bottom ) - Hud_GetAbsY( data.contentTop )
+			if ( span > 0 )
+			{
+				data.contentHeight = span + data.paddingVert
+				data.measuredPanelHeight = data.panelHeight
+			}
+		}
+		if ( data.measuredPanelHeight > 0 && data.measuredPanelHeight == data.panelHeight )
+		{
+			Hud_SetHeight( data.contentPanel, data.contentHeight )
+			return
+		}
+	}
+	else if ( Hud_HasChild( data.contentPanel, "PanelBottom" ) )
 	{
 		var bottom = Hud_GetChild( data.contentPanel, "PanelBottom" )
 		UIPos pos = REPLACEHud_GetParentRelativePos( bottom )
@@ -359,7 +382,6 @@ void function MeasureScrollPanel( ScrollPanelData data )
 	}
 
 	data.contentHeight = Hud_GetHeight( data.contentPanel )
-	data.panelHeight = Hud_GetHeight( data.panel )
 }
 
 
@@ -372,12 +394,20 @@ void function ScrollPanel_Refresh( var panel )
 }
 
 
-void function ScrollPanel_SetActive( var panel, bool state )
+void function ScrollPanel_SetActive( var panel, bool state, bool resetScroll = false )
 {
-	Assert( string( panel ) in file.scrollPanels )
-	file.scrollPanels[string(panel)].isActive = state
-
 	ScrollPanelData data = GetDataForPanel( panel )
+	data.isActive = state
+	if ( !state )
+	{
+		data.isScrollActive = false
+		data.scrollValue = 0.0
+		if ( resetScroll )
+		{
+			data.listOffset = 0.0
+			UpdatePanelElements( data )
+		}
+	}
 }
 
 void function ScrollPanel_ScrollIntoView( var panel )
