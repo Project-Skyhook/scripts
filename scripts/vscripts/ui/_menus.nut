@@ -1506,6 +1506,7 @@ void function InitMenus()
 	var createPanel = AddPanel( lobbyMenu, "CreatePanel", InitCreatePanel )
 	AddPanel( createPanel, "R5RPlaylistPanel", InitR5RPlaylistPanel )
 	AddPanel( createPanel, "R5RMapPanel", InitR5RMapPanel )
+	AddPanel( lobbyMenu, "CreditsPanel", InitCreditsPanel )
 
 
 	var systemMenu = AddMenu( "SystemMenu", $"resource/ui/menus/system.menu", InitSystemMenu )

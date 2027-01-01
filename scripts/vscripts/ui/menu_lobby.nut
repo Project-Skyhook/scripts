@@ -237,6 +237,7 @@ void function OnGRXStateChanged()
 		GetPanel( "ArmoryPanel" ),
 		GetPanel( "MeleePanel" ),
 		GetPanel( "ServerBrowserPanel" ),
+		GetPanel( "CreditsPanel" ),
 	]
 
 	foreach ( var panel in alwaysEnabled )
